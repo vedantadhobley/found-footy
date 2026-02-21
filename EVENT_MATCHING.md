@@ -43,26 +43,50 @@ Two events match if ALL of the following are true:
 | Criterion | Why |
 |-----------|-----|
 | **Same monitor cycle** | Removed and added in the same `process_fixture_events` call |
+| **Same `_score_after`** | The unique intermediate scoreline fingerprint — see below |
 | **Same minute** | `time.elapsed` matches (both events refer to the same match moment) |
-| **Same scoring team** | The team that scored the goal is the same (see below) |
+| **Event type = Goal** | Only goal events are matchable (the only trackable events we have) |
 
-### Why "Same Scoring Team" Works
+### Why `_score_after` Is the Primary Signal
 
-This is the key insight. When a goal is re-attributed, the **scoring team** doesn't change — only the credited player does:
+Every goal in a match produces a unique intermediate scoreline. If the match is 0-0 and a goal goes in, `_score_after` becomes `{home: 1, away: 0}`. The next goal makes it `{home: 1, away: 1}`, and so on. **No two goals in the same match can produce the same `_score_after`** — it's a monotonically increasing fingerprint.
 
-| Scenario | Old Event | New Event | Scoring Team |
-|----------|-----------|-----------|--------------|
-| Player name correction | Garcia (Team A) Goal | Gonzalez (Team A) Goal | Team A ✓ |
-| Goal → Own Goal | Garcia (Team A) Goal | Opponent (Team B) Goal | Team A ✓ (see below) |
-| Assist change | Same player, different assist | Same player, different assist | Same team ✓ |
+This is the strongest matching signal we have because:
+1. It's **unique per goal** within a match — eliminates false positives entirely
+2. It's **stable across all re-attribution types** — the actual scoreline doesn't change when the API corrects who scored
+3. It's **already computed and stored** on every event via `calculate_score_context()`
 
-**Own goal nuance:** When a goal becomes an own goal, the API changes the `team_id` on the event. Garcia (Team A) scored → becomes OwnGoal by Opponent (Team B). But **Team A still scored** — the ball went into Team B's net. We need to derive "which team scored" from the match context (the team that gained a goal), not from `event.team.id`.
+The minute check is a sanity belt — it should always agree if `_score_after` matches, but confirms we're not matching across different goal moments due to a data anomaly.
 
-#### Deriving Scoring Team
+### Re-Attribution Types Covered
 
-We already compute this — `_scoring_team` is set by `calculate_score_context()` in [src/utils/event_enhancement.py](src/utils/event_enhancement.py). This field represents "which team gained a point from this event" and is stable across re-attributions.
+This matching handles **any** re-attribution where the physical goal is the same:
 
-However, for the matching logic we need to compare scoring teams between the **removed** active event and the **new** live event. The removed event already has `_scoring_team` stored. The new event needs it computed from the live fixture data.
+| Scenario | What changes | `_score_after` | Match? |
+|----------|-------------|----------------|--------|
+| **Scorer correction** | `player_id` changes, same `team_id` | Identical | ✅ |
+| **Goal → Own Goal** | `team_id` AND `player_id` change | Identical (see API Verification) | ✅ |
+| **Assist change** | Only `assist` field changes | Identical | ✅ (but event ID unchanged, so no matching needed) |
+| **Minute drift** | `time.elapsed` shifts ±1 | Identical | ❌ Minute mismatch — see Edge Cases §7 |
+| **VAR disallowed goal** | Event removed, no replacement | N/A — no new event | ❌ No match, normal drop flow |
+
+### API Verification: Own Goal Attribution
+
+Verified against the real API-Football data (Atletico Madrid 4-0 Barcelona, 2026-02-12, fixture `1520391`):
+
+```
+6'  E. Garcia (Atletico Madrid, id=530) — Own Goal
+14' A. Griezmann (Atletico Madrid, id=530) — Normal Goal
+```
+
+Garcia is a **Barcelona** player (id=529), but his own goal event has `team.id = 530` (Atletico Madrid — the team that **benefited**). The API convention is:
+
+- **`team.id`** = the team whose score increased (benefiting team)
+- **`player`** = the actual player involved (the one who committed the OG)
+
+This means `calculate_score_context()` computes `_score_after` correctly for own goals without any special-casing — `team.id` always points to the benefiting side, so incrementing that team's score is correct.
+
+**Implication for matching:** When a Normal Goal by Garcia (Barcelona, `team.id=529`) gets corrected to an Own Goal by Garcia (now `team.id=530`, Atletico), the `_score_after` dict is identical in both cases — the same team's score went up by 1. The matching works.
 
 ### What Gets Carried Over
 
@@ -80,7 +104,7 @@ When a match is found, the new event **inherits** the old event's accumulated st
 | `_download_stats` | ✅ Yes | Pipeline statistics |
 | `_twitter_aliases` | ❌ No | Recompute — player name changed |
 | `_twitter_search` | ❌ No | Recompute — player name changed |
-| `_score_after` | ❌ No | Recompute from live data |
+| `_score_after` | ❌ No | Recompute from live data (should be identical — used for matching) |
 | `_scoring_team` | ❌ No | Recompute from live data |
 | `_drop_workflows` | ❌ No | Reset (event is present now) |
 | `_monitor_count` | ❌ No | Deprecated field, reset |
@@ -88,11 +112,13 @@ When a match is found, the new event **inherits** the old event's accumulated st
 ### What the New Event Gets
 
 The new event is stored with:
-- **New `_event_id`** — the new event ID (new player, new team for OG)
+- **New `_event_id`** — the new event ID (new player, possibly new team for OG)
 - **New raw API fields** — `player`, `team`, `type`, `detail`, `time` from the live event
 - **Carried-over tracking state** — all the fields in the "✅ Yes" column above
 - **Recomputed context** — `_twitter_search`, `_twitter_aliases`, `_score_after`, `_scoring_team`
 - **New field: `_matched_from`** — the old event ID, for audit trail
+
+The event ID is the event's identity in MongoDB and S3. When it changes, the new event effectively **replaces** the old one in `fixtures_active`. The S3 videos are carried over by reference (`_s3_videos` array) — the actual S3 keys still contain the old event ID in their paths, but that's fine. S3 keys are opaque strings; we never derive event IDs from them.
 
 ### What Happens to the Old Event
 
@@ -122,10 +148,13 @@ def find_event_matches(
     removed_ids: set[str],
     live_events: list[dict],
     active_events: dict[str, dict],  # active_map
-    fixture_data: dict,              # for scoring team derivation
+    fixture_data: dict,              # for score_after computation
 ) -> list[tuple[str, str]]:          # [(removed_id, new_id), ...]
     """
     Find removed/new event pairs that represent the same goal moment.
+    
+    Uses _score_after as the primary fingerprint (unique per goal in a match)
+    plus minute as a sanity check.
     
     Returns list of (removed_event_id, new_event_id) tuples.
     Each event ID can appear in at most ONE match (1:1 matching).
@@ -139,9 +168,9 @@ def find_event_matches(
             continue
         removed_event = active_events[removed_id]
         removed_minute = removed_event.get("time", {}).get("elapsed")
-        removed_scoring_team = removed_event.get("_scoring_team")
+        removed_score_after = removed_event.get(EventFields.SCORE_AFTER)
         
-        if removed_minute is None:
+        if removed_minute is None or not removed_score_after:
             continue
         
         for new_id in new_ids:
@@ -154,10 +183,12 @@ def find_event_matches(
                 continue
             
             new_minute = new_event.get("time", {}).get("elapsed")
-            new_scoring_team = derive_scoring_team(new_event, fixture_data)
+            new_score_after = calculate_score_context(
+                fixture_data, new_event
+            ).get(EventFields.SCORE_AFTER)
             
-            if (new_minute == removed_minute 
-                    and new_scoring_team == removed_scoring_team):
+            if (new_score_after == removed_score_after
+                    and new_minute == removed_minute):
                 matches.append((removed_id, new_id))
                 used_new.add(new_id)
                 used_removed.add(removed_id)
@@ -216,15 +247,17 @@ for removed_id, new_id in matched_pairs:
 
 ### 1. Multiple goals at the same minute by the same team
 
-Two Team A goals at minute 45 both get removed and re-added. Since we match 1:1 and break after the first match per removed event, this could mis-pair. 
+Two Team A goals at minute 45 both get removed and re-added. With `_score_after` as the primary signal, this **cannot mis-pair** — each goal produces a different intermediate scoreline (e.g., first goal makes it 1-0, second makes it 2-0). The `_score_after` values are different, so each removed event matches only its correct replacement.
 
-**Mitigation:** This is extremely rare — two goals at the exact same minute by the same team that both get re-attributed in the same cycle. If it happens, the worst case is swapping which set of videos goes to which event. Both events keep their videos (no data loss), just potentially swapped. Acceptable trade-off.
+This is a strict improvement over the original `_scoring_team + minute` approach, which could have swapped them.
 
 ### 2. Genuine VAR removal + coincidental new goal at same minute
 
-Team A scores at minute 30, VAR removes it. Meanwhile, Team A scores a legitimate new goal also at minute 30. These would incorrectly match.
+Team A scores at minute 30, VAR removes it. Meanwhile, Team A scores a legitimate new goal also at minute 30. With `_score_after`, these produce **different scorelines** — the VAR'd goal had `_score_after = {home: 1, away: 0}` when it was stored, but after VAR removes it and a new goal goes in, the API recalculates all events and the new goal also has `_score_after = {home: 1, away: 0}`.
 
-**Mitigation:** Extremely unlikely — VAR reviews take seconds, not minutes, and two goals at the same minute by the same team is already rare. If it happens, the new goal inherits stale videos (which show the same general match moment). The pipeline will still search for fresh videos via any remaining Twitter attempts. Again, no data loss — just some stale videos in the mix temporarily.
+**Wait — these could still match.** The stored `_score_after` from the VAR'd goal and the freshly computed `_score_after` for the new goal are the same (both represent the first goal of the match). This is the one scenario where a false positive is theoretically possible.
+
+**Mitigation:** This is extremely unlikely — VAR reviews take time, and the removal + new goal would need to appear in the exact same 30-second monitor cycle. If it does happen, the new goal inherits the old goal's videos (which show a goal at the same match moment). The pipeline will still search for fresh videos. No permanent data loss — just some stale videos in the mix temporarily.
 
 ### 3. Event flickers across multiple cycles
 
@@ -234,21 +267,36 @@ Event disappears in cycle N, reappears in cycle N+1, disappears in N+2 with a ne
 
 ### 4. Own goal: team_id changes
 
-Event ID includes `team_id`. A goal by Player X (Team A) becoming an own goal means the API now attributes it to Team B. So both `team_id` AND `player_id` change in the event ID.
+Event ID includes `team_id`. A goal by Player X (Team A) becoming an own goal means the API now attributes it to the benefiting team. So both `team_id` AND `player_id` change in the event ID.
 
-**Why matching still works:** We compare `_scoring_team` (from `calculate_score_context`), which is "which team gained a goal." Team A gained the goal in both cases. The `team_id` in the event ID is different, but the scoring team is the same.
+**Why matching still works:** We compare `_score_after`, which reflects the actual scoreline. The same net received the ball — the scoreline is identical regardless of attribution. Verified against real API data (see API Verification section above).
 
 ### 5. In-flight TwitterWorkflow or DownloadWorkflow
 
-If the old event had `_monitor_complete=true` and a TwitterWorkflow is currently running with the old event ID, it will continue running (fire-and-forget, ABANDON policy). It will try to search and start DownloadWorkflows for the old event ID, but those will fail to find the event in MongoDB (it's been deleted and replaced with the new ID).
+If the old event had `_monitor_complete=true` and a TwitterWorkflow is currently running, event matching creates a problem: the in-flight workflow has the **old** event ID and **old** player name baked into its `TwitterWorkflowInput`. It can't find the old event in MongoDB anymore (it's been replaced), and its search terms may be stale.
 
-**Mitigation:** The carried-over `_download_workflows` count may be less than what the old TwitterWorkflow registered. When the new event is eventually picked up by a fresh TwitterWorkflow (if `_monitor_complete=false`) or if `_download_complete` is already true, the state is consistent. The orphaned old TwitterWorkflow will error gracefully on `check_event_exists` and terminate.
+**The ideal:** The in-flight TwitterWorkflow inherits the new event identity and continues — it's already found videos, has team aliases resolved, and is mid-search loop. Restarting from scratch wastes 10+ minutes.
 
-**Better option (future):** If `_monitor_complete=true` but `_download_complete=false`, we could avoid re-triggering Twitter and instead just let the remaining downloads play out. But the old event ID is gone from MongoDB, so in-flight workflows for it will fail. We may need to handle this more carefully — perhaps by NOT carrying over `_monitor_complete` if downloads aren't done yet, so the new event goes through a fresh Twitter cycle with the correct player name. Worth considering during implementation.
+**The difficulty:** Temporal workflows receive input once at start. `input.event_id` and `input.player_name` are used throughout — for MongoDB lookups, DownloadWorkflow child starts, deduplication checks, and logging. There's no built-in way to mutate these mid-execution. Options:
+
+1. **Signal the workflow** with updated event data (new event ID, new player name). This would require redesigning TwitterWorkflow to listen for an update signal and swap its internal state. Doable but non-trivial — every activity call that uses `event_id` would need to reference a mutable field.
+2. **MongoDB redirect layer** — store an `old_event_id → new_event_id` mapping so activities transparently resolve the current ID. Doesn't help with search terms (player name is in-memory, not from MongoDB).
+3. **Accept stale search terms** — the old player name often still finds the same goal clips. "Garcia goal Atletico" finds the same videos whether it's officially a Garcia goal or a Garcia own goal. The videos show the same moment regardless. But the DownloadWorkflows would still reference the old event ID for MongoDB writes — those would fail.
+4. **Accept the gap** — if `_download_complete=true`, everything is done and carried over cleanly. If `_download_complete=false`, some in-flight downloads may fail (old event ID gone), but carried-over `_s3_videos` and `_discovered_videos` preserve what was already captured.
+
+**Current decision:** Defer. For v1, carry over `_monitor_complete=true` as-is. The orphaned TwitterWorkflow will error on MongoDB lookups and terminate. If `_download_complete=false`, the new event has whatever videos were already uploaded (carried over in `_s3_videos`). This means we may end up with fewer than 10 downloads for re-attributed events, which is acceptable — we already have videos of the goal moment.
+
+**Future consideration:** Option 1 (signal-based update) is the cleanest long-term solution. It would let the workflow seamlessly adopt the new identity mid-loop. Worth implementing if re-attributions happen frequently enough that the video quality gap matters.
 
 ### 6. No match found (genuinely different events)
 
-If a removed event has no matching new event (different minute, different scoring team, etc.), it follows the existing normal path: drop workflow tracking, deletion after 3 cycles.
+If a removed event has no matching new event (different minute, different `_score_after`, etc.), it follows the existing normal path: drop workflow tracking, deletion after 3 cycles.
+
+### 7. Minute drift during re-attribution
+
+The API occasionally shifts `time.elapsed` by ±1 minute during a re-attribution (e.g., 44' → 45'). Our event IDs are sequence-based so they don't encode minute, but our matching requires exact minute match.
+
+**If this turns out to be a real problem:** Relax the minute check to `abs(new_minute - removed_minute) <= 1`. Since `_score_after` is already unique per goal, the ±1 tolerance doesn't introduce false positives — it just prevents missed matches. But start with exact match and only relax if we see missed matches in production logs.
 
 ---
 
@@ -290,7 +338,7 @@ This creates an audit trail: `_matched_from: "123456_100_Garcia_Goal_1"` on the 
 |------|--------|
 | `src/activities/monitor.py` | Add matching logic in `process_fixture_events()` between new/removed computation and processing |
 | `src/data/models.py` | Add `MATCHED_FROM = "_matched_from"` to `EventFields` |
-| `src/utils/event_enhancement.py` | May need to expose `derive_scoring_team()` for matching |
+| `src/utils/event_enhancement.py` | `calculate_score_context()` already exposed — used for matching |
 | `src/data/mongo_store.py` | Possibly add a `delete_event_without_s3()` helper (or reuse existing `$pull`) |
 
 ---
