@@ -2,9 +2,12 @@
 
 ## Status
 
-Proposed for [`FF-076`](../../todo.md#ff-076--scorer-name-without-provider-id-is-treated-as-anonymous).
-This document defines the target contract only. Production still uses the
-player-ID natural key and five-minute clock matcher described by the
+Implementation-ready proposal for
+[`FF-076`](../../todo.md#ff-076--scorer-name-without-provider-id-is-treated-as-anonymous),
+finalized from the 2026-09-02 code characterization and
+[production clock audit](../audits/event-identity-clock-2026-09-02.md). This
+document defines the target contract only. Production still uses the player-ID
+natural key and five-minute clock matcher described by the
 [current sequence decision](../../decisions/2026-08-17-event-sequences-match-stored-identity.md).
 
 ## Problem
@@ -24,9 +27,11 @@ zero and never launch discovery.
 
 The natural key also groups events by provider player ID and accepts a stored
 match only within five clock minutes. A later ID enrichment therefore changes
-identity even when the search attribution is unchanged, while a sufficiently
-large clock correction can create another event even though the clock does not
-change the discovery query.
+identity even when the search attribution is unchanged. The clock boundary is
+not the defect: the retained
+[production clock audit](../audits/event-identity-clock-2026-09-02.md) found
+that it covers every observed correction while protecting genuinely separate
+later observations.
 
 ## Evidence and retained intent
 
@@ -68,6 +73,11 @@ UNIQUE (fixture_id, event_number)
 active and removed history. It is not provider-array position and is not display
 order. Removed generations reserve their numbers permanently.
 
+When one observation introduces several unmatched events, allocate them in
+effective-clock order, then team ID, player key, domain type, and provider
+position as the final exact-tie breaker. Once committed, later provider reorder
+cannot change those numbers.
+
 ### Search attribution
 
 The fields that determine whether an observation can continue an event's
@@ -79,9 +89,13 @@ discovery generation are:
 - the domain event type.
 
 The normalized value is stored explicitly with an `identity_version`; it is not
-hidden inside a deterministic UUID or opaque hash. Normalization may remove
-case, surrounding whitespace, repeated whitespace, and equivalent punctuation,
-but must not merge distinct player names.
+hidden inside a deterministic UUID or opaque hash. Version 1 applies Unicode
+case folding, trims and collapses Unicode whitespace, and canonicalizes
+typographic apostrophe and dash variants. It preserves diacritics, initials,
+word order, and tokens. Blank names and the case-folded sentinels `unknown`,
+`tbd`, and `n/a` are not searchable. Broader abbreviation, transliteration, or
+fuzzy-name equivalence requires explicit alias evidence and is outside this
+identity matcher.
 
 `player_id` is nullable provider metadata and strong matching evidence. It is
 not required search identity. Team and player display names, provider IDs,
@@ -90,7 +104,9 @@ not discard provider data.
 
 The current `natural_key` remains temporarily for migration compatibility and
 diagnostics. New code must not parse it or reconstruct row identity from mutable
-provider fields. Remove it only in a later, separately reviewed schema change.
+provider fields. Legacy rows retain their current value; new v2 rows write the
+opaque compatibility value `v2_<event_number>`, unique within the fixture.
+Remove the column only in a later, separately reviewed schema change.
 
 ### Player state
 
@@ -105,6 +121,12 @@ public projection, pending-work completion, and recency. The public DTO exposes
 the player name with a nullable ID instead of collapsing the player to null.
 Assist projection independently checks whether an assist name is present; it
 must not inherit the scorer's discovery predicate.
+
+A truly unnamed observation has `player_key = NULL` and remains an unsearchable
+debounce-zero placeholder. Reconciliation pairs unnamed placeholders by team,
+domain type, ordered clock proximity, and the same five-minute boundary. When a
+usable name appears, it creates a searchable generation and the disappeared
+placeholder follows the existing guarded hard-delete path.
 
 ## Affected boundaries and non-goals
 
@@ -166,11 +188,18 @@ For each fixture observation:
 6. Cast absence votes for unmatched stored events, subject to provider-integrity
    and score-coherence gates.
 
-Clock is matching evidence, not identity. When the provider inventory is
-coherent, equal group cardinality permits the best ordered match without a
-generic five-minute cutoff. When the aggregate score proves that a team's goal
-array is incomplete, reconciliation must remain conservative and must not use a
-nearby new goal to consume an omitted stored identity.
+Clock is matching evidence, not primary identity. When the provider inventory
+is coherent, an incoming event may match a compatible stored generation within
+five effective minutes. The matcher favors the maximum number of compatible
+ordered pairs and then the least total distance. An observation beyond five
+minutes starts a new discovery generation; the old generation follows protected
+absence debounce. The
+[retained production corpus](../audits/event-identity-clock-2026-09-02.md)
+contained 84 corrected clocks among 816 comparable events, with a maximum
+movement of three minutes and no correction beyond five. When aggregate score
+proves that a team's goal array is incomplete, reconciliation remains more
+conservative and requires exact clock matching so a nearby new goal cannot
+consume an omitted stored identity.
 
 Removed rows never match current evidence. A post-removal reappearance creates
 a new UUID and `event_number` under the existing terminal-generation contract.
@@ -214,9 +243,11 @@ data incident. The match plan remains pure; only the trusted plan is persisted.
 A same-attribution event disappearing in exactly the same observation that a
 different same-attribution event appears, with no aggregate score change, is
 intrinsically ambiguous because API-Football supplies no event ID. Reconciliation
-must use clock, ordering, score, and provider-integrity evidence and delay a
-destructive decision when that evidence is insufficient. No composite key can
-remove this ambiguity.
+uses a deliberate asymmetric policy: match within five minutes, start positive
+discovery for a new generation beyond five minutes, and let score and
+provider-integrity evidence suppress any unsafe absence vote against the old
+generation. This biases an unknowable case toward extra discovery instead of a
+missed later event. No composite key can remove the underlying ambiguity.
 
 ## Debounce and discovery
 
@@ -253,10 +284,13 @@ owns any future material-regression policy.
 The migration preserves all existing UUIDs and downstream foreign keys:
 
 1. Add nullable `event_number`, `player_key`, and `identity_version` columns.
-2. Backfill deterministic fixture-local numbers across active and removed rows.
-3. Backfill normalized player keys from stored names.
-4. Add `NOT NULL` and unique `(fixture_id, event_number)` constraints after
-   validation.
+2. Backfill deterministic fixture-local numbers across active and removed rows,
+   ordered by `first_seen_at`, `created_at`, then UUID.
+3. Backfill normalized player keys from usable stored names and leave truly
+   unnamed placeholders null.
+4. Make `event_number` and `identity_version` `NOT NULL`, add unique
+   `(fixture_id, event_number)`, and constrain `player_key` to null or nonblank
+   after validation.
 5. Change reconciliation to carry the matched stored UUID directly instead of
    rebuilding a natural key from each provider response.
 6. Change provider-integrity observations to consume that same typed match plan.
@@ -275,7 +309,9 @@ still depends on it.
 - Name-only player confirms across three polls and launches discovery.
 - Later player-ID enrichment retains UUID, debounce, and one workflow.
 - Material scorer correction decays the old generation and confirms a new one.
-- Arbitrary single-event clock correction retains UUID.
+- Clock corrections through five effective minutes retain UUID.
+- A six-minute same-attribution move starts a new generation while destructive
+  absence remains subject to score and provider-integrity gates.
 - Brace reorder, clock drift, first-goal removal, and later new goal.
 - Score-backed incomplete provider inventory.
 - Blank placeholder becoming a named player.
@@ -286,6 +322,15 @@ still depends on it.
 - Event team name resolving from the validated fixture participant.
 - Searchable scorer and nullable-ID assist projection semantics.
 - Later candidates using corrected validation time.
+
+## Observability
+
+Emit structured match disposition and effective-clock distance for each
+reconciliation plan. Add bounded counters or histograms for matched, new,
+missing, ambiguous, ID-enriched, and material-attribution-change outcomes. Do
+not use event IDs, natural keys, player names, or fixture IDs as metric labels.
+This preserves enough evidence to review the five-minute boundary without a
+high-volume provider-observation history table.
 
 ## Rejected alternatives
 

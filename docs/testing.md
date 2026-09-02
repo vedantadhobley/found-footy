@@ -94,6 +94,16 @@ regression and a real-activity scenario: equivalent evidence that returns after
 removal allocates a new sequence and UUID, then triggers downstream only after
 its own three presence votes while the old tombstone remains immutable.
 
+FF-076 adds a test-first identity boundary on the feature branch. Ordinary unit
+tests characterize the pre-v2 behavior: a name-only player remains at debounce
+zero, later ID enrichment replaces its UUID, and a six-minute move starts a new
+generation. Opt-in RED target tests require name-only discovery, same-UUID ID
+enrichment, and a fresh generation for a material scorer-name correction. Run
+them with `go test -tags eventidentityv2 -run '^TestEventIdentityV2_' ./internal/activity/monitor`;
+the build tag is removed when the implementation turns the contract green. The
+[clock audit](./design/audits/event-identity-clock-2026-09-02.md) separately
+pins five minutes as the target ambiguity boundary.
+
 FF-055 domain tables cover score-derived home, away, tied, incomplete,
 shootout, and exceptional winner states. The monitor regression starts with a
 stored 1–0 leader and requires a later 1–1 response to clear both winner fields

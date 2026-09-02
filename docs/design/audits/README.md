@@ -30,3 +30,6 @@ code before work begins.
 - [`video-quality-2026-08-31.md`](./video-quality-2026-08-31.md) — FF-081
   retained dHash graph reconstruction, arrival replay, total-order comparison,
   and visual bridge review.
+- [`event-identity-clock-2026-09-02.md`](./event-identity-clock-2026-09-02.md)
+  — FF-076 retained production clock-correction corpus and evidence for the
+  five-minute Event Identity v2 matching boundary.

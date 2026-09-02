@@ -138,8 +138,9 @@ the current branch.
   retains one UUID per attributed discovery generation, adds immutable
   fixture-local event numbering, treats player ID and clock as matching evidence
   rather than primary identity, and defines the migration, debounce, discovery,
-  ambiguity, and regression contracts. It is not yet an accepted decision or
-  shipped behavior.
+  ambiguity, and regression contracts. The target is finalized for
+  implementation from the linked production evidence; it is not shipped
+  behavior or a landed decision.
 - **Prior-decision boundary:** The 2026-08-05 placeholder decision rejected a
   noisy team-only fallback for events with no scorer. This event does have a
   player search term, so that rationale does not apply. Do not weaken searches
