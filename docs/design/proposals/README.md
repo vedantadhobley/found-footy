@@ -7,6 +7,9 @@ work.
 
 ## Active proposals
 
+- [`event-identity-v2.md`](./event-identity-v2.md) — FF-076 event-generation
+  identity, name-only scorer support, durable fixture-local numbering, and
+  provider-observation matching without mutable data in the primary key.
 - [`provider-integrity-circuit-breaker.md`](./provider-integrity-circuit-breaker.md)
   — FF-075 data-quality state machine that keeps polling and positive discovery
   active while suppressing untrusted destructive provider mutations.

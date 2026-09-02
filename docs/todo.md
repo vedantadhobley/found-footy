@@ -134,6 +134,12 @@ the current branch.
   provider ID arrives, so refinement cannot create a duplicate event/workflow
   or reuse a natural key incorrectly. The API DTO must represent a present
   player name with nullable ID instead of collapsing the whole player to null.
+- **Proposed implementation:** [Event identity v2](./design/proposals/event-identity-v2.md)
+  retains one UUID per attributed discovery generation, adds immutable
+  fixture-local event numbering, treats player ID and clock as matching evidence
+  rather than primary identity, and defines the migration, debounce, discovery,
+  ambiguity, and regression contracts. It is not yet an accepted decision or
+  shipped behavior.
 - **Prior-decision boundary:** The 2026-08-05 placeholder decision rejected a
   noisy team-only fallback for events with no scorer. This event does have a
   player search term, so that rationale does not apply. Do not weaken searches
