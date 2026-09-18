@@ -49,6 +49,148 @@ the current branch.
 
 ## Confirmed issues
 
+### FF-097 — running stoppage clocks inherit the next period
+
+- **Status:** `validating` — deployed September 18 as 06524ff
+- **Severity:** P1
+- **Evidence:** [Gueye's 45+2′ rejection and historical screen](./design/audits/running-stoppage-period-2026-09-17.md)
+  establish accurate `46:35` plus `+4` observations rejected as second half.
+  Four posts for fixture `1570390`, event `5956a72d-75cc-4f7e-bf54-bdf1afc83cd7`,
+  have in-window clocks. Fifteen searches completed normally; no clip surfaced.
+  The historical signature appears on 82 rejected posts across nine events,
+  earliest August 20 UTC; these are not 82 independently verified unique clips.
+- **Cause:** `periodOf` classifies API period bases and already-running broadcast
+  minutes identically. Unlabelled 46:xx becomes 2H, 92:xx becomes ET1, and
+  106:xx becomes ET2. Running clocks bypass allowance interpretation. This
+  dates to July 28's initial Go evaluator, in production since August 15.
+  FF-094's arithmetic correction did not resolve period inference.
+- **Boundary:** H1/H2 conflicts hard-reject; ET conflicts can instead downgrade
+  to unverified. Explicit correct labels avoid the issue. 120+ running clocks
+  retain ET2 but still need coverage. Historical verdict stability is not proof
+  of correct admission; the missing test combined running stoppage, allowance,
+  and no explicit label.
+- **Implementation:** V4 recognizes positive-allowance running clocks
+  within bounded post-boundary windows, preserving measured minute, explicit
+  labels, frozen/compact behavior and allowance overruns. Four-boundary tests,
+  Gueye activity evidence and old-proof durability pass. See the
+  [decision and recognition limits](./decisions/2026-09-18-running-stoppage-retains-ending-period.md).
+- **Replay:** On 721 accepted and 7,128 eligible rejected records, v3-to-v4
+  changes 63 rejected outcomes to verified and twelve unverified outcomes to
+  verified; no included accepted outcome is lost. Four are Gueye posts.
+  Nineteen of the original 82 signatures have changed event expectations and
+  remain excluded, not silently repaired. These are evidence rows, not unique
+  footage or semantic correctness labels.
+- **Next:** Roll out and match-day validate the locally implemented v5 literal
+  period-label contract, then separately approve scoped historical candidate
+  recovery. Do not add OCR infrastructure or loosen timing gates to compensate
+  for model errors.
+  No FF-097 recovery has run.
+- **Release/model checkpoint (September 18 UTC):** The
+  [application rollout](./history/running-stoppage-rollout-2026-09-18.md)
+  passed exact-release gates. Recovery is not yet approved or applied. The
+  [E4B trial](./design/audits/gemma-e4b-vision-trial-2026-09-18.md) completes ten
+  calls but invents timing evidence. At that rollout, production pinned 12B
+  while Control did not serve it; the later restoration below resolves model
+  availability, not historical recovery or all extraction errors.
+- **Earlier model direction:** The bounded 31B natural-footage comparison completed,
+  but the user then reaffirmed E4B as the intended application model. No 31B rollout
+  or further controls/concurrency trial ran. The linked trial records the
+  comparison. E4B extraction work did not weaken clock validation or qualify
+  the model; the user subsequently chose the restored 12B service below.
+- **Reasoning/prompt follow-up:** Twenty fixed-image attempts finished. Shared
+  capacity disrupted seven no-reasoning calls. All ten reasoning-enabled calls
+  returned valid JSON, but eight had timing errors; Gueye still loses +4 and
+  Maitland's main timer is misread. Neither setting qualifies. The linked trial
+  separates accuracy from admission delays and proposes a clock-readability
+  experiment before further model selection or recovery.
+- **Readability follow-up:** The [eight-slot E4B pass](./design/audits/gemma-e4b-scorebug-readability-2026-09-18.md)
+  completed 55 calls without transport errors. Oracle scorebug crops improve
+  some readings, but raw-label and higher-resolution variants still omit
+  allowances or misread frames. No variant qualifies; the temporary adapter
+  change was reverted. The user then restored 12B through Control. No detector,
+  OCR dependency or extra inference stage was added.
+- **Restored 12B checkpoint:** [Application-side validation](./design/audits/gemma-12b-restored-validation-2026-09-18.md)
+  confirms the real ID is available again, with four advertised slots. Thirty
+  sequential calls succeed, but current wording can omit Gueye's +4 and invent
+  a period. Existing experimental wording improves the selected cases without
+  being promoted. One of eight four-client calls hits the 60-second deadline;
+  all eight share one cold-long permit, with substantial measured gateway wait.
+  FF-037 owns that admission follow-up. No application setting, prompt or
+  recovery changed in this validation pass.
+- **Historical prompt-only follow-up:** The [37-call repeat](./design/audits/gemma-12b-period-prompt-2026-09-18.md)
+  tests a period-line-only default change, with unchanged schema, v4 evaluator,
+  tolerances and deadlines. All requests complete; Gueye is correct on all three
+  repeats, but Fernández invents 1H once and an ambiguous-number control invents
+  2H. That prompt-only candidate was not deployed and is superseded by the
+  qualified literal-label implementation below. The
+  [Control handoff](./design/audits/control-ocr-admission-handoff-2026-09-18.md)
+  is ready; no shared admission code/settings were changed here.
+- **Literal-label implementation:** Stronger normalized-period wording still
+  drops an allowance; literal labels with model-owned sampling miss Gueye's +4
+  once. Exact zero passes the complete 39-call screen through the final runtime
+  prompt/schema/adapter. The SDK's smallest-positive workaround fails all
+  repeated Gueye and Fernández allowance checks, so the LLM port now preserves
+  exact zero with a scoped, tested request repair. New evidence retains literal
+  labels plus sampling/reasoning controls; old `period` observations remain
+  readable, and v5 normalization never maps bare digits or unknown labels.
+  Code and docs are local, not deployed. See the
+  [qualification](./design/audits/gemma-12b-period-prompt-2026-09-18.md#follow-up-experiments)
+  and [decision](./decisions/2026-09-18-vision-retains-literal-period-labels.md).
+
+### FF-096 — non-finite optional media duration aborts a search
+
+- **Status:** `implemented` — local, not deployed
+- **Severity:** P2
+- **Evidence:** The [quota research](./design/audits/twitter-budget-scheduling-2026-09-15.md#ff-096-non-finite-duration-can-fail-the-whole-scan)
+  verifies that `duration_seconds=Infinity` causes the production decoder to
+  return HTTP 500 and discard earlier candidates from the same scan. Infinity
+  can be a legitimate browser duration for media with unknown duration.
+- **Cause:** `extractTweetsJS` checks `!isNaN` but not finiteness;
+  `decodeExtractResult` JSON-marshals the entire result before typed decoding.
+- **Boundary:** The first live deep capture also failed, but its cause was not
+  retained and the repeat succeeded. Do not attribute that failure to this
+  defect. Production frequency and lost-footage impact remain unmeasured.
+- **Implementation:** Browser extraction accepts only finite positive duration
+  evidence and falls back to the duration label or the existing unknown zero.
+  Go normalizes non-finite numeric duration before JSON conversion and rejects
+  other malformed fields normally. Saved/raw observations are not mutated.
+  Handler tests preserve earlier candidates; synthetic Firefox tests check the
+  actual JS output before the Go safeguard. See the
+  [decision](./decisions/2026-09-15-search-extraction-keeps-incomplete-observations.md).
+- **Next:** Review and authorize rollout separately. No scheduling, query,
+  schema, frontend, or workflow-history migration is required. The original
+  live deep-scan error remains unclassified.
+
+### FF-095 — partially rendered tweets are skipped before their video appears
+
+- **Status:** `implemented` — local, not deployed
+- **Severity:** P1
+- **Evidence:** In the [September 15 captures](./design/audits/twitter-budget-scheduling-2026-09-15.md#ff-095-partial-rendering-plus-early-stopping-loses-candidates),
+  two tweet IDs change from `has_video=false` to `true` on the next extraction.
+  They remain skipped. Replaying six reference scans through the real handler
+  finds 13 candidates, while four selected scans recover 15 because their known
+  prefixes differ. These are candidate tweets, not validated goal clips.
+- **Cause:** `scrollAndExtract` marks IDs processed before media eligibility.
+  Repeated observations cannot correct an initially incomplete DOM. An age stop
+  still enables the three-known-video shortcut, which can prevent recovery on
+  later searches. Independently, that shortcut cannot prove complete coverage
+  under delayed indexing or reordered/partial results.
+- **Required invariant:** A tweet's early incomplete rendering must not become
+  an immutable non-video decision. Re-evaluate changed eligibility without
+  returning duplicate candidates; do not describe a known-ID stop as full
+  interval coverage.
+- **Implementation:** A per-ID observation records whether video evidence has
+  appeared and whether an eligible video was handled. Repeated incomplete IDs
+  are rechecked during existing scrolls; counters, returned candidates, and
+  known-video streaks remain unique per ID. All captured-feed replay policies
+  now collect fifteen IDs, including both recovered videos in the first scan.
+  Fixed and legacy window tests preserve filters, early-stop permission,
+  count uniqueness, and bounded work. No new sleep, query, or search attempt.
+- **Next:** Review and authorize rollout separately, then observe natural
+  discovery. No production loss rate or historical repair follows from this
+  sample. Delayed indexing, disappearing DOM, and known-prefix completeness
+  remain distinct FF-038 coverage limits, not solved by this local fix.
+
 ### FF-094 — added-time announcement incorrectly unpins a running clock
 
 - **Status:** `validating` — deployed September 17 as a2a6830
@@ -122,7 +264,7 @@ the current branch.
 
 ### FF-093 — accepted vision evidence expires with workflow history
 
-- **Status:** `implemented` locally; not deployed
+- **Status:** `validating`
 - **Severity:** P2
 - **Evidence:** The September 12 fourteen-date review found no raw frame
   arrays on 909 promoted, 471 superseded or 7,486 duplicate
@@ -149,9 +291,16 @@ the current branch.
 - **Validation:** Full Go/Postgres suite, affected race tests, saved clock/quality
   regressions and both saved incident SDK replays pass. No fresh production
   query or model call was used.
-- **Next:** Apply the pending migration chain and release the worker with
-  FF-081 after separate approvals; verify a natural accepted losing variant,
-  exact followers and retry before closing. This fixes an auditability gap,
+- **Rollout (2026-09-13):** Deployed with FF-081 as `8c836e0`; all four approved
+  migrations and application health checks passed. No natural accepted evaluation
+  had reached the new evidence table at the post-release checkpoint. See the
+  [release evidence](./history/direct-support-rollout-2026-09-13.md).
+- **Natural validation (2026-09-13):** Eight completed post-release goals retain
+  41 own accepted evaluations, including nine never-public variants. All 153
+  accepted sources have exact attribution and associated own evidence; all records
+  contain three frames and actual model identity. One successful vision evaluation
+  records attempt 3. See the release evidence above for scope and upstream failures.
+- **Next:** Observe placement-receipt replay before closing. This fixes an auditability gap,
   not failed Temporal execution durability or keeper selection.
   The [reversible-selection proposal](./design/proposals/reversible-video-selection.md)
   shares this foundation: never-public variants need their own acceptance
@@ -159,7 +308,7 @@ the current branch.
 
 ### FF-092 — losing bridge retires a kept clip that the winner does not match
 
-- **Status:** `implemented`
+- **Status:** `validating`
 - **Severity:** P1
 - **Observed:** Venezia–Fiorentina fixture `1550126`, Mastantuono 30′ event
   `d7db1660-1055-4651-b3ef-75d4e6dc3ad3`, September 11 at 19:23:16 UTC.
@@ -194,14 +343,44 @@ the current branch.
   real-Postgres credit/recovery coverage, passed; targeted workflow/video race
   checks and 20 repeated bridge-regression runs also passed. Changed-document
   local links and whitespace checks passed.
-- **Next step:** Commit/release after verification. Production data repair is
-  separate and requires explicit approval; do not repair only the share flag.
+- **Release:** `bad5ffc` was pushed to `origin/feat/event-update` and deployed
+  with explicit approval on September 11 at 22:03 UTC. All four application
+  processes verified the exact release; health, authentication, cookie backup,
+  and resumed polling passed. See the
+  [rollout evidence](./history/losing-bridge-rollout-2026-09-11.md).
+  No historical data repair was performed during deployment; the separately
+  approved Mastantuono restoration is recorded below.
   Old executions already past the version marker retain the old policy.
+- **Next:** Observe a natural losing bridge preserving independent keepers
+  and credit. Regression/replay coverage proves the bounded policy, not a
+  natural production placement or an arrival-independent selection algorithm.
+- **Historical audit (September 11):** The
+  [retrospective](./design/audits/losing-bridge-history-2026-09-11.md) corroborates
+  15 incumbent retirements across 11 events, including the earlier Donnarumma
+  own-goal report. Four older edges have only lineage evidence. Approved HEAD
+  checks of twelve originals with null reclamation markers found five present
+  at the expected size and seven missing. The missing August originals are
+  consistent with pre-marker supersession cleanup; null never proved presence.
+  Prioritize Mastantuono 30′: its correct original exists, and its restorable
+  attribution subtree has 14 votes, not merely its stored retired popularity.
+  No media downloads or repairs were performed during that audit; its first
+  separately approved restoration is recorded below.
+- **Recovery plan:** The [Mastantuono 30′ plan](./design/proposals/mastantuono-30-restoration.md)
+  passed a read-only projection/credit preview: restore the existing share,
+  move fourteen attributable votes, and expose popularity 22/14 without a new
+  search or deployment. The wrong first-goal keeper would remain rank 1;
+  removing it is a separate semantic correction. The exact write transaction
+  passed isolated real-Postgres rehearsal for rollback, retries, guarded
+  drift, lock ownership and actual public/alias readers. The
+  [approved production repair](./history/mastantuono-restoration-2026-09-12.md)
+  committed September 12 at 00:09 UTC; original-link resolution, 22/14 API
+  ordering and the public SSE event update all verified. This does not replace
+  natural FF-092 policy validation or authorize other historical repairs.
 - **Source relation:** This isolates a concrete public-content loss from
   FF-081's known non-transitive bridge risk. Keep FF-081 open for selection
-  policy and FF-003 open for adjacent-event semantic admission. No production
-  repair or deployment has occurred. Winning-bridge arrival orders
-  remain an explicit FF-081 boundary, not solved by this losing-branch fix.
+  policy and FF-003 open for adjacent-event semantic admission. Winning-bridge
+  arrival orders remain an explicit FF-081 boundary, not solved by this
+  losing-branch fix.
 
 ### FF-091 — Moving search age window can skip outage-period posts
 
@@ -324,6 +503,19 @@ the current branch.
   `model_request/timeout` cause; its event still surfaced other assets. The
   [MLS audit](./design/audits/mls-search-recovery-2026-09-10.md) records the event
   and timestamp. Admission/request correlation and other subtypes remain open.
+- **Natural evidence (checked September 15):** The
+  [post-release follow-up](./history/direct-support-rollout-2026-09-13.md#follow-up--september-15)
+  found 32 exhausted validation activities across six September 14 events,
+  propagated to 92 candidate rows. Both model-request and activity-owned
+  StartToClose causes survive durably. Local admission waits reached 179.281 s
+  against a 180 s activity budget. Diagnostics work; FF-037 still owns the
+  admission/deadline repair. Gateway queue-versus-inference timing remains
+  unverified by this pass.
+- **Operator context (September 15):** The user confirmed other workloads
+  occupied the shared LLM node's slots during that burst and accepts this
+  capacity constraint for now, pending better hardware. Do not treat it as a
+  rollout regression or promote FF-037 into the current implementation slice.
+  Keep failure diagnostics; exhausted validation remains possible under load.
 - **Boundary:** Diagnosis alone does not fix saturation. FF-037 owns the
   work-lane/admission follow-up; shared gateway changes need a Control handoff.
   Do not bypass vision, globally extend deadlines, or replay old events as
@@ -535,9 +727,17 @@ the current branch.
   `populated_field_cleared` for retained zero scores versus provider null scores
   with no clock/events. The current exception is `PST`-only. Review this possible
   false restriction without coupling it to FF-088's polling-policy repair.
-- **Next:** Review at least one complete match window, including natural
-  active/staging/ingest observations, restriction scope, false restrictions,
-  and cause-specific recovery. A quiet window alone does not validate recovery;
+- **First complete match window (September 17 Eastern):** The
+  [shadow review](./design/audits/provider-shadow-matchday-2026-09-17.md) covers
+  eight completed fixtures and all three writers. Betis and Manchester City
+  expose score-only correction traps; Málaga exposes a score drop followed one
+  poll later by explicit VAR cancellation. City and Málaga retain restrictions
+  through completion; their receipts would withhold completion checks, and
+  Málaga's cancellation votes, under enforcement. Shadow applied normal writes.
+  No provider-wide incident or new match-window clock stall occurred.
+- **Next:** Keep shadow enabled. Design and replay correction-aware,
+  cause-specific recovery against those exact poll sequences, including the
+  NS/null-score false restriction. Provider-wide recovery still needs evidence;
   enforcement requires a separate decision and approval. Search-window recovery,
   raw correction evidence, operator controls, and dedicated health metrics can
   follow separately; FF-038 quota scheduling, FF-088 deferred polling, and
@@ -760,6 +960,19 @@ the current branch.
 
 - **Status:** `confirmed`
 - **Severity:** P2
+- **Cancelo comparison (2026-09-16):** The first Barcelona–Racing goal's
+  [retained-original review](./design/audits/cancelo-first-goal-selection-2026-09-16.md)
+  shows a 58.885-second 1280×736 keeper replacing a 58.474-second 1280×720
+  keeper through the final pixel-count tiebreak. The previous cut has more
+  buildup; the selected cut has later replays. Similar duration and a direct
+  match do not establish complete substitution. Popularity 63 is matching-source
+  support; the selected MD5 appeared once. Public rank does not drive graph
+  restoration. No new selection policy or user quality label is accepted.
+  The full follow-up verified all 25 originals and recomputed every variant's
+  direct score using the production matcher. The buildup/goal plus longer-replay
+  alternative scores 48/17 and supports the same 63 distinct sources as the
+  current 63-point bridge; its members do not directly match each other.
+  Review that content/quality tradeoff before changing replacement policy.
 - **Observed:** Production contains one three-asset supersession cycle on K.
   Danso's 67′ Tottenham–Charlton event
   (`fa9af5bb-f842-47df-9ecf-cd44c16d0e75`). Under the current comparator,
@@ -779,8 +992,9 @@ the current branch.
 - **Urgent correctness slice:** [FF-092](#ff-092--losing-bridge-retires-a-kept-clip-that-the-winner-does-not-match)
   now has a concrete Mastantuono second-goal loss: an incoming bridge lost,
   but two nonmatching incumbents still consolidated. The bounded placement
-  correction is implemented locally, independently of this issue's unresolved quality and
-  public-set policy; no further crop or model benchmark is needed for it.
+  correction is deployed and validating, independently of this issue's
+  unresolved quality and public-set policy; no further crop or model benchmark
+  is needed for it.
 - **Research checkpoint (2026-08-31):** The read-only retained corpus contains
   1,815 assets and 376 reconstructed match/supersession components. Only the
   legacy Danso component has a quality cycle. Fifty-four components contain a
@@ -795,7 +1009,7 @@ the current branch.
   subset duplicates and distinct broadcasts/edits in the same connected
   graphs, plus FF-003 false-semantic clips connected through shared broadcast
   segments. Transitive closure would trade extra videos for false data loss.
-- **Current work:** Keep the current production comparator. The read-only
+- **Pair-review checkpoint:** Keep the current production comparator. The read-only
   audit command now emits one stable row per direct dHash match with separate
   `dedup_decision` and `quality_winner` labels plus cadence, compression,
   completeness, resolution, source, and topology evidence. FF-082 retains
@@ -813,12 +1027,43 @@ the current branch.
   control scenarios. Shared-action scoring agrees with the Adams judgment and
   tentative Palacios-A/Mariano-B presentation preferences, but added noise
   improves its scores substantially; whole-clip/crop aggregation can reverse
-  preferences. Do not adopt it as a standalone keeper score. Learned-model
-  comparison is pending license-use confirmation. The same
+  preferences. Do not adopt it as a standalone keeper score. The same
   [report](./design/audits/video-picture-quality-2026-09-09.md) records today's
   Demirović hat-trick compilation replacing a dedicated third-goal cut: real
   overlap plus unrelated extra duration must not imply a better substitute.
   Palacios/Mariano replacement choices and all production policies remain open.
+- **Lens winner recurrence (2026-09-11):** Slavia Praha–Lens fixture `1635729`,
+  Aguilar 90+3′ event `431df453-6087-4c43-9283-37c0faa4a951`, replaced its
+  32.981-second keeper with an 83.925-second CBS source describing both Lens
+  stoppage-time goals. The user reports the preceding goal in the displayed
+  clip. Retained history shows a sampled 92:44 clock; exact stored hashes
+  reproduce a 148-sample sustained match with five misses, and the current
+  comparator chooses CBS on capped duration. Earlier shares are superseded,
+  not reclaimed. The [incident evidence](./design/audits/lens-winner-selection-2026-09-11.md)
+  separates this placement decision from search failures and records that
+  independent media inspection awaits explicit export approval. No repair,
+  new keeper label, or policy change has been made.
+- **Learned-model checkpoint (2026-09-10):** The original Apache-licensed NIMA
+  technical weights completed two identical-probability runs on the same
+  saved inputs. NIMA agrees with Adams/Mariano, disagrees with tentative
+  Palacios-A, rewards noise on Adams, and reverses Adams's shared-section
+  preference under center cropping. The shared runner preserves all previous
+  BRISQUE scores. Neither score is approved for production selection; do not
+  fit a combined policy to these examples. MANIQA's source license is verified
+  but checkpoint-specific permission remains unconfirmed. The
+  [comparison report](./design/audits/video-nima-quality-2026-09-10.md) records
+  measurements, provenance, controls, and the held-out evaluation boundary.
+- **Native-resolution model checkpoint (2026-09-10):** Google's official
+  MUSIQ KonIQ-10k v1 export has an explicit Apache-2.0 model-instance license.
+  On the same frozen corpus, it penalizes noise on both controls but disagrees
+  with the accepted Adams keeper and tentative Palacios picture preference;
+  it agrees with Mariano. Cropping reverses other pair preferences and
+  sharpening earns a substantial unlabelled bonus. The isolated CPU run
+  reaches its 4-GiB RAM cap and uses swap. Native-resolution scoring is not
+  sufficient to recover the desired keeper behavior. Do not promote this
+  score or fit an ensemble to these examples; retain content, cadence, and
+  presentation as separate questions. See the
+  [MUSIQ evidence](./design/audits/video-musiq-quality-2026-09-10.md).
 - **Coverage-policy checkpoint (2026-08-31):** `Match` now delegates to a
   behavior-preserving `BestAlignment` primitive that also returns left/right
   offsets, aligned frames, and tolerated gaps. The offline audit reports each
@@ -908,7 +1153,17 @@ the current branch.
   audit](./design/audits/video-quality-2026-08-31.md).
   Correct the offline report's unconditional legacy limitation labels: cadence
   and first-loss evidence are absent in old rows, not in every exported row.
-
+- **2026-09-10 discussion checkpoint:** Return to graph selection and the
+  existing aligned-section evidence; park crop integration and further
+  picture-model benchmarking. Separate measured shared footage, an accepted
+  directional replacement rule, and selection of the visible set. The graph
+  storage/evidence exists, but the direct-cover selector remains offline.
+  Cropping and a learned quality score are not prerequisites for this design
+  discussion. Unmatched hash regions remain unknown, and tentative Palacios/
+  Mariano picture preferences must not be promoted to discard decisions.
+  Preserve the accepted Adams/Mbappé judgments and the FF-078 visibility and
+  single-credit popularity questions; do not adopt a new coverage percentage
+  or quality tiebreak from this checkpoint.
 - **Restoration checkpoint (2026-09-12):** The user agreed to start reversible
   selection: A must be reconsidered when A → C → B leaves selected B without
   direct replacement evidence for A. The new offline mode preserves both
@@ -975,7 +1230,8 @@ the current branch.
   score's meaning, not the graph foundation or keeper quality. The one-owner
   runtime policy was the baseline for this experiment; the subsequent decision
   below changes scoring, while FF-078 thresholds remain unchanged.
-  The pending migration chain remains unapplied. Production is unchanged.
+  At that comparison checkpoint the migration chain remained unapplied and
+  production was unchanged; the approved rollout is recorded below.
 - **Direct support adopted (2026-09-13):** The user chose direct rather than
   assigned support. The local planner now counts accepted observations once per
   directly matching selected clip, independently of canonical alias routing.
@@ -990,10 +1246,36 @@ the current branch.
   updates column descriptions without rewriting scores or receipts.
   The complete race-enabled Go/integration suite, saved-corpus checks, build,
   vet and scoped lint pass. The saved comparison report remains byte-identical;
-  implementation and migrations remain local and undeployed.
-- **Next:** Separately approve migrations plus deployment.
-  Validate natural restoration, per-clip direct counts, exact recurrence and frontend
-  updates, and measure placement/HEAD latency and Temporal payload/history growth.
+  the implementation was subsequently committed and deployed as `8c836e0`.
+- **Rollout (2026-09-13):** The four migrations and exact application release
+  passed their gates after Ferrán's discovery completed. Existing events were
+  not rescored. At that checkpoint the new path awaited natural accepted candidates;
+  see the [release evidence](./history/direct-support-rollout-2026-09-13.md).
+- **Natural validation (2026-09-13):** Eight goals completed all fifteen usable
+  searches. All 122 new selection receipts applied without skips; 81 were exact
+  recurrences. Independently recomputed direct scores match all fifteen selected
+  clips, and all 130 backend update activities completed. No natural restoration
+  or source supporting several current keepers occurred. The release evidence
+  separates these results from partial latency measurements, unobserved frontend
+  rendering and the existing download/search/model failures.
+- **Historical preview (2026-09-13):** The approved
+  [Maitland-Niles review](./design/audits/maitland-niles-selection-preview-2026-09-13.md)
+  verifies all ten originals and supplies fresh acceptance for the four
+  never-public variants. Preserving existing share acceptance, the deployed
+  planner proposes public scores 31/6 and restoration of the focused original.
+  The current keeper contains the same goal; direct hashes still fail both
+  windows, so this is invariant repair, not proof of independent footage or
+  better quality. A separate all-fresh overwrite was blocked by a model-induced
+  false clock rejection, now linked to FF-094. No production repair was applied.
+- **Historical repair (2026-09-13):** Subsequent explicit approval applied the
+  [bounded Maitland-Niles restoration](./history/maitland-niles-restoration-2026-09-13.md).
+  Four fresh never-public evaluations, restored original share and direct scores
+  committed together; independent REST and public SSE confirmed 31/6. Existing
+  share validation and all observed-source identities were preserved. This
+  operator repair does not replace natural-restoration acceptance or fix FF-094.
+- **Next:** Validate natural restoration, multi-keeper direct support and exact
+  recurrence, and frontend updates; measure larger-event placement/HEAD latency
+  and Temporal payload/history growth.
   Do not apply simulated corpus changes as automatic historical repairs.
 
 ### FF-082 — retain cadence as independent keeper-quality evidence
@@ -1309,7 +1591,11 @@ the current branch.
   and [replay](./design/audits/period-label-recognition-2026-09-17.md#implementation-follow-up)
   record tests, evidence limits and the tradeoff for unreadable half labels.
   Jesus's wrong-fixture admission remains unresolved. Old acceptances and
-  exact-byte reuse are unchanged; existing public clips need separate repair.
+  exact-byte reuse are unchanged in general. The two confirmed Barcelona
+  shares were [separately revoked](./history/barcelona-clip-removal-2026-09-17.md)
+  without deleting media or historical evidence. Their finished events now
+  expose only the correct clips. Any future replay must respect those policy
+  exclusions; the current graph refuses reselection of revoked roots.
 - **Constraints:** Keep event-scoped perceptual dedup; fixture-scoped exact or
   fuzzy uniqueness would incorrectly reject a goal-plus-card sequence,
   compilation, or another genuine multi-event clip. Do not implement
@@ -1386,6 +1672,32 @@ the current branch.
   future solution needs explicit coverage/presentation evidence rather than a
   broader Hamming increase. J. King's rank-2/rank-3 pair proves that current
   `IsUpgrade` would keep the longer overlay-bearing clip after a correct match.
+- **2026-09-10 crop confirmation:** Olise's first Bayern–Bodo/Glimt goal has
+  two verified clips whose original hashes fail both current routes. A media
+  inspection measured about 10.6% top-left-anchored zoom in the short clip.
+  Reproducing all 366 stored hashes exactly, then applying only that measured
+  crop to the long clip, recovered 105/106 short-clip samples at Hamming 16.
+  The [controlled diagnosis](./design/audits/video-olise-crop-2026-09-10.md)
+  confirms spatial-normalization work is separate from overlap measurement
+  and picture-quality scoring. No production matcher or threshold changed.
+- **2026-09-10 automatic crop experiment:** A bounded multi-frame feature
+  proposal recovered Olise and three synthetic crops without manual alignment;
+  five existing pairs remained matched and sixteen non-overlapping controls
+  remained unmatched in both input orders. A four-second shared excerpt plus
+  six unrelated seconds also matched, proving this cannot safely feed current
+  automatic replacement without the FF-081 coverage/substitution boundary.
+  The [experiment](./design/audits/video-crop-experiment-2026-09-10.md) records
+  the derived regression fixture, measured cost, fine alignment asymmetry,
+  exact stored-prefix reproduction with explicit decoded-tail handling, and
+  the approved read-only historical follow-up: Raphinha 37′ remains separate
+  in both input orders; Raphinha 14′ and Pierre originals return 410 after
+  reclamation and remain untested for crop-aware matching. Matching ran
+  offline; no production selection or retention behavior changed.
+- **Current direction:** Park crop implementation while FF-081 graph and
+  overlap-policy discussion resumes. The experiment's
+  [production-integration sketch](./design/audits/video-crop-experiment-2026-09-10.md#parked-production-integration-sketch)
+  retains the proposed activity placement, resource and evidence boundaries,
+  observation-only rollout option, and local-media reproducibility limits.
 - **Rollout:** Calibration work only; the safe current failure mode is an extra
   clip, so this did not block the 2026-08-17 release.
 - **Source relation:** New live calibration finding; no prior audit contained
@@ -1450,7 +1762,7 @@ the current branch.
 | FF-024 | P2 | `confirmed` | The Garage `staging/` prefix has no bounded orphan sweep after abnormal termination. | Protect active keys and delete only proven age-bounded orphans. |
 | FF-035 | P2 | `implemented` | Each binary now parses only its owned typed sections and rejects semantic or cross-field violations before external work. A derived contract test keeps Go tags, `.env.example`, Compose overrides, environment scope, and cookie mounts aligned; dead config keys were removed. | Roll out the committed release and verify clean startup for worker, API, Twitter, and one VNC config parse. |
 | FF-036 | P2 | `implemented` | FF-079 bounds snapshots/search to configured completed UTC kickoff dates while keeping targeted SQL history. Fixture assembly uses request-wide event, discovery, and clip batches instead of N+1 reads. | Release worker/API with the FF-079 migration, then verify the public cutoff and query latency against retained production history. |
-| FF-037 | P2 | `mitigated` | LLM, Temporal, and ffmpeg admission are process-local and share work lanes. The September 4 burst also exhausted gateway admission and whole vision-activity budgets; FF-087 records its missing durable cause. | Measure local wait versus request time; coordinate gateway deadlines/admission with Control before changing work lanes or limits. |
+| FF-037 | P2 | `mitigated` | LLM, Temporal, and ffmpeg admission are process-local and share work lanes. FF-087 retains durable failure causes. The [September 18 trial](./design/audits/gemma-12b-restored-validation-2026-09-18.md#four-client-repeat-and-public-gateway-latency) records one deadline in eight four-client calls. The [Control handoff](./design/audits/control-ocr-admission-handoff-2026-09-18.md) confirms a full-request cold permit and non-FIFO wake/retry admission in source. | Control owns fair/bounded admission and separate permit-policy measurements; no shared code/settings were changed here, and application deadlines remain unchanged. |
 | FF-038 | P2 | `mitigated` | Firefox capacity, leases, Docker access, and the shared X account/IP search budget are not one atomic controller boundary. Natural FF-061 validation measured an internal timeline bucket with limit 50 and a roughly 15-minute reset window. | HTTP fleet controller with atomic browser and measured search admission, scoped labels, reaping, and no worker socket. |
 | FF-039 | P2 | `confirmed` | API/worker/Twitter lifecycle, readiness, metrics identity, and error classification diverge. | Shared lifecycle contract, real readiness, correct error classes, standard identity labels. |
 | FF-040 | P2 | `implemented` | Generic fixture upserts let delayed ingestion or poll responses overwrite newer provider state, active/staging polling omitted mutable display metadata, and competing activators lacked one explicit write contract. Fixture storage now separates ingest, active refresh, staging refresh, and audited lifecycle transitions; every provider write is state-guarded and monotonic on a pre-request `last_polled_at` observation version. | Release the worker, then verify a natural team/league/kickoff correction emits `fixture.update` while a delayed response leaves the newer snapshot and lifecycle untouched. No schema migration is required. |
@@ -2114,6 +2426,18 @@ extends FF-038's evidence: 35 HTTP 429s across six reported reset values, with
 all surviving discoveries recovering their usable budget. Some observations
 arrive after their reset header. Model shared cooldown/recovery offline before
 choosing a policy; do not equate search attempts or scrolls with HTTP requests.
+
+The [September 15 quota/cadence research](./design/audits/twitter-budget-scheduling-2026-09-15.md)
+measured fourteen timeline requests in an isolated quiet-window capture and
+modeled 79 historical event arrivals. Deadline-aware reservations look better
+than naive global pacing under the stated assumptions, but request cost,
+late final-scan policy, and coverage recovery remain unresolved. FF-095/096 are
+separate extraction fixes now implemented locally, not deployed. No fifteen-minute horizon, quota
+controller, two-minute cadence, or query change is implemented or accepted.
+
+As of September 16, shared Twitter quota/timeout design is parked at the user's
+request while FF-081 clip selection is reviewed. Preserve the research and
+local FF-095/096 extraction fixes; neither is discarded or implicitly deployed.
 
 ## Behavior that is intentional
 

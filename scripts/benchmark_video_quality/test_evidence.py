@@ -8,11 +8,20 @@ import tempfile
 import unittest
 
 from evidence import checked_path, sample_times, shared_window, summary
-from report import read_complete
+from report import preferred_side, read_complete
 
 
 class EvidenceTests(unittest.TestCase):
     """Reject bad inputs rather than silently producing misleading quality results."""
+
+    def test_report_metric_direction(self):
+        """A larger NIMA score is better; a larger BRISQUE score is worse."""
+        self.assertEqual(preferred_side(3, 4, True), "left")
+        self.assertEqual(preferred_side(3, 4, False), "right")
+        self.assertEqual(preferred_side(4, 3, True), "right")
+        self.assertEqual(preferred_side(4, 3, False), "left")
+        for direction in (True, False):
+            self.assertEqual(preferred_side(3, 3, direction), "tie")
 
     def test_sample_centers_and_invalid_inputs(self):
         """Shared intervals use equal relative positions without touching the next cut."""

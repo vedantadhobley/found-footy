@@ -25,6 +25,30 @@ Checks were read-only: production logs/database inspection and bounded direct
 API requests. Production ran `8c836e0f41cc0e168ca4fe0ff3076dfca8c56793`.
 No service restart, fixture mutation, event replay, or deployment occurred.
 
+### September 17 follow-up
+
+At 04:21 UTC, fresh direct fixture and event checks still stopped at 65′, 4–2.
+Independent official match records established FT 7–2 and three missing goals:
+Raphinha 67′ penalty, Gabriel Jesus 79′, and Lamine Yamal 89′.
+
+Under separate explicit user approval, the
+[one-fixture repair and sequential recovery](../../scripts/repair_barcelona_1570385/README.md#applied-operation--september-17)
+committed at 04:44:09 UTC. It retired provider polling, corrected the result,
+and added manually confirmed goals without altering any existing event or media.
+Recovery uses normal deployed EventWorkflows with an explicit historical search
+floor. Raphinha was running at the 04:48 checkpoint; the other two were queued.
+This repairs local facts, not provider health. Neither provider recovery nor
+successful clip recovery has been established by that checkpoint.
+
+A subsequent inspection confirmed all three recovery workflows and durable
+checklists complete with no pending candidates. Raphinha surfaced no asset;
+Jesus and Yamal each surfaced two clips. User review identified one wrong clip
+in each of those events. The
+[September 17 admission investigation](../design/audits/period-label-recognition-2026-09-17.md)
+traces them to matching-clock/wrong-fixture acceptance and an unlabelled
+half-relative fallback, respectively; it does not claim all surfaced clips
+were correct or that the provider recovered.
+
 ## Evidence timeline
 
 Times below are UTC on September 16. These are normalized findings from the

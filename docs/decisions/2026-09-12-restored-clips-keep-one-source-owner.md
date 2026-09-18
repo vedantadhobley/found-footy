@@ -6,12 +6,14 @@
 [popularity now counts direct source support](./2026-09-13-popularity-counts-direct-support.md).
 The one-owner rule below remains for canonical alias/credit routing, not public
 score allocation or aggregate-count validation. The original implementation
-record below preserves the prior rationale; neither version has been deployed.
+record below preserves the prior rationale. Exclusive graph-score allocation
+was superseded before the first [production rollout](../history/direct-support-rollout-2026-09-13.md).
 
-The pure planner and atomic repository operation are implemented locally for
+The pure planner and atomic repository operation are implemented for
 FF-081. Subsequent work now integrates them into new-history placement; see the
 [integration decision](./2026-09-12-selection-commits-with-incoming-placement.md).
-Nothing is deployed. The standalone repository contract below remains useful
+The integrated direct-support policy shipped as `8c836e0` on September 13.
+The standalone repository contract below remains useful
 for tests; routine workflow placement uses one combined transaction.
 
 ## Selection rule
@@ -92,7 +94,8 @@ The event-removal gate still wins over a previously successful receipt.
 The additive
 [`20260912_02_add_reversible_selection.sql`](../../migrations/20260912_02_add_reversible_selection.sql)
 creates only the receipt store. Migration changes no historical clip, source,
-share or popularity. Both migrations and any rollout require separate approval.
+share or popularity. The migration chain and rollout received separate approvals
+and completed on September 13.
 
 ## Integration constraints and disposition
 

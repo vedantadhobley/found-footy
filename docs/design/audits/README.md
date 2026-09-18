@@ -5,20 +5,52 @@ Every surviving finding must have a stable disposition in
 [`todo.md`](../../todo.md), and any old claim must be verified against current
 code before work begins.
 
+- [Gemma 12B period-role prompt — September 18 UTC](./gemma-12b-period-prompt-2026-09-18.md)
+  — local wording implementation, 37 sequential calls, corrected Gueye repeats
+  and two retained period-inference failures; not deployed or fully qualified.
+- [Control OCR admission handoff — September 18 UTC](./control-ocr-admission-handoff-2026-09-18.md)
+  — source-confirmed full-request cold permit, non-FIFO waiting, exact workload
+  evidence, and independently owned scheduler/deployment follow-up.
+- [Restored Gemma 12B validation — September 18 UTC](./gemma-12b-restored-validation-2026-09-18.md)
+  — restored model availability, natural/synthetic field checks, prompt gaps
+  and a four-client HTTP timeout under the single cold-request permit.
+- [Gemma E4B scorebug readability — September 18 UTC](./gemma-e4b-scorebug-readability-2026-09-18.md)
+  — original/crop, request-order, literal-label and whole-frame resolution
+  comparisons under eight-slot serving; no qualified production change.
+- [Gemma E4B vision trial — September 18 UTC](./gemma-e4b-vision-trial-2026-09-18.md)
+  — model, reasoning and prompt comparisons, invented timing evidence, and
+  the temporarily unavailable 12B model pin; the later restoration is above.
+- [Running stoppage period failure — 2026-09-17](./running-stoppage-period-2026-09-17.md)
+  — Gueye's false rejection, July 28 origin, four-boundary probes, and 82
+  historical candidate posts with the same first-half failure signature.
+- [Provider shadow match day — 2026-09-17 Eastern](./provider-shadow-matchday-2026-09-17.md)
+  — eight completed fixtures, score-only correction traps, split-poll explicit
+  VAR cancellation, and concrete blockers to enforcement.
 - [Period-label recognition — 2026-09-17](./period-label-recognition-2026-09-17.md)
-  — Barcelona's false admissions, 52 isolated model calls, retained label errors,
-  and the v3 unsupported-offset fix with saved-evidence replay.
+  — Barcelona's two false admissions, 52 isolated model calls covering half
+  labels versus added time, retained `1re` error, and the deployed v3 offset fix.
+- [Cancelo first-goal selection — 2026-09-16](./cancelo-first-goal-selection-2026-09-16.md)
+  — all 25 original variants, exact/direct support, a 48/17 complementary-pair
+  alternative to the 63-point keeper, and picture/coverage/rank boundaries.
+- [Twitter quota, cadence, and coverage — 2026-09-15](./twitter-budget-scheduling-2026-09-15.md)
+  — fourteen measured timeline requests, historical-arrival scheduling models,
+  real-handler partial-rendering/early-stop loss, and non-finite metadata failure;
+  FF-038 research plus FF-095/096, no runtime policy change.
 - [Clock-normalization implementation — 2026-09-15](./clock-normalization-implementation-2026-09-15.md)
-  — v2 historical replay, fixed-image prompt comparison, evidence compatibility
-  and remaining OCR limits.
+  — v2 historical replay, eight-call literal/context prompt benchmark,
+  evidence compatibility and remaining OCR limits; normalization shipped in v3.
 - [Frozen-clock policy screen — 2026-09-15](./frozen-clock-policy-2026-09-15.md)
-  — saved-data comparison, Nico wrong-time counterexample and period-end lower bounds.
+  — isolated saved-data policy comparison, Nico wrong-time counterexample,
+  period-end lower-bound guard and limited public-impact coverage; no runtime
+  change or model calls.
 - [Clock-field failure frequency — 2026-09-14](./clock-field-frequency-2026-09-14.md)
-  — retained observations, changed offline verdicts and parser-fix boundaries.
-- [Broader clock-tolerance review — 2026-09-12 UTC](./clock-tolerance-broader-review-2026-09-12.md)
-  — original-media review, useful replay losses and the running-clock/allowance defect.
-- [Offline clock-tolerance comparison — 2026-09-12 UTC](./clock-tolerance-2026-09-12.md)
-  — saved observations, agreement tradeoffs and unchanged compilation limits.
+  — retained production evidence, twenty changed rejected rows across nine
+  events, three incorrect clock verifications, and parser-fix boundaries;
+  offline controls, not semantic labels or a recovery authorization.
+- [Maitland-Niles selection preview — 2026-09-13](./maitland-niles-selection-preview-2026-09-13.md)
+  — ten original files and fresh model evaluations, supported 31/6 restoration
+  preview, same-angle overlap limit, and a false secondary-clock rejection;
+  no production repair.
 - [Assigned versus direct source support — 2026-09-13](./video-direct-support-2026-09-13.md)
   — fixed-selection comparison, 278 attributable events, conditional restored
   scores, one additional visible clip, and non-additive support semantics;
@@ -31,9 +63,37 @@ code before work begins.
   — all-order Mastantuono regression, saved-corpus topology replay, and the
   validation/transaction/visibility boundaries for reversible selection;
   offline only, not a production repair plan.
+- [Broader clock-tolerance review — 2026-09-12 UTC](./clock-tolerance-broader-review-2026-09-12.md)
+  — fourteen-date screen, eight preselected original-media reviews, useful
+  replay losses at zero tolerance, accepted-evidence retention gap, and the
+  running-clock/added-time parser defect; production unchanged.
+- [Offline clock-tolerance comparison — 2026-09-12 UTC](./clock-tolerance-2026-09-12.md)
+  — 108 saved observations, four adjacent-goal admissions removed at zero
+  tolerance, three-frame agreement tradeoffs, a known legitimate lower-edge
+  counterexample, and unchanged compilation/fallback limits; no production
+  policy change.
 - [Mastantuono second-goal bridge removal — 2026-09-11](./mastantuono-bridge-removal-2026-09-11.md)
   — exact non-transitive match triangle, wrong incumbent consolidation,
   adjacent-clock admission, and persistent misattribution after removal.
+- [Historical losing-bridge impact — 2026-09-11](./losing-bridge-history-2026-09-11.md)
+  — logged retirements, retained nonmatching edges, original-media recovery
+  candidates, approved five-present/seven-missing HEAD results,
+  attribution/visibility limits, and 24-hour Temporal evidence retention.
+- [Lens stoppage-time winner selection — 2026-09-11](./lens-winner-selection-2026-09-11.md)
+  — a two-goal CBS video replaced the focused winner cut; recorded clock,
+  matching and duration-led selection evidence, with visual inspection pending.
+- [Crop-aware matching experiment — 2026-09-10](./video-crop-experiment-2026-09-10.md)
+  — automatic crop recovery, bounded negative controls, historical media
+  availability, and the partial-composition barrier to automatic replacement.
+- [Olise first-goal crop diagnosis — 2026-09-10](./video-olise-crop-2026-09-10.md)
+  — verified 10.6% zoom false negative, exact production-hash reproduction,
+  and geometry-only recovery under unchanged matching thresholds.
+- [MUSIQ KonIQ-10k benchmark — 2026-09-10](./video-musiq-quality-2026-09-10.md)
+  — official permissively licensed checkpoint, natural-preference disagreements,
+  improved noise controls, crop/sharpening sensitivity, and bounded CPU/RAM cost.
+- [NIMA technical-quality benchmark — 2026-09-10](./video-nima-quality-2026-09-10.md)
+  — repeatable learned-model comparison, Palacios disagreement, noise/crop
+  limitations, CPU cost, and unresolved MANIQA checkpoint permission.
 - [Completed MLS search/recovery audit — 2026-09-10 UTC](./mls-search-recovery-2026-09-10.md)
   — full usable-search recovery, public clip outcomes, 429 reset evidence,
   bounded candidate failures, and the next shared-admission design boundary.

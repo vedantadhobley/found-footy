@@ -7,6 +7,11 @@ from pathlib import Path
 from evidence import digest
 
 
+def preferred_side(left, right, lower_better):
+    """Keep metric direction explicit; BRISQUE and NIMA have opposite scales."""
+    return "tie" if left == right else "left" if (left < right) == lower_better else "right"
+
+
 def read_complete(path, jobs, manifest_sha256=None):
     """Require one complete measurement for each job/view, not just process exit."""
     rows = [json.loads(line) for line in Path(path).read_text().splitlines()]
@@ -31,8 +36,10 @@ def main():
     manifest = json.loads(Path(args.manifest).read_text())
     jobs = manifest["jobs"]
     scores, environment = read_complete(args.results, jobs, digest(args.manifest))
-    print("# BRISQUE offline pilot\n")
-    print("Lower scores predict better image quality. These are not replacement decisions.\n")
+    print(f"# {environment['metric']} offline pilot\n")
+    lower_better = environment["lower_better"]
+    direction = "Lower" if lower_better else "Higher"
+    print(f"{direction} scores predict better image quality. These are not replacement decisions.\n")
     print("| Pair | Scope | View | Left median | Right median | Predicted preference |")
     print("|---|---|---|---:|---:|---|")
     pairs = sorted({j["pair_id"] for j in jobs if j["scope"] != "control"})
@@ -41,7 +48,7 @@ def main():
             for view in ("full", "center"):
                 left = scores[(f"{pair}-left-{scope}", view)]["summary"]["median"]
                 right = scores[(f"{pair}-right-{scope}", view)]["summary"]["median"]
-                preference = "left" if left < right else "right" if right < left else "tie"
+                preference = preferred_side(left, right, lower_better)
                 print(f"| {pair} | {scope} | {view} | {left:.3f} | {right:.3f} | {preference} |")
     print("\n## Controls\n")
     print("Scores are full-frame medians. Noise/sharpening/overlay are stress cases, not accepted human labels.\n")

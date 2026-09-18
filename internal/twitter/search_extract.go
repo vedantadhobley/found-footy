@@ -3,7 +3,10 @@ package twitter
 
 import (
 	"encoding/json"
+	"maps"
+	"math"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -25,7 +28,7 @@ type extractedTweet struct {
 // AgeMinutes from Datetime after decode — JS timezone math is a
 // footgun.
 func decodeExtractResult(raw any) ([]extractedTweet, error) {
-	buf, err := json.Marshal(raw)
+	buf, err := json.Marshal(sanitizeExtractDurations(raw))
 	if err != nil {
 		return nil, err
 	}
@@ -35,6 +38,7 @@ func decodeExtractResult(raw any) ([]extractedTweet, error) {
 	}
 	now := time.Now().UTC()
 	for i := range tweets {
+		tweets[i].DurationSeconds = positiveDuration(tweets[i].DurationSeconds)
 		if tweets[i].Datetime == "" {
 			continue
 		}
@@ -45,6 +49,45 @@ func decodeExtractResult(raw any) ([]extractedTweet, error) {
 		tweets[i].AgeMinutes = now.Sub(t).Minutes()
 	}
 	return tweets, nil
+}
+
+// sanitizeExtractDurations normalizes only optional duration in Playwright's
+// []any/map result before JSON rejects non-finite floats. Other malformed fields
+// still fail decoding. Copy-on-change preserves the caller's observation.
+func sanitizeExtractDurations(raw any) any {
+	rows, ok := raw.([]any)
+	if !ok {
+		return raw
+	}
+	var sanitized []any
+	for i, row := range rows {
+		fields, ok := row.(map[string]any)
+		if !ok {
+			continue
+		}
+		duration, ok := fields["duration_seconds"].(float64)
+		if !ok || duration == positiveDuration(duration) {
+			continue
+		}
+		if sanitized == nil {
+			sanitized = slices.Clone(rows)
+		}
+		clean := maps.Clone(fields)
+		clean["duration_seconds"] = float64(0)
+		sanitized[i] = clean
+	}
+	if sanitized == nil {
+		return raw
+	}
+	return sanitized
+}
+
+// positiveDuration retains usable durations; zero is the existing unknown sentinel.
+func positiveDuration(seconds float64) float64 {
+	if math.IsNaN(seconds) || math.IsInf(seconds, 0) || seconds <= 0 {
+		return 0
+	}
+	return seconds
 }
 
 // normalizeExcludeIDs converts the exclude_urls slice into a set of

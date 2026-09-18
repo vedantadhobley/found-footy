@@ -14,12 +14,18 @@ its historical heading anchors valid.
 
 New decisions after the frozen archive:
 
+- [Track Turkish Süper Lig clubs across competitions](./2026-09-18-track-turkish-super-lig.md)
+  — adds league 203 as a team-roster seed and makes tracked-team cache refresh
+  immediately when the configured league set changes.
+- [Vision retains literal period labels](./2026-09-18-vision-retains-literal-period-labels.md)
+  — 12B transcribes raw period text at exact temperature zero; Go owns the
+  conservative mapping while old normalized observations remain readable.
+- [Running stoppage retains the ending period](./2026-09-18-running-stoppage-retains-ending-period.md)
+  — FF-097 uses bounded running-clock/allowance evidence without minute arithmetic,
+  period-offset guesses, new inference calls or historical evidence rewrites.
 - [Relative clocks require visible period evidence](./2026-09-17-relative-clocks-require-visible-period.md)
   — removes API-driven half/extra-time offset guesses while retaining explicit
   reset clocks, added-time normalization and immutable historical evidence.
-- [Clock fields preserve visible evidence](./2026-09-15-clock-fields-preserve-visible-evidence.md)
-  — FF-094 preserves running timers, bounds secondary arithmetic and removes
-  period-only frozen-clock verification without changing tolerance or sampling.
 - [Provider policy starts in shadow without disabling atomic writes](./2026-09-17-provider-policy-starts-in-shadow.md)
   — FF-075 defaults all guarded writers to advisory policy, records restricted
   plans separately from actual effects, and requires match-window review before enforcement.
@@ -29,6 +35,12 @@ New decisions after the frozen archive:
 - [Provider health evidence survives polls and retries](./2026-09-16-provider-health-evidence-survives-polls.md)
   — FF-075 adds durable internal progress, causes, and retry receipts to active
   polling; the later transaction-boundary decision makes that policy enforceable.
+- [Search extraction keeps incomplete observations eligible](./2026-09-15-search-extraction-keeps-incomplete-observations.md)
+  — FF-095/096 separate observed tweets from handled videos and normalize
+  optional duration without changing cadence, bounds, or error accounting.
+- [Clock fields preserve visible evidence](./2026-09-15-clock-fields-preserve-visible-evidence.md)
+  — FF-094 preserves running timers, bounds secondary arithmetic and removes
+  period-only frozen-clock verification without changing tolerance or sampling.
 - [Popularity counts direct source support](./2026-09-13-popularity-counts-direct-support.md)
   — FF-081 separates per-clip matching evidence from exclusive alias routing;
   scores overlap across clips, while quality and singleton rules stay unchanged.

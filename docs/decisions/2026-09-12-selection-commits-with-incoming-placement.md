@@ -2,7 +2,8 @@
 
 ## Status
 
-Implemented locally for FF-081, not deployed. This integrates the
+Deployed for FF-081 in the [September 13 release](../history/direct-support-rollout-2026-09-13.md).
+This integrates the
 [direct-support planner](./2026-09-12-restored-clips-keep-one-source-owner.md)
 with the existing accepted-candidate activity. It does not change the quality
 comparator, dHash thresholds, clock acceptance or FF-078 visibility policy.
@@ -95,9 +96,10 @@ capture, canonical aliases and the FF-092 losing-candidate correction. Recorded
 older histories omit the optional fields and retain their original commands.
 No new activity registration, service, query, model call or public API is added.
 
-Before rollout, apply the pending migration chain and deploy through separately
-approved operations. Validate a natural restoration, exact recurrence, conserved
-source totals, receipt retry and frontend dirty update. Watch placement latency,
+The migration chain and application rollout completed through separately
+approved operations on September 13. Validate a natural restoration, exact
+recurrence, unique source identities, non-additive per-clip counts, receipt retry
+and frontend dirty update. Watch placement latency,
 HEAD counts and Temporal payload/history size: the new path reads retained
 evidence and returns current keeper hashes; the earlier in-memory benchmark is
 not a measurement of these integration costs. Historical corpus replays remain

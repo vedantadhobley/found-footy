@@ -51,3 +51,13 @@ v2-to-v3 changes across 159 natural accepted records, 3,429 clock rejects and
 108 history observations. These counts are overlapping evidence rows, not
 distinct footage or a correctness rate; see the linked investigation's
 [implementation follow-up](../design/audits/period-label-recognition-2026-09-17.md#implementation-follow-up).
+
+## September 18 prompt clarification
+
+The [local period-role wording](../design/audits/gemma-12b-period-prompt-2026-09-18.md)
+names ordinal/superscript/P/p labels and separates half context from allowance
+digits. It clarifies this existing evidence contract; it does not change the
+schema, evaluator, tolerance or content policy. It is not deployed. The
+37-call check retains two false period observations, so the instruction is
+not proof that the model obeys the contract. Prompt fingerprints distinguish
+new observations without rewriting historical evidence.

@@ -10,6 +10,9 @@ was local and undeployed; the experiment used that v2 evaluator. The later
 [implementation follow-up](#implementation-follow-up) removed unsupported
 period offsets as v3, deployed in the
 [September 17 rollout](../../history/clock-validation-rollout-2026-09-17.md).
+The two confirmed wrong shares were then
+[manually revoked](../../history/barcelona-clip-removal-2026-09-17.md), preserving
+the original acceptance evidence and each event's correct clip.
 
 The original user-described reset-clock broadcasts were `05:25 2nd` and
 `28:56 1st`. `1P`/`2P` were proposed as additional labels on September 17,

@@ -97,38 +97,58 @@ def run(args):
     cv2.setNumThreads(2)
     manifest = json.loads(Path(args.manifest).read_text())
     root = Path(args.models)
-    paths = {name: checked_path(root, name, sha) for name, sha in MODEL_HASHES.items()}
     run_started = started = time.perf_counter()
-    model = cv2.quality.QualityBRISQUE_create(str(paths["brisque_model_live.yml"]), str(paths["brisque_range_live.yml"]))
-    emit({"type": "environment", "metric": "opencv-brisque-live", "lower_better": True,
-          "python": sys.version, "opencv": cv2.__version__, "model_hashes": MODEL_HASHES,
+    if args.metric == "nima-technical":
+        from nima import NimaTechnical
+        model = NimaTechnical(root)
+        provenance = model.environment
+    elif args.metric == "musiq-koniq":
+        from musiq import MusiqKonIQ
+        model = MusiqKonIQ(root)
+        provenance = model.environment
+    else:
+        paths = {name: checked_path(root, name, sha) for name, sha in MODEL_HASHES.items()}
+        model = cv2.quality.QualityBRISQUE_create(str(paths["brisque_model_live.yml"]), str(paths["brisque_range_live.yml"]))
+        provenance = {"model_hashes": MODEL_HASHES}
+    lower_better = args.metric == "opencv-brisque-live"
+    emit({"type": "environment", "metric": args.metric, "lower_better": lower_better,
+          "python": sys.version, "opencv": cv2.__version__, **provenance,
           "model_load_ms": (time.perf_counter() - started) * 1000,
           "manifest_sha256": digest(args.manifest), "cpu_threads": 2})
     for job in manifest["jobs"]:
         started = time.perf_counter()
         frames, positions = frames_for(job, manifest["samples_per_scope"])
         decoded = time.perf_counter()
-        # Full native frames are the preregistered baseline. Center cropping is
-        # a sensitivity diagnostic only and must not erase watermark evidence.
+        # Each learned model applies its own published input transform to the
+        # same decoded frames. Center crop remains a separate diagnostic.
         for view in ("full", "center"):
             tick = time.perf_counter()
             scores = []
+            distributions = []
             for frame in frames:
                 if view == "center":
                     h, w = frame.shape[:2]
                     frame = frame[int(h*.2):int(h*.85), int(w*.1):int(w*.9)]
-                scores.append(float(model.compute(frame)[0]))
-            emit({"type": "score", "metric": "opencv-brisque-live", "lower_better": True,
+                if args.metric == "nima-technical":
+                    value, probabilities = model.score(frame)
+                    scores.append(value)
+                    distributions.append(probabilities)
+                elif args.metric == "musiq-koniq":
+                    scores.append(model.score(frame))
+                else:
+                    scores.append(float(model.compute(frame)[0]))
+            emit({"type": "score", "metric": args.metric, "lower_better": lower_better,
                   "job_id": job["id"], "pair_id": job["pair_id"], "side": job["side"],
                   "scope": job["scope"], "control": job.get("control"), "view": view,
                   "scores": scores, "summary": summary(scores), "positions": positions,
+                  **({"rating_distributions": distributions} if distributions else {}),
                   "decode_ms": (decoded - started) * 1000,
                   "inference_ms": (time.perf_counter() - tick) * 1000,
                   "peak_process_rss_mib": resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024})
     peak_path = Path("/sys/fs/cgroup/memory.peak")
     container_peak = int(peak_path.read_text()) / (1024 * 1024) if peak_path.is_file() else None
     emit({"status": "benchmark_complete", "jobs": len(manifest["jobs"]),
-          "metric": "opencv-brisque-live", "wall_seconds": time.perf_counter() - run_started,
+          "metric": args.metric, "wall_seconds": time.perf_counter() - run_started,
           "container_peak_mib": container_peak})
 
 
@@ -145,6 +165,7 @@ def main():
     score = commands.add_parser("score")
     score.add_argument("--manifest", required=True)
     score.add_argument("--models", default="/output/downloads")
+    score.add_argument("--metric", choices=("opencv-brisque-live", "nima-technical", "musiq-koniq"), default="opencv-brisque-live")
     args = parser.parse_args()
     (prepare if args.command == "prepare" else run)(args)
 

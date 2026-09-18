@@ -20,3 +20,31 @@ services:
       - ../audit_video_quality/testdata:/corpus:ro
       - ../../scratch-audit-2026-09-08:/evidence:ro
       - ../../scratch-audit-2026-09-09/quality-benchmark:/output
+
+  nima:
+    extends:
+      service: benchmark
+    profiles: [nima]
+    image: found-footy-quality-nima:2026-09-10
+    environment:
+      QUALITY_BENCHMARK_MODEL: nima
+      TF_NUM_INTRAOP_THREADS: "2"
+      TF_NUM_INTEROP_THREADS: "1"
+      TF_ENABLE_ONEDNN_OPTS: "0"
+      TF_CPP_MIN_LOG_LEVEL: "2"
+      CUDA_VISIBLE_DEVICES: "-1"
+    volumes:
+      - ../../scratch-audit-2026-09-09/quality-benchmark:/output:ro
+      - ../../scratch-audit-2026-09-10/nima/downloads:/models:ro
+      - ../../scratch-audit-2026-09-10/nima:/results
+
+  musiq:
+    extends:
+      service: nima
+    profiles: [musiq]
+    image: found-footy-quality-musiq:2026-09-10
+    environment:
+      QUALITY_BENCHMARK_MODEL: musiq
+    volumes:
+      - ../../scratch-audit-2026-09-10/musiq/downloads:/models:ro
+      - ../../scratch-audit-2026-09-10/musiq:/results

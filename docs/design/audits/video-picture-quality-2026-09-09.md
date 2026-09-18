@@ -2,6 +2,10 @@
 
 ## Disposition
 
+Follow-up: the [September 10 NIMA comparison](./video-nima-quality-2026-09-10.md)
+completed the first learned-model benchmark without adopting a keeper policy.
+The measurements and checkpoint disposition below describe September 9.
+
 The OpenCV BRISQUE CPU baseline is implemented and measured. **The planned
 learned image/video model comparison is not complete.** DOVER and the PyIQA
 implementation remain held for confirmation of non-commercial purpose or

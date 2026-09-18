@@ -10,8 +10,8 @@ work.
 - [Reversible video selection](./reversible-video-selection.md) — FF-081 direct
   selected-substitute invariant, offline restoration proof, atomic ownership
   changes and preserved singleton filtering; validation, domain planning and
-  atomic reselection and versioned workflow integration are implemented locally;
-  migration, rollout and natural production validation remain.
+  atomic reselection, direct scoring and versioned workflow integration shipped
+  on September 13; natural production validation and broader quality policy remain.
 - [`provider-integrity-circuit-breaker.md`](./provider-integrity-circuit-breaker.md)
   — FF-075 wire checks and shadow rules are shipped; September 16 durable
   evidence, versioned collector, and atomic guarded writes are local, not
@@ -22,6 +22,9 @@ work.
 - [Clock-field normalization](./clock-field-normalization.md) — FF-094 literal
   timing fields, bounded secondary arithmetic and frozen-clock policy;
   deployed within v3 on September 17, natural-event validation pending.
+- [Mastantuono 30′ restoration plan](./mastantuono-30-restoration.md) — bounded
+  FF-092 lineage, share and fourteen-vote repair; rehearsed and applied with
+  explicit approval, including verified public SSE delivery.
 - [`terminal-observation-grace.md`](./terminal-observation-grace.md) — FF-063
   bounded terminal retirement while retaining event debounce and downstream
   settlement; application code is complete and production rollout is pending.

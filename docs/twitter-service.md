@@ -113,6 +113,22 @@ syndication adapter; the service returns no CDN URL. The Go client
 (`internal/infra/twitter/client.go`) exposes `Search` and the static-service
 `Verify` operation.
 
+FF-095/096 (local, not deployed) separate observed article IDs from handled
+video IDs. An article with no video remains eligible for a later extraction
+within the existing scroll loop. `tweets_parsed` still counts unique IDs;
+`video_tweets` counts each ID once when video evidence first appears, including
+later hydration. Eligible videos are handled once, whether returned or counted
+as known. Neither candidates nor the known-video streak count repeated DOM IDs.
+
+`duration_seconds=0` remains the unknown-duration sentinel. The browser accepts
+only finite positive media/attribute durations, then tries the duration label.
+Non-finite, non-positive, or absent duration evidence remains unknown. The Go
+decoder defensively normalizes non-finite optional numeric duration before
+JSON conversion without mutating the raw observation. Other malformed fields,
+browser errors, and feed failures retain their normal error paths. No downstream
+validation, query, time boundary, cadence, or wire shape changes. See the
+[extraction decision](./decisions/2026-09-15-search-extraction-keeps-incomplete-observations.md).
+
 The wire types live once in `internal/contract/twittersearch`; the browser
 service and HTTP client use aliases instead of maintaining JSON-compatible
 duplicates. `result_state` is a bounded enum:

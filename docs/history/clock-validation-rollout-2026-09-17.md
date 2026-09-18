@@ -55,14 +55,17 @@ Active fixture polls advanced through 08:02:30 UTC after the rollout.
 Barcelona fixture `1570385` still returns completed FT 7–2 and ten events.
 Targeted Jesus and Yamal reads still return complete events and their existing
 two clips each. The wrong Yamal share `s_f1fab5939d08` and wrong-match Jesus
-share `s_80a1d7ebe2e8` remain present: deployment does not rewrite acceptance.
+share `s_80a1d7ebe2e8` remained present at rollout: deployment does not rewrite
+acceptance. Both were subsequently revoked by the separately approved
+[08:35 UTC correction](./barcelona-clip-removal-2026-09-17.md).
 
 ## Remaining work and rollback boundary
 
 FF-094 is deployed, validating until a natural candidate exercises v3.
 The quiet-window checks do not prove a fresh model-to-frontend event path.
 Old exact-byte acceptance can still be reused without a new evaluation.
-Historical clip removal requires separate review and per-action approval.
+The two reviewed Barcelona shares were subsequently removed; any additional
+historical clip removal requires separate review and per-action approval.
 Jesus's matching-clock/wrong-match case remains an FF-003 semantic gap.
 
 The previous application release was `abfea7a`; the schema and migration chain

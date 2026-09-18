@@ -8,7 +8,7 @@ through C does not prove that selected B replaces A.
 
 The first delivered slice was an offline experiment and
 [implementation-surface audit](../audits/video-restoration-2026-09-12.md).
-The second slice implements FF-093's own accepted-validation record in local
+The second slice implements FF-093's own accepted-validation record in
 application code and an additive migration; see the
 [decision](../../decisions/2026-09-12-accepted-validation-follows-exact-assets.md).
 The third slice implements the pure domain planner and atomic repository
@@ -17,7 +17,8 @@ reselection for already accepted data; see the
 The fourth slice now integrates it into new-history placement, media checks,
 cache recovery and notifications; see the
 [integration decision](../../decisions/2026-09-12-selection-commits-with-incoming-placement.md).
-Nothing is deployed, and the accepted quality/visibility policies did not change.
+These slices shipped in the [September 13 release](../../history/direct-support-rollout-2026-09-13.md).
+The accepted quality/visibility policies did not change.
 The September 13 [direct-support decision](../../decisions/2026-09-13-popularity-counts-direct-support.md)
 now supersedes exclusive popularity allocation. Canonical aliases still have one
 destination; public scores count direct matching evidence per clip.
@@ -53,19 +54,20 @@ observations in first-observation order. Restoration only adds keepers; it
 does not retire another keeper. This is not a minimum-cover algorithm or an
 arrival-independent quality selector.
 
-## Existing foundation and gaps
+## Pre-implementation foundation and gaps
 
 FF-083 retains accepted event/MD5 assets, including variants that never became
 public, and distinguishes observed source identity from credited keeper identity.
 That is the foundation; it is not automatic reselection.
 
-The surface audit found these production gaps:
+Before this implementation, the surface audit found these production gaps.
+The delivered slices below address them for new histories, not missing old evidence:
 
 - A previously public asset retains its own timestamp metadata on its share.
   A never-public accepted variant does not retain its own matched timestamp.
   The corpus export inherits its keeper's verification category for analysis;
   that is not evidence for a future promotion. FF-093 now closes the new-record
-  gap locally, but does not reconstruct older missing observations.
+  gap, but does not reconstruct older missing observations.
 - Workflow recovery loads current roots and exact-MD5 aliases, not all hidden
   eligible variants with their own validation evidence.
 - The placement transaction merges onto one winner. It cannot atomically
@@ -184,25 +186,25 @@ the committed direct-support values, not retired aggregates or exclusive routing
 1. **Done: offline proof and surface audit.** Replay FF-092 and additive direct
    restoration; preserve the exact incident, all arrival orders and earlier
    human judgments. Record corpus limits rather than treating output as a repair.
-2. **Implemented locally: own accepted-validation evidence.** FF-093 adds the
+2. **Deployed: own accepted-validation evidence.** FF-093 adds the
    bounded record, schema migration, retention and unknown historical/replay behavior.
-   The complete test suite and saved incident replays pass; no deployment yet.
+   The complete test suite and saved incident replays pass.
    Previously public clips can support a bounded restoration without this, but
    arbitrary never-public variants cannot safely inherit another share's clock.
-3. **Implemented locally: planner and reselection transaction.** Own-evidence
+3. **Deployed: planner and reselection transaction.** Own-evidence
    eligibility, direct support, one-owner routing, repeatable snapshots,
    optimistic freshness and immutable receipts are implemented for already
    accepted data. Real PostgreSQL tests cover shares, credit, retries, concurrent
    stale plans, rollback, removal, aliases and visibility. Saved hashes reproduce
    the offline topology experiment with synthetic acceptance/votes.
-4. **Implemented locally: workflow integration.** Incoming placement and
+4. **Deployed: workflow integration.** Incoming placement and
    reselection share one transaction. Real object checks, versioned consistent
    recovery, current-state retry results, alias replacement and notification
    ordering are implemented. Incomplete legacy credit skips only graph repair,
    with an explicit receipt/warning; it does not block ordinary accepted placement.
-5. **Next: approved rollout and natural validation.** Apply the pending migrations
-   and deploy only after separate approvals. Direct scoring is implemented locally
-   within the same transaction, with a receipt-constraint migration and no new fields.
+5. **Next: natural validation.** The four migrations and application rollout
+   completed with separate approvals. Direct scoring uses the same transaction,
+   with a receipt-constraint migration and no new fields for the scoring policy.
    Validate source identity, non-additive per-clip counts,
    natural restoration, exact recurrence, frontend updates and measured overhead.
    Historical repair remains a separate operation.

@@ -17,6 +17,15 @@ type searchStats struct {
 	videoTweets  int
 }
 
+// searchTweetObservation separates unique-ID counters from video handling:
+// a rendered article can acquire its video element on a later extraction.
+type searchTweetObservation struct {
+	videoSeen bool
+	handled   bool
+}
+
+// scrollAndExtract rechecks incomplete articles within bounded scrolling while
+// returning and counting each eligible video only once per search.
 func (s *Service) scrollAndExtract(
 	ctx context.Context,
 	page playwright.Page,
@@ -24,7 +33,7 @@ func (s *Service) scrollAndExtract(
 	maxAgeMinutes int,
 	window *twittercontract.SearchWindow,
 ) (videos []VideoRef, stopReason string, scrolls int, stats searchStats, err error) {
-	processed := make(map[string]struct{}) // tweet IDs seen in this scroll session
+	observations := make(map[string]searchTweetObservation)
 	consecutiveSeen := 0
 
 	for scrollCount := 0; scrollCount < s.maxScrolls; scrollCount++ {
@@ -46,14 +55,18 @@ func (s *Service) scrollAndExtract(
 			if tid == "" || tid == "unknown" {
 				continue
 			}
-			if _, dup := processed[tid]; dup {
+			observation, seen := observations[tid]
+			if observation.handled {
 				continue
 			}
-			processed[tid] = struct{}{}
-			stats.tweetsParsed++
-			if t.HasVideo {
-				stats.videoTweets++
+			if !seen {
+				stats.tweetsParsed++
 			}
+			if t.HasVideo && !observation.videoSeen {
+				stats.videoTweets++
+				observation.videoSeen = true
+			}
+			observations[tid] = observation
 
 			// Promoted entries are inserted independently of chronological order.
 			// Ignore them before the age stop so one stale ad cannot hide newer
@@ -75,6 +88,11 @@ func (s *Service) scrollAndExtract(
 			if isTruncatedSnowflake(tid) {
 				continue
 			}
+
+			// Only an eligible video is handled permanently for this scan.
+			// This also counts each excluded video just once toward early stop.
+			observation.handled = true
+			observations[tid] = observation
 
 			// Three known video IDs save work only when prior scan evidence
 			// permits it. Legacy relative-window callers retain their old rule.
@@ -166,6 +184,8 @@ func waitForScroll(ctx context.Context, delay time.Duration) error {
 // than new Date() timezone math.
 const extractTweetsJS = `() => {
 	const out = [];
+	// Optional media metadata must remain JSON-safe; zero means unknown.
+	const positiveDuration = value => Number.isFinite(value) && value > 0 ? value : 0;
 	const nodes = document.querySelectorAll("article[data-testid='tweet']");
 	for (const n of nodes) {
 		// Tweet URL — first /status/ href.
@@ -195,8 +215,9 @@ const extractTweetsJS = `() => {
 			hasVideo = true;
 
 			// Try duration attribute first (Playwright's video element).
-			const attrDur = el.duration || parseFloat(el.getAttribute("duration") || "0");
-			if (attrDur && !isNaN(attrDur)) {
+			const attrDur = positiveDuration(el.duration) ||
+				positiveDuration(parseFloat(el.getAttribute("duration") || "0"));
+			if (attrDur > 0) {
 				durationSeconds = attrDur;
 				break;
 			}
@@ -211,8 +232,8 @@ const extractTweetsJS = `() => {
 				const t = (durEl.textContent || "").trim();
 				const m = t.match(/^(\d+):(\d{2})$/);
 				if (m) {
-					durationSeconds = parseInt(m[1]) * 60 + parseInt(m[2]);
-					break;
+					durationSeconds = positiveDuration(parseInt(m[1]) * 60 + parseInt(m[2]));
+					if (durationSeconds > 0) break;
 				}
 			}
 			break;

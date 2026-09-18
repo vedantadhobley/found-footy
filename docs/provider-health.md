@@ -6,6 +6,9 @@ evidence and atomic write-protection contract for
 Production records durable health and guarded mutation receipts; semantic
 enforcement remains off. See the
 [rollout evidence](./history/provider-shadow-rollout-2026-09-17.md). The
+[first complete match-day review](./design/audits/provider-shadow-matchday-2026-09-17.md)
+found unresolved score-only and split-poll VAR correction cases; keep enforcement
+off pending correction-aware recovery. The
 [design proposal](./design/proposals/provider-integrity-circuit-breaker.md)
 owns the remaining operator-resolution, correction-evidence, telemetry, and
 search-recovery work.

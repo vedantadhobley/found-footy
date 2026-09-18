@@ -375,7 +375,9 @@ followers share the asset association without copying proof onto every source;
 later exact recurrence adds no invented evaluation. The composite foreign key
 and bounded JSON check enforce scope and accepted-record shape. Media
 reclamation preserves the records; historical evidence is not backfilled.
-This is locally implemented, not deployed, and does not add graph reselection.
+This evidence store shipped with FF-081 in the
+[September 13 release](./history/direct-support-rollout-2026-09-13.md); selection
+is the separate consumer described below.
 See the [accepted-validation decision](./decisions/2026-09-12-accepted-validation-follows-exact-assets.md).
 
 FF-081 now adds `SelectionSnapshot`, `PlanSelection` and the internal
@@ -401,7 +403,7 @@ prevent an old placement from replaying its merge after ownership changes.
 Incomplete historical attribution skips reselection/direct scoring with a durable reason;
 new variants still require their own proof and bytes. Share revocation takes the
 event lock, and the workflow updates its caches before `event.update`. This is
-implemented locally, not deployed; see the
+deployed as `8c836e0` on September 13; see the
 [integration decision](./decisions/2026-09-12-selection-commits-with-incoming-placement.md).
 The direct-support change adds no storage fields. Its migration extends the
 receipt-version CHECK and updates two column descriptions; no historical scores
@@ -466,6 +468,12 @@ the unverified pool instead of being compared against minute zero (FF-031).
   and adds secondary time only at a compatible period-ending `MM:00` boundary.
   Allowances never erase running clocks or cap elapsed time. Compact clocks
   are not added twice. Unsupported main syntax supplies no usable minute.
+- `running_stoppage.go` — FF-097 uses a positive allowance to recognize an
+  unlabelled running clock strictly inside the 15 minutes after 45/90/105/120.
+  It changes only period/provenance, never the measured minute. Explicit and
+  conflicting period evidence wins; exact boundaries retain frozen-clock
+  composition. The recognition bound is not the announced allowance or a cap
+  on labelled stoppage; outside it the prior interpretation remains.
 - `evaluate.go` — `Evaluate(frames, Expected, tol)`: soccer/screen majority
   gates → period-aware clock check → `Outcome` (verified/unverified/rejected).
   API ordinal minutes normalize to the broadcast's completed-minute clock as
@@ -477,28 +485,44 @@ the unverified pool instead of being compared against minute zero (FF-031).
   A boundary plus allowance without an elapsed timer is unverified, not
   verified on period alone. Its lower bound and other usable contradictory
   clocks remain effective; one independently matching reading still suffices.
-- `schema.go` — `FrameObservation` (per-frame JSON, including nullable visible
-  `period`) + `VisionResponse` (`{Frames}`, the `response_format` json-schema,
-  exactly-3 positional frames) + `DefaultPrompt`. The model must return period
-  only from visible scorebug evidence, never from the clock value alone.
+- `schema.go`, `response.go`, `period_label.go` — `FrameObservation` retains
+  literal nullable `period_label` text for new calls and reads normalized
+  `period` only for historical Temporal/evidence compatibility. The strict
+  model decoder rejects the retired field. `VisionResponse`, its exactly-three
+  frame JSON Schema, and `DefaultPrompt` ask the model to copy visible text;
+  Go alone maps an allowlist to `1H`/`2H`/`ET1`/`ET2`. Bare digits, allowances,
+  clocks, incomplete suffixes and unknown labels supply no period evidence.
   FF-094 forbids invented seconds and permits cross-frame field identification,
   not copied/interpolated readings or a new clock-progression gate.
+  The September 18 extraction change is local, not deployed. Its
+  [qualification report](./design/audits/gemma-12b-period-prompt-2026-09-18.md)
+  preserves the failed normalized-label prompts, literal-label experiments and
+  final exact-runtime screen.
 - `evidence.go` — bounded accepted `Evidence`, with original observations,
   expected time, complete evaluation, sampling and provenance. Validation
   checks identity/shape without reinterpreting historical observations through
   today's evaluator. `EvaluatorVersion` must change with evaluator semantics.
-  Production combines FF-094 and the unsupported-offset removal as
+  Local `vision-evaluate-v5` adds literal-label interpretation without
+  reinterpreting old observations and retains FF-097's v4 behavior. Production
+  currently uses `vision-evaluate-v4`, deployed in the [September 18
+  running-stoppage release](./history/running-stoppage-rollout-2026-09-18.md).
+  Previously, production combined FF-094 and the unsupported-offset removal as
   `vision-evaluate-v3`, deployed in the
   [September 17 clock release](./history/clock-validation-rollout-2026-09-17.md).
   See the [visible-period decision](./decisions/2026-09-17-relative-clocks-require-visible-period.md).
+  The [running-stoppage decision](./decisions/2026-09-18-running-stoppage-retains-ending-period.md)
+  records v4's bounds, ambiguity limits and separate recovery requirement.
 
 Consumed by `internal/activity/vision.ValidateClip`: fetch staged clip →
 `ffmpeg.ExtractFrame` @25/50/75% → one multi-image structured-output vision call
 → `Evaluate`. **Wired into EventWorkflow's consumer** (`event_pipeline*.go`, fired
 async per unique clip); the LLM adapter sends `ResponseFormat` plus the public
 `reasoning_effort: none` control required by Control's Gemma structured-output
-contract. Sampling values remain omitted so the selected model profile owns
-their defaults. Clock rejections persist all three raw
+contract. Local v5 also sends explicit public `temperature: 0`; the adapter's
+typed optional value distinguishes zero from an omitted model-owned default,
+and a client-scoped request repair works around the pinned SDK's scalar
+`omitempty` defect. It never mutates the global transport or Control defaults.
+Clock rejections persist all three raw
 frame observations and normalized readings in candidate `outcome_detail`.
 New FF-094 activity results additionally carry `Evaluator`;
 rejected detail stores it as `evaluator`. Old results keep that field absent. At
@@ -511,7 +535,7 @@ workflow histories persist it for the exact-byte representative and followers;
 Temporal timeouts retain their subtype without guessing the expired stage.
 FF-093's activity-owned `evidence.go` captures the accepted result and actual
 returned model ID, effective prompt/schema fingerprints, sample positions,
-configuration and Temporal origin. The record travels in the acknowledged
+configuration, explicit sampling/reasoning controls and Temporal origin. The record travels in the acknowledged
 activity output to atomic placement; it adds neither a model call nor a new
 activity. A server-omitted model ID stays empty, not inferred from configuration.
 
@@ -521,9 +545,11 @@ Core type `team.TrackedTeam` (id, name, league, season, refreshed_at) + a
 `team.Set` for O(1) membership. Backs the tracked-teams fixture filter:
 `RefreshTrackedTeamsIfStale` builds the cache from league rosters, `Replace`
 does an atomic truncate+COPY, and `FetchFixturesForDay` filters against it.
+The refresh gate compares both cache age and the exact configured league set,
+so charter changes apply on the next ingest rather than waiting for the TTL.
 Per-team provenance (one row/team with league+season) enables the
 promotion/relegation reasoning the Python single-doc `top_flight_cache`
-couldn't. Repo (`team_repo.go`): `List`, `Replace`, `OldestRefreshedAt`.
+couldn't. Repo (`team_repo.go`): `List`, `Replace`.
 
 ## Adapters — as-shipped template
 

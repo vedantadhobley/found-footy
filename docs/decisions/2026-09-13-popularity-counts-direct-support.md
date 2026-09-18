@@ -2,8 +2,8 @@
 
 ## Status
 
-Approved by the user on September 13 and implemented locally for FF-081.
-Not deployed. This supersedes the exclusive-popularity rule in
+Approved by the user and [deployed on September 13](../history/direct-support-rollout-2026-09-13.md)
+as `8c836e0` for FF-081. This supersedes the exclusive-popularity rule in
 [restored clips keep one source owner](./2026-09-12-restored-clips-keep-one-source-owner.md),
 not its topology, alias routing, quality comparator or media eligibility rules.
 The [saved-data comparison](../design/audits/video-direct-support-2026-09-13.md)
@@ -71,9 +71,9 @@ not picture quality, full-content equivalence or correct goal attribution.
 
 ## Rollout and legacy boundaries
 
-The graph integration has not shipped. Its existing
+The first graph-integration rollout includes direct scoring. Its existing
 `ff-081-reversible-selection` marker enables this policy for new histories;
-there is no deployed assigned-graph version to maintain. Pre-marker histories
+the assigned-graph version was never deployed. Pre-marker histories
 retain their old activity commands and assigned scoring. Historical rows are
 not automatically rescored at deployment.
 
@@ -87,9 +87,9 @@ No columns or tables are added for this policy. The
 [migration](../../migrations/20260913_01_enable_direct_support.sql)
 allows both old and direct-support receipt versions in the existing CHECK and
 updates database column descriptions. It changes no candidate, receipt, clip or
-score. The earlier FF-081/093 migrations and
-deployment still require separate approval. Historical rescoring or repair also
-requires a separate, bounded operation.
+score. The earlier FF-081/093 migrations and this migration were applied before
+the separately approved deployment. Historical rescoring or repair still requires
+a separate, bounded operation.
 
 ## Verification scope
 

@@ -29,6 +29,27 @@ and `rg --files test/scenarios -g '*.yaml'`.
 
 ## Tier 1 — pure Go unit tests
 
+The [Twitter budget research tools](../scripts/audit_twitter_budget/README.md)
+retain sanitized feed batches and event-arrival timestamps. Offline tests run
+the actual search handler against recorded DOM changes. FF-095 now requires
+all four captured-feed policies to recover fifteen unique candidates, including
+the two late-hydrated videos during the first scan. FF-096 requires non-finite
+duration to preserve the complete candidate batch and true malformed-feed
+errors to remain errors. The historical Python model retains its pre-fix
+13-versus-15 baseline plus quota/deadline hypotheses; it is not the current
+extractor. Research request-cap tests remain offline. Live capture requires
+separate authorization and is never part of a test gate.
+
+Package-local extraction regressions cover late and same-batch video hydration,
+unique counters, known-ID streaks, new-video reset, promoted/age/truncated-ID
+filters, unresolved scroll caps, non-finite/non-positive duration, and immutable
+raw observations. `TestSearchDOMExtraction` separately executes the actual
+JavaScript in Firefox against synthetic pages, asserting JSON safety before
+Go sanitization and checking duration fallback plus late video insertion.
+Opt in with `TWITTER_DOM_TEST=1` inside the browser image, using a compiled
+package test binary, `--network none`, no cookies, and bounded memory/CPU.
+It neither contacts X nor validates live DOM compatibility.
+
 FF-073 tests pin partial removal failure/retry, immutable IDs across replacement,
 ownership changes, concurrent not-found, cancellation, age/keep exclusions, and
 missing ownership evidence. Real-Postgres cases cover warmup, trigger/checklist
@@ -395,6 +416,19 @@ explicit unknown legacy cadence, failure propagation, and corpus-drift
 rejection. Natural positions are pinned independently of keeper acceptance.
 See the [overlap experiment](./design/audits/video-overlap-review-2026-09-08.md).
 
+The [offline crop experiment](../scripts/audit_video_crop/README.md) tests
+bounded geometry proposals, spatially distributed/multi-moment evidence,
+source immutability, and strict stored-hash reproduction. One additional
+decoded tail sample is permitted only after an exact stored prefix, recorded,
+and excluded from both experiment representations. A non-media Go fixture
+preserves automatic Olise crop recovery and a shared four-second excerpt that
+must not imply whole-video equivalence. Local media runs compare both input
+orders. The historical runner reproduces the Raphinha 37′ baseline and keeps
+both edits separate in both directions. Availability tests ensure expired or
+missing files cannot count as successful negatives; Raphinha 14′ and Pierre
+remain explicitly untested after confirmed reclamation. No runtime matching
+or keeper rule is changed by this diagnostic tooling.
+
 The offline `scripts/audit_video_cadence` package tests native-frame repetition
 evidence without changing runtime selection. Unit tests cover repeat periods,
 noise, low motion, mixed windows, edge overlays, malformed timing, truncated
@@ -409,6 +443,25 @@ Tests cover source SHA/path integrity, aligned sample windows, finite scores,
 incomplete/duplicate output rejection, and tentative review labels that must
 not authorize replacement. Two complete natural/control runs verify exact
 BRISQUE score repeatability; these results do not validate a production selector.
+The optional NIMA image tests the technical checkpoint's strict identity,
+ten-bin probability validation, opposite score direction, deterministic
+inference, and BGR adapter parity with the author's Keras PNG preprocessing.
+Two frozen-input runs reproduce every probability exactly, and a BRISQUE
+regression pass preserves the prior raw scores. Model-specific tests skip in
+the lightweight image. See the
+[learned-model report](./design/audits/video-nima-quality-2026-09-10.md) for
+noise/crop failures and measured CPU cost; runtime keeper behavior is unchanged.
+
+The optional MUSIQ service loads Google's pinned KonIQ-10k v1 SavedModel
+without reimplementing its multiscale preprocessing. Adapter tests enforce
+the exact export inventory/hashes, finite scalar outputs, and lossless native
+frame encoding. A real-checkpoint test compares the adapter with independent
+TensorFlow RGB PNG encoding and repeats inference exactly. Each Compose
+service selects only its own model-specific tests; pure checks run everywhere.
+The [MUSIQ comparison](./design/audits/video-musiq-quality-2026-09-10.md)
+records two exactly repeating frozen-corpus runs and the separate resource
+boundary. Full regression passes preserve the previous NIMA/BRISQUE scores
+and NIMA probability distributions; no keeper-policy change is implied.
 
 FF-082 tests positive nullable frame-rate persistence across workflow version
 gating, activity recovery projections, domain invariants, and Postgres asset
@@ -578,6 +631,31 @@ FF-092 adds an independent second keeper to that boundary. Real Postgres must
 leave its asset and share untouched by losing-variant placement, preserve its
 old source credits, and restore its own exact alias. A subsequent exact vote
 changes only that keeper's popularity/rank, even when both placements retry.
+
+The separate [Mastantuono restoration rehearsal](../scripts/repair_mastantuono_30/README.md)
+executes the exact guarded one-event repair SQL against the current schema.
+Production-derived identity/count evidence plus synthetic media hashes pin
+fourteen-vote attribution, the compatibility-rank collision, public 22/14
+ordering, stable original share resolution, and all eight recovered aliases.
+Full-row comparisons cover retry/no-op and failed-transaction rollback;
+negative cases include drift, removal, pending work, swapped observations,
+cycles, reclamation, changed post-state, event-lock contention and injected
+unexpected writes. No production database, object store or NATS is contacted.
+
+The [Maitland-Niles rehearsal](../scripts/repair_maitland_niles/README.md) uses
+an isolated full-fixture before-image with actual retained hashes and four fresh
+evaluations. It verifies public 31/6, preserved historical classifications and
+source identities, one changed candidate credit, commit and retry/no-op.
+Eight negative cases compare the entire seeded database digest after rollback;
+the evidence-MD5 mismatch fails after insertion to exercise atomic evidence
+rollback. This is a bounded operator rehearsal, not a production replay.
+
+The [Barcelona two-share rehearsal](../scripts/repair_barcelona_clips/README.md)
+runs the exact policy-revocation SQL against real isolated Postgres. Eleven
+negative cases include a failure on the second write; complete row digests
+prove rollback and preservation of all fields outside the two revocations.
+Commit/retry, derived rank one, removed media resolution and fail-closed graph
+reselection are covered without contacting production services.
 
 Enablement mechanics:
 - `--network=host` on the `test` make target — testcontainers-go
@@ -853,18 +931,54 @@ uses an explicit model-call opt-in and records literal/context prompt results;
 its [September 15 report](./design/audits/clock-normalization-implementation-2026-09-15.md)
 includes the remaining OCR/content errors and natural-footage coverage gaps.
 
-The benchmark's `period-labels` comparison changes only the experimental
-period instruction, with tests protecting the unchanged allowance/secondary
-instructions. Code-native SVG controls distinguish ordinal/superscript half
+The benchmark's `period-labels` comparison preserves its frozen pre-promotion
+baseline and original experimental period instruction. `current` uses the
+exact runtime prompt once per sample. Tests protect the baseline fingerprint,
+single-period-line change, unchanged schema/v4 evaluator and all other timing
+and content instructions. Activity tests bind both the default and an explicit
+override to the actual request and its retained prompt/schema fingerprints.
+The [37-call local prompt check](./design/audits/gemma-12b-period-prompt-2026-09-18.md)
+retains two period errors despite passing code tests; prompt wording guards
+are not model-accuracy tests or production acceptance.
+The follow-up benchmark preserves literal label replies and deterministic Go
+normalization. The promoted runtime path requests exact zero through the real
+LLM adapter; tests distinguish omission from zero at HTTP, reject invalid
+values before a request, preserve raw labels in activity/evidence output, read
+old normalized observations, and reject the retired field from new model wire
+responses. The exact prompt/schema/adapter completed 39 bounded calls without
+transport or schema failure. The retained smallest-positive-float screen proves
+that the SDK's documented workaround is not equivalent for Gemma 4 12B.
+Code-native SVG controls distinguish ordinal/superscript half
 labels, ambiguous digits, announced time and elapsed secondary timers. Four
 original-media controls remain separate from diagrams. Optional gold timing
 fields never enter model requests; differences include literal annotation loss.
 Barcelona's two September 17 admissions have distinct regressions: Yamal's
 unsupported offset now rejects; Jesus's matching-clock/wrong-match result
 remains a documented limitation, not a desired semantic outcome. An offline
-test replays all 52 archived v2 responses without images or model calls. Only
-the two Yamal and two unlabelled-reset control verdicts change; all other
-evaluations, including labelled clocks and added time, remain identical.
+test replays all 52 archived v2 responses without images or model calls. V3
+changes the two Yamal and two unlabelled-reset control verdicts. V4 also
+verifies the two Maitland-Niles `95:xx +5` observations as second-half stoppage;
+all remaining evaluations retain their archived expectations.
+
+FF-097 regressions first fail against v3, then verify Gueye's two saved clock
+sequences and all four ending periods under v4. They reject the same Gueye
+readings for a second-half event, preserve explicit conflicts, invalid/zero
+allowances, unsupported offsets and out-of-window clocks, and pin recognition
+bounds independently of allowance size. Tests retain minute-only precision,
+secondary non-addition and longer labelled stoppage. An activity test preserves
+the original null period separately from inferred 1H and stores v4 provenance.
+Old v3 evidence remains structurally valid without changing its verdict.
+The [implementation replay](./design/audits/running-stoppage-period-2026-09-17.md#implementation-and-verification)
+compares the deployed and local evaluators on the same exported observations;
+candidate-post counts are not unique footage or semantic correctness labels.
+
+The isolated clock benchmark also accepts explicit `none`/`high` reasoning
+and output budgets, with tests for invalid controls, unchanged strict schema,
+image ordering and content rubric. Its transcription-first experiment removes
+numeric clock examples without changing runtime prompts or evaluation. Reports
+retain controls and token usage; gold and expected time never enter requests.
+The [E4B trial](./design/audits/gemma-e4b-vision-trial-2026-09-18.md) owns model
+acceptance evidence, not a production model or prompt selection.
 
 FF-032 makes the LLM mock's captured-request buffer concurrency-safe. The
 adapter's concurrency-cap test now exercises parallel handlers without racing

@@ -305,6 +305,21 @@ Do not delete the cookie file, repeatedly restart the fleet, copy the Firefox
 profile into a search container, or treat raw capture without static
 verification as complete recovery.
 
+## Barcelona stalled-feed recovery — September 17
+
+The approved one-fixture repair is isolated in
+[repair_barcelona_1570385](../scripts/repair_barcelona_1570385/README.md).
+It corrects the independently verified FT 7–2 result and registers the missing
+67′, 79′ and 89′ goals in one guarded, audited transaction. It then starts the
+normal deployed discovery workflows sequentially with an explicit match-kickoff
+search boundary. The fixture is retired from polling before those goals become
+visible, so the stale provider cannot remove them through active reconciliation.
+This manual confirmation bypasses provider debounce openly; no synthetic votes
+or backdated first-seen times are inserted. Re-ingestion remains a separate risk.
+This operator procedure does not enable circuit-breaker enforcement or replace
+the delayed-provider recovery design. Its SQL regressions use only a named
+disposable database; application deployment and migrations are not required.
+
 ## Historical candidate replay
 
 `scripts/replay_clock_rejects` is the narrow FF-057 repair runner. It does not
@@ -368,6 +383,22 @@ Keep the command output with the incident. The prior and replacement candidate
 evidence remains in `event_search_candidates.outcome_detail.replay`. Existing
 active shares stay live during replay. See the
 [historical replay decision](./decisions/2026-08-19-historical-candidate-repair-reuses-event-workflow.md).
+
+The [Mastantuono 30′ repair](../scripts/repair_mastantuono_30/README.md) is a
+separate bounded FF-092 operation, not a replay. Its exact SQL is rehearsed in
+disposable Postgres and defaults to refusal without an operation token.
+Production approval, fresh object/workflow checks, transaction commit/read-back
+and a separately verified `event.update` are its execution requirements. The
+[approved production repair](./history/mastantuono-restoration-2026-09-12.md)
+completed with public SSE verification. Never generalize its allowlist to
+other historical cases or treat that approval as permission for another write.
+
+The separate [Maitland-Niles restoration](../scripts/repair_maitland_niles/README.md)
+uses the deployed planner with four fresh evaluations for never-public variants,
+preserving existing share validation. Its exact guarded transaction and scoped
+notification [completed with public 31/6](./history/maitland-niles-restoration-2026-09-13.md).
+The receipt prevents repeated accounting; it is not authority to rerun the repair
+or to revalidate other events. Production actions still require new approval.
 
 ## Recovery boundaries
 

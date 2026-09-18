@@ -14,9 +14,11 @@ separate from [FF-081](../../todo.md#ff-081--pairwise-quality-policy-is-not-a-st
 selection-policy research. Adjacent-event admission is also an
 [FF-003](../../todo.md#ff-003--candidate-can-pass-without-exact-event-semantic-evidence)
 boundary. The investigation changed no production data, workflow, share or
-media and downloaded no video bytes. The subsequent local correction is
+media and downloaded no video bytes. The subsequent correction is
 recorded in the [FF-092 decision](../../decisions/2026-09-11-losing-candidates-preserve-existing-keepers.md);
-deployment and production repair remain separate.
+the [September 11 rollout](../../history/losing-bridge-rollout-2026-09-11.md)
+deployed it without historical data repair. The incident observations below
+describe the pre-fix placement.
 
 ## Event and asset identity
 
@@ -133,7 +135,7 @@ cannot explain this particular loss of public coverage.
 The minimum safety requirement is that a kept clip cannot be retired solely
 through another candidate's match relationships. A losing bridge must not
 cause unmatched existing keepers to collapse into its chosen incumbent.
-The local FF-092 implementation leaves all other keepers untouched when the
+The FF-092 implementation leaves all other keepers untouched when the
 candidate loses, without a learned quality model or full graph selector.
 
 Direct shared-footage evidence is **necessary, not sufficient**, for a good
@@ -157,8 +159,13 @@ that this fix provides order-independent coverage. Both saved incident
 histories passed offline Temporal SDK replay after the correction.
 Full `make check` passed, including the real-Postgres independent-credit and
 recovery test. Targeted race checks and 20 repeated workflow regression runs
-also passed. The implementation remains local; no production repair or
-deployment was performed.
+also passed. Release `bad5ffc` deployed at 22:03 UTC; natural losing-bridge
+validation remains outstanding. At deployment, no production repair had been
+performed, and the targeted REST projection still exposed A alone.
+The later, separately approved [production restoration](../../history/mastantuono-restoration-2026-09-12.md)
+restored B and its fourteen credits, then verified the API, original share
+link and public SSE delivery. A remains present; the repair does not close
+the natural losing-bridge validation gate.
 
 Saved local evidence is under ignored `scratch-audit-2026-09-11/mastantuono/`:
 both goal histories, extracted vision/placement results, the three-row

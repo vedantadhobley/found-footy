@@ -7,7 +7,8 @@ FF-093 retains one bounded record per acknowledged accepted evaluation in
 including a variant that loses its first keeper comparison. It never belongs
 to that variant's replacement merely because the replacement receives credit.
 
-This is implemented locally, not deployed. It is the validation foundation for
+This shipped in the [September 13 release](../history/direct-support-rollout-2026-09-13.md).
+It is the validation foundation for
 [reversible selection](../design/proposals/reversible-video-selection.md), not
 the graph selector itself. Clock admission, dHash thresholds, quality comparison,
 public visibility and ranking do not change.
@@ -67,7 +68,8 @@ The additive migration is
 [`20260912_01_retain_accepted_validation.sql`](../../migrations/20260912_01_retain_accepted_validation.sql).
 It creates an empty table and changes no historical clip, credit or share. Both
 fresh-schema adoption and upgrade from the previous table set are tested.
-Production migration and rollout require separate approval.
+Production migration and rollout received separate approvals and completed on
+September 13. Natural accepted-evidence validation remains open.
 
 ## Selection integration
 
@@ -78,5 +80,5 @@ evaluations do not become a "pick whichever clock helps" rule. Historical
 unknowns and missing media remain explicit selection constraints. Each source
 retains one canonical alias owner; the subsequent
 [direct-support decision](./2026-09-13-popularity-counts-direct-support.md)
-separates routing from non-additive per-clip popularity. The integration is local
-and undeployed.
+separates routing from non-additive per-clip popularity. Both shipped together
+as `8c836e0`; historical evidence remains unfilled.

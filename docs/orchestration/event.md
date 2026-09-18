@@ -298,6 +298,14 @@ dense hashing, then two dedup stages straddle vision (#171 shipped 2026-08-09):
   ±1 tolerance and the any-usable-match rule remain unchanged. Deployed as
   a2a6830 on September 17; see the
   [rollout](../history/clock-validation-rollout-2026-09-17.md).
+  FF-097 advances new activity provenance to v4 and recognizes running
+  stoppage from a positive allowance within bounded post-boundary windows.
+  Raw model fields, old activity results and saved acceptance stay immutable;
+  this adds no model call or workflow command. See the
+  [running-stoppage decision](../decisions/2026-09-18-running-stoppage-retains-ending-period.md).
+  Deployed as 06524ff on September 18; the
+  [release record](../history/running-stoppage-rollout-2026-09-18.md) separates
+  application health from the outstanding retired-model pin and recovery.
   Perceptual dedup is deliberately NOT here: a clip's verified/unverified
   category is unknown until vision, and md5-identical bytes are trivially the
   same category.
@@ -341,9 +349,10 @@ dense hashing, then two dedup stages straddle vision (#171 shipped 2026-08-09):
   terminal verdict remains durable even when it has no asset credit. A
   placement that commits first remains owned by the monitor's subsequent
   `DestroyEvent` teardown.
-- **Accepted validation (FF-093, local, not deployed):** new histories request
+- **Accepted validation (FF-093, deployed September 13):** new histories request
   capture of the accepted evaluation's own observations, expected clock,
-  tolerance, sampling positions, actual model identity and provenance.
+  tolerance, sampling positions, actual model identity, explicit inference
+  controls and provenance.
   `ValidateClip` returns one bounded record with a new evaluation UUID;
   `CommitClipPlacement` retains it with the observed asset in the same
   transaction as its exact followers. A placement retry reuses that identity.
@@ -454,7 +463,7 @@ Share revocation now holds the event lock, so it cannot miss concurrently minted
 or restored shares. A revoked root set cannot be republished. New histories that
 observe event removal skip copying and can finish orphan/staging cleanup even
 after a previous attempt deleted staging. Existing notification and FF-078
-visibility contracts stay unchanged. Implemented locally, not deployed; see the
+visibility contracts stay unchanged. Deployed as `8c836e0` on September 13; see the
 [integration decision](../decisions/2026-09-12-selection-commits-with-incoming-placement.md).
 
 On completion—and only after every workflow-owned candidate is durably

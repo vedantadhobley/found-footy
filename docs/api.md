@@ -65,7 +65,7 @@ creation time, and share ID; the stored compatibility rank is never part of the
 public result. A batch-event lookup can still return a directly requested
 removed event with `phase: "removed"`.
 
-**Local FF-081 change, not deployed:** selection-enabled histories populate
+**FF-081, deployed September 13 as `8c836e0`:** selection-enabled histories populate
 `popularity` with direct accepted-source support. Each source counts once for
 each selected clip its observed MD5 directly matches. Scores may overlap across
 clips and cannot be summed into a unique event total. The field shape, rank
