@@ -1,0 +1,303 @@
+{
+  "_description": "Generated from retained September 11 metadata and fourteen candidate preconditions. Test-only hashes and remaining tweet identities are synthetic; no media bytes or credentials.",
+  "assets": [
+    {
+      "id": "d9295388-0c7a-5ab0-a949-52213f65d770",
+      "md5": "95f1240a933fc9f79a611e8134ea34a7",
+      "superseded_by": "86fe5bb9-935f-5cbd-8bba-f7cdf873b6bf",
+      "popularity": 2,
+      "observations": 3,
+      "file_size_bytes": 1048167,
+      "duration_ms": 6165,
+      "first_seen_at": "2026-09-11T19:18:18.510077+00:00",
+      "frame_rate": 60,
+      "hash_version": "dhash-v2-gray640-equalized-area9x8@0.1s",
+      "share_id": "s_a49bdc388253",
+      "share_state": "superseded",
+      "verified": true,
+      "extracted_minute": 28
+    },
+    {
+      "id": "86fe5bb9-935f-5cbd-8bba-f7cdf873b6bf",
+      "md5": "731621c93d168bdfac320d60a77482c6",
+      "superseded_by": null,
+      "popularity": 36,
+      "observations": 14,
+      "file_size_bytes": 3132230,
+      "duration_ms": 18112,
+      "first_seen_at": "2026-09-11T19:18:42.55431+00:00",
+      "frame_rate": 30,
+      "hash_version": "dhash-v2-gray640-equalized-area9x8@0.1s",
+      "share_id": "s_a1029d0a2013",
+      "share_state": "active",
+      "verified": true,
+      "extracted_minute": 28
+    },
+    {
+      "id": "3da095d5-23eb-5c83-ac6f-90b9037e17ad",
+      "md5": "6e1003b5a45f3c44f012f29b2eecd213",
+      "superseded_by": "86fe5bb9-935f-5cbd-8bba-f7cdf873b6bf",
+      "popularity": 6,
+      "observations": 9,
+      "file_size_bytes": 2148500,
+      "duration_ms": 12757,
+      "first_seen_at": "2026-09-11T19:18:49.267426+00:00",
+      "frame_rate": 30,
+      "hash_version": "dhash-v2-gray640-equalized-area9x8@0.1s",
+      "share_id": "s_1b640c847760",
+      "share_state": "superseded",
+      "verified": true,
+      "extracted_minute": 29
+    },
+    {
+      "id": "b170b61c-38a9-545f-9a2d-29477869d886",
+      "md5": "2095f0fb68f61376f7bd52c70226bd0c",
+      "superseded_by": "3da095d5-23eb-5c83-ac6f-90b9037e17ad",
+      "popularity": 1,
+      "observations": 5,
+      "file_size_bytes": 1710557,
+      "duration_ms": 8896,
+      "first_seen_at": "2026-09-11T19:21:14.223322+00:00",
+      "frame_rate": 60,
+      "hash_version": "dhash-v2-gray640-equalized-area9x8@0.1s",
+      "share_id": null,
+      "share_state": null,
+      "verified": null,
+      "extracted_minute": null
+    },
+    {
+      "id": "f46097f2-e624-5fb9-98fa-5a9a02b9b958",
+      "md5": "bf1f217e900aba00b75d0575b2235ad4",
+      "superseded_by": "86fe5bb9-935f-5cbd-8bba-f7cdf873b6bf",
+      "popularity": 1,
+      "observations": 1,
+      "file_size_bytes": 2269564,
+      "duration_ms": 11865,
+      "first_seen_at": "2026-09-11T19:23:16.811256+00:00",
+      "frame_rate": 30,
+      "hash_version": "dhash-v2-gray640-equalized-area9x8@0.1s",
+      "share_id": null,
+      "share_state": null,
+      "verified": null,
+      "extracted_minute": null
+    },
+    {
+      "id": "256e9d65-b9f6-50d5-b74d-0cbbfa814af9",
+      "md5": "a0e4901d96d4f05aa3de0f2995888596",
+      "superseded_by": "86fe5bb9-935f-5cbd-8bba-f7cdf873b6bf",
+      "popularity": 1,
+      "observations": 2,
+      "file_size_bytes": 2269564,
+      "duration_ms": 11865,
+      "first_seen_at": "2026-09-11T19:26:31.686971+00:00",
+      "frame_rate": 30,
+      "hash_version": "dhash-v2-gray640-equalized-area9x8@0.1s",
+      "share_id": null,
+      "share_state": null,
+      "verified": null,
+      "extracted_minute": null
+    },
+    {
+      "id": "cdd20be9-1b1f-598b-b315-ebda731f0c01",
+      "md5": "d746f8b03512ea36faeaa90fe5ec6060",
+      "superseded_by": null,
+      "popularity": 1,
+      "observations": 1,
+      "file_size_bytes": 3548805,
+      "duration_ms": 25263,
+      "first_seen_at": "2026-09-11T19:26:41.456953+00:00",
+      "frame_rate": 30.038887860109522,
+      "hash_version": "dhash-v2-gray640-equalized-area9x8@0.1s",
+      "share_id": "s_85ad8960787c",
+      "share_state": "active",
+      "verified": false,
+      "extracted_minute": null
+    },
+    {
+      "id": "8abc3c1f-edc1-5dce-a0c9-4005cd845272",
+      "md5": "31a0b9fd52f08cfaa94399701bc258b5",
+      "superseded_by": "86fe5bb9-935f-5cbd-8bba-f7cdf873b6bf",
+      "popularity": 1,
+      "observations": 2,
+      "file_size_bytes": 2263790,
+      "duration_ms": 11865,
+      "first_seen_at": "2026-09-11T19:29:07.375226+00:00",
+      "frame_rate": 30,
+      "hash_version": "dhash-v2-gray640-equalized-area9x8@0.1s",
+      "share_id": null,
+      "share_state": null,
+      "verified": null,
+      "extracted_minute": null
+    }
+  ],
+  "candidates": [
+    {
+      "kind": "candidate_precondition",
+      "class": "duplicate",
+      "detail": {
+        "winner_asset_id": "86fe5bb9-935f-5cbd-8bba-f7cdf873b6bf"
+      },
+      "credited": "86fe5bb9-935f-5cbd-8bba-f7cdf873b6bf",
+      "observed": "b170b61c-38a9-545f-9a2d-29477869d886",
+      "candidate": "01c77fb2-3350-4a64-a1c4-cb3acc48cdf4",
+      "outcome_at": "2026-09-11T19:35:18.330503+00:00",
+      "is_original_promotion": false
+    },
+    {
+      "kind": "candidate_precondition",
+      "class": "duplicate",
+      "detail": {
+        "winner_asset_id": "86fe5bb9-935f-5cbd-8bba-f7cdf873b6bf"
+      },
+      "credited": "86fe5bb9-935f-5cbd-8bba-f7cdf873b6bf",
+      "observed": "3da095d5-23eb-5c83-ac6f-90b9037e17ad",
+      "candidate": "0943f7bb-0608-4934-ad8f-f659ffd8fc4c",
+      "outcome_at": "2026-09-11T19:33:05.707441+00:00",
+      "is_original_promotion": false
+    },
+    {
+      "kind": "candidate_precondition",
+      "class": "duplicate",
+      "detail": {
+        "winner_asset_id": "86fe5bb9-935f-5cbd-8bba-f7cdf873b6bf"
+      },
+      "credited": "86fe5bb9-935f-5cbd-8bba-f7cdf873b6bf",
+      "observed": "b170b61c-38a9-545f-9a2d-29477869d886",
+      "candidate": "1a7722f7-96b8-4e2a-9751-f4b5f6f7f847",
+      "outcome_at": "2026-09-11T19:22:52.242489+00:00",
+      "is_original_promotion": false
+    },
+    {
+      "kind": "candidate_precondition",
+      "class": "duplicate",
+      "detail": {
+        "winner_asset_id": "86fe5bb9-935f-5cbd-8bba-f7cdf873b6bf"
+      },
+      "credited": "86fe5bb9-935f-5cbd-8bba-f7cdf873b6bf",
+      "observed": "b170b61c-38a9-545f-9a2d-29477869d886",
+      "candidate": "26a2039f-11a6-4a56-96a9-52ce98811bb1",
+      "outcome_at": "2026-09-11T19:26:24.830797+00:00",
+      "is_original_promotion": false
+    },
+    {
+      "kind": "candidate_precondition",
+      "class": "duplicate",
+      "detail": {
+        "winner_asset_id": "86fe5bb9-935f-5cbd-8bba-f7cdf873b6bf"
+      },
+      "credited": "86fe5bb9-935f-5cbd-8bba-f7cdf873b6bf",
+      "observed": "3da095d5-23eb-5c83-ac6f-90b9037e17ad",
+      "candidate": "73cb9af5-8977-4ae9-b755-68a3dfb69264",
+      "outcome_at": "2026-09-11T19:26:25.007342+00:00",
+      "is_original_promotion": false
+    },
+    {
+      "kind": "candidate_precondition",
+      "class": "duplicate",
+      "detail": {
+        "winner_asset_id": "86fe5bb9-935f-5cbd-8bba-f7cdf873b6bf"
+      },
+      "credited": "86fe5bb9-935f-5cbd-8bba-f7cdf873b6bf",
+      "observed": "3da095d5-23eb-5c83-ac6f-90b9037e17ad",
+      "candidate": "79875090-4271-490a-a3c4-c8d97c5b8d1b",
+      "outcome_at": "2026-09-11T19:38:37.774573+00:00",
+      "is_original_promotion": false
+    },
+    {
+      "kind": "candidate_precondition",
+      "class": "duplicate",
+      "detail": {
+        "winner_asset_id": "86fe5bb9-935f-5cbd-8bba-f7cdf873b6bf"
+      },
+      "credited": "86fe5bb9-935f-5cbd-8bba-f7cdf873b6bf",
+      "observed": "b170b61c-38a9-545f-9a2d-29477869d886",
+      "candidate": "7ff3b6f9-9a97-4474-8443-38b144ae7434",
+      "outcome_at": "2026-09-11T19:37:31.481785+00:00",
+      "is_original_promotion": false
+    },
+    {
+      "kind": "candidate_precondition",
+      "class": "duplicate",
+      "detail": {
+        "winner_asset_id": "86fe5bb9-935f-5cbd-8bba-f7cdf873b6bf"
+      },
+      "credited": "86fe5bb9-935f-5cbd-8bba-f7cdf873b6bf",
+      "observed": "3da095d5-23eb-5c83-ac6f-90b9037e17ad",
+      "candidate": "a2cc179e-4f47-4f0f-b649-8b17ee523791",
+      "outcome_at": "2026-09-11T19:18:49.269577+00:00",
+      "is_original_promotion": false
+    },
+    {
+      "kind": "candidate_precondition",
+      "class": "superseded",
+      "detail": {
+        "winner_asset_id": "86fe5bb9-935f-5cbd-8bba-f7cdf873b6bf"
+      },
+      "credited": "86fe5bb9-935f-5cbd-8bba-f7cdf873b6bf",
+      "observed": "3da095d5-23eb-5c83-ac6f-90b9037e17ad",
+      "candidate": "af6f79b0-2d5a-45f1-afc2-979cd2597514",
+      "outcome_at": "2026-09-11T19:23:16.813398+00:00",
+      "is_original_promotion": true
+    },
+    {
+      "kind": "candidate_precondition",
+      "class": "duplicate",
+      "detail": {
+        "winner_asset_id": "86fe5bb9-935f-5cbd-8bba-f7cdf873b6bf"
+      },
+      "credited": "86fe5bb9-935f-5cbd-8bba-f7cdf873b6bf",
+      "observed": "3da095d5-23eb-5c83-ac6f-90b9037e17ad",
+      "candidate": "b937110b-1471-4671-8040-e0211d19585d",
+      "outcome_at": "2026-09-11T19:37:31.613195+00:00",
+      "is_original_promotion": false
+    },
+    {
+      "kind": "candidate_precondition",
+      "class": "duplicate",
+      "detail": {
+        "winner_asset_id": "86fe5bb9-935f-5cbd-8bba-f7cdf873b6bf"
+      },
+      "credited": "86fe5bb9-935f-5cbd-8bba-f7cdf873b6bf",
+      "observed": "b170b61c-38a9-545f-9a2d-29477869d886",
+      "candidate": "c42072cf-e0ef-44b6-a93a-aa1103fe6013",
+      "outcome_at": "2026-09-11T19:21:14.226077+00:00",
+      "is_original_promotion": false
+    },
+    {
+      "kind": "candidate_precondition",
+      "class": "duplicate",
+      "detail": {
+        "winner_asset_id": "86fe5bb9-935f-5cbd-8bba-f7cdf873b6bf"
+      },
+      "credited": "86fe5bb9-935f-5cbd-8bba-f7cdf873b6bf",
+      "observed": "3da095d5-23eb-5c83-ac6f-90b9037e17ad",
+      "candidate": "c9f02298-8fa3-4fda-b14b-feb7132c5ec7",
+      "outcome_at": "2026-09-11T19:36:24.479427+00:00",
+      "is_original_promotion": false
+    },
+    {
+      "kind": "candidate_precondition",
+      "class": "duplicate",
+      "detail": {
+        "winner_asset_id": "86fe5bb9-935f-5cbd-8bba-f7cdf873b6bf"
+      },
+      "credited": "86fe5bb9-935f-5cbd-8bba-f7cdf873b6bf",
+      "observed": "3da095d5-23eb-5c83-ac6f-90b9037e17ad",
+      "candidate": "d504df68-231d-4651-916c-82f5886fd429",
+      "outcome_at": "2026-09-11T19:20:36.480028+00:00",
+      "is_original_promotion": false
+    },
+    {
+      "kind": "candidate_precondition",
+      "class": "duplicate",
+      "detail": {
+        "winner_asset_id": "86fe5bb9-935f-5cbd-8bba-f7cdf873b6bf"
+      },
+      "credited": "86fe5bb9-935f-5cbd-8bba-f7cdf873b6bf",
+      "observed": "3da095d5-23eb-5c83-ac6f-90b9037e17ad",
+      "candidate": "d881e27a-87de-4b91-b823-42383ff8a90f",
+      "outcome_at": "2026-09-11T19:20:36.438726+00:00",
+      "is_original_promotion": false
+    }
+  ]
+}

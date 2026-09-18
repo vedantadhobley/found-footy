@@ -1,0 +1,21 @@
+# Isolated, opt-in research browser; no prod networks, sockets, database, or writable shared cookies.
+name: found-footy-search-research
+services:
+  capture:
+    image: ${RESEARCH_BROWSER_IMAGE:?set immutable browser image ID}
+    # Research-only: read the existing restrictive cookie file without changing it.
+    user: "0"
+    environment:
+      PLAYWRIGHT_DRIVER_PATH: /home/pwuser/.cache/ms-playwright-go/1.61.1
+    entrypoint: [/research/audit-twitter-budget]
+    command: [--live, --manifest, /research/manifest.json, --output, /research/capture.ndjson, --cookies, /config/twitter_cookies.json]
+    mem_limit: 2g
+    cpus: 2
+    shm_size: 512m
+    security_opt: [seccomp=unconfined]
+    tmpfs:
+      - /data:uid=0,gid=0,mode=0700,size=512m
+    volumes:
+      - ${RESEARCH_ARTIFACT_DIR:?set absolute artifact path}:/research
+      - ${RESEARCH_COOKIE_DIR:?set existing cookie directory}:/config:ro
+    restart: "no"

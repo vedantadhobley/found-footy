@@ -1,0 +1,26 @@
+# Offline crop experiment: pinned local media, bounded CPU/RAM, no service credentials.
+name: found-footy-crop-audit
+services:
+  experiment:
+    image: found-footy-quality-benchmark:2026-09-09
+    network_mode: none
+    read_only: true
+    user: "1000:1000"
+    mem_limit: 3g
+    memswap_limit: 3g
+    cpus: 2
+    pids_limit: 128
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs:
+      - /tmp:rw,size=64m
+    environment:
+      OMP_NUM_THREADS: "2"
+      OPENBLAS_NUM_THREADS: "2"
+      GOMAXPROCS: "2"
+      GOMEMLIMIT: 512MiB
+      PYTHONDONTWRITEBYTECODE: "1"
+    volumes:
+      - ../..:/src:ro
+      - ../../scratch-audit-2026-09-10/crop-experiment:/output
+    entrypoint: [python, /src/scripts/audit_video_crop/experiment.py]
