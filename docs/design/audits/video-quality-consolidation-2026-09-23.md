@@ -118,3 +118,52 @@ additive proposal demonstrably improves those cases without wrong-event or
 redundant floods, consolidate to **one** pure event planner before deciding
 runtime collection or public selection. Until then, public behavior stays
 unchanged and fallback suppression remains a separate product decision.
+
+## Targeted Barcelona review — September 23
+
+The frozen September 20 export identifies Sevilla–Barcelona Raphinha 22′
+(`2c68ce92-0de5-4836-9216-59cb7e324d43`) as the first Raphinha goal in the
+most recent Barcelona fixture in that export. This is distinct from the
+[earlier Barcelona–Racing Santander Raphinha 25′ review](./video-presentation-planning-2026-09-19.md#raphinha-25-case). Four clips
+were selected and visible; the problem was their order, not a missing accepted
+1080p upload.
+The current public SQL order is verification, then direct-support popularity,
+then file size; rank 1's support of 32 therefore leads rank 4's support of 5
+before picture quality is considered.
+
+| Saved public rank | Asset | Measured picture and cadence | Duration | Direct support |
+| --- | --- | --- | --- | --- |
+| 1 | `26e0a3ff` | 1264×720 active picture, 30 fps | 25.152 s | 32 |
+| 2 | `df0e3fb0` | 1914×1072, 60 fps | 9.792 s | 11 |
+| 3 | `15e58928` | 1920×1080, 25 fps | 7.850 s | 6 |
+| 4 | `3be8c94d` | 1914×1072, ~60 fps | 22.549 s | 5 |
+
+All four have own timestamp verification. The locally retained contact stills
+show rank 1 with a branded intro/frame and multiple added marks; rank 4 shows
+cleaner broadcast action. They do not prove complete viewing equivalence, but
+rank 4 loses only 2.603 seconds of total duration while substantially improving
+active pixels, cadence and compression density. The bounded 12B presentation
+screen reported three third-party marks on rank 1 and one on rank 4; those
+model labels are evidence, not a ground-truth quality score. With the saved
+pixel and presentation evidence, the offline planner chooses `3be8c94d` as
+the primary and retains the other three as possible context. No direct dHash
+edge joins rank 1 to rank 4, so graph pathing cannot justify collapsing them.
+Quality-first ordering across eligible verified roots can improve this case
+without changing the production matcher or inventing transitive equivalence.
+
+A separate scan of the same saved direct-pair manifest found 102 matched
+superseded high-resolution-versus-visible-720p-primary pairs across 57 events
+(98 pairs in the verified category). Here high resolution means encoded
+dimensions at least 1600×900 and 720 class means at most 1400×800. These are
+review candidates, **not** 102 proven better clips: resolution can be an upscale
+or screen recording, and a short cut may omit useful action. Raphinha 22′ is
+not in that count because its higher-resolution clips remain selected and
+visible. The older Barcelona–Racing Raphinha 25′ case instead has a sharper
+verified 1466×828 short cut plus two long unverified 1080p uploads without a
+direct edge to its 720p primary. It needs different evidence before promotion.
+
+This review sharpens the next gate: test quality-first *primary ordering* on
+natural retained clips before building a graph-based public-set reducer. Keep
+direct overlap for context/redundancy, never as transitive proof of identity.
+Do not treat source recurrence as picture quality. The frozen corpus and local
+contact stills support this conclusion; no live production state was queried.
