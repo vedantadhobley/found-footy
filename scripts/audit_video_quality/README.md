@@ -229,6 +229,273 @@ duplicate event/MD5 rows. The saved regression also uses
 `FF_POPULARITY_CORPUS`. See the
 [September 13 comparison](../../docs/design/audits/video-direct-support-2026-09-13.md).
 
+## Per-MD5 node features
+
+`-node-features-json` emits one policy-free factual record for every retained
+MD5 in the input corpus. It includes selected, superseded and reclaimed nodes;
+it does not traverse dHash edges or choose a keeper. The report keeps these
+layers explicit:
+
+- encoded dimensions, pixel area, aspect ratio, duration, file size, bitrate
+  and reported frame rate;
+- arithmetic derivatives such as spatial bits per pixel per second and bits
+  per encoded pixel-frame;
+- stored direct support and exact source observations;
+- effective versus own timestamp verification;
+- selected/superseded, active-share, removed-event and reclaimed-object state;
+  and
+- explicit `not_measured` or `reported_only` markers for active-picture,
+  effective-cadence and presentation evidence.
+
+“Not marked reclaimed” is deliberately not serialized as proof that Garage
+bytes exist. Effective inherited verification is also not substituted for a
+node's own validation. A missing presentation observation never means clean.
+
+Run it against either the query CSV or a saved history conversion:
+
+```bash
+docker run --rm -i --network none --memory 4g --cpus 4 \
+  -e GOMEMLIMIT=3GiB -e GOMAXPROCS=4 \
+  -e GOCACHE=/gocache -e GOMODCACHE=/gomodcache \
+  -v "$PWD:/src:ro" \
+  -v "$HOME/.cache/found-footy/gocache:/gocache" \
+  -v "$HOME/.cache/found-footy/gomodcache:/gomodcache" \
+  -w /src golang:1.25.11-bookworm \
+  go run -buildvcs=false ./scripts/audit_video_quality \
+  -node-features-json < /tmp/ff081-corpus.csv
+```
+
+This is the stable input boundary for later historical planner replays. Pixel
+decoding remains a separate offline measurement pass because the CSV contains
+metadata and dHashes, not source frames.
+
+Pass a `video-pixel-features-v2` JSON array from the local pixel probe with
+`-pixel-features`. This option requires `-node-features-json` or
+`-event-planner-json`. Evidence joins
+by exact MD5; duplicate or unknown MD5s, changed versions, malformed digests,
+invalid active-picture results and disagreement with an already retained
+reported frame rate fail the complete report. The reader also reconstructs
+cadence classification counts from the individual windows and rejects a
+summary, repeat factor or active-picture result that contradicts its evidence.
+A partial evidence set is valid: unmeasured nodes remain explicit.
+
+```bash
+go run -buildvcs=false ./scripts/audit_video_quality \
+  -node-features-json \
+  -pixel-features /tmp/ff081-pixel-features.json \
+  < /tmp/ff081-corpus.csv
+```
+
+The joined node retains the pixel-evidence SHA-256, active-picture status and
+bounds, cadence window counts, and observed repeat factors. It does not turn a
+repeat factor into an inferred source FPS or a quality score.
+
+### Effective-cadence replay
+
+[`testdata/effective-cadence-replay-2026-09-20.json`](./testdata/effective-cadence-replay-2026-09-20.json)
+binds twelve locally measured assets to the existing cadence and reviewed-pair
+corpora by asset ID and source SHA-256. The offline interpretation removes a
+reported-cadence bonus only when one repeat factor appears in at least three
+and two-thirds of the conclusive windows. Sparse, mixed or inconclusive
+evidence retains the reported rate; this is not native-FPS certification.
+
+The replay changes only El Khannouss's nominal 60-fps variant, whose three of
+four conclusive windows show factor-two repetition. It therefore ties the
+30-fps alternative on cadence instead of winning a false 60-fps preference.
+The unadjusted 60-fps copy remains the cadence preference for Adams, Palacios,
+Mitchell, Mariano and the Raphinha tactical edit. Adams, Palacios and Mariano
+align with the available user quality preference. Raphinha remains `keep_both`:
+cadence preference cannot override a distinct-content judgment.
+
+These thresholds and outputs are an executable experiment, not a production
+selector. Resolution, compression, presentation, duration, direct overlap,
+support and validation remain separate evidence.
+
+### Combined quality-first pair replay
+
+[`testdata/quality-planner-replay-2026-09-21.json`](./testdata/quality-planner-replay-2026-09-21.json)
+replays the six measured pairs through a staged, non-scalar planner. It uses
+measured active-picture area capped at 1080p credit, conservative effective
+cadence, active-picture spatial bitrate density, bounded three-frame
+presentation observations, capped duration, and exhaustive direct section
+coverage. Popularity is not an input.
+
+The stages have distinct jobs:
+
+1. Technical Pareto dominance chooses a quality-first primary when one clip
+   retains resolution, cadence and compression and materially improves at
+   least one.
+2. A contradictory measured presentation relation vetoes that choice; it does
+   not buy away a technical tradeoff. Presentation remains unmeasured when
+   either side lacks a successful observation or one side's advantage depends
+   on treating an unreported defect as proven absent.
+3. Duration resolves only technical near-equivalence. It does not block a
+   materially better primary; longer unmatched footage is reconsidered during
+   context fill.
+4. Strict direct section-span coverage can suppress the other clip only when
+   the primary also retains every technical signal and has no opposed
+   presentation evidence. An accepted distinct-content judgment always keeps
+   both.
+
+Every natural asset in this replay measured as full-frame, so active-picture
+geometry does not change a pair result. El Khannouss is the only cadence
+correction. The outcomes are:
+
+| Pair | Primary | Selected order | Reason |
+|---|---|---|---|
+| Adams | right | right, left | right is technically stronger; 1.4 s of left-edge context remains outside strict coverage |
+| El Khannouss | left | left | cadence becomes equal; longer left fully covers right |
+| Palacios | left | left, right | left wins technical/presentation evidence; both contain substantial unmatched footage |
+| Mitchell | right | right, left | right wins technical evidence; left adds measured context |
+| Mariano | right | right, left | right wins technical evidence; left adds substantial context |
+| Raphinha tactical edit | ambiguous | left, right | technical tradeoff plus accepted distinct edit |
+
+The Adams mismatch is useful: the user-approved result is right-only, while a
+pixel-only strict-coverage policy retains both. A future “useful context” gate
+must determine whether 1.4 seconds of unmatched edge footage matters; fitting a
+larger uncovered-frame allowance to this one label would be unsafe. The
+presentation observations remain bounded model evidence, not proof that an
+unreported defect is absent.
+
+Run the frozen replay with:
+
+```bash
+go test -count=1 -run TestQualityPlannerNaturalPairReplay ./scripts/audit_video_quality
+```
+
+This is still offline research. It does not change `IsUpgrade`, production
+selection, public ranks, visibility, direct support, or persisted evidence.
+
+### Event-wide quality planner replay
+
+`-event-planner-json` runs the anchored direct-substitution experiment. Every
+current selected root is an ordered anchor before FF-078 visibility. Retained
+superseded MD5s with their own accepted shares and observations may challenge
+an anchor, but they are not an implicit restoration list.
+
+The planner enforces these set-wide invariants:
+
+- disconnected anchors retain their relative order;
+- a challenger must use the production same-verification direct match, cover
+  the anchor's full measured section span and be clearly preferable;
+- ambiguity keeps the incumbent;
+- a selected bridge can cover several anchors only through an independent
+  direct witness for each; and
+- a terminal challenger already covered by a selected clip cannot become a
+  hidden intermediary for a later anchor.
+
+The existing reversible topology planner remains the restoration authority.
+This separation prevents a stricter presentation relation from republishing
+every historical superseded variant. Direct support is recomputed only for a
+promoted terminal candidate, then the unchanged FF-078 filter is applied.
+
+The September 20 saved corpus contains 518 events, 1,022 current anchors and
+584 retained terminal challengers. The anchored replay proposes two
+slot-preserving replacements and leaves the selected-set cardinality unchanged:
+Mbappé 33′ in Elche–Real Madrid and Fofana 19′ in Sevilla–Barcelona. Both use
+same-category direct full coverage and a clear technical/context preference.
+The exact four retained objects were subsequently fetched and MD5-verified.
+All four measured full-frame active pictures and no dominant repeated-frame
+cadence. Four sequential frozen `gemma-4-12b` calls completed successfully;
+both challengers remained direct-broadcast presentations without structural
+frames or capture defects and carried fewer reported third-party watermarks
+than their incumbents. Nine-frame contact sheets confirmed that both longer
+challengers contain the incumbent action and add useful surrounding context.
+The joined replay still proposes exactly those two replacements. This is
+qualified evidence for a runtime policy decision, not an applied policy or
+historical repair. A deliberately incorrect replay that also treated all
+terminal challengers as restoration input selected 450 of them; the regression
+boundary prevents that conflation.
+
+### Cumulative direct-coverage experiment
+
+Add `-cumulative` to `-event-planner-json` to compare the anchored baseline
+with a read-only multi-clip cover on the same event snapshot. This is the
+direct-edge graph experiment, not a transitive dHash cluster or a production
+selection change. Every witness needs its own accepted share, retained media
+marker, compatible hash version, matching verification category, measured
+pixel facts, direct dHash match, and technical/presentation retention. The
+quality comparison keeps active-picture resolution, effective cadence,
+spatial bitrate density, and duration independent. A set of several witnesses
+needs at least one material technical gain; a single equivalent-quality
+superset can still win on context. Missing facts, more than eight qualified
+challengers, and unresolved minimum sets keep the anchor.
+
+The report includes anchored and cumulative selected/visible orders, exact
+source counts, projected direct support, added/removed variants, per-witness
+sections on each suppressed anchor's timeline, and unsupported gaps. Direct
+support is recomputed from known exact-MD5 observations for new challengers;
+current roots retain their stored score because the historical export can lack
+old source attribution. The projection says so explicitly. A final FF-078
+pass removes invisible terminal witnesses and restores any anchor no longer
+covered by visible survivors. Nothing writes selection, score, shares, or
+media.
+
+```bash
+go run -buildvcs=false ./scripts/audit_video_quality \
+  -event-planner-json -cumulative \
+  -pixel-features /path/to/pixel-features.json \
+  -presentation-evidence /path/to/presentation-results.ndjson \
+  < /path/to/retained-quality-corpus.csv
+```
+
+The [September 23 replay](../../docs/design/audits/video-cumulative-coverage-2026-09-23.md)
+records the current sparse-evidence limit. Synthetic regressions prove the
+two-clip union, overlapping-section accounting, direct bridge boundary,
+quality/cadence requirements, ambiguity, and restoration after FF-078 hides a
+witness. No runtime cumulative policy is approved.
+
+For the next evidence gate, `-cumulative-scout` reads the same saved CSV but
+requires no pixel or presentation inputs. It finds current anchors with at
+least two accepted, retained, same-category partial direct dHash witnesses
+and no single full direct witness. The report distinguishes exact full unions,
+near unions, and cases above the eight-witness search bound. Its sections are
+sampled hash evidence, **not** a video-quality or media-availability verdict;
+the flag never proposes a public selection.
+
+```bash
+go run -buildvcs=false ./scripts/audit_video_quality \
+  -event-planner-json -cumulative-scout \
+  < /path/to/retained-quality-corpus.csv
+```
+
+The [natural-case scout](../../docs/design/audits/video-cumulative-coverage-2026-09-23.md#natural-case-scout)
+records the shortlist and missing local media needed for measured replay.
+
+```bash
+go run -buildvcs=false ./scripts/audit_video_quality \
+  -event-planner-json < /tmp/ff081-corpus.csv
+```
+
+Pass `-pixel-features` to join exact measured cadence and active-picture facts.
+Pass `-presentation-evidence` to join one or more concatenated NDJSON outputs
+from the frozen Gemma 4 12B presentation benchmark. The reader requires
+`none` reasoning, one prompt/schema version, three image digests, and the exact
+model ID. Successful calls contribute bounded positive observations. A timeout
+or gateway rejection is retained as `request_failed`; it never becomes a clean
+profile. The planner rejects contradictory evidence. Tests pin disconnected
+order, slot inheritance, ambiguity, multi-anchor bridges, active and terminal
+suppressed-bridge cases, explicit restoration separation, node-order
+independence, reliability, missing evidence and model-evidence boundaries.
+
+The first exact review pass measured all 37 public clips from the fifteen
+primary-change hypotheses. Pixel evidence changed no proposed primary. None of
+the fifteen proposed/current-primary pairs has a direct dHash edge: every
+proposed reorder crosses independent presentation families. Three attempted
+12B calls first failed under saturated gateway capacity and remained explicit
+failures in that joined report. An idle-gateway rerun then completed all 37
+calls without error and reduced the primary-change hypotheses from fifteen to
+thirteen. Contact-sheet review still found both desirable quality changes and
+unsafe semantic/context changes, including a wrong-fixture verified clip and a
+short celebration ahead of the full action. The model transcribed the wrong
+fixture's `RMA 2 0 INT` scorebug but the presentation planner correctly does
+not interpret team identity. Therefore this mode does not authorize event-wide
+public reordering. dHash can prove overlap; presentation evidence can describe
+layout; neither proves that two disconnected clips depict the same event or
+that the technically stronger one contains the action users expect. That global
+primary experiment is retained as evidence; the current anchored mode cannot
+perform any of its thirteen remaining cross-family reorderings.
+
 ## Quality-first presentation planning
 
 `-presentation-json` audits the playable selected roots returned by the current

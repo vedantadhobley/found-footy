@@ -1,0 +1,182 @@
+{
+  "schema_version": 1,
+  "captured_at": "2026-09-20",
+  "evidence_version": "video-pixel-features-v2",
+  "method": "Network-disabled local replay. Effective cadence removes only one repeat factor present in at least three and two-thirds of conclusive windows; it is not native-FPS certification.",
+  "measurements": [
+    {
+      "asset_id": "1bbec76a-cbb5-50ce-aca2-125cea8b5a9d",
+      "md5": "0ded0e181d9983f290b662e34be8e8fd",
+      "sha256": "598d49443b18704e3a8ac677475cd5bb5c385813acc145425a050c8fd237fb48",
+      "reported_fps": 30,
+      "active_picture_status": "measured_full_frame",
+      "active_width": 1280,
+      "active_height": 720,
+      "window_counts": {"inconclusive_short_window": 1, "no_repeat_pattern_detected": 4}
+    },
+    {
+      "asset_id": "1d6e5caa-f284-5069-8db3-b6378d090621",
+      "md5": "2ff5e711b0e74dc9fbd9f87fa1802451",
+      "sha256": "a449b2b6da47ea1b2349a25cea2227868e06522816f938c3cdfc4a4b0382423c",
+      "reported_fps": 60,
+      "active_picture_status": "measured_full_frame",
+      "active_width": 1280,
+      "active_height": 720,
+      "window_counts": {"no_repeat_pattern_detected": 4}
+    },
+    {
+      "asset_id": "2672b255-23ac-54ef-b5ed-49df03836421",
+      "md5": "2492eaa3ecaff27b3b5b5c58e58726e3",
+      "sha256": "2797ec42f1c047c1e5c2f0d1dc287d791255f6f644d786f5eea706dbef3e6187",
+      "reported_fps": 30,
+      "active_picture_status": "measured_full_frame",
+      "active_width": 1280,
+      "active_height": 720,
+      "window_counts": {"inconclusive_short_window": 1, "no_repeat_pattern_detected": 6}
+    },
+    {
+      "asset_id": "38260fd9-2763-5df4-ad72-39a22c4f3c36",
+      "md5": "cbb2b5ab41efc94906869b29241009dc",
+      "sha256": "948dc1c5333c1dd188a896c071b52da7f1c7b8feb342dda292dc5d3ec4fcda1b",
+      "reported_fps": 60,
+      "active_picture_status": "measured_full_frame",
+      "active_width": 1280,
+      "active_height": 720,
+      "window_counts": {"inconclusive_short_window": 1, "no_repeat_pattern_detected": 4}
+    },
+    {
+      "asset_id": "534fc300-7639-5114-81b3-58e89ea08b01",
+      "md5": "ff3101938d0dba14b42a5add54e11d90",
+      "sha256": "d122f8ffbef5682871966c77e4ba886b501f4f2e081dbb53d50eb8c004640c79",
+      "reported_fps": 30,
+      "active_picture_status": "measured_full_frame",
+      "active_width": 1280,
+      "active_height": 720,
+      "window_counts": {"inconclusive_short_window": 1, "no_repeat_pattern_detected": 5}
+    },
+    {
+      "asset_id": "71c323dd-47f4-5873-9b83-26c5b999011e",
+      "md5": "4a1b052d6ed69e563c9b223e207af8d3",
+      "sha256": "a21451889201a822a2e73946ba8431eee0cab37dad4521e0dd8b635b242d9d4a",
+      "reported_fps": 59.99794057412217,
+      "active_picture_status": "measured_full_frame",
+      "active_width": 1280,
+      "active_height": 720,
+      "window_counts": {"no_repeat_pattern_detected": 1, "periodic_repeat_evidence": 3},
+      "repeat_factors": {"2": 3}
+    },
+    {
+      "asset_id": "9f37ee38-4df8-595f-86c4-f61e29f73388",
+      "md5": "dcae55f4101957c1d5b599ae26f3c759",
+      "sha256": "7e1b800e802577aad3f1e42551da4225666d0af0a172395686a5370f98190d1b",
+      "reported_fps": 30,
+      "active_picture_status": "measured_full_frame",
+      "active_width": 1280,
+      "active_height": 720,
+      "window_counts": {"inconclusive_short_window": 1, "no_repeat_pattern_detected": 7}
+    },
+    {
+      "asset_id": "a2e66274-1978-5e92-b8b8-94661627114e",
+      "md5": "b6a95452b07b17bb4a812638b2438497",
+      "sha256": "881dceefd453e2559a398d28f1162f996008199cb58984a9831f532352dcaef3",
+      "reported_fps": 60,
+      "active_picture_status": "measured_full_frame",
+      "active_width": 1280,
+      "active_height": 720,
+      "window_counts": {"inconclusive_timing": 1, "no_repeat_pattern_detected": 4}
+    },
+    {
+      "asset_id": "b72a0184-bc56-5861-956f-88b2a4b4e8e6",
+      "md5": "b4052cbb1e129f0491d07a057b48e5e6",
+      "sha256": "8090e23c456555db3e7be261423317a635733b6fe75fbf22a7347d8b4ba92f3a",
+      "reported_fps": 30,
+      "active_picture_status": "measured_full_frame",
+      "active_width": 1280,
+      "active_height": 720,
+      "window_counts": {"inconclusive_timing": 1, "no_repeat_pattern_detected": 5}
+    },
+    {
+      "asset_id": "dd0a33e7-da37-5288-abd6-4e4c8876610d",
+      "md5": "d7073b3141c290ebd8c030e88f7a82ae",
+      "sha256": "8e0af835e1fc01929ea0d5dcff0b82fda540f75dcf38a709deded2a9d8395ed6",
+      "reported_fps": 60,
+      "active_picture_status": "measured_full_frame",
+      "active_width": 1280,
+      "active_height": 704,
+      "window_counts": {"no_repeat_pattern_detected": 3}
+    },
+    {
+      "asset_id": "1bf3471a-2edf-5369-8f37-ee0a275739b1",
+      "md5": "76e8ad94ef7875f24a9c52a2b3b07a5a",
+      "sha256": "0176b83c2c3ca8d20ddbe9fc563738c28a73fb55b1e607b51b179aa475923e60",
+      "reported_fps": 29.99951087754004,
+      "active_picture_status": "measured_full_frame",
+      "active_width": 1278,
+      "active_height": 720,
+      "window_counts": {"inconclusive_short_window": 1, "no_repeat_pattern_detected": 6}
+    },
+    {
+      "asset_id": "9112a86b-bec0-5f4a-be38-15e96d6da337",
+      "md5": "1fcbfca6c9194b15fd6a00f7b09047e1",
+      "sha256": "5a33285c6ddc49dc5e61c49fec179268ce13c08f31d4c8ec29a13b66b70c7fe4",
+      "reported_fps": 60,
+      "active_picture_status": "measured_full_frame",
+      "active_width": 1280,
+      "active_height": 720,
+      "window_counts": {"inconclusive_low_motion": 4, "no_repeat_pattern_detected": 9}
+    }
+  ],
+  "pairs": [
+    {
+      "id": "adams-82",
+      "source_corpus": "cadence-pairs-2026-09-08.json",
+      "left_asset_id": "1bbec76a-cbb5-50ce-aca2-125cea8b5a9d",
+      "right_asset_id": "1d6e5caa-f284-5069-8db3-b6378d090621",
+      "review_quality_preference": "right",
+      "review_dedup_decision": "collapse",
+      "review_basis": "accepted_human_corpus",
+      "expected_cadence_preference": "right"
+    },
+    {
+      "id": "el-khannouss-39",
+      "source_corpus": "cadence-pairs-2026-09-08.json",
+      "left_asset_id": "534fc300-7639-5114-81b3-58e89ea08b01",
+      "right_asset_id": "71c323dd-47f4-5873-9b83-26c5b999011e",
+      "expected_cadence_preference": "tie"
+    },
+    {
+      "id": "palacios-42",
+      "source_corpus": "cadence-pairs-2026-09-08.json",
+      "left_asset_id": "a2e66274-1978-5e92-b8b8-94661627114e",
+      "right_asset_id": "b72a0184-bc56-5861-956f-88b2a4b4e8e6",
+      "review_quality_preference": "left",
+      "review_basis": "user_playback_observation",
+      "expected_cadence_preference": "left"
+    },
+    {
+      "id": "mitchell-35",
+      "source_corpus": "cadence-pairs-2026-09-08.json",
+      "left_asset_id": "2672b255-23ac-54ef-b5ed-49df03836421",
+      "right_asset_id": "38260fd9-2763-5df4-ad72-39a22c4f3c36",
+      "expected_cadence_preference": "right"
+    },
+    {
+      "id": "mariano-36",
+      "source_corpus": "cadence-pairs-2026-09-08.json",
+      "left_asset_id": "9f37ee38-4df8-595f-86c4-f61e29f73388",
+      "right_asset_id": "dd0a33e7-da37-5288-abd6-4e4c8876610d",
+      "review_quality_preference": "right",
+      "review_basis": "user_playback_observation",
+      "expected_cadence_preference": "right"
+    },
+    {
+      "id": "raphinha-37-tactical-analysis",
+      "source_corpus": "reviewed-pairs.json",
+      "left_asset_id": "1bf3471a-2edf-5369-8f37-ee0a275739b1",
+      "right_asset_id": "9112a86b-bec0-5f4a-be38-15e96d6da337",
+      "review_dedup_decision": "keep_both",
+      "review_basis": "accepted_human_corpus",
+      "expected_cadence_preference": "right"
+    }
+  ]
+}

@@ -40,6 +40,18 @@ func run() error {
 		"audit exact support and alternate source ownership on recorded selected roots; no policy changes")
 	directSupportJSON := flag.Bool("direct-support-json", false,
 		"compare exclusive assigned support with non-exclusive direct support offline")
+	nodeFeaturesJSON := flag.Bool("node-features-json", false,
+		"emit factual per-MD5 features without graph traversal or selection policy")
+	eventPlannerJSON := flag.Bool("event-planner-json", false,
+		"replay order-independent event-wide primary and direct substitution planning")
+	cumulative := flag.Bool("cumulative", false,
+		"with event-planner-json, compare bounded multi-clip direct coverage with anchored selection")
+	cumulativeScout := flag.Bool("cumulative-scout", false,
+		"with event-planner-json, list retained hash-only multi-clip coverage cases needing pixel review")
+	pixelFeatures := flag.String("pixel-features", "",
+		"optional local video-pixel-features-v2 JSON; requires node-features-json or event-planner-json")
+	presentationEvidence := flag.String("presentation-evidence", "",
+		"optional concatenated Gemma 4 12B benchmark NDJSON; requires event-planner-json")
 	presentationJSON := flag.Bool("presentation-json", false,
 		"audit quality-first primary selection and graph-aware gap candidates offline")
 	coverageSweepJSON := flag.Bool("coverage-sweep-json", false,
@@ -47,28 +59,59 @@ func run() error {
 	coveragePairJSON := flag.Bool("coverage-pair-json", false,
 		"measure exhaustive direct-section coverage for a reviewed-pair JSON corpus")
 	flag.Parse()
+	if (*cumulative || *cumulativeScout) && !*eventPlannerJSON {
+		return fmt.Errorf("cumulative and cumulative-scout require event-planner-json")
+	}
+	if *cumulative && *cumulativeScout {
+		return fmt.Errorf("cumulative and cumulative-scout are separate reports")
+	}
+	if *cumulativeScout && (*pixelFeatures != "" || *presentationEvidence != "") {
+		return fmt.Errorf("cumulative-scout is hash-only; pixel and presentation evidence belong to cumulative replay")
+	}
+	if *pixelFeatures != "" && !*nodeFeaturesJSON && !*eventPlannerJSON {
+		return fmt.Errorf("pixel-features requires node-features-json or event-planner-json")
+	}
+	if *presentationEvidence != "" && !*eventPlannerJSON {
+		return fmt.Errorf("presentation-evidence requires event-planner-json")
+	}
+	if err := validateEventPlannerFlags(*eventPlannerJSON, *nodeFeaturesJSON, *presentationJSON,
+		*reviewCSV, *overlapJSON, *pairCorpus, *restorationJSON, *popularityJSON,
+		*directSupportJSON, *coverageSweepJSON, *coveragePairJSON); err != nil {
+		return err
+	}
+	if err := validateNodeFeatureFlags(*nodeFeaturesJSON, *presentationJSON, *reviewCSV, *overlapJSON,
+		*pairCorpus, *restorationJSON, *popularityJSON, *directSupportJSON, *coverageSweepJSON,
+		*coveragePairJSON, *eventPlannerJSON); err != nil {
+		return err
+	}
 	if err := validateCoverageSweepFlags(*coverageSweepJSON, *presentationJSON, *reviewCSV, *overlapJSON,
-		*pairCorpus, *restorationJSON, *popularityJSON, *directSupportJSON, *coveragePairJSON); err != nil {
+		*pairCorpus, *restorationJSON, *popularityJSON, *directSupportJSON, *coveragePairJSON,
+		*eventPlannerJSON); err != nil {
 		return err
 	}
 	if err := validateCoveragePairFlags(*coveragePairJSON, *coverageSweepJSON, *presentationJSON, *reviewCSV,
-		*overlapJSON, *pairCorpus, *restorationJSON, *popularityJSON, *directSupportJSON); err != nil {
+		*overlapJSON, *pairCorpus, *restorationJSON, *popularityJSON, *directSupportJSON,
+		*eventPlannerJSON); err != nil {
 		return err
 	}
 	if err := validatePresentationFlags(*presentationJSON, *reviewCSV, *overlapJSON, *pairCorpus,
-		*restorationJSON, *popularityJSON, *directSupportJSON, *coverageSweepJSON); err != nil {
+		*restorationJSON, *popularityJSON, *directSupportJSON, *coverageSweepJSON,
+		*eventPlannerJSON); err != nil {
 		return err
 	}
-	if err := validateDirectSupportFlags(*directSupportJSON, *popularityJSON, *restorationJSON, *reviewCSV, *overlapJSON, *pairCorpus); err != nil {
+	if err := validateDirectSupportFlags(*directSupportJSON, *popularityJSON, *restorationJSON,
+		*reviewCSV, *overlapJSON, *pairCorpus, *eventPlannerJSON); err != nil {
 		return err
 	}
-	if err := validatePopularityFlags(*popularityJSON, *restorationJSON, *reviewCSV, *overlapJSON, *pairCorpus); err != nil {
+	if err := validatePopularityFlags(*popularityJSON, *restorationJSON, *reviewCSV,
+		*overlapJSON, *pairCorpus, *eventPlannerJSON); err != nil {
 		return err
 	}
-	if err := validateRestorationFlags(*restorationJSON, *reviewCSV, *overlapJSON, *pairCorpus); err != nil {
+	if err := validateRestorationFlags(*restorationJSON, *reviewCSV, *overlapJSON, *pairCorpus,
+		*eventPlannerJSON); err != nil {
 		return err
 	}
-	if err := validateOverlapFlags(*reviewCSV, *overlapJSON, *pairCorpus); err != nil {
+	if err := validateOverlapFlags(*reviewCSV, *overlapJSON, *pairCorpus, *eventPlannerJSON); err != nil {
 		return err
 	}
 	if *pairCorpus {
@@ -94,6 +137,27 @@ func run() error {
 	if *directSupportJSON {
 		return writeSupportReport(os.Stdout, assets, true)
 	}
+	if *nodeFeaturesJSON {
+		evidence, readErr := readPixelFeatureEvidence(*pixelFeatures)
+		if readErr != nil {
+			return readErr
+		}
+		return writeNodeFeaturesJSON(os.Stdout, assets, evidence)
+	}
+	if *eventPlannerJSON {
+		if *cumulativeScout {
+			return writeCumulativeScoutJSON(os.Stdout, assets)
+		}
+		evidence, readErr := readPixelFeatureEvidence(*pixelFeatures)
+		if readErr != nil {
+			return readErr
+		}
+		presentation, readErr := readPresentationFeatureEvidence(*presentationEvidence)
+		if readErr != nil {
+			return readErr
+		}
+		return writeEventPlannerJSON(os.Stdout, assets, evidence, presentation, *cumulative)
+	}
 	if *presentationJSON {
 		return writePresentationJSON(os.Stdout, assets)
 	}
@@ -116,16 +180,24 @@ func run() error {
 
 // validateRestorationFlags gives the topology experiment a distinct output
 // contract; it cannot silently replace a review or overlap report.
-func validateRestorationFlags(restoration, review, overlap, pair bool) error {
-	if restoration && (review || overlap || pair) {
+func validateRestorationFlags(restoration, review, overlap, pair bool, other ...bool) error {
+	conflict := review || overlap || pair
+	for _, value := range other {
+		conflict = conflict || value
+	}
+	if restoration && conflict {
 		return fmt.Errorf("restoration-json cannot be combined with review-csv, overlap-json or pair-corpus")
 	}
 	return nil
 }
 
 // validateOverlapFlags prevents ambiguous output modes or accidental JSON-as-CSV reads.
-func validateOverlapFlags(reviewCSV, overlapJSON, pairCorpus bool) error {
-	if reviewCSV && overlapJSON {
+func validateOverlapFlags(reviewCSV, overlapJSON, pairCorpus bool, other ...bool) error {
+	conflict := overlapJSON
+	for _, value := range other {
+		conflict = conflict || value
+	}
+	if reviewCSV && conflict {
 		return fmt.Errorf("review-csv and overlap-json are mutually exclusive")
 	}
 	if pairCorpus && !overlapJSON {

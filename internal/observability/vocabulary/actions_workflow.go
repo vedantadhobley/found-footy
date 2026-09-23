@@ -6,6 +6,7 @@ const (
 	ActionEventSearchMeasured    Action = "event_search_measured"
 	ActionEventCandidateMeasured Action = "event_candidate_measured"
 	ActionEventPublishMeasured   Action = "event_publish_measured"
+	ActionVideoQualityMeasured   Action = "video_quality_shadow_measured"
 )
 
 func init() {
@@ -14,5 +15,6 @@ func init() {
 		ActionEventSearchMeasured,
 		ActionEventCandidateMeasured,
 		ActionEventPublishMeasured,
+		ActionVideoQualityMeasured,
 	)
 }

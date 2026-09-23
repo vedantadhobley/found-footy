@@ -34,7 +34,7 @@ found-footy/
 │   ├── domain/                          active domain logic only
 │   │   ├── fixture/                     ✓ D1: model + State + Repo + tests
 │   │   ├── event/                       ✓ D2: model + State + Repo + tests
-│   │   ├── video/                       ✓ D3 + V/2 + V/3a + FF-041 + FF-066: model + repos + atomic placement contract + read rank + versioned perceptual dHash + tiered Match + hard-filter + tests
+│   │   ├── video/                       ✓ D3 + V/2 + V/3a + FF-041/066/081: model + repos + atomic placement + read rank + versioned dHash + immutable pixel facts + shadow planner
 │   │   ├── alias/                       ✓ canonical-team record + shared text operations; resolver removed 2026-08-16
 │   │   ├── team/                        ✓ TrackedTeam set — tracked-teams-cache ingest filter (team.go + repo.go)
 │   │   ├── providerintegrity/            ✓ FF-075 typed evaluator, durable health/recovery state, and immutable guarded mutation commands
@@ -54,7 +54,7 @@ found-footy/
 │   │   ├── twitter/                     ✓ classified HTTP Search + forced-Verify client for the Go Twitter service + mock-backed tests
 │   │   ├── syndication/                 ✓ S7 + T/f: FetchJSON + ResolveVideo/Download (cookieless mp4) + typed taxonomy + tests
 │   │   ├── event/                       ✓ N1+N5+FF-077/FF-085 NatsPublisher — 3-subject live-feed (fixture.status/update, event.update) + Envelope + source config + golden tests
-│   │   ├── ffmpeg/                      ✓ V/1 + FF-005: probe + bounded-grayscale single-pass dense extraction + faststart + semaphore + typed taxonomy + tests
+│   │   ├── ffmpeg/                      ✓ V/1 + FF-005/081: probe + fixed-interval dHash extraction + isolated native-frame pixel evidence + faststart + semaphore
 │   │   └── firefoxfleet/                ✓ #160 + FF-001: per-event Firefox provisioner via Docker API — Compose-network-scoped daemon names/ownership labels/count/list/reap/release; stable event-only network alias keeps workflow addressing registry-free; idempotent lifecycle + two-fleet/one-daemon tests
 │   ├── workflow/                        shipped Temporal workflows
 │   │   ├── ingest.go                    ✓ O1c: IngestWorkflow
@@ -69,6 +69,7 @@ found-footy/
 │   │   ├── event_pipeline_placement.go  ✓ FF-066/FF-067 atomic accepted-candidate placement, removal gate, attribution, supersession, and invalidation
 │   │   ├── event_pipeline_effects.go    ✓ promotion, supersession, publication, cleanup, and terminal candidate durability
 │   │   ├── event_pipeline_selection.go  ✓ FF-081 current-state replacement, split aliases, and stable incumbent order
+│   │   ├── event_pipeline_quality.go    ✓ FF-081 post-publication, non-blocking shadow-evidence scheduling and typed measurement
 │   │   ├── telemetry.go                 ✓ FF-050: typed replay-aware EventWorkflow lifecycle/search/candidate/publication timing envelope
 │   │   └── video.go                     ✓ #165: pre-FF-022 VideoWorkflow child retained for Temporal replay; shared download/hash activity contracts
 │   ├── activity/                        activity packages + shared heartbeat helper
@@ -79,7 +80,7 @@ found-footy/
 │   │   ├── retention/                   ✓ FF-079 completed-date cutoff and unreclaimed-asset worklist planning
 │   │   ├── monitor/                     ✓ shared deps/config plus activation, health collection, guarded reconciliation, provider-observation translation, event identity, and failed-only spawn recovery
 │   │   ├── discovery/                   ✓ shared config/classified search plus candidates.go durable candidate/search recovery and completion.go checklist closure
-│   │   ├── video/                       ✓ DownloadAndStage with bounded failure detail, versioned/minimum-length HashVideo, live-asset recovery, atomic placement with removed-event cleanup, compatibility persistence, and teardown
+│   │   ├── video/                       ✓ download/hash, recovery, atomic placement, compatibility persistence, teardown, and isolated FF-081 pixel/shadow activity
 │   │   ├── vision/                      ✓ staged-clip frame extraction + model-backed validation
 │   │   ├── fleet/                        ✓ #160: ProvisionFirefox / ReleaseFirefox / ReapOrphanedFirefox / InstanceAddr — thin Temporal-activity wrapper over infra/firefoxfleet; nil-Fleet no-op when fleet disabled (FIREFOXFLEET_ENABLED=false)
 │   │   ├── livefeed/                     ✓ publish-activity boundary for all NATS live-feed emits
@@ -410,6 +411,32 @@ deployed as `8c836e0` on September 13; see the
 The direct-support change adds no storage fields. Its migration extends the
 receipt-version CHECK and updates two column descriptions; no historical scores
 or receipts are rewritten.
+
+The next FF-081 slice is local and shadow-only. `PixelEvidence` stores bounded
+native-timestamp repeat windows and nine-sample persistent-black-padding facts
+under `video-pixel-features-v2`; `QualityShadowPlan` retains the reviewed
+anchored direct-substitution comparison and adds an event-level, additive
+quality/coverage proposal under `quality-graph-additive-shadow-v1`. It exposes
+no commit method. The ffmpeg
+adapter keeps this native-frame pass separate from fixed-interval dHash, so
+hashes and acceptance latency do not change. `QualityRepo` persists immutable
+facts in `video_asset_pixel_evidence` and one first-evaluation receipt per
+trigger/evidence/policy in `video_quality_shadow_plans`.
+
+Only a newly created accepted exact asset schedules the activity. Required
+`event.update` publication happens first, and the Selector continues processing
+other candidates while quality work runs. Each worker admits one object
+download/native decode at a time for this background path; this does not alter
+the existing ffmpeg adapter semaphore or public processing lanes.
+EventWorkflow waits for outstanding shadow activities before terminal checklist
+completion, but activity failure is diagnostic and cannot roll back the clip.
+No public share, supersession, popularity, rank, visibility, API, NATS, or
+model-prompt behavior reads these tables. This is implemented locally and not
+deployed; see the
+[shadow-evidence decision](./decisions/2026-09-21-video-quality-starts-with-local-shadow-evidence.md).
+The [additive graph decision](./decisions/2026-09-23-quality-graph-shadow-keeps-fallbacks.md)
+keeps current clips as fallbacks, derives direct overlap sections on demand,
+and reports projected visibility only with complete source attribution.
 
 FF-079 gives `Asset` an `ObjectReclaimedAt` lifecycle fact. `AssetRepo` lists
 unreclaimed objects independently of share state, records only successful

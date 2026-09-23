@@ -14,6 +14,12 @@ its historical heading anchors valid.
 
 New decisions after the frozen archive:
 
+- [Quality graph shadow keeps continuity fallbacks](./2026-09-23-quality-graph-shadow-keeps-fallbacks.md)
+  — FF-081 proposes related better clips first, measures direct union coverage,
+  and retains current clips without a public selection change.
+- [Video quality starts with local post-placement shadow evidence](./2026-09-21-video-quality-starts-with-local-shadow-evidence.md)
+  — FF-081 persists versioned active-picture/cadence facts and anchored
+  recommendations after publication without changing the public clip set.
 - [Engineering gates follow Git and Go module boundaries](./2026-09-19-engineering-gates-follow-git-and-go-modules.md)
   — excludes ignored forensic programs while dynamically validating every
   tracked or ordinary-untracked Go module as independent source.

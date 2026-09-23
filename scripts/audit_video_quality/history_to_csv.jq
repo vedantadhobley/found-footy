@@ -16,7 +16,7 @@ if length == 0 then error("empty retained-asset history") else . end
 | (["event_id", "asset_id", "first_seen_at", "md5_hex", "hash_version",
     "frame_hashes_hex", "width", "height", "duration_ms", "file_size_bytes",
     "bitrate", "frame_rate", "popularity", "observed_popularity", "superseded_by",
-    "timestamp_verified", "share_state", "share_id", "fixture_id", "player_name",
+    "timestamp_verified", "own_timestamp_verified", "share_state", "share_id", "fixture_id", "player_name",
     "minute", "extra", "home_team_name", "away_team_name", "source_tweet_url",
     "event_removed", "object_reclaimed_at"],
   ($assets | sort_by(.event_id, .first_seen_at, .id)[]
@@ -25,6 +25,7 @@ if length == 0 then error("empty retained-asset history") else . end
         .width, .height, .duration_ms, .file_size_bytes, (.bitrate // 0), (.frame_rate // 0),
         .popularity, (.observations // 0), (.superseded_by // ""),
         (if .verified != null then .verified else ($root.verified // false) end),
+        (if .verified != null then .verified else "" end),
         (.share_state // "observed"), (.share_id // ""), .fixture_id, (.player_name // ""),
         .minute, (.extra // ""), .home_team_name, .away_team_name, "",
         .event_removed, (.object_reclaimed_at // "") ]))

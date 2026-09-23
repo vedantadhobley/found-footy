@@ -8,6 +8,12 @@ code before work begins.
 - [Quality-first video presentation planning — 2026-09-19](./video-presentation-planning-2026-09-19.md)
   — current FF-078 visibility replay, technical/context Pareto frontiers,
   graph-aware suppression, and the Raphinha primary ambiguity; offline only.
+- [Cumulative direct-coverage replay — 2026-09-23](./video-cumulative-coverage-2026-09-23.md)
+  — bounded multi-clip set-cover regressions, sparse saved-corpus comparison,
+  projected direct support and the remaining runtime evidence gate; offline only.
+- [FF-081 quality-planner consolidation audit — 2026-09-23](./video-quality-consolidation-2026-09-23.md)
+  — frozen replay, additive-shadow limits, runtime-cost review and the hold
+  pending a natural event-level benchmark.
 - [Gemma 12B literal-period qualification — September 18 UTC](./gemma-12b-period-prompt-2026-09-18.md)
   — failed normalized-label and near-zero trials, then a complete 39-call
   exact-runtime screen for literal labels at temperature zero.

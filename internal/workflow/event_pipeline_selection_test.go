@@ -145,3 +145,60 @@ func TestSelectionReplacementRejectsBadAliases(t *testing.T) {
 	require.Error(t, err)
 	require.Equal(t, before, p.assets[0])
 }
+
+func TestQualityShadowStartsOnlyAfterPublicEventUpdate(t *testing.T) {
+	var suite testsuite.WorkflowTestSuite
+	env := suite.NewTestWorkflowEnvironment()
+	env.RegisterActivity(&videoactivity.PersistActivities{})
+	env.RegisterActivity(&videoactivity.QualityActivities{})
+	env.RegisterActivity(&livefeedactivity.Activities{})
+	eventID, fixtureID := uuid.New(), int64(7)
+	tweetURL, md5 := "https://x.com/example/status/quality", strings.Repeat("ab", 16)
+	assetID := uuid.NewSHA1(uuid.NameSpaceOID, []byte(eventID.String()+":"+md5))
+	var order []string
+	env.OnActivity("CommitClipPlacement", mock.Anything, mock.Anything).Return(videoactivity.CommitClipPlacementOutput{
+		WinnerAssetID: assetID, WinnerCreated: true, ObservedAssetCreated: true, Announce: true,
+		Selection: &videoactivity.PlacementSelectionOutput{State: videoactivity.LoadEventAssetsOutput{Assets: []videoactivity.RestoredEventAsset{{
+			AssetID: assetID, MD5: md5, HashVersion: "test-v1", FrameHashes: []uint64{1, 2, 3},
+			Width: 1280, Height: 720, DurationMS: 10_000, FileSizeBytes: 1_000_000, Popularity: 1, Verified: true,
+		}}}},
+	}, nil).Once()
+	env.OnActivity("PublishEventUpdate", mock.Anything, mock.Anything).Return(func(context.Context, livefeedactivity.EventUpdateInput) error {
+		order = append(order, "public")
+		return nil
+	}).Once()
+	env.OnActivity("MeasureQualityShadow", mock.Anything, mock.MatchedBy(func(in videoactivity.MeasureQualityShadowInput) bool {
+		require.Equal(t, assetID, in.AssetID)
+		require.Equal(t, eventID, in.EventID)
+		require.Equal(t, fixtureID, in.FixtureID)
+		return true
+	})).Return(func(context.Context, videoactivity.MeasureQualityShadowInput) (videoactivity.MeasureQualityShadowOutput, error) {
+		order = append(order, "shadow")
+		return videoactivity.MeasureQualityShadowOutput{PlanID: uuid.New(), Anchors: 1, Proposed: 1}, nil
+	}).Once()
+
+	env.ExecuteWorkflow(func(ctx sdkworkflow.Context) error {
+		p := newPipeline(ctx, EventWorkflowInput{EventID: eventID, FixtureID: fixtureID}, pipelineConfig{
+			maxHamming: 12, minRun: 30, maxGaps: 3, longMaxHamming: 16, longMinRun: 50, longMaxGaps: 5,
+			atomicPlacement: true, variantEvidence: true, canonicalExactAliases: true, preserveIncumbentsOnLoss: true,
+			durableValidation: true, reversibleSelection: true, qualityShadow: true, eventUpdateContract: true,
+		}, sdkworkflow.GetLogger(ctx))
+		p.candidates[tweetURL] = candidateOwnership{state: ddiscovery.CandidateInFlight, evidence: discoverycontract.CandidateEvidence{
+			EventID: eventID, FixtureID: fixtureID, SearchAttempt: 1, Query: "query", TweetURL: tweetURL,
+		}}
+		clip := clip{tweetURL: tweetURL, md5: md5, hashVersion: "test-v1", frameHashes: []uint64{1, 2, 3},
+			stagingKey: "staging/quality", width: 1280, height: 720, durationMS: 10_000,
+			fileSizeBytes: 1_000_000, popularity: 1, verified: true}
+		if _, ok := p.commitClipPlacement(clip, visionactivity.ValidateClipOutput{}, true, uuid.Nil, nil); !ok {
+			return p.terminalErr
+		}
+		require.Equal(t, []string{"public"}, order)
+		require.Equal(t, 1, p.qualityInFlight)
+		p.selector.Select(ctx)
+		require.Equal(t, []string{"public", "shadow"}, order)
+		require.Zero(t, p.qualityInFlight)
+		return p.terminalErr
+	})
+	require.NoError(t, env.GetWorkflowError())
+	env.AssertExpectations(t)
+}

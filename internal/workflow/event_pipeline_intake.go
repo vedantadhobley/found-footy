@@ -329,7 +329,7 @@ func (p *pipeline) finishSearch(err error) {
 // busy loop.
 func (p *pipeline) run() error {
 	for {
-		if p.searchDone && p.inFlight == 0 {
+		if p.searchDone && p.inFlight == 0 && p.qualityInFlight == 0 {
 			if p.terminalErr != nil {
 				return p.terminalErr
 			}
@@ -347,7 +347,7 @@ func (p *pipeline) run() error {
 			continue
 		}
 		if err := workflow.Await(p.ctx, func() bool {
-			return p.selector.HasPending() || (p.searchDone && p.inFlight == 0)
+			return p.selector.HasPending() || (p.searchDone && p.inFlight == 0 && p.qualityInFlight == 0)
 		}); err != nil {
 			return err
 		}

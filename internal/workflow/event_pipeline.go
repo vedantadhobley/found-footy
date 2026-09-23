@@ -88,6 +88,7 @@ type pipeline struct {
 	preserveIncumbentsOnLoss                bool
 	durableValidation                       bool
 	reversibleSelection                     bool
+	qualityShadow                           bool
 	eventUpdateContract                     bool
 
 	// activity option ctxs
@@ -95,19 +96,21 @@ type pipeline struct {
 	hashCtx     workflow.Context
 	visionCtx   workflow.Context
 	persistCtx  workflow.Context
+	qualityCtx  workflow.Context
 
 	// state — mutated only in callbacks / spawnCandidate (single-threaded)
-	assets      []clip
-	exactRoots  map[string]uuid.UUID
-	pending     []clip
-	hashing     map[string]*hashClaim
-	inFlight    int
-	searchDone  bool
-	searchErr   error
-	terminalErr error
-	childSeq    int
-	candidates  map[string]candidateOwnership
-	timings     map[string]candidateTiming
+	assets          []clip
+	exactRoots      map[string]uuid.UUID
+	pending         []clip
+	hashing         map[string]*hashClaim
+	inFlight        int
+	qualityInFlight int
+	searchDone      bool
+	searchErr       error
+	terminalErr     error
+	childSeq        int
+	candidates      map[string]candidateOwnership
+	timings         map[string]candidateTiming
 
 	// outcome counters (for the workflow output / logs)
 	spawned, passed, rejectedClips, duplicates, verified, unverified, superseded, failed int
@@ -135,6 +138,7 @@ func newPipeline(ctx workflow.Context, in EventWorkflowInput, cfg pipelineConfig
 		preserveIncumbentsOnLoss:   cfg.preserveIncumbentsOnLoss,
 		durableValidation:          cfg.durableValidation,
 		reversibleSelection:        cfg.reversibleSelection,
+		qualityShadow:              cfg.qualityShadow,
 		eventUpdateContract:        cfg.eventUpdateContract,
 		downloadCtx:                videoDownloadActivityContext(ctx),
 		hashCtx:                    videoHashActivityContext(ctx),
@@ -146,6 +150,11 @@ func newPipeline(ctx workflow.Context, in EventWorkflowInput, cfg pipelineConfig
 		persistCtx: workflow.WithActivityOptions(ctx, workflow.ActivityOptions{
 			StartToCloseTimeout: 2 * time.Minute, // S3 copy + pg writes
 			RetryPolicy:         &temporal.RetryPolicy{InitialInterval: time.Second, BackoffCoefficient: 2, MaximumAttempts: 5},
+		}),
+		qualityCtx: workflow.WithActivityOptions(ctx, workflow.ActivityOptions{
+			StartToCloseTimeout: 2 * time.Minute,
+			HeartbeatTimeout:    30 * time.Second,
+			RetryPolicy:         &temporal.RetryPolicy{InitialInterval: 2 * time.Second, BackoffCoefficient: 2, MaximumAttempts: 3},
 		}),
 		hashing:    make(map[string]*hashClaim),
 		exactRoots: make(map[string]uuid.UUID),
@@ -170,6 +179,7 @@ type pipelineConfig struct {
 	preserveIncumbentsOnLoss                bool
 	durableValidation                       bool
 	reversibleSelection                     bool
+	qualityShadow                           bool
 	eventUpdateContract                     bool
 	startedAt                               time.Time
 }

@@ -7,6 +7,9 @@ work.
 
 ## Active proposals
 
+- [Quality-first video presentation selection](./video-presentation-selection.md)
+  — FF-081 evidence model, presentation vocabulary, graph boundaries, staged
+  primary/context selection and bounded Gemma 4 12B qualification plan.
 - [Reversible video selection](./reversible-video-selection.md) — FF-081 direct
   selected-substitute invariant, offline restoration proof, atomic ownership
   changes and preserved singleton filtering; validation, domain planning and

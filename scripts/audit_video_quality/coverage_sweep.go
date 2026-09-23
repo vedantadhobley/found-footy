@@ -48,6 +48,14 @@ type candidateCoverage struct {
 	RequiresSelectedUnion bool            `json:"requires_selected_union"`
 }
 
+// coverageContributor preserves one direct edge's sections on the candidate's
+// timeline. Set-level replay can union these without recomputing alignments.
+type coverageContributor struct {
+	AssetID          string
+	Sections         []frameInterval
+	QualifiedOffsets int
+}
+
 type coverageSweepResult struct {
 	Tolerance                      coverageTolerance `json:"tolerance"`
 	SelectedRoots                  int               `json:"selected_roots"`
@@ -441,6 +449,29 @@ func coverageQualitySubstitutes(candidate asset, selected []asset) []asset {
 // measureCandidateCoverage maps direct qualified sections onto one candidate's
 // timeline. Callers decide which selected clips are valid quality substitutes.
 func measureCandidateCoverage(candidate asset, selected []asset) candidateCoverage {
+	contributors := make([]coverageContributor, 0, len(selected))
+	for _, existing := range selected {
+		if existing.eventID != candidate.eventID || !dvideo.CompatibleFrameHashVersions(candidate.hashVersion, existing.hashVersion) {
+			continue
+		}
+		routes := exhaustiveDirectOverlap(candidate, existing)
+		if len(routes) == 0 {
+			continue
+		}
+		contributor := coverageContributor{AssetID: existing.id, QualifiedOffsets: len(routes)}
+		for _, route := range routes {
+			for _, section := range route.Sections {
+				contributor.Sections = append(contributor.Sections, section.Left)
+			}
+		}
+		contributors = append(contributors, contributor)
+	}
+	return coverageFromContributors(candidate, contributors)
+}
+
+// coverageFromContributors unions independently qualified direct sections.
+// An intermediate asset never contributes sections on another asset's behalf.
+func coverageFromContributors(candidate asset, contributors []coverageContributor) candidateCoverage {
 	eventLabel := ""
 	if candidate.fixtureID != 0 || candidate.homeTeam != "" || candidate.awayTeam != "" || candidate.playerName != "" {
 		eventLabel = fmt.Sprintf("%s-%s player=%q minute=%s", candidate.homeTeam, candidate.awayTeam,
@@ -457,21 +488,13 @@ func measureCandidateCoverage(candidate asset, selected []asset) candidateCovera
 		profile.HashCadenceMS = &cadence
 	}
 	intervals := make([]frameInterval, 0)
-	for _, existing := range selected {
-		if existing.eventID != candidate.eventID || !dvideo.CompatibleFrameHashVersions(candidate.hashVersion, existing.hashVersion) {
+	for _, contributor := range contributors {
+		if contributor.QualifiedOffsets == 0 || len(contributor.Sections) == 0 {
 			continue
 		}
-		routes := exhaustiveDirectOverlap(candidate, existing)
-		if len(routes) == 0 {
-			continue
-		}
-		profile.DirectSelectedAssets = append(profile.DirectSelectedAssets, existing.id)
-		profile.QualifiedOffsets += len(routes)
-		for _, route := range routes {
-			for _, section := range route.Sections {
-				intervals = append(intervals, section.Left)
-			}
-		}
+		profile.DirectSelectedAssets = append(profile.DirectSelectedAssets, contributor.AssetID)
+		profile.QualifiedOffsets += contributor.QualifiedOffsets
+		intervals = append(intervals, contributor.Sections...)
 	}
 	sort.Strings(profile.DirectSelectedAssets)
 	merged := mergeFrameIntervals(intervals, profile.TotalSamples)

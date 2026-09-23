@@ -26,6 +26,7 @@ import (
 	visionactivity "github.com/vedantadhobley/found-footy/internal/activity/vision"
 	"github.com/vedantadhobley/found-footy/internal/bootstrap"
 	"github.com/vedantadhobley/found-footy/internal/domain/providerintegrity"
+	dvideo "github.com/vedantadhobley/found-footy/internal/domain/video"
 	"github.com/vedantadhobley/found-footy/internal/infra/apifootball"
 	eventinfra "github.com/vedantadhobley/found-footy/internal/infra/event"
 	"github.com/vedantadhobley/found-footy/internal/infra/ffmpeg"
@@ -141,6 +142,7 @@ func Run(ctx context.Context, deps *bootstrap.Deps) error {
 	assetRepo := pg.NewAssetRepo(pool)
 	shareRepo := pg.NewShareRepo(pool)
 	placementRepo := pg.NewPlacementRepo(pool)
+	qualityRepo := pg.NewQualityRepo(pool)
 	providerMutations := pg.NewProviderMutationRepo(pool, providerintegrity.EnforcementMode(deps.Cfg.ProviderIntegrity.Mode))
 
 	ingestActs := &ingestactivity.Activities{
@@ -240,6 +242,15 @@ func Run(ctx context.Context, deps *bootstrap.Deps) error {
 		Bucket:       deps.Cfg.S3.Bucket,
 		AssetsPrefix: deps.Cfg.Video.AssetsPrefix,
 	}
+	qualityActs := &videoactivity.QualityActivities{
+		S3: s3c, FFmpeg: ffmpegClient, Assets: assetRepo,
+		Selection: placementRepo, Quality: qualityRepo,
+		ScratchDir: deps.Cfg.Video.ScratchDir,
+		Policy: dvideo.SelectionPolicy{
+			MaxHamming: deps.Cfg.Dedup.MaxHamming, MinRun: deps.Cfg.Dedup.MinRunFrames, MaxGaps: deps.Cfg.Dedup.MaxGapFrames,
+			LongMaxHamming: deps.Cfg.Dedup.LongMaxHamming, LongMinRun: deps.Cfg.Dedup.LongMinRunFrames, LongMaxGaps: deps.Cfg.Dedup.LongMaxGapFrames,
+		},
+	}
 
 	// The two poll workflows share one activities struct.
 	// Shares fixtureRepo + eventRepo with the rest of the worker.
@@ -296,6 +307,7 @@ func Run(ctx context.Context, deps *bootstrap.Deps) error {
 	w.RegisterActivity(videoActs)
 	w.RegisterActivity(visionActs)
 	w.RegisterActivity(persistActs)
+	w.RegisterActivity(qualityActs)
 	w.RegisterActivity(fleetActs)
 	w.RegisterActivity(livefeedActs)
 	w.RegisterActivity(twitterMaintenanceActs)

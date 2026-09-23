@@ -468,8 +468,32 @@ after a previous attempt deleted staging. Existing notification and FF-078
 visibility contracts stay unchanged. Implemented locally, not deployed; see the
 [integration decision](../decisions/2026-09-12-selection-commits-with-incoming-placement.md).
 
+**Quality-shadow contract (FF-081; implemented locally, not deployed).** New
+histories schedule `MeasureQualityShadow` only when atomic placement created a
+new exact asset. If placement requires a public invalidation, its synchronous
+`event.update` completes before the shadow activity starts. The activity
+downloads the retained object, persists versioned native-frame cadence and
+persistent-black-padding facts, then writes an immutable receipt containing
+both the anchored one-for-one comparison and a quality-first additive graph
+proposal. The latter orders related better clips first and reports direct
+sampled-timeline coverage without removing current fallback clips.
+A process-local slot admits one shadow object download/native decode per worker,
+which bounds this background load without serializing candidate placement. It
+has no selection/share writer and cannot affect the placement result, public
+order, visibility, NATS, API, or clock validation.
+
+Quality futures use their own in-flight count. The serialized candidate queue,
+search producer, vision, later placement, and public publication do not wait
+for one quality future. Finalization does wait until search, candidate work and
+quality futures have all drained; an exhausted quality activity is recorded as
+a typed failed measurement and swallowed rather than failing or rolling back
+the event. `ff-081-quality-shadow` preserves pre-slice Temporal histories. See
+the [decision](../decisions/2026-09-21-video-quality-starts-with-local-shadow-evidence.md).
+The [additive graph decision](../decisions/2026-09-23-quality-graph-shadow-keeps-fallbacks.md)
+sets the newer receipt policy version; no public selector consumes it.
+
 On completion—and only after every workflow-owned candidate is durably
-terminal—`finalizeEvent` marks the `event_downstream_workflows` row
+terminal and every quality-shadow future has settled—`finalizeEvent` marks the `event_downstream_workflows` row
 complete with an `outcome_class` (the pg `workflow_type` stays `'discovery'` —
 the internal downstream label). FF-069 makes this an exact-identity contract:
 the repository locks the checklist row and classifies it as newly completed or

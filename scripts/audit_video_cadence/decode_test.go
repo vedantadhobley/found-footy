@@ -29,19 +29,24 @@ func TestFFmpegCadenceControls(t *testing.T) {
 		factor               int
 		want                 classification
 		reencode             bool
+		picture              activePictureStatus
+		activeWidth          int
+		activeHeight         int
 	}{
-		{"native_60", "testsrc2=s=640x360:r=60:d=4", "null", 0, noPattern, false},
-		{"native_30", "testsrc2=s=640x360:r=30:d=4", "null", 0, noPattern, false},
-		{"repeat_30_to_60", "testsrc2=s=640x360:r=30:d=4", "fps=60", 2, periodicRepeats, false},
-		{"repeat_20_to_60", "testsrc2=s=640x360:r=20:d=4", "fps=60", 3, periodicRepeats, false},
-		{"repeat_15_to_60", "testsrc2=s=640x360:r=15:d=4", "fps=60", 4, periodicRepeats, false},
-		{"lossy_repeat_30_to_60", "testsrc2=s=640x360:r=30:d=4", "fps=60", 2, periodicRepeats, true},
-		{"blended_30_to_60", "testsrc2=s=640x360:r=30:d=4", "minterpolate=fps=60:mi_mode=blend", 0, noPattern, false},
+		{"native_60", "testsrc2=s=640x360:r=60:d=4", "null", 0, noPattern, false, activePictureFullFrame, 640, 360},
+		{"native_30", "testsrc2=s=640x360:r=30:d=4", "null", 0, noPattern, false, activePictureFullFrame, 640, 360},
+		{"repeat_30_to_60", "testsrc2=s=640x360:r=30:d=4", "fps=60", 2, periodicRepeats, false, activePictureFullFrame, 640, 360},
+		{"repeat_20_to_60", "testsrc2=s=640x360:r=20:d=4", "fps=60", 3, periodicRepeats, false, activePictureFullFrame, 640, 360},
+		{"repeat_15_to_60", "testsrc2=s=640x360:r=15:d=4", "fps=60", 4, periodicRepeats, false, activePictureFullFrame, 640, 360},
+		{"lossy_repeat_30_to_60", "testsrc2=s=640x360:r=30:d=4", "fps=60", 2, periodicRepeats, true, activePictureFullFrame, 640, 360},
+		{"blended_30_to_60", "testsrc2=s=640x360:r=30:d=4", "minterpolate=fps=60:mi_mode=blend", 0, noPattern, false, activePictureFullFrame, 640, 360},
 		{"repeat_hidden_by_center_animation", "testsrc2=s=640x360:r=30:d=4",
-			"fps=60,drawbox=x=100:y=100:w=440:h=100:color=white:t=fill:enable='mod(n,2)'", 0, noPattern, false},
-		{"static_60", "color=c=green:s=640x360:r=60:d=4", "null", 0, lowMotion, false},
+			"fps=60,drawbox=x=100:y=100:w=440:h=100:color=white:t=fill:enable='mod(n,2)'", 0, noPattern, false, activePictureFullFrame, 640, 360},
+		{"static_60", "color=c=green:s=640x360:r=60:d=4", "null", 0, lowMotion, false, activePictureFullFrame, 640, 360},
 		{"static_with_edge_overlay", "color=c=green:s=640x360:r=60:d=4",
-			"drawbox=x=0:y=0:w=100:h=24:color=white:t=fill:enable='mod(n,2)'", 0, lowMotion, false},
+			"drawbox=x=0:y=0:w=100:h=24:color=white:t=fill:enable='mod(n,2)'", 0, lowMotion, false, activePictureFullFrame, 640, 360},
+		{"persistent_black_padding", "testsrc2=s=480x270:r=30:d=4",
+			"pad=640:360:80:45:black", 0, noPattern, false, activePictureBlackPadding, 480, 270},
 	}
 	for _, item := range cases {
 		t.Run(item.name, func(t *testing.T) {
@@ -66,10 +71,23 @@ func TestFFmpegCadenceControls(t *testing.T) {
 					t.Fatalf("want %s factor=%d, got %+v", item.want, item.factor, window)
 				}
 			}
-			t.Logf("reported_fps=%.3f frames=%d windows=%v elapsed_ms=%d",
-				result.ReportedFPS, result.DecodedFrames, result.Counts, result.ElapsedMS)
+			if result.ActivePicture.Status != item.picture ||
+				absoluteDifference(result.ActivePicture.EstimatedActiveWidth, item.activeWidth) > 8 ||
+				absoluteDifference(result.ActivePicture.EstimatedActiveHeight, item.activeHeight) > 8 {
+				t.Fatalf("want picture=%s %dx%d, got %+v", item.picture, item.activeWidth, item.activeHeight, result.ActivePicture)
+			}
+			t.Logf("reported_fps=%.3f frames=%d windows=%v picture=%s active=%dx%d elapsed_ms=%d",
+				result.ReportedFPS, result.DecodedFrames, result.Counts, result.ActivePicture.Status,
+				result.ActivePicture.EstimatedActiveWidth, result.ActivePicture.EstimatedActiveHeight, result.ElapsedMS)
 		})
 	}
+}
+
+func absoluteDifference(left, right int) int {
+	if left < right {
+		return right - left
+	}
+	return left - right
 }
 
 // generate confines synthetic H.264 output to the test-owned temporary directory.

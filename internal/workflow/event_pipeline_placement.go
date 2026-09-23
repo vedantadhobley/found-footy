@@ -206,6 +206,9 @@ func (p *pipeline) commitClipPlacement(
 	if out.Announce {
 		p.publishEventUpdate(c.tweetURL, "placement")
 	}
+	if out.ObservedAssetCreated {
+		p.scheduleQualityShadow(c)
+	}
 	return out, true
 }
 

@@ -1,11 +1,19 @@
-# Offline video-cadence experiment
+# Offline video pixel-feature experiment
 
 This command inspects regular local media files and writes diagnostic JSON.
 It has no production adapter, network protocol, database, or media mutation
-path. It does **not** select keepers or certify original capture FPS.
+path. It measures repeat-pattern cadence evidence and conservative persistent
+black padding. It does **not** select keepers, certify original capture FPS,
+or classify presentation quality.
 The accepted work is [FF-081](../../docs/todo.md#ff-081--pairwise-quality-policy-is-not-a-stable-cluster-order).
 
 ## Measurement contract
+
+Every `video-pixel-features-v2` record carries both the application's exact
+MD5 identity and a SHA-256 evidence digest. The quality audit joins by MD5 and
+retains SHA-256 as evidence provenance; filenames are never identity.
+
+### Cadence
 
 - Preserve decoded frame cadence with `-fps_mode passthrough`; do not insert
   an `fps` filter. Our production 10-fps dHash samples cannot answer this question.
@@ -31,11 +39,31 @@ overlays inside the center, compression noise, edits, periodic real motion,
 and low-motion scenes remain limitations. No detected repeats is **not**
 evidence of native capture. Static or cropped-out motion stays inconclusive.
 
+### Active picture
+
+- Select at most nine deterministic frames distributed through the complete
+  decoded timeline. Do not depend on first/last frames.
+- Reuse the bounded 320×180 grayscale decode. A pixel at luma 24 or below is
+  black; an edge row or column needs at least 98% black pixels.
+- Measure each edge independently. A band is persistent only to the minimum
+  depth present in every usable sample. A band smaller than two scaled pixels
+  is treated as zero.
+- Reject a sample when the proposed horizontal or vertical bands consume at
+  least 75% of the frame. This prevents a fade or dark frame from becoming a
+  crop boundary. Fewer than three usable samples is inconclusive.
+- Scale the conservative bounds back to encoded dimensions. The result is an
+  estimate suitable for resolution classes, not pixel-perfect cropping.
+
+This detects persistent black letterboxing or pillarboxing only. It does not
+detect a camera filming a display, blank source-logo masks, graphical frames,
+watermarks, player chrome, or other editorial presentation.
+
 The subprocess deadline is 45 seconds per file. Input must be a regular file
 ≤256 MiB, duration in (0,90] seconds, and contain 2–12,000 decoded frames with
 finite timestamps and a finite average rate in [1,240]. Missing PTS, partial
 frames, probe/decode count disagreement, and process failures return errors.
-Output includes SHA-256, reported FPS, window measurements, and elapsed time.
+Output includes MD5, SHA-256, reported FPS, cadence windows, active-picture
+evidence, and elapsed time.
 It retains only two scaled frames plus scalar measurements in Go memory;
 ffmpeg's own decode allocation is separately bounded by the tool container.
 
@@ -75,7 +103,8 @@ Redirect stdout to an ignored local JSON artifact. Existing saved media is
 mounted read-only, so this does not re-encode or replace it.
 
 Controls generate native-rate test motion at 30/60 fps, 30/20/15→60 repeated
-motion, lossy re-encoding, blended interpolation, static footage, and an
+motion, lossy re-encoding, blended interpolation, static footage, persistent
+black padding, and an
 animated edge overlay. A central animation deliberately masks repeated
 background motion: a passing test preserves that known false-negative
 boundary, not a native-FPS claim. Pure tests add repetition phase shifts, factors 2–6,

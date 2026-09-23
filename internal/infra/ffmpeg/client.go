@@ -16,6 +16,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"os"
 	"os/exec"
 	"strconv"
@@ -23,6 +24,7 @@ import (
 	"time"
 
 	"github.com/vedantadhobley/found-footy/internal/config"
+	dvideo "github.com/vedantadhobley/found-footy/internal/domain/video"
 	"github.com/vedantadhobley/found-footy/internal/observability/logging"
 	"github.com/vedantadhobley/found-footy/internal/observability/vocabulary"
 )
@@ -241,6 +243,96 @@ func (c *Client) ExtractDenseFrames(ctx context.Context, videoPath string, inter
 		return classify(ctx, false, err, stderr)
 	}
 	return nil
+}
+
+// MeasurePixelEvidence preserves native presentation timestamps and decoded
+// frames for deterministic cadence and persistent-black-padding evidence. It
+// is a separate post-placement pass: the production dHash stream remains
+// fixed-interval and byte-for-byte compatible with existing evidence.
+func (c *Client) MeasurePixelEvidence(
+	ctx context.Context,
+	videoPath string,
+	encodedWidth, encodedHeight int,
+	reportedFPS float64,
+) (dvideo.PixelEvidence, error) {
+	if err := statInput(videoPath); err != nil {
+		return dvideo.PixelEvidence{}, err
+	}
+	ctx, cancel := context.WithTimeout(ctx, c.denseTimeout)
+	defer cancel()
+	if err := c.acquire(ctx); err != nil {
+		return dvideo.PixelEvidence{}, err
+	}
+	defer c.release()
+
+	probeStarted := time.Now()
+	timestamps, stderr, err := c.probeFrameTimestamps(ctx, videoPath)
+	c.observe(ctx, vocabulary.ActionFFmpegProbe, "probe_native_timestamps", probeStarted, err)
+	if err != nil {
+		return dvideo.PixelEvidence{}, classify(ctx, true, err, stderr)
+	}
+	analyzer, err := dvideo.NewPixelAnalyzer(encodedWidth, encodedHeight, reportedFPS, timestamps)
+	if err != nil {
+		return dvideo.PixelEvidence{}, err
+	}
+
+	decodeStarted := time.Now()
+	filter := "scale=" + strconv.Itoa(dvideo.PixelWorkingWidth) + ":" + strconv.Itoa(dvideo.PixelWorkingHeight) + ":flags=area,format=gray"
+	args := []string{"-nostdin", "-v", "error", "-xerror", "-protocol_whitelist", "file,pipe", "-i", videoPath,
+		"-map", "0:v:0", "-an", "-vf", filter, "-filter_threads", "1", "-fps_mode", "passthrough",
+		"-frames:v", strconv.Itoa(dvideo.PixelMaximumFrames + 1)}
+	args = append(args, c.threadArgs()...)
+	args = append(args, "-f", "rawvideo", "-")
+	stderr, err = c.runStream(ctx, c.ffmpegPath, args, func(stdout io.Reader) error {
+		frame := make([]byte, dvideo.PixelFrameBytes)
+		for {
+			_, readErr := io.ReadFull(stdout, frame)
+			switch {
+			case readErr == nil:
+				if err := analyzer.AddFrame(frame); err != nil {
+					return err
+				}
+			case errors.Is(readErr, io.EOF):
+				return nil
+			default:
+				return fmt.Errorf("incomplete native frame: %w", readErr)
+			}
+		}
+	})
+	c.observe(ctx, vocabulary.ActionFFmpegExtract, "extract_native_pixels", decodeStarted, err)
+	if err != nil {
+		return dvideo.PixelEvidence{}, classify(ctx, false, err, stderr)
+	}
+	return analyzer.Finish()
+}
+
+// probeFrameTimestamps streams one CSV timestamp per native frame. The frame
+// ceiling bounds both retained memory and hostile ffprobe output.
+func (c *Client) probeFrameTimestamps(ctx context.Context, videoPath string) ([]float64, []byte, error) {
+	args := []string{"-v", "error", "-threads", "1", "-protocol_whitelist", "file,pipe",
+		"-select_streams", "v:0", "-read_intervals", "%+91",
+		"-show_entries", "frame=best_effort_timestamp_time", "-of", "csv=p=0", videoPath}
+	timestamps := make([]float64, 0, 4096)
+	stderr, err := c.runStream(ctx, c.ffprobePath, args, func(stdout io.Reader) error {
+		scanner := bufio.NewScanner(stdout)
+		scanner.Buffer(make([]byte, 1024), 64<<10)
+		for scanner.Scan() {
+			value := strings.Trim(strings.TrimSpace(scanner.Text()), ",")
+			if value == "" {
+				continue
+			}
+			seconds, parseErr := strconv.ParseFloat(value, 64)
+			if parseErr != nil || math.IsNaN(seconds) || math.IsInf(seconds, 0) {
+				return fmt.Errorf("invalid native timestamp %q", value)
+			}
+			timestamps = append(timestamps, seconds)
+			if len(timestamps) > dvideo.PixelMaximumFrames {
+				return fmt.Errorf("native frame count exceeds %d", dvideo.PixelMaximumFrames)
+			}
+		}
+		return scanner.Err()
+	})
+	return timestamps, stderr, err
 }
 
 // Faststart remuxes inPath→outPath moving the moov atom to the front

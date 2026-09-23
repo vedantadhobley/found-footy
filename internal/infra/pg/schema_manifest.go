@@ -24,6 +24,7 @@ var requiredIndexes = []string{
 	"video_assets_unreclaimed_event", "video_assets_unreclaimed_fixture_event",
 	"video_asset_validations_asset", "video_asset_validations_event",
 	"video_selection_commits_event",
+	"video_asset_pixel_evidence_event", "video_quality_shadow_plans_event",
 	"video_shares_event_rank_active", "video_shares_event_asset", "video_shares_event",
 	"video_shares_asset", "event_search_candidates_event", "event_search_candidates_fixture",
 	"event_search_candidates_discovered_at", "event_search_candidates_credited_asset",
@@ -49,6 +50,10 @@ var requiredConstraints = []string{
 	"video_assets_frame_rate_positive", "video_assets_reclaimed_after_seen",
 	"video_asset_validations_pkey", "video_asset_validations_asset_fkey", "video_asset_validations_evidence",
 	"video_selection_commits_pkey", "video_selection_commits_event_fkey", "video_selection_commits_record",
+	"video_asset_pixel_evidence_pkey", "video_asset_pixel_evidence_asset_fkey", "video_asset_pixel_evidence_record",
+	"video_quality_shadow_plans_pkey", "video_quality_shadow_plans_asset_fkey",
+	"video_quality_shadow_plans_evidence_fkey", "video_quality_shadow_plans_trigger_unique",
+	"video_quality_shadow_plans_record",
 	"video_shares_asset_event_fkey", "video_shares_removed_state",
 	"event_search_candidates_event_fixture_fkey", "event_search_candidates_credited_identity_fkey",
 	"event_search_candidates_observed_identity_fkey",
@@ -118,6 +123,12 @@ func verifyCurrentSchema(ctx context.Context, tx pgx.Tx) error {
 	if err := requireRelation(ctx, tx, "video_selection_commits"); err != nil {
 		return err
 	}
+	if err := requireRelation(ctx, tx, "video_asset_pixel_evidence"); err != nil {
+		return err
+	}
+	if err := requireRelation(ctx, tx, "video_quality_shadow_plans"); err != nil {
+		return err
+	}
 	for _, name := range requiredIndexes {
 		if err := requireRelation(ctx, tx, name); err != nil {
 			return err
@@ -161,6 +172,13 @@ func verifyCurrentSchema(ctx context.Context, tx pgx.Tx) error {
 		{"video_selection_commits", "before_state"},
 		{"video_selection_commits", "result"},
 		{"video_selection_commits", "committed_at"},
+		{"video_asset_pixel_evidence", "evidence"},
+		{"video_asset_pixel_evidence", "measured_at"},
+		{"video_quality_shadow_plans", "evidence_version"},
+		{"video_quality_shadow_plans", "policy_version"},
+		{"video_quality_shadow_plans", "snapshot_hash"},
+		{"video_quality_shadow_plans", "result"},
+		{"video_quality_shadow_plans", "evaluated_at"},
 	} {
 		var exists bool
 		if err := tx.QueryRow(ctx, `

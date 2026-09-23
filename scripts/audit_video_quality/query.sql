@@ -53,6 +53,7 @@ WITH RECURSIVE lineage AS (
         COALESCE(observed_votes.count, 0) AS observed_popularity,
         COALESCE(a.superseded_by::text, '') AS superseded_by,
         COALESCE(own_share.timestamp_verified, root_share.timestamp_verified, FALSE) AS timestamp_verified,
+        COALESCE(own_share.timestamp_verified::text, '') AS own_timestamp_verified,
         COALESCE(own_share.state::text, 'observed') AS share_state,
         COALESCE(own_share.id, '') AS share_id,
         COALESCE(own_share.created_at::text, '') AS share_created_at,

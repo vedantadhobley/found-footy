@@ -115,6 +115,34 @@ func TestMigrateAddsSearchUnaccent(t *testing.T) {
 	}
 }
 
+// TestMigrateAddsVideoQualityShadowTables proves the ordered suffix can adopt
+// an existing durable database without relying on the fresh schema snapshot.
+func TestMigrateAddsVideoQualityShadowTables(t *testing.T) {
+	ctx, pool, _ := setupMigrationPool(t)
+	if err := pool.Migrate(ctx, migrations.FS); err != nil {
+		t.Fatalf("adopt fixture schema: %v", err)
+	}
+	if _, err := pool.Exec(ctx, `
+		DROP TABLE video_quality_shadow_plans;
+		DROP TABLE video_asset_pixel_evidence;
+		DELETE FROM schema_migrations WHERE version >= '20260921_01_add_video_quality_shadow'
+	`); err != nil {
+		t.Fatalf("model pre-quality-shadow schema: %v", err)
+	}
+	if err := pool.Migrate(ctx, migrations.FS); err != nil {
+		t.Fatalf("apply quality-shadow migration: %v", err)
+	}
+	for _, relation := range []string{"video_asset_pixel_evidence", "video_quality_shadow_plans"} {
+		var exists bool
+		if err := pool.QueryRow(ctx, `SELECT to_regclass('public.' || $1) IS NOT NULL`, relation).Scan(&exists); err != nil {
+			t.Fatalf("inspect %s: %v", relation, err)
+		}
+		if !exists {
+			t.Fatalf("migration did not create %s", relation)
+		}
+	}
+}
+
 // TestMigrateTerminalizesRemovedEventCandidates proves FF-084's bounded data
 // repair touches only pending candidates whose owning event is already removed.
 func TestMigrateTerminalizesRemovedEventCandidates(t *testing.T) {

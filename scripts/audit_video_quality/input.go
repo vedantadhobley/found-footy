@@ -31,6 +31,7 @@ type asset struct {
 	observedPopularity int
 	supersededBy       string
 	verified           bool
+	ownVerified        *bool
 	shareState         string
 	shareID            string
 	shareCreatedAt     string
@@ -189,6 +190,14 @@ func parseAsset(record []string, columns map[string]int) (asset, error) {
 	if err != nil {
 		return asset{}, fmt.Errorf("parse timestamp_verified: %w", err)
 	}
+	var ownVerified *bool
+	if raw := optionalValue("own_timestamp_verified"); raw != "" {
+		parsed, parseErr := strconv.ParseBool(raw)
+		if parseErr != nil {
+			return asset{}, fmt.Errorf("parse own_timestamp_verified: %w", parseErr)
+		}
+		ownVerified = &parsed
+	}
 	eventRemoved := false
 	if raw := optionalValue("event_removed"); raw != "" {
 		eventRemoved, err = strconv.ParseBool(raw)
@@ -216,7 +225,7 @@ func parseAsset(record []string, columns map[string]int) (asset, error) {
 		frameHashes: hashes, width: width, height: height, durationMS: durationMS,
 		fileSizeBytes: fileSizeBytes, bitrate: bitrate, frameRate: frameRate, popularity: popularity,
 		observedPopularity: observedPopularity,
-		supersededBy:       value("superseded_by"), verified: verified,
+		supersededBy:       value("superseded_by"), verified: verified, ownVerified: ownVerified,
 		shareState: value("share_state"), shareID: value("share_id"),
 		shareCreatedAt: optionalValue("share_created_at"),
 		fixtureID:      fixtureID, playerName: value("player_name"), minute: minute,

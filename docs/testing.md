@@ -504,6 +504,40 @@ FF-079 extends the manifest and migration chain with
 `object_reclaimed_at`, its timestamp bound, and the completed/unreclaimed
 indexes; the newest-file hash contract covers the resulting schema snapshot.
 
+FF-081 quality-shadow tests keep every boundary executable. Domain controls
+pin persistent-padding measurement, duplicate native timestamps, conservative
+effective-cadence interpretation, direct full-section substitution, missing
+evidence, and disconnected clips. The ffmpeg seam proves native timestamps and
+passthrough raw frames use a separate decode contract from fixed-interval
+dHash. Activity fakes prove stored evidence is reused and the shadow path never
+calls `CommitSelection`; a concurrency regression proves one worker cannot run
+two shadow object-download/native-decode passes at once. Workflow coverage
+requires `event.update` to finish before shadow scheduling while the Selector
+tracks quality independently.
+The offline event-planner regression distinguishes one exact MD5 occurrence
+from projected direct support: recurrent lower-quality direct matches can make
+a superior retained variant visible even when its exact occurrence count is
+one. The separate cumulative offline replay tests two direct witnesses whose
+sections jointly cover an anchor, overlapping sections counted once, an
+uncovered interior gap, measured-cadence gain versus reported-only FPS,
+single-clip context, ambiguous minimum sets, missing pixel/media or opposed
+verification evidence, hidden transitive bridges, input-order independence,
+and FF-078 restoration when proposed witnesses would be invisible. It adds no
+runtime cumulative policy or public rule.
+The local event-level graph shadow also tests two quality-dominant partial
+1080p clips ordered before a fully retained 720p fallback, a lower-cadence
+hash union that earns no promotion, an A–B–C bridge with no A–C coverage,
+current-anchor order, incomplete source attribution, unknown-bitrate fail-open
+behavior, and explicit node/sample-limit skips. Its coverage report includes
+direct witness and uncovered spans and does not suppress a current anchor.
+The separate hash-only natural-case scout has executable cases for a unique
+two-witness union, a near union with an interior gap, single-cover exclusion,
+the bounded high-degree path, and input-order independence. It selects only
+measurement targets; it cannot substitute for exact media and pixel evidence.
+Postgres integration proves fact rows are immutable and trigger retries return
+the first shadow receipt. The ordered migration and schema manifest include
+both internal tables.
+
 FF-034 workflow tests require candidate processing to launch even when every
 observation-insert retry fails, while the failed attempt remains uncheckpointed
 and the downstream checklist stays open. A separate case exhausts the terminal
@@ -889,6 +923,18 @@ test replays all 52 archived v2 responses without images or model calls. V3
 changes the two Yamal and two unlabelled-reset control verdicts. V4 also
 verifies the two Maitland-Niles `95:xx +5` observations as second-half stoppage;
 all remaining evaluations retain their archived expectations.
+
+The separate
+[combined vision-contract benchmark](../scripts/benchmark_vision_contract/README.md)
+keeps candidate presentation fields outside runtime code. It pairs the exact
+clock-only request with one extended request over identical local images,
+decodes the candidate frame projection through the production decoder and
+records latency, tokens, literal timing differences, verifier outcomes and
+held-out presentation differences. It is pinned to `gemma-4-12b`, concurrency
+one, model-owned sampling, `none` reasoning, a 60-second deadline and no
+retries. Valid raw JSON is retained before semantic validation. The frozen
+September 21 screen intentionally contains one rejected candidate response and
+is regression evidence that the combined contract was not promoted.
 
 FF-097 regressions first fail against v3, then verify Gueye's two saved clock
 sequences and all four ending periods under v4. They reject the same Gueye

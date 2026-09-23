@@ -1204,11 +1204,226 @@ the current branch.
   hard matcher routes, direct-support eligibility, and separation of content
   coverage from keeper quality. Production remains unchanged. See the
   [coverage evidence](./design/audits/video-presentation-planning-2026-09-19.md#direct-coverage-sweep--september-20).
-- **Next:** Review the eight bounded primary candidates, the two long Raphinha
-  clips, and representative eligibility-filtered ambiguous frontiers before
-  accepting quality-first runtime ordering. The bounded coverage candidate is
-  full direct section-span suppression after eligibility and quality gating;
-  do not add uncovered-footage tolerance or apply simulated historical repairs.
+- **Presentation-design checkpoint (2026-09-20):** The active
+  [quality-first proposal](./design/proposals/video-presentation-selection.md)
+  now separates exact occurrence, direct support, directional overlap,
+  technical quality, presentation evidence and validation reliability. It
+  defines cross-frame persistence, rejects literal 720p/1080p admission and
+  specifies eligibility → quality-first primary → uncovered-context fill →
+  direct-cover suppression. The isolated Gemma 4 12B benchmark is evidence
+  collection only; it cannot choose keepers or change production policy.
+- **12B behavior screen (2026-09-20):** The revised `none` run completed 8/8
+  calls in 10.3–23.1 seconds, found all five held-out natural watermark
+  expectations, and separated the persistent and one-frame controls. The
+  model called the persistent structural control an editorial overlay, so
+  persistence is promising but the fine subtype is not authoritative. Seven
+  of eight exploratory `high` calls timed out at 60 seconds. No production
+  prompt, selection policy or stored fact changed. See the
+  [frozen evidence](./design/audits/video-presentation-planning-2026-09-19.md#gemma-4-12b-presentation-screen--september-20).
+- **Expanded natural screen (2026-09-20):** Twelve natural clips added clean,
+  watermark, transient, persistent-mask and FF-052 phone-display evidence. The
+  model found all six held-out attribution strings and all three transient
+  cases, but missed the phone-filmed display and classified blank masks
+  inconsistently. Seven calls hit the 60-second deadline in the preserved first
+  pass; the idle-gateway follow-up completed those seven in 12.7–17.6 seconds.
+  Positive literal observations remain research evidence. Absence is not proof
+  of cleanliness, and presentation inference is not qualified for runtime
+  keeper selection.
+- **Node-feature checkpoint (2026-09-20):** The read-only audit now emits one
+  policy-free record per retained MD5 before graph traversal or selection. The
+  saved-history replay contains 3,015 nodes: 1,715 selected roots and 1,300
+  superseded nodes. Reported FPS remains unknown on 1,819 nodes and 348 of 904
+  current selected shares. Own verification is known for every selected root
+  but unavailable for 349 superseded nodes. Active-picture, effective-cadence
+  and presentation evidence remain explicitly unmeasured. The extractor does
+  not infer object availability from a missing reclamation marker or promote
+  inherited verification to own validation.
+- **Local pixel-feature checkpoint (2026-09-20):** The bounded cadence probe
+  now emits exact MD5/SHA-256 identity plus conservative persistent black-
+  padding evidence. Generated controls recover 480×270 content padded into
+  640×360 and preserve full-frame controls. Exact-MD5 joining measured ten
+  retained historical nodes without changing the graph: one reported-60-fps
+  clip has factor-two repeats in three windows; none has persistent padding.
+  A wider seventeen-clip screen found a small bottom band and extensive repeat
+  evidence in the Cancelo `shown` copy. Elche's phone-filmed display remains
+  full-frame with ordinary cadence, confirming that the pixel pass does not
+  replace presentation evidence. The complete local convenience corpus contains
+  63 files and 59 exact variants. Of 33 approximately-60-fps variants, seven
+  have any factor-two repeat evidence; five are repeat-dominant and two have
+  only one or two repeat windows. Four variants have only small persistent edge
+  bands; none has a substantial black frame. The evidence reader now verifies
+  window/summary agreement and supported repeat factors before joining a node.
+  These findings reject a blanket 60-fps penalty and a one-window hard rule;
+  they do not yet authorize a cadence preference.
+- **Effective-cadence replay (2026-09-20):** A frozen twelve-asset replay now
+  interprets one consistent repeat factor only when it appears in at least
+  three and two-thirds of conclusive windows. El Khannouss alone changes from
+  nominal 60-fps to approximately 30-fps credit. Adams, Palacios and Mariano
+  retain the 60-fps side matching the available user quality preference;
+  Mitchell remains unreviewed. Raphinha retains a 60-fps cadence preference
+  while its accepted distinct-edit verdict remains `keep_both`, proving that
+  cadence cannot decide redundancy. Exact MD5/SHA-256 provenance and source-
+  corpus judgments are regression-tested. The threshold remains offline and
+  does not change production quality, overlap, popularity or visibility.
+- **Combined planner replay (2026-09-21):** The six measured pairs now pass
+  through one staged, non-scalar replay using active-picture resolution,
+  conservative effective cadence, active-picture compression density, bounded
+  presentation observations, duration, and strict direct section coverage.
+  Quality chooses the primary before duration fills context: Adams, Mitchell
+  and Mariano lead with the right clip; Palacios leads with the left;
+  El Khannouss's cadence correction makes the longer left copy equivalent and
+  able to cover the right; Raphinha remains an ambiguous distinct edit. Strict
+  coverage retains Adams's weaker left copy because fourteen edge samples
+  remain unmatched, despite the accepted human right-only choice. That is the
+  unresolved useful-context boundary; do not fit a global allowance to one
+  label. Popularity is not a quality input, and production remains unchanged.
+- **Event-wide planner replay (2026-09-21):** The offline planner no longer
+  folds pair decisions in evidence order. It condenses pairwise preferences
+  into deterministic partial-order layers, exposes cycles and ambiguous source
+  layers, evaluates peers as a batch, and permits only already-selected direct
+  substitutes to suppress a later candidate. Exhaustive permutation tests pin
+  the A-suppresses-B/B-covers-C restoration case. On the preserved September
+  20 corpus, 103 events have several current eligible roots: 88 have a clear
+  primary, 15 remain ambiguous, and 15 clear primaries differ from current
+  popularity-first rank. Strict direct coverage suppresses seven roots across
+  six events. All 658 roots lack joined pixel and presentation evidence in this
+  broad replay, so the changes are review candidates, not accepted winners.
+  Production remains unchanged.
+- **Exact media screen (2026-09-21):** All 37 current public clips behind the
+  fifteen primary-change hypotheses were MD5-verified and measured locally.
+  Pixel evidence changes no primary. None of the fifteen proposed/current
+  rank-one pairs has a direct dHash edge, so every proposed reorder crosses
+  independent presentation families. Contact sheets include useful cleaner
+  broadcasts, but also an apparently wrong-fixture timestamp-verified
+  Alexsandro clip, a structurally framed highlight package, and short
+  celebration/action fragments ahead of complete sequences. One 5.12-second
+  exact MD5 is also attached to L. Martinez's 46′ and 79′ events. The audit now
+  ingests frozen 12B NDJSON while preserving successful, failed, and absent
+  evidence separately. The first busy-gateway attempt produced two deadlines
+  and one saturated-capacity 429; an idle rerun completed 37/37 in
+  9.614–29.323 seconds. Presentation evidence makes João Pedro and Thierno
+  Barry ambiguous, reducing primary-change hypotheses from fifteen to
+  thirteen. It does not solve semantic or action-completeness failures. The
+  model does expose `RMA 2 0 INT` on the wrong Alexsandro candidate, which is
+  useful future FF-003 evidence but intentionally not interpreted by the
+  quality planner. This blocks global quality-first reordering until FF-003
+  supplies exact-event semantics or a narrower policy preserves the order of
+  disconnected families. Production remains unchanged.
+- **Anchored-selection checkpoint (2026-09-21):** The narrower offline planner
+  now starts from all 1,022 current selected roots before FF-078 visibility and
+  preserves their order across disconnected families. A retained terminal MD5
+  may inherit an anchor slot only through a same-verification direct match,
+  full measured section coverage and a clear quality preference. Ambiguity
+  keeps the incumbent; a selected bridge needs an independent direct witness
+  for every anchor; and a covered terminal bridge cannot re-enter downstream.
+  Challenger eligibility is separate from topology restoration: treating the
+  584 unreclaimed superseded nodes as restoration input would republish 450,
+  while the correct replay proposes only two replacements and preserves the
+  1,022-node selected-set size. The candidates are Mbappé 33′ in Elche–Real
+  Madrid and Fofana 19′ in Sevilla–Barcelona. Both retain FF-078-eligible
+  direct support. The exact four retained objects were fetched and MD5-verified;
+  all measured full-frame with no dominant repeated-frame cadence; and four
+  sequential frozen 12B calls completed without error. Both challengers were
+  direct broadcast, had fewer reported third-party watermarks, contained the
+  incumbent action, and added useful context. The fully joined replay remains
+  at exactly two slot replacements, zero ambiguities and zero cross-family
+  reorderings. Production remains unchanged pending an explicit decision to
+  map this exact direct-only contract into the runtime transaction.
+- **Runtime shadow slice (2026-09-21; local, not deployed):** New exact assets
+  now schedule an isolated post-placement activity after any required
+  `event.update`. It persists immutable `video-pixel-features-v2` native-frame
+  cadence and persistent-black-padding facts, then stores one
+  `quality-graph-additive-shadow-v1` receipt for the current event snapshot.
+  The receipt retains the anchored one-for-one comparison and adds an event-
+  level quality-first order with direct-union coverage and current clips kept
+  as fallbacks. The
+  anchored comparison requires own accepted evidence, exact source support,
+  same verification category, direct full-section coverage and strict
+  technical improvement; ambiguity keeps the incumbent. The additive graph
+  shadow instead permits directly related, technically stronger partial clips
+  before an anchor while retaining that anchor. It reports direct witness and
+  uncovered spans, does not reorder current anchors, and explicitly skips
+  graph planning beyond 64 accepted nodes or 3,000 stored dHash samples.
+  Its repository has no public
+  selection writer. Candidate work and
+  publication continue concurrently; event finalization waits for shadow
+  futures to settle, and an exhausted shadow failure cannot roll back or fail
+  an accepted clip. A process-local slot limits this background object-download
+  and native-decode path to one measurement per worker. The migration adds
+  internal fact/receipt tables without a backfill. Public selection, topology,
+  popularity, rank, visibility, API, NATS, and the clock/presentation prompt
+  remain unchanged. See the
+  [decision](./decisions/2026-09-21-video-quality-starts-with-local-shadow-evidence.md).
+- **Additive graph-shadow checkpoint (2026-09-23; local, not deployed):**
+  The pure event proposal can place two measured, directly related 1080p
+  partial clips before a 720p anchor while retaining that anchor. It reports
+  their individual direct sections and union coverage separately from the
+  ordering. Current anchors retain their relative order; related terminal
+  promotions use technical partial-order layers. Promotions require own
+  accepted evidence and exact observations; missing bitrate/pixel facts keep
+  them out. Predicted direct support and FF-078 visibility are omitted when
+  historical source attribution is incomplete. Terminal object existence and
+  event relevance remain unverified, so this is not a public selection plan.
+  See the [decision](./decisions/2026-09-23-quality-graph-shadow-keeps-fallbacks.md).
+- **FF-081 consolidation hold (2026-09-23):** The
+  [code-first replay audit](./design/audits/video-quality-consolidation-2026-09-23.md)
+  found no natural measured case validating the two-1080p-plus-720p proposal.
+  The additive shadow is an unpruned hypothesis, and its diagnostic activity
+  would delay terminal event completion. Keep the uncommitted runtime wiring
+  and migration out of production. Freeze a small, human-labeled natural
+  event-level benchmark; compare current, anchored and additive orders on the
+  same evidence; then consolidate to one pure planner before considering
+  runtime collection or public ranking.
+- **Cumulative-coverage follow-up (offline replay implemented; runtime
+  deferred):** `-event-planner-json -cumulative` now compares bounded minimum
+  direct-cover sets with the anchored baseline on the same saved events. It
+  reports exact occurrences versus projected direct support, witness sections,
+  missing facts, set differences, ambiguity, and any reinstatement after
+  FF-078 hides a witness. The first replay found no new multi-clip replacement
+  with the sparse measured pixel evidence; this is not a negative conclusion
+  about a broader corpus. Gather measured natural multi-variant cases and
+  resolve incomplete historical source attribution before considering a second
+  runtime shadow policy. Neither runtime selection nor public visibility has
+  changed. See the [cumulative proposal](./design/proposals/video-presentation-selection.md#cumulative-direct-coverage-follow-up)
+  and [offline replay](./design/audits/video-cumulative-coverage-2026-09-23.md).
+- **Natural multi-cover scout (2026-09-23):** A separate hash-only saved-corpus
+  pass found three exact sampled-timeline unions across 11 retained assets,
+  plus nine near unions. At scouting time, the bounded local media cache had
+  none of the eleven complete-union assets by ID or MD5. Two proposed sets are
+  reported 720p against 1080p anchors; the 720p-to-720p four-witness case was
+  prioritized for the separately approved measurement below. No public
+  selection, popularity or visibility changed.
+- **Saviolo measurement (2026-09-23):** The five exact files were fetched
+  read-only after approval, MD5-verified, and measured offline. All are
+  full-frame 720p. The incumbent credits 60 fps and 2.065 bits/pixel/s;
+  the four hash-covering witnesses credit 30–50 fps and 1.673–1.788
+  bits/pixel/s. The cumulative replay retains the incumbent because every
+  witness fails its technical-retention gate. This is a demonstrated hash
+  multi-cover without a better public set, not an argument to relax cadence or
+  suppress the anchor. The [audit](./design/audits/video-cumulative-coverage-2026-09-23.md#saviolo-five-file-measurement)
+  preserves the exact evidence. Other natural sets still need measured media;
+  the runtime cumulative shadow remains deferred.
+- **Combined vision-contract checkpoint (2026-09-21):** A new isolated
+  benchmark paired the exact production three-frame clock request with compact
+  clip-wide presentation fields. The final 12-call screen retained the real
+  `1P` positive control and preserved frame clock strings on five successful
+  combined calls, but one `2P` response violated the structural-frame
+  invariant and natural footage still produced an invented `1T` period label.
+  Earlier revisions also confused pitch-side advertising with a period label
+  and missed persistent hashtags. Median latency rose from 11.2 to 15.0
+  seconds; mean total tokens rose from 1,833 to 2,436. The combined contract is
+  rejected for runtime use. No production prompt, schema, stored fact or
+  selector changed. The tool now retains valid raw JSON even when semantic
+  validation fails.
+- **Next:** Review and commit the local slice. Apply the migration and release
+  the worker only through separately approved production actions in a quiet
+  window. Review durable graph and anchored receipts across natural match days
+  before proposing any public selection change. Separately add more natural
+  phone-display/player-chrome/structural-
+  frame cases and establish a useful-context judgment for Adams-like edge
+  gaps. Disconnected-family order remains unchanged; FF-003 semantic
+  validation is a later slice. Do not add uncovered-footage tolerance or apply
+  simulated historical repairs.
 
 ### FF-082 — retain cadence as independent keeper-quality evidence
 
@@ -1513,6 +1728,16 @@ the current branch.
   Require positive evidence for half-relative offsets; validate label recognition
   independently of added-time composition. The benchmark itself changed no
   runtime policy; the implementation below is a separate approved step.
+- **FF-081 media-screen evidence (September 21):** A verified Alexsandro 36′
+  candidate for Lille–Betis shows another fixture: the frozen presentation
+  pass transcribed its scorebug as `RMA 2 0 INT`. Its matching 35:xx clock
+  nevertheless made it a technical-quality primary hypothesis. The
+  same exact 5.12-second MD5 is also retained as an unverified root for L.
+  Martinez's 46′ and 79′ Roma–Inter goals; at least one exact-event attribution
+  must be wrong. These findings do not justify fixture-wide dedup or
+  first-claim ownership. They strengthen the requirement for a separate
+  semantic result before quality can reorder disconnected presentation
+  families.
 - **Unsupported-offset fix (September 17):** Deployed as a2a6830; natural
   candidate validation remains open.
   `vision-evaluate-v3` removes hypothetical H2/ET1/ET2 offsets for unlabelled

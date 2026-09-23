@@ -106,16 +106,16 @@ func TestFrameReaderRejectsIncompleteEvidence(t *testing.T) {
 			Timestamp string `json:"best_effort_timestamp_time"`
 		}{"0.016667"})
 	for _, size := range []int{0, frameBytes - 1, frameBytes, 3 * frameBytes} {
-		if _, _, err := readFrames(bytes.NewReader(make([]byte, size)), probe); err == nil {
+		if _, _, _, err := readFrames(bytes.NewReader(make([]byte, size)), probe); err == nil {
 			t.Fatalf("accepted %d raw bytes for two frames", size)
 		}
 	}
-	if samples, count, err := readFrames(bytes.NewReader(make([]byte, 2*frameBytes)), probe); err != nil ||
+	if samples, count, _, err := readFrames(bytes.NewReader(make([]byte, 2*frameBytes)), probe); err != nil ||
 		count != 2 || len(samples) != 1 {
 		t.Fatalf("complete input: %d frames, %d samples, %v", count, len(samples), err)
 	}
 	probe.Frames[1].Timestamp = "N/A"
-	if _, _, err := readFrames(bytes.NewReader(make([]byte, 2*frameBytes)), probe); err == nil {
+	if _, _, _, err := readFrames(bytes.NewReader(make([]byte, 2*frameBytes)), probe); err == nil {
 		t.Fatal("accepted unknown PTS")
 	}
 }

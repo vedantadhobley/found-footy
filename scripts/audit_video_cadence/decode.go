@@ -4,6 +4,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"crypto/md5" // #nosec G501 -- existing byte-identity join key, never a security primitive.
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -24,6 +25,8 @@ const maximumFrames = 12_000
 type probeData struct {
 	Streams []struct {
 		AverageFrameRate string `json:"avg_frame_rate"`
+		Width            int    `json:"width"`
+		Height           int    `json:"height"`
 	} `json:"streams"`
 	Format struct {
 		Duration string `json:"duration"`
@@ -37,12 +40,14 @@ type probeData struct {
 type report struct {
 	Version       string                 `json:"version"`
 	File          string                 `json:"file"`
+	MD5           string                 `json:"md5"`
 	SHA256        string                 `json:"sha256"`
 	ReportedFPS   float64                `json:"reported_fps"`
 	DecodedFrames int                    `json:"decoded_frames"`
 	ElapsedMS     int64                  `json:"elapsed_ms"`
 	Counts        map[classification]int `json:"window_counts"`
 	Windows       []window               `json:"windows"`
+	ActivePicture activePictureReport    `json:"active_picture"`
 }
 
 // inspect accepts regular local files only and reports errors before exposing a result.
@@ -67,7 +72,7 @@ func inspect(ctx context.Context, path string) (report, error) {
 	if err != nil {
 		return report{}, err
 	}
-	samples, count, err := decodeFile(ctx, path, probe)
+	samples, count, activePicture, err := decodeFile(ctx, path, probe)
 	if err != nil {
 		return report{}, err
 	}
@@ -76,14 +81,16 @@ func inspect(ctx context.Context, path string) (report, error) {
 		return report{}, err
 	}
 	defer file.Close()
-	hash := sha256.New()
-	if _, err := io.Copy(hash, file); err != nil {
+	md5Hash := md5.New() // #nosec G401 -- existing byte-identity join key, never a security primitive.
+	sha256Hash := sha256.New()
+	if _, err := io.Copy(io.MultiWriter(md5Hash, sha256Hash), file); err != nil {
 		return report{}, err
 	}
-	result := report{Version: "repeat-pattern-v1", File: filepath.Base(path),
-		SHA256: hex.EncodeToString(hash.Sum(nil)), ReportedFPS: rate, DecodedFrames: count,
+	result := report{Version: "video-pixel-features-v2", File: filepath.Base(path),
+		MD5: hex.EncodeToString(md5Hash.Sum(nil)), SHA256: hex.EncodeToString(sha256Hash.Sum(nil)),
+		ReportedFPS: rate, DecodedFrames: count,
 		Windows: analyze(samples, rate), Counts: make(map[classification]int),
-		ElapsedMS: time.Since(started).Milliseconds()}
+		ActivePicture: activePicture, ElapsedMS: time.Since(started).Milliseconds()}
 	for _, item := range result.Windows {
 		result.Counts[item.Classification]++
 	}
@@ -94,7 +101,7 @@ func inspect(ctx context.Context, path string) (report, error) {
 func probeFile(ctx context.Context, path string) (probeData, error) {
 	command := exec.CommandContext(ctx, "ffprobe", "-v", "error", "-threads", "1",
 		"-protocol_whitelist", "file,pipe", "-select_streams", "v:0", "-read_intervals", "%+91",
-		"-show_entries", "stream=avg_frame_rate:format=duration:frame=best_effort_timestamp_time",
+		"-show_entries", "stream=avg_frame_rate,width,height:format=duration:frame=best_effort_timestamp_time",
 		"-of", "json", path)
 	output, stderr := &boundedBuffer{limit: 4 << 20}, &boundedBuffer{limit: 4096}
 	command.Stdout, command.Stderr = output, stderr
@@ -110,14 +117,16 @@ func probeFile(ctx context.Context, path string) (probeData, error) {
 	}
 	duration, err := strconv.ParseFloat(probe.Format.Duration, 64)
 	if err != nil || math.IsNaN(duration) || math.IsInf(duration, 0) || duration <= 0 || duration > 90 ||
-		len(probe.Streams) != 1 || len(probe.Frames) < 2 || len(probe.Frames) > maximumFrames {
+		len(probe.Streams) != 1 || probe.Streams[0].Width < 16 || probe.Streams[0].Width > 8192 ||
+		probe.Streams[0].Height < 16 || probe.Streams[0].Height > 8192 ||
+		len(probe.Frames) < 2 || len(probe.Frames) > maximumFrames {
 		return probeData{}, fmt.Errorf("requires one video stream, 2–12000 frames, and duration in (0,90] seconds")
 	}
 	return probe, nil
 }
 
 // decodeFile does not resample time: fps_mode passthrough preserves repeated frames.
-func decodeFile(ctx context.Context, path string, probe probeData) ([]transition, int, error) {
+func decodeFile(ctx context.Context, path string, probe probeData) ([]transition, int, activePictureReport, error) {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	command := exec.CommandContext(ctx, "ffmpeg", "-nostdin", "-v", "error", "-xerror",
@@ -129,29 +138,34 @@ func decodeFile(ctx context.Context, path string, probe probeData) ([]transition
 	command.Stderr = stderr
 	stdout, err := command.StdoutPipe()
 	if err != nil {
-		return nil, 0, err
+		return nil, 0, activePictureReport{}, err
 	}
 	if err := command.Start(); err != nil {
-		return nil, 0, err
+		return nil, 0, activePictureReport{}, err
 	}
-	samples, count, readErr := readFrames(stdout, probe)
+	samples, count, activePicture, readErr := readFrames(stdout, probe)
 	if readErr != nil {
 		cancel()
 	}
 	waitErr := command.Wait()
 	if readErr != nil {
-		return nil, 0, readErr
+		return nil, 0, activePictureReport{}, readErr
 	}
 	if waitErr != nil {
-		return nil, 0, fmt.Errorf("ffmpeg: %w: %s", waitErr, stderr.String())
+		return nil, 0, activePictureReport{}, fmt.Errorf("ffmpeg: %w: %s", waitErr, stderr.String())
 	}
-	return samples, count, nil
+	return samples, count, activePicture, nil
 }
 
 // readFrames bounds memory to two scaled frames plus scalar transition records.
-func readFrames(reader io.Reader, probe probeData) ([]transition, int, error) {
+func readFrames(reader io.Reader, probe probeData) ([]transition, int, activePictureReport, error) {
 	previous, current := make([]byte, frameBytes), make([]byte, frameBytes)
 	samples := make([]transition, 0, len(probe.Frames))
+	encodedWidth, encodedHeight := 0, 0
+	if len(probe.Streams) == 1 {
+		encodedWidth, encodedHeight = probe.Streams[0].Width, probe.Streams[0].Height
+	}
+	activePicture := newActivePictureAccumulator(len(probe.Frames), encodedWidth, encodedHeight)
 	count, lastTime := 0, 0.0
 	for {
 		_, err := io.ReadFull(reader, current)
@@ -159,15 +173,16 @@ func readFrames(reader io.Reader, probe probeData) ([]transition, int, error) {
 			break
 		}
 		if err != nil {
-			return nil, count, fmt.Errorf("incomplete raw frame: %w", err)
+			return nil, count, activePictureReport{}, fmt.Errorf("incomplete raw frame: %w", err)
 		}
 		if count >= len(probe.Frames) {
-			return nil, count, fmt.Errorf("decode has more frames than probe")
+			return nil, count, activePictureReport{}, fmt.Errorf("decode has more frames than probe")
 		}
 		seconds, err := strconv.ParseFloat(probe.Frames[count].Timestamp, 64)
 		if err != nil || math.IsNaN(seconds) || math.IsInf(seconds, 0) {
-			return nil, count, fmt.Errorf("missing or invalid presentation timestamp at frame %d", count)
+			return nil, count, activePictureReport{}, fmt.Errorf("missing or invalid presentation timestamp at frame %d", count)
 		}
+		activePicture.add(count, current)
 		if count > 0 {
 			full, center := frameDifference(previous, current)
 			samples = append(samples, transition{seconds: seconds, delta: seconds - lastTime, full: full, center: center})
@@ -176,9 +191,9 @@ func readFrames(reader io.Reader, probe probeData) ([]transition, int, error) {
 		lastTime, count = seconds, count+1
 	}
 	if count != len(probe.Frames) {
-		return nil, count, fmt.Errorf("decode/probe frame counts differ: %d/%d", count, len(probe.Frames))
+		return nil, count, activePictureReport{}, fmt.Errorf("decode/probe frame counts differ: %d/%d", count, len(probe.Frames))
 	}
-	return samples, count, nil
+	return samples, count, activePicture.report(), nil
 }
 
 // frameRate rejects malformed or unbounded rates rather than guessing a window size.

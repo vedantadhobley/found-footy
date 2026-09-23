@@ -13,10 +13,12 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"slices"
 	"testing"
 	"time"
 
 	"github.com/vedantadhobley/found-footy/internal/config"
+	dvideo "github.com/vedantadhobley/found-footy/internal/domain/video"
 	"github.com/vedantadhobley/found-footy/internal/observability/logging"
 	"github.com/vedantadhobley/found-footy/internal/observability/metrics"
 )
@@ -230,6 +232,48 @@ func TestExtractDenseFrames_RejectsInvalidWorkingWidth(t *testing.T) {
 	if !errors.Is(err, ErrExtractionFailed) {
 		t.Fatalf("error = %v, want ErrExtractionFailed", err)
 	}
+}
+
+func TestMeasurePixelEvidenceKeepsNativeFrameContractSeparate(t *testing.T) {
+	c := mustClient(t, config.FFmpegConfig{})
+	calls := 0
+	c.runStream = func(_ context.Context, name string, args []string, consume func(io.Reader) error) ([]byte, error) {
+		calls++
+		switch calls {
+		case 1:
+			if name != c.ffprobePath {
+				t.Fatalf("first command = %s, want ffprobe", name)
+			}
+			return nil, consume(bytes.NewBufferString("0.000000\n0.033333\n0.066667\n"))
+		case 2:
+			if name != c.ffmpegPath {
+				t.Fatalf("second command = %s, want ffmpeg", name)
+			}
+			if !containsArgs(args, "-fps_mode", "passthrough") {
+				t.Fatalf("native decode args = %q", args)
+			}
+			return nil, consume(bytes.NewReader(bytes.Repeat([]byte{64}, 3*dvideo.PixelFrameBytes)))
+		default:
+			t.Fatalf("unexpected subprocess %d", calls)
+			return nil, nil
+		}
+	}
+	evidence, err := c.MeasurePixelEvidence(context.Background(), tempFile(t), 1280, 720, 30)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if calls != 2 || evidence.DecodedFrames != 3 || evidence.ReportedFPS != 30 {
+		t.Fatalf("calls/evidence = %d/%+v", calls, evidence)
+	}
+}
+
+func containsArgs(args []string, pair ...string) bool {
+	for index := 0; index+len(pair) <= len(args); index++ {
+		if slices.Equal(args[index:index+len(pair)], pair) {
+			return true
+		}
+	}
+	return false
 }
 
 func TestExtractFrame_EmptyOutput(t *testing.T) {

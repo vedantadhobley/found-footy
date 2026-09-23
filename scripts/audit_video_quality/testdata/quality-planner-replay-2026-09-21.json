@@ -1,0 +1,88 @@
+{
+  "schema_version": 1,
+  "captured_at": "2026-09-21",
+  "method": "Quality-first primary selection over active-picture resolution, conservative effective cadence, active-picture compression density, bounded three-frame presentation observations, capped duration, and strict direct section coverage. No scalar score or popularity input.",
+  "cases": [
+    {
+      "id": "adams-82",
+      "source_corpus": "cadence-pairs-2026-09-08.json",
+      "left_presentation_result": "adams-talkfootx",
+      "right_presentation_result": "adams-goalszone",
+      "expected_technical": "right",
+      "expected_presentation": "equivalent",
+      "expected_context": "left",
+      "expected_primary": "right",
+      "expected_selected": [
+        "1d6e5caa-f284-5069-8db3-b6378d090621",
+        "1bbec76a-cbb5-50ce-aca2-125cea8b5a9d"
+      ],
+      "finding": "The better right clip becomes primary, but strict coverage retains the left clip's 1.4 seconds of unmatched edge context. The accepted human collapse requires a separate useful-context judgment."
+    },
+    {
+      "id": "el-khannouss-39",
+      "source_corpus": "cadence-pairs-2026-09-08.json",
+      "expected_technical": "equivalent",
+      "expected_presentation": "unmeasured",
+      "expected_context": "left",
+      "expected_primary": "left",
+      "expected_selected": ["534fc300-7639-5114-81b3-58e89ea08b01"],
+      "finding": "Removing the repeated-frame 60-fps bonus makes the copies technically equivalent; the longer left clip fully covers and replaces the right copy."
+    },
+    {
+      "id": "palacios-42",
+      "source_corpus": "cadence-pairs-2026-09-08.json",
+      "left_presentation_result": "palacios-goalszone",
+      "right_presentation_result": "palacios-talkfootx",
+      "expected_technical": "left",
+      "expected_presentation": "left",
+      "expected_context": "right",
+      "expected_primary": "left",
+      "expected_selected": [
+        "a2e66274-1978-5e92-b8b8-94661627114e",
+        "b72a0184-bc56-5861-956f-88b2a4b4e8e6"
+      ],
+      "finding": "The left clip leads on cadence and bounded presentation evidence; the right clip remains because each has substantial unmatched context."
+    },
+    {
+      "id": "mitchell-35",
+      "source_corpus": "cadence-pairs-2026-09-08.json",
+      "expected_technical": "right",
+      "expected_presentation": "unmeasured",
+      "expected_context": "left",
+      "expected_primary": "right",
+      "expected_selected": [
+        "38260fd9-2763-5df4-ad72-39a22c4f3c36",
+        "2672b255-23ac-54ef-b5ed-49df03836421"
+      ],
+      "finding": "The right clip becomes primary; the longer left clip remains because the right clip does not cover its full measured timeline."
+    },
+    {
+      "id": "mariano-36",
+      "source_corpus": "cadence-pairs-2026-09-08.json",
+      "expected_technical": "right",
+      "expected_presentation": "unmeasured",
+      "expected_context": "left",
+      "expected_primary": "right",
+      "expected_selected": [
+        "dd0a33e7-da37-5288-abd6-4e4c8876610d",
+        "9f37ee38-4df8-595f-86c4-f61e29f73388"
+      ],
+      "finding": "The right clip becomes primary; the much longer left clip remains as directly measured additional context."
+    },
+    {
+      "id": "raphinha-37-tactical-analysis",
+      "source_corpus": "reviewed-pairs.json",
+      "left_presentation_result": "raphinha-transient-emoji",
+      "right_presentation_result": "raphinha-transient-tactical-caption",
+      "expected_technical": "tradeoff",
+      "expected_presentation": "equivalent",
+      "expected_context": "right",
+      "expected_primary": "tradeoff",
+      "expected_selected": [
+        "1bf3471a-2edf-5369-8f37-ee0a275739b1",
+        "9112a86b-bec0-5f4a-be38-15e96d6da337"
+      ],
+      "finding": "Cadence, compression, and duration disagree, while the accepted review says the tactical edit is distinct; both remain and metadata cannot choose a primary."
+    }
+  ]
+}

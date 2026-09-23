@@ -379,8 +379,16 @@ func presentationCurrentOrder(roots []asset) []asset {
 			visible = append(visible, item)
 		}
 	}
-	sort.Slice(visible, func(i, j int) bool {
-		a, b := visible[i], visible[j]
+	return presentationSelectedOrder(visible)
+}
+
+// presentationSelectedOrder mirrors the explicit public ranking fields
+// without applying FF-078 visibility. Selection and source support settle
+// before the singleton filter decides which active roots are displayed.
+func presentationSelectedOrder(roots []asset) []asset {
+	ordered := append([]asset(nil), roots...)
+	sort.Slice(ordered, func(i, j int) bool {
+		a, b := ordered[i], ordered[j]
 		if a.verified != b.verified {
 			return a.verified
 		}
@@ -395,7 +403,7 @@ func presentationCurrentOrder(roots []asset) []asset {
 		}
 		return a.shareID < b.shareID
 	})
-	return visible
+	return ordered
 }
 
 func technicalFrontier(items []asset) []asset {
