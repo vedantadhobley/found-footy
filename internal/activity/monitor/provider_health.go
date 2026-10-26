@@ -55,6 +55,7 @@ func (a *Activities) CollectProviderHealth(ctx context.Context, in CollectProvid
 // healthComparison reuses the reconciliation matcher; health does not invent
 // an alternative event identity rule. Local read failures are not vendor faults.
 func (a *Activities) healthComparison(ctx context.Context, f apifootball.APIFixture, observedAt time.Time) providerintegrity.HealthObservation {
+	f.Events = dismissalObservations(f.Events)
 	out := providerintegrity.HealthObservation{FixtureID: f.Fixture.ID, Availability: providerintegrity.AvailabilityUnobserved}
 	stored, err := a.FixtureRepo.Get(ctx, f.Fixture.ID)
 	if err != nil {

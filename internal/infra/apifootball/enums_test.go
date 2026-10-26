@@ -146,6 +146,9 @@ func TestParseAPIEventDetail_KnownAllCasings(t *testing.T) {
 		{"Red card", apifootball.DetailRedCard},
 		{"Red Card", apifootball.DetailRedCard}, // vendor variant OR our typo — either way, normalize
 		{"RED CARD", apifootball.DetailRedCard},
+		{"Yellow-Red Card", apifootball.DetailYellowRedCard},
+		{" YELLOW-RED CARD ", apifootball.DetailYellowRedCard},
+		{"yellow-red card", apifootball.DetailYellowRedCard},
 		// VAR
 		{"Goal cancelled", apifootball.DetailGoalCancelled},
 		{"Penalty confirmed", apifootball.DetailPenaltyConfirmed},

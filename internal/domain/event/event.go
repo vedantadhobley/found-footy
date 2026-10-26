@@ -64,7 +64,7 @@ func (t Type) Valid() bool {
 //	Goal + detail = Missed Penalty + no "Penalty Shootout"  → TypeMissedPenalty
 //	  (a saved penalty in open play is highlight-worthy;
 //	  shootout misses are just shootout mechanics, filtered.)
-//	Card + detail = Red Card                                → TypeCard
+//	Card + detail in {Red Card, Yellow-Red Card}             → TypeCard
 //
 // Everything else (yellow cards, substitutions, VAR events,
 // penalty-shootout goals, or unknown enum values) → skip.
@@ -83,7 +83,7 @@ func TrackableEventType(apiType apifootball.APIEventType, apiDetail apifootball.
 			return TypeMissedPenalty, true
 		}
 	case apifootball.EventTypeCard:
-		if apiDetail == apifootball.DetailRedCard {
+		if apiDetail == apifootball.DetailRedCard || apiDetail == apifootball.DetailYellowRedCard {
 			return TypeCard, true
 		}
 	}

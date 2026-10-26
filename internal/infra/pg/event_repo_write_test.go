@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/vedantadhobley/found-footy/internal/domain/event"
+	"github.com/vedantadhobley/found-footy/internal/infra/apifootball"
 )
 
 func TestEventRepo_Get_NotFound(t *testing.T) {
@@ -102,6 +103,47 @@ func TestEventRepo_UpdateMutableFields(t *testing.T) {
 	}
 	if got.Player.ID == nil || *got.Player.ID != 999 {
 		t.Errorf("scorer changed: %+v, want player 999", got.Player)
+	}
+}
+
+// TestEventRepo_CardDetailCorrectionPreservesIdentityAndLifecycle proves the
+// existing text column can retain an explicit combined-card detail without a
+// migration, new event generation or reset of an already-triggered dismissal.
+func TestEventRepo_CardDetailCorrectionPreservesIdentityAndLifecycle(t *testing.T) {
+	ctx, _, repo, fRepo := setupEventRepo(t)
+	seedFixture(t, ctx, fRepo, 7302)
+	e := makeGoalEvent(7302, 1)
+	e.Type, e.Detail = event.TypeCard, apifootball.DetailRedCard
+	e.NaturalKey = event.ComposeNaturalKey(e.Team.ID, e.Player.ID, e.Type, 1)
+	if err := repo.Insert(ctx, e, "card-detail-insert"); err != nil {
+		t.Fatal(err)
+	}
+	for _, cycle := range []string{"card-detail-vote-2", "card-detail-vote-3"} {
+		if _, _, err := repo.RegisterEventPresence(ctx, e.ID, cycle); err != nil {
+			t.Fatal(err)
+		}
+	}
+	before, err := repo.Get(ctx, e.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if before.DebounceCount != 3 || !before.DownstreamTriggered {
+		t.Fatal("test dismissal did not reach its original discovery trigger")
+	}
+	fresh := *before
+	fresh.Detail = apifootball.DetailYellowRedCard
+	if !before.MutableFieldsChanged(&fresh) {
+		t.Fatal("detail correction was ignored")
+	}
+	if err := repo.UpdateMutableFields(ctx, e.ID, &fresh); err != nil {
+		t.Fatal(err)
+	}
+	after, err := repo.Get(ctx, e.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if after.Detail != apifootball.DetailYellowRedCard || after.ID != before.ID || after.NaturalKey != before.NaturalKey || after.Type != before.Type || after.DebounceCount != before.DebounceCount || after.DownstreamTriggered != before.DownstreamTriggered || after.Removed != before.Removed || !after.FirstSeenAt.Equal(before.FirstSeenAt) {
+		t.Fatalf("card metadata correction changed identity or lifecycle: before=%+v after=%+v", before, after)
 	}
 }
 

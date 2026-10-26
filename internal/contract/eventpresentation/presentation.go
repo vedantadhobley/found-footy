@@ -209,6 +209,9 @@ func kind(t event.Type) Kind {
 func label(t event.Type, detail apifootball.APIEventDetail) string {
 	switch t {
 	case event.TypeCard:
+		if detail == apifootball.DetailYellowRedCard {
+			return "Second Yellow Card"
+		}
 		return "Red Card"
 	case event.TypeMissedPenalty:
 		return "Penalty Miss"

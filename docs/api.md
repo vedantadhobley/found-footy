@@ -199,7 +199,13 @@ player nullability to reconstruct presentation state.
 `kind` is the provider-independent event class: `goal`, `red_card`, or
 `missed_penalty` for the public tracked set. `presentation.label` supplies the
 normalized English event label; `team_side` is `home`, `away`, or `null` when
-stored identity is inconsistent with the parent fixture. Score context is
+stored identity is inconsistent with the parent fixture. Dismissals keep
+`kind: "red_card"`: explicit provider detail `yellow-red card` renders as
+`Second Yellow Card`, while generic `red card` remains `Red Card`, not an
+assertion of a straight red. React already renders this label with its existing
+red icon; no subtype inference or new frontend field is needed. See the
+[dismissal-label decision](./decisions/2026-10-26-dismissal-labels-require-explicit-provider-detail.md).
+Score context is
 present only for goals and derives provisionally from surviving stored goals,
 independently of the fixture's current home/away score. Either observation may
 arrive first; disagreement or missing aggregate scores never suppress otherwise

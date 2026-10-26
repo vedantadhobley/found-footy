@@ -215,6 +215,12 @@ FALSE→TRUE latch, flips the moment DebounceCount first reaches 3), and
 `Removed`/`RemovedReason`/`RemovedAt` (atomic soft-delete on hitZero). Captures
 the 3-poll invariant Python enforced via monitor-cycle registration counts.
 
+Dismissals retain the existing `card` domain type and raw normalized detail.
+Documented `yellow-red card` maps to the public label `Second Yellow Card`;
+generic `red card` stays unspecified. Detail corrections reuse the existing
+mutable-field write and identity. No new column or inferred subtype is added;
+see the [decision](./decisions/2026-10-26-dismissal-labels-require-explicit-provider-detail.md).
+
 Repo methods ship across the focused `internal/infra/pg/event_repo*.go` files:
 `Get`, `GetByNaturalKey`, `Insert(ctx, e, workflowID)` (atomic seed —
 `debounce_count=1` + first presence vote for a **known** scorer, but

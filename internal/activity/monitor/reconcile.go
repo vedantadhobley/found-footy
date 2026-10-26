@@ -210,6 +210,7 @@ type ReconcileFixtureOutput struct {
 // remain reserved; equivalent provider evidence starts a new generation with a
 // fresh natural key and UUID.
 func (a *Activities) ReconcileFixture(ctx context.Context, in ReconcileFixtureInput) (ReconcileFixtureOutput, error) {
+	in.APIFixture.Events = dismissalObservations(in.APIFixture.Events)
 	if a.ProviderMutations != nil && !in.LegacyUnprotected {
 		return a.reconcileGuarded(ctx, in)
 	}
@@ -325,7 +326,7 @@ func (a *Activities) ReconcileFixture(ctx context.Context, in ReconcileFixtureIn
 		//   Goal with detail in {Normal Goal, Penalty, Own Goal} +
 		//     no "Penalty Shootout" in comments → tracked
 		//   Goal with detail Missed Penalty outside a shootout → tracked
-		//   Card with detail = "Red card" → tracked
+		//   Card with detail in {Red Card, Yellow-Red Card} → tracked
 		//   Everything else (yellow cards, substitutions, VAR announcements,
 		//     shootout goals/misses) → skip
 		domainType := trackableType(apiEv)

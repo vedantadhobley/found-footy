@@ -13,6 +13,18 @@ returned fixture (the event set-diff + 3-poll debounce + downstream spawn +
 completion check). Location:
 `internal/workflow/active_poll.go` + `internal/activity/monitor/`.
 
+**Explicit dismissal variants.** `Red Card` and documented `Yellow-Red Card`
+both enter the existing card workflow. Before health comparison and either
+reconciliation path, a pure observation projection keeps the explicit record
+from an exact known-actor generic/combined pair, so one dismissal cannot seed
+two identities/searches. Different clocks/actors, unknown IDs and ambiguous
+multi-record groups remain distinct. An explicit record with no player name
+retains the name from its same-ID companion. Late raw-detail refinement keeps
+the UUID and trigger latch and uses the existing metadata `fixture.update` path.
+Generic reds are never inferred as straight reds or second yellows from
+booking history; the [decision](../decisions/2026-10-26-dismissal-labels-require-explicit-provider-detail.md)
+records evidence and worker rollback limits.
+
 **Durable transition audit (FF-070).** Activation, completion, known-event
 detection, the first stable debounce crossing, and debounce-zero removal each
 commit their typed `event_log` evidence in the same Postgres transaction as

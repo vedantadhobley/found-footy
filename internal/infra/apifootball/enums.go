@@ -201,6 +201,9 @@ const (
 	// Card
 	DetailYellowCard APIEventDetail = "yellow card"
 	DetailRedCard    APIEventDetail = "red card"
+	// DetailYellowRedCard is an explicit second-booking dismissal. A generic
+	// red card does not establish whether the dismissal was direct.
+	DetailYellowRedCard APIEventDetail = "yellow-red card"
 
 	// Subst — canonical, prefix-parsed. Vendor sends "Substitution 1",
 	// "Substitution 2", ... — Parse collapses all of them to this.
@@ -220,6 +223,7 @@ var knownEventDetails = map[string]APIEventDetail{
 	"missed penalty":    DetailMissedPenalty,
 	"yellow card":       DetailYellowCard,
 	"red card":          DetailRedCard,
+	"yellow-red card":   DetailYellowRedCard,
 	"goal cancelled":    DetailGoalCancelled,
 	"penalty confirmed": DetailPenaltyConfirmed,
 }

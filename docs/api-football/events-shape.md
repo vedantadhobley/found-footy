@@ -1,6 +1,6 @@
 # /fixtures events array — types + details
 
-**Status: Seeded from vendor doc v3.9.3, 2026-07-09.**
+**Status: Seeded from vendor doc v3.9.3, 2026-07-09; dismissal evidence updated 2026-10-26.**
 
 **Source**: [official v3 documentation](https://www.api-football.com/documentation-v3),
 "Events" section (July 9 export page 69). Full exports are optional
@@ -43,6 +43,11 @@ in-progress fixtures, otherwise 1/day.
 
 > *"VAR events are available from the 2020-2021 season."* — doc note.
 
+The provider's [official beginner guide](https://www.api-football.com/news/post/how-to-get-started-with-api-football-the-complete-beginners-guide)
+also documents `Yellow-Red Card` under event details as a second booking. The
+Go adapter recognizes its normalized wire value `yellow-red card`; this extends
+the older export's table without claiming universal live emission.
+
 **Casing is authoritative** — this table is our source of truth:
 
 - `Red card` — **lowercase 'c'** on "card" (verified against page 69
@@ -67,6 +72,7 @@ Per `internal/domain/event/event.go` `TrackableEventType`:
 | `Goal` / `Missed Penalty`           | ✓        | Stored as domain `missed penalty`; shootouts remain filtered |
 | `Goal` / \* + `comments` ∋ `Penalty Shootout` | ✗ | Shootout goals, not match goals |
 | `Card` / `Red card`                 | ✓        | Dismissal event                  |
+| `Card` / `Yellow-Red Card`          | ✓        | Explicit second-booking dismissal; same card workflow |
 | `Card` / `Yellow Card`              | ✗        | Noise; too many per match         |
 | `Subst` / \*                        | ✗        | Not scored/highlighted           |
 | `Var` / \*                          | ✗ (today) | See open question below         |
@@ -101,11 +107,14 @@ the team. The preserved sample and original analysis live in the archived
      and abandoned — the two-way matching adds substantial complexity
      for marginal benefit, and the removal path alone already catches
      the cancellation.
-2. **Second Yellow.** The doc lists only `Yellow Card` and
-   `Red card` for the `Card` type — no `Second Yellow` or
-   `Second yellow card` detail. Presumably a second yellow shows up
-   as a second `Yellow Card` event followed by a `Red card` event
-   (the API composes it that way). Verify from captured samples.
+2. **Second yellow — explicit support, incomplete emission.** The newer
+   official guide documents `Yellow-Red Card`; use that explicit detail for
+   `Second Yellow Card`. October 26 read-only requests for `1570432` and
+   `1575197` instead returned generic `Red Card`/null comments for Elliott 89′
+   and Prass 90+1. Elliott has a same-minute yellow; Prass only an earlier
+   yellow. Neither history proves subtype, and generic red must not be called
+   straight red. No counting/inference or historical backfill is performed.
+   See the [decision](../decisions/2026-10-26-dismissal-labels-require-explicit-provider-detail.md).
 3. **`Substitution [1, 2, 3...]`**. The bracket notation suggests
    a substitution index — per-player? per-team? per-match? Not
    documented. We don't track subs so this is inert.
@@ -148,10 +157,12 @@ value sets per parent event type:
 | `Roughing` | Physical play beyond a foul. |
 | `Unsportsmanlike conduct` | Simulation, delay of game, etc. |
 | `Serious foul` | Observed on straight red cards. |
+| `Dissent` | Observed on yellow cards in the October 26 requests; preserved as an unknown comment value. |
+| `Violent Conduct` | Observed on Pape Gueye's generic red; preserved as an unknown comment, not a subtype flag. |
 | _(null)_ | Vendor sometimes omits the field entirely. |
 
-Modelled as `apifootball.APICardComment` enum with 5 constants +
-Parse function that preserves unknown values.
+Modelled as `apifootball.APICardComment` with typed known reasons and a parse
+function that preserves unknown values. Foul reasons do not establish subtype.
 
 **On `Goal` events** (shootout marker):
 
