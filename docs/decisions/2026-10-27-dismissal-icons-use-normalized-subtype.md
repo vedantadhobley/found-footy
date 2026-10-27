@@ -46,3 +46,21 @@ historical backfill or synthetic production event is required for this change.
 
 Regression coverage pins explicit/generic/unknown detail, null serialization,
 removed-event classification and consistency across all four REST read paths.
+
+## Deployment evidence
+
+User-approved production release
+`0c6a8837857c90df7ddb24061724d283f5892ad4` completed at 08:15:29 UTC on
+October 27. Clean-source fast gates, image builds and the non-root permission
+smoke passed. Pending Twitter and ESPN work was excluded from the checkout.
+No migration, durable-infrastructure change or frontend deployment was made.
+
+All four application processes reported that release with zero restarts;
+API/worker health, healthy idle Twitter and new workflow/vision pollers passed.
+Read-only checks verified explicit subtype/null serialization through the
+production snapshot, fixture refetch, event refetch and search endpoints.
+
+No retained explicit combined-card row existed at preflight. Generic red cards
+returned `unspecified` and non-card events returned explicit null. The positive
+`second_yellow` path has regression coverage; natural combined-card presentation
+and the stacked consumer icon still need live acceptance after consumer rollout.
