@@ -2,6 +2,7 @@
 package eventpresentation
 
 import (
+	"encoding/json"
 	"testing"
 	"time"
 
@@ -11,6 +12,54 @@ import (
 	"github.com/vedantadhobley/found-footy/internal/domain/fixture"
 	"github.com/vedantadhobley/found-footy/internal/infra/apifootball"
 )
+
+// TestDismissalTypeKeepsExplicitEvidenceAndNullability pins the canonical
+// subtype independently of lifecycle, labels and the provider detail string.
+func TestDismissalTypeKeepsExplicitEvidenceAndNullability(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		kind    event.Type
+		detail  apifootball.APIEventDetail
+		removed bool
+		want    DismissalType
+	}{
+		{"second yellow", event.TypeCard, apifootball.DetailYellowRedCard, false, DismissalSecondYellow},
+		{"generic red", event.TypeCard, apifootball.DetailRedCard, false, DismissalUnspecified},
+		{"unknown card detail", event.TypeCard, apifootball.APIEventDetail("future card detail"), false, DismissalUnspecified},
+		{"removed second yellow", event.TypeCard, apifootball.DetailYellowRedCard, true, DismissalSecondYellow},
+		{"goal", event.TypeGoal, apifootball.DetailNormalGoal, false, ""},
+		{"missed penalty", event.TypeMissedPenalty, apifootball.DetailMissedPenalty, false, ""},
+		{"non-card cannot acquire subtype from detail", event.TypeGoal, apifootball.DetailYellowRedCard, false, ""},
+		{"unknown event", event.Type("future"), apifootball.DetailYellowRedCard, false, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			e := makeEvent(1, tc.kind, tc.detail, 10, 30, nil, tc.removed)
+			f := &fixture.Fixture{Home: fixture.Team{ID: 10}, Away: fixture.Team{ID: 20}}
+			for path, projection := range map[string]Projection{"basic": Basic(e), "fixture": Build(f, []*event.Event{e})[e.ID]} {
+				got := projection.Presentation.DismissalType
+				if tc.want == "" {
+					if got != nil {
+						t.Fatalf("%s: non-dismissal has subtype %q", path, *got)
+					}
+				} else if got == nil || *got != tc.want {
+					t.Fatalf("%s: dismissal type = %v, want %q", path, got, tc.want)
+				}
+				encoded, err := json.Marshal(projection.Presentation)
+				if err != nil {
+					t.Fatal(err)
+				}
+				var fields map[string]json.RawMessage
+				if err := json.Unmarshal(encoded, &fields); err != nil {
+					t.Fatal(err)
+				}
+				field, present := fields["dismissal_type"]
+				if !present || (tc.want == "" && string(field) != "null") {
+					t.Fatalf("%s: explicit dismissal_type/null missing from %s", path, encoded)
+				}
+			}
+		})
+	}
+}
 
 func TestBuildDerivesKindsLabelsSidesAndScores(t *testing.T) {
 	homeScore, awayScore := 2, 1

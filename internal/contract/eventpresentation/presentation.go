@@ -21,6 +21,15 @@ const (
 	KindOther         Kind = "other"
 )
 
+// DismissalType exposes explicit dismissal evidence without requiring a
+// consumer to interpret provider details or use an English label as an enum.
+type DismissalType string
+
+const (
+	DismissalUnspecified  DismissalType = "unspecified"
+	DismissalSecondYellow DismissalType = "second_yellow"
+)
+
 // TeamSide identifies the event team without asking consumers to compare IDs.
 type TeamSide string
 
@@ -53,10 +62,11 @@ type Score struct {
 // of the provider's aggregate score. Nil means the boundary itself is unknown,
 // not merely that separately arriving fixture and event observations disagree.
 type Presentation struct {
-	Label       string    `json:"label"`
-	TeamSide    *TeamSide `json:"team_side"`
-	ScoreBefore *Score    `json:"score_before"`
-	ScoreAfter  *Score    `json:"score_after"`
+	Label         string         `json:"label"`
+	DismissalType *DismissalType `json:"dismissal_type"` // null for non-dismissals; unspecified is not proof of a straight red
+	TeamSide      *TeamSide      `json:"team_side"`
+	ScoreBefore   *Score         `json:"score_before"`
+	ScoreAfter    *Score         `json:"score_after"`
 }
 
 // Projection contains the football presentation that does not depend on the
@@ -68,11 +78,14 @@ type Projection struct {
 
 // Basic derives the fields that do not require fixture or sibling-event context.
 func Basic(e *event.Event) Projection {
+	presentation := Presentation{Label: label(e.Type, e.Detail)}
+	if e.Type == event.TypeCard {
+		dismissal := dismissalType(e.Detail)
+		presentation.DismissalType = &dismissal
+	}
 	return Projection{
-		Kind: kind(e.Type),
-		Presentation: Presentation{
-			Label: label(e.Type, e.Detail),
-		},
+		Kind:         kind(e.Type),
+		Presentation: presentation,
 	}
 }
 
@@ -209,7 +222,7 @@ func kind(t event.Type) Kind {
 func label(t event.Type, detail apifootball.APIEventDetail) string {
 	switch t {
 	case event.TypeCard:
-		if detail == apifootball.DetailYellowRedCard {
+		if dismissalType(detail) == DismissalSecondYellow {
 			return "Second Yellow Card"
 		}
 		return "Red Card"
@@ -227,6 +240,15 @@ func label(t event.Type, detail apifootball.APIEventDetail) string {
 	default:
 		return "Event"
 	}
+}
+
+// dismissalType classifies only explicit provider detail. A generic or unknown
+// detail remains unspecified, never an inferred direct or second-yellow red.
+func dismissalType(detail apifootball.APIEventDetail) DismissalType {
+	if detail == apifootball.DetailYellowRedCard {
+		return DismissalSecondYellow
+	}
+	return DismissalUnspecified
 }
 
 func teamSide(f *fixture.Fixture, teamID int) *TeamSide {

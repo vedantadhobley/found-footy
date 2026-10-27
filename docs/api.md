@@ -177,6 +177,7 @@ display value, and `round_kind` is `regular_season`, `final`, `other`, or
   "assist": { "id": 5678, "name": "Barella" },
   "presentation": {
     "label": "Goal",
+    "dismissal_type": null,
     "team_side": "home",
     "score_before": { "home": 1, "away": 1 },
     "score_after": { "home": 2, "away": 1 }
@@ -202,12 +203,20 @@ normalized English event label; `team_side` is `home`, `away`, or `null` when
 stored identity is inconsistent with the parent fixture. Dismissals keep
 `kind: "red_card"`: explicit provider detail `yellow-red card` renders as
 `Second Yellow Card`, while generic `red card` remains `Red Card`, not an
-assertion of a straight red. React already renders this label with its existing
-red icon; no subtype inference or new frontend field is needed. See the
-[dismissal-label decision](./decisions/2026-10-26-dismissal-labels-require-explicit-provider-detail.md).
-Score context is
-present only for goals and derives provisionally from surviving stored goals,
-independently of the fixture's current home/away score. Either observation may
+assertion of a straight red.
+
+`presentation.dismissal_type` is the normalized icon discriminator:
+`second_yellow` for explicit combined-card dismissals, `unspecified` for other
+cards, and explicit `null` for non-card events. It is identical in snapshots,
+fixture/event refetches and search results. Consumers keep a single red icon
+for generic cards and may render yellow-behind-red for `second_yellow`; they
+must not parse provider details, comments, booking history or the label to
+infer subtype. During additive cutover, missing/null/unrecognized values keep
+the single red icon for `kind: red_card`. See the
+[normalized-subtype decision and handoff](./decisions/2026-10-27-dismissal-icons-use-normalized-subtype.md).
+
+Score context is present only for goals and derives provisionally from surviving
+stored goals, independently of the fixture's current home/away score. Either observation may
 arrive first; disagreement or missing aggregate scores never suppress otherwise
 known event context. Late event changes recompute scorelines, which can be
 temporarily inaccurate while the observed timeline is incomplete. A directly

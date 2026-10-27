@@ -12,8 +12,10 @@ not establish either a second-yellow dismissal or a straight red.
 
 Do not infer the subtype from yellow-card history, same-minute events, foul
 reasons, or unsupported comments. Do not add synthetic-only straight-red wire
-values. Existing consumers already render the backend label and keep the red
-icon, so no frontend, new DTO field, NATS subject or schema migration is needed.
+values. The initial text-only release used the existing backend label and red
+icon, requiring no new frontend field, NATS subject or schema migration. The
+[October 27 extension](./2026-10-27-dismissal-icons-use-normalized-subtype.md)
+adds a normalized subtype for a distinct consumer icon without label matching.
 
 When the same observation contains exactly one generic red and one explicit
 combined card for the same known positive team/player IDs and exact clock,

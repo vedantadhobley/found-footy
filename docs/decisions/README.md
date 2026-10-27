@@ -14,6 +14,9 @@ its historical heading anchors valid.
 
 New decisions after the frozen archive:
 
+- [Dismissal icons use a normalized subtype](./2026-10-27-dismissal-icons-use-normalized-subtype.md)
+  — exposes explicit second-yellow evidence for consumer icon selection without
+  provider parsing, label matching or a database change.
 - [Dismissal labels require explicit provider detail](./2026-10-26-dismissal-labels-require-explicit-provider-detail.md)
   — recognizes documented combined-card dismissals, preserves generic-red
   uncertainty and event identity, and uses the existing frontend label contract.

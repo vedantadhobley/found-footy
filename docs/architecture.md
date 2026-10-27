@@ -217,9 +217,12 @@ the 3-poll invariant Python enforced via monitor-cycle registration counts.
 
 Dismissals retain the existing `card` domain type and raw normalized detail.
 Documented `yellow-red card` maps to the public label `Second Yellow Card`;
-generic `red card` stays unspecified. Detail corrections reuse the existing
-mutable-field write and identity. No new column or inferred subtype is added;
-see the [decision](./decisions/2026-10-26-dismissal-labels-require-explicit-provider-detail.md).
+generic `red card` stays unspecified. The read projection exposes typed
+`presentation.dismissal_type` (`second_yellow`, `unspecified`, or null for
+non-cards), derived with the same classifier as the label. Detail corrections
+reuse the existing mutable-field write and identity. No new column or inferred
+subtype is added; see the
+[normalized-subtype decision](./decisions/2026-10-27-dismissal-icons-use-normalized-subtype.md).
 
 Repo methods ship across the focused `internal/infra/pg/event_repo*.go` files:
 `Get`, `GetByNaturalKey`, `Insert(ctx, e, workflowID)` (atomic seed —

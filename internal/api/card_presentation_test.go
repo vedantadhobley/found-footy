@@ -3,6 +3,9 @@ package api
 
 import (
 	"encoding/json"
+	"fmt"
+	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -48,6 +51,61 @@ func TestCardWireDetailReachesPublicLabel(t *testing.T) {
 			}
 			if dto.Presentation.ScoreBefore != nil || dto.Presentation.ScoreAfter != nil {
 				t.Fatal("card acquired goal score context")
+			}
+		})
+	}
+}
+
+// TestDismissalTypeAcrossReadEndpoints keeps snapshots, targeted fixture/event
+// refetches and search on the same producer-owned semantic projection.
+func TestDismissalTypeAcrossReadEndpoints(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		kind   event.Type
+		detail apifootball.APIEventDetail
+		want   eventpresentation.DismissalType
+	}{
+		{"second yellow", event.TypeCard, apifootball.DetailYellowRedCard, eventpresentation.DismissalSecondYellow},
+		{"generic red", event.TypeCard, apifootball.DetailRedCard, eventpresentation.DismissalUnspecified},
+		{"goal", event.TypeGoal, apifootball.DetailNormalGoal, ""},
+		{"missed penalty", event.TypeMissedPenalty, apifootball.DetailMissedPenalty, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h, fixtureID, eventID := scaffold()
+			e := h.Events.(*fakeEvents).byID[eventID]
+			e.Type, e.Detail = tc.kind, tc.detail
+			paths := []string{"/api/v1/fixtures", fmt.Sprintf("/api/v1/fixtures?ids=%d", fixtureID), "/api/v1/search?q=alpha", "/api/v1/events?ids=" + eventID.String()}
+			for _, path := range paths {
+				response := get(h, path)
+				if response.Code != http.StatusOK {
+					t.Fatalf("%s: HTTP %d: %s", path, response.Code, response.Body.String())
+				}
+				var events []eventDTO
+				if strings.HasPrefix(path, "/api/v1/events?") {
+					if err := json.Unmarshal(response.Body.Bytes(), &events); err != nil {
+						t.Fatal(err)
+					}
+				} else {
+					var fixtures []fixtureDTO
+					if err := json.Unmarshal(response.Body.Bytes(), &fixtures); err != nil {
+						t.Fatal(err)
+					}
+					if len(fixtures) != 1 {
+						t.Fatalf("%s: expected one fixture, got %d", path, len(fixtures))
+					}
+					events = fixtures[0].Events
+				}
+				if len(events) != 1 || events[0].ID != eventID.String() {
+					t.Fatalf("%s: expected original event identity", path)
+				}
+				got := events[0].Presentation.DismissalType
+				if tc.want == "" {
+					if got != nil {
+						t.Fatalf("%s: non-dismissal acquired subtype %q", path, *got)
+					}
+				} else if got == nil || *got != tc.want || events[0].Kind != eventpresentation.KindRedCard {
+					t.Fatalf("%s: invalid dismissal projection: %+v", path, events[0])
+				}
 			}
 		})
 	}
