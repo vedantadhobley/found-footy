@@ -1,0 +1,233 @@
+# Fixed, read-only October 24–25 cohort. This does not extend the production stack.
+name: found-footy-provider-evaluation
+
+x-recorder: &recorder
+  image: ${ESPN_TRIAL_IMAGE:?Set ESPN_TRIAL_IMAGE to the validated immutable trial tag}
+  user: "1000:1000"
+  restart: "no"
+  init: false
+  read_only: true
+  mem_limit: 256m
+  memswap_limit: 256m
+  cpus: 0.5
+  pids_limit: 64
+  environment:
+    GOMEMLIMIT: 192MiB
+    GOMAXPROCS: "1"
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  tmpfs: ["/tmp:rw,noexec,nosuid,size=16m,uid=1000,gid=1000"]
+  volumes:
+    - type: bind
+      source: ${ESPN_TRIAL_DATA:?Set ESPN_TRIAL_DATA to a fresh approved evidence directory}
+      target: /evidence
+      bind:
+        create_host_path: false
+  networks: [observation]
+  logging:
+    driver: json-file
+    options:
+      max-size: 1m
+      max-file: "2"
+
+services:
+  sat-turkey:
+    <<: *recorder
+    command:
+      - -espn-source=fastcast
+      - -date=20261024
+      - -league=tur.1
+      - -fixture=1584441
+      - -event=401888269
+      - -home=Eyupspor
+      - -away=Kasimpasa
+      - -found-home=Eyüpspor
+      - -found-away=Kasımpaşa
+      - -start-at=2026-10-24T10:20:00Z
+      - -duration=4h
+      - -out=/evidence/sat-turkey
+  sat-england:
+    <<: *recorder
+    command:
+      - -espn-source=fastcast
+      - -date=20261024
+      - -league=eng.1
+      - -fixture=1557438
+      - -event=401879256
+      - -home=Aston Villa
+      - -away=Manchester City
+      - -found-home=Aston Villa
+      - -found-away=Manchester City
+      - -start-at=2026-10-24T11:20:00Z
+      - -duration=4h
+      - -out=/evidence/sat-england
+  sat-italy:
+    <<: *recorder
+    command:
+      - -espn-source=fastcast
+      - -date=20261024
+      - -league=ita.1
+      - -fixture=1550159
+      - -event=401874961
+      - -home=Como
+      - -away=Sassuolo
+      - -found-home=Como
+      - -found-away=Sassuolo
+      - -start-at=2026-10-24T12:50:00Z
+      - -duration=4h
+      - -out=/evidence/sat-italy
+  sat-spain:
+    <<: *recorder
+    command:
+      - -espn-source=fastcast
+      - -date=20261024
+      - -league=esp.1
+      - -fixture=1570432
+      - -event=401882827
+      - -home=Valencia
+      - -away=Villarreal
+      - -found-home=Valencia
+      - -found-away=Villarreal
+      - -start-at=2026-10-24T16:20:00Z
+      - -duration=4h
+      - -out=/evidence/sat-spain
+  sat-germany:
+    <<: *recorder
+    command:
+      - -espn-source=fastcast
+      - -date=20261024
+      - -league=ger.1
+      - -fixture=1575194
+      - -event=401884763
+      - -home=Borussia Dortmund
+      - -away=Eintracht Frankfurt
+      - -found-home=Borussia Dortmund
+      - -found-away=Eintracht Frankfurt
+      - -start-at=2026-10-24T16:20:00Z
+      - -duration=4h
+      - -out=/evidence/sat-germany
+  sat-france:
+    <<: *recorder
+    command:
+      - -espn-source=fastcast
+      - -date=20261024
+      - -league=fra.1
+      - -fixture=1552795
+      - -event=401876427
+      - -home=Lens
+      - -away=Paris FC
+      - -found-home=Lens
+      - -found-away=Paris FC
+      - -start-at=2026-10-24T18:35:00Z
+      - -duration=4h
+      - -out=/evidence/sat-france
+  sat-mls:
+    <<: *recorder
+    command:
+      - -espn-source=fastcast
+      - -date=20261024
+      - -league=usa.1
+      - -fixture=1490558
+      - -event=761891
+      - -home=Red Bull New York
+      - -away=Inter Miami CF
+      - -found-home=New York Red Bulls
+      - -found-away=Inter Miami
+      - -start-at=2026-10-24T21:20:00Z
+      - -duration=4h
+      - -out=/evidence/sat-mls
+  sun-italy:
+    <<: *recorder
+    command:
+      - -espn-source=fastcast
+      - -date=20261025
+      - -league=ita.1
+      - -fixture=1550161
+      - -event=401875036
+      - -home=Internazionale
+      - -away=Fiorentina
+      - -found-home=Inter
+      - -found-away=Fiorentina
+      - -start-at=2026-10-25T11:20:00Z
+      - -duration=4h
+      - -out=/evidence/sun-italy
+  sun-france:
+    <<: *recorder
+    command:
+      - -espn-source=fastcast
+      - -date=20261025
+      - -league=fra.1
+      - -fixture=1552797
+      - -event=401876425
+      - -home=AS Monaco
+      - -away=Lille
+      - -found-home=Monaco
+      - -found-away=Lille
+      - -start-at=2026-10-25T13:50:00Z
+      - -duration=4h
+      - -out=/evidence/sun-france
+  sun-germany-early:
+    <<: *recorder
+    command:
+      - -espn-source=fastcast
+      - -date=20261025
+      - -league=ger.1
+      - -fixture=1575197
+      - -event=401884760
+      - -home=TSG Hoffenheim
+      - -away=Bayer Leverkusen
+      - -found-home=1899 Hoffenheim
+      - -found-away=Bayer Leverkusen
+      - -start-at=2026-10-25T14:20:00Z
+      - -duration=4h
+      - -out=/evidence/sun-germany-early
+  sun-germany-late:
+    <<: *recorder
+    command:
+      - -espn-source=fastcast
+      - -date=20261025
+      - -league=ger.1
+      - -fixture=1575198
+      - -event=401884759
+      - -home=SC Freiburg
+      - -away=Bayern Munich
+      - -found-home=SC Freiburg
+      - -found-away=Bayern München
+      - -start-at=2026-10-25T16:20:00Z
+      - -duration=4h
+      - -out=/evidence/sun-germany-late
+  sun-spain:
+    <<: *recorder
+    command:
+      - -espn-source=fastcast
+      - -date=20261025
+      - -league=esp.1
+      - -fixture=1570426
+      - -event=401882832
+      - -home=Barcelona
+      - -away=Real Madrid
+      - -found-home=Barcelona
+      - -found-away=Real Madrid
+      - -start-at=2026-10-25T19:50:00Z
+      - -duration=4h
+      - -out=/evidence/sun-spain
+  sun-mls:
+    <<: *recorder
+    command:
+      - -espn-source=fastcast
+      - -date=20261026
+      - -league=usa.1
+      - -fixture=1490570
+      - -event=761904
+      - -home=LAFC
+      - -away=LA Galaxy
+      - -found-home=Los Angeles FC
+      - -found-away=Los Angeles Galaxy
+      - -start-at=2026-10-26T00:50:00Z
+      - -duration=4h
+      - -out=/evidence/sun-mls
+
+networks:
+  observation:
+    external: true
+    name: luv-prod

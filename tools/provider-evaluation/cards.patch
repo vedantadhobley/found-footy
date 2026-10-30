@@ -1,0 +1,261 @@
+diff --git a/internal/feedcompare/cards_test.go b/internal/feedcompare/cards_test.go
+new file mode 100644
+index 0000000..e1d98f2
+--- /dev/null
++++ b/internal/feedcompare/cards_test.go
+@@ -0,0 +1,160 @@
++// These tests pin card normalization to small retained October 24–25 examples.
++package feedcompare
++
++import (
++	"encoding/json"
++	"os"
++	"strings"
++	"testing"
++)
++
++// weekendCardFixture selects a minimized snapshot, not a copied vendor export.
++// Only identities, references, card fields and sporting prose are retained.
++func weekendCardFixture(t *testing.T, id string) json.RawMessage {
++	t.Helper()
++	raw, err := os.ReadFile("testdata/espn-weekend-cards.json")
++	if err != nil {
++		t.Fatal(err)
++	}
++	var fixtures []json.RawMessage
++	if err = json.Unmarshal(raw, &fixtures); err != nil {
++		t.Fatal(err)
++	}
++	for _, fixture := range fixtures {
++		var root struct {
++			Entities struct{ Plays map[string]json.RawMessage }
++		}
++		if err = json.Unmarshal(fixture, &root); err != nil {
++			t.Fatal(err)
++		}
++		if root.Entities.Plays[id] != nil {
++			return fixture
++		}
++	}
++	t.Fatalf("missing card fixture %s", id)
++	return nil
++}
++
++// mutateWeekendCard creates explicitly synthetic negative variants in memory.
++func mutateWeekendCard(t *testing.T, id string, change func(map[string]any)) json.RawMessage {
++	t.Helper()
++	var root map[string]any
++	if err := json.Unmarshal(weekendCardFixture(t, id), &root); err != nil {
++		t.Fatal(err)
++	}
++	play := root["entities"].(map[string]any)["plays"].(map[string]any)[id].(map[string]any)
++	change(play)
++	raw, err := json.Marshal(root)
++	if err != nil {
++		t.Fatal(err)
++	}
++	return raw
++}
++
++// extractOneCard requires a real incident, never an accidental unmapped row.
++func extractOneCard(t *testing.T, raw json.RawMessage) Incident {
++	t.Helper()
++	inv, err := ExtractEvents("espn", raw)
++	if err != nil || len(inv.Events) != 1 || len(inv.Unmapped) != 0 {
++		t.Fatalf("inventory: %+v %v", inv, err)
++	}
++	return inv.Events[0]
++}
++
++// TestWeekendCardsPreserveTypedActorAndVerifiedSecondYellows covers every
++// retained card, including Todibo before its later withdrawal. Pape's ordinary
++// red remains unspecified: violent-conduct prose is not a direct-red enum.
++func TestWeekendCardsPreserveTypedActorAndVerifiedSecondYellows(t *testing.T) {
++	for _, test := range []struct {
++		id, name, playerID, side, detail string
++		minute, extra                    int
++	}{
++		{"54205828", "Jean-Clair Todibo", "277327", "home", "red card", 48, 0},
++		{"54195810", "Pape Gueye", "255889", "away", "red card", 79, 0},
++		{"54196979", "Harvey Elliott", "280806", "home", "second yellow card", 89, 0},
++		{"54285729", "Tanguy Nianzou", "290165", "away", "red card", 66, 0},
++		{"54293664", "Alexander Prass", "320939", "home", "second yellow card", 90, 1},
++	} {
++		t.Run(test.id, func(t *testing.T) {
++			e := extractOneCard(t, weekendCardFixture(t, test.id))
++			extra := 0
++			if e.Extra != nil {
++				extra = *e.Extra
++			}
++			if e.ID != test.id || e.Kind != "red_card" || e.Player != test.name || e.PlayerID != test.playerID || e.Side != test.side || e.Detail != test.detail || e.Minute == nil || *e.Minute != test.minute || extra != test.extra || e.CardText == "" || len(e.Issues) != 0 {
++				t.Fatalf("card evidence lost: %+v", e)
++			}
++		})
++	}
++}
++
++// TestCardActorRolesAreEventSpecific prevents scorer, yellow or assist roles
++// from silently becoming dismissal actors merely because one athlete is listed.
++func TestCardActorRolesAreEventSpecific(t *testing.T) {
++	for _, role := range []string{"scorer", "shooter", "player", "yellow-carded", "assist", "assister", "own-goal"} {
++		t.Run(role, func(t *testing.T) {
++			raw := mutateWeekendCard(t, "54195810", func(p map[string]any) { p["participants"].([]any)[0].(map[string]any)["type"] = role })
++			e := extractOneCard(t, raw)
++			if e.Player != "" || e.PlayerID != "" || e.Assist != "" || len(e.Participants) != 1 || len(e.Issues) == 0 {
++				t.Fatalf("unrelated role became card actor: %+v", e)
++			}
++		})
++	}
++	// The converse must also hold: red-carded is not a goal-scoring role.
++	raw := mutateWeekendCard(t, "54195810", func(p map[string]any) { p["type"] = map[string]any{"slug": "goal"} })
++	e := extractOneCard(t, raw)
++	if e.Kind != "goal" || e.Player != "" || e.PlayerID != "" || e.CardText != "" {
++		t.Fatalf("card role leaked into goal attribution: %+v", e)
++	}
++}
++
++// TestSecondYellowTextMustBeAnUnambiguousActorBoundNotice excludes mentions,
++// negations, questions and later decisions without guessing a direct red.
++func TestSecondYellowTextMustBeAnUnambiguousActorBoundNotice(t *testing.T) {
++	for _, text := range []string{
++		"No second yellow card to Harvey Elliott (Valencia).",
++		"Possible second yellow card to Harvey Elliott (Valencia).",
++		"Second yellow card to Harvey Elliott (Valencia)?",
++		"The commentator mentioned a second yellow card to Harvey Elliott (Valencia).",
++		"Second yellow card to Harvey Elliott (Valencia). Decision overturned.",
++		"Harvey Elliott (Valencia) is shown the red card.",
++	} {
++		raw := mutateWeekendCard(t, "54196979", func(p map[string]any) { p["text"] = text })
++		e := extractOneCard(t, raw)
++		if e.Detail != "red card" || e.CardText != text || e.Player != "Harvey Elliott" {
++			t.Fatalf("ambiguous prose established a subtype: %+v", e)
++		}
++	}
++	raw := mutateWeekendCard(t, "54196979", func(p map[string]any) { p["text"] = "Second yellow card to Another Player (Valencia)." })
++	e := extractOneCard(t, raw)
++	if e.Detail != "red card" || !strings.Contains(strings.Join(e.Issues, ";"), "second-yellow text does not match") {
++		t.Fatalf("conflicting actor prose won: %+v", e)
++	}
++}
++
++// TestCardRoleAndSubtypeConflictsRemainExplicit retains contradictions without
++// choosing an athlete or trusting prose over conflicting explicit type evidence.
++func TestCardRoleAndSubtypeConflictsRemainExplicit(t *testing.T) {
++	for _, change := range []func(map[string]any){
++		func(p map[string]any) { p["participants"].([]any)[0].(map[string]any)["role"] = "scorer" },
++		func(p map[string]any) {
++			p["participants"] = append(p["participants"].([]any), map[string]any{"type": "red-carded", "athlete": map[string]any{"id": "other", "displayName": "Another Player"}})
++		},
++		func(p map[string]any) {
++			p["participants"] = append(p["participants"].([]any), map[string]any{"type": "red-carded", "athlete": map[string]any{"id": "other", "displayName": "Harvey Elliott"}})
++		},
++	} {
++		e := extractOneCard(t, mutateWeekendCard(t, "54196979", change))
++		if e.Player != "" || e.PlayerID != "" || e.Detail != "red card" || len(e.Issues) == 0 || !blockingIncidentIssue(e) {
++			t.Fatalf("card role conflict selected a winner: %+v", e)
++		}
++	}
++	raw := mutateWeekendCard(t, "54195810", func(p map[string]any) {
++		p["type"] = map[string]any{"slug": "second-yellow-card"}
++		p["text"] = "Pape Gueye (Villarreal) is shown the straight red card for violent conduct."
++	})
++	e := extractOneCard(t, raw)
++	if e.Detail != "red card" || !strings.Contains(strings.Join(e.Issues, ";"), "conflicting explicit card subtype evidence") || !blockingIncidentIssue(e) {
++		t.Fatalf("contradictory subtype guessed: %+v", e)
++	}
++}
+diff --git a/internal/feedcompare/events.go b/internal/feedcompare/events.go
+index ef03018..0ad5ffb 100644
+--- a/internal/feedcompare/events.go
++++ b/internal/feedcompare/events.go
+@@ -23,6 +23,7 @@ type Incident struct {
+ 	Assist       string   `json:"assist"`
+ 	AssistID     string   `json:"assist_id"`
+ 	Detail       string   `json:"detail"`
++	CardText     string   `json:"card_text,omitempty"`
+ 	Status       string   `json:"status"`
+ 	Revision     string   `json:"revision"`
+ 	Participants []string `json:"participants,omitempty"`
+@@ -183,6 +184,7 @@ func extractFoundEvent(raw json.RawMessage) (Incident, string, string) {
+ func extractESPNEvent(raw json.RawMessage, sides map[string]string) (Incident, string, string) {
+ 	var event struct {
+ 		ID           string
++		Text         string
+ 		Type         struct{ Type, Slug, Text string }
+ 		Team         struct{ ID string }
+ 		Clock        struct{ DisplayValue string }
+@@ -234,8 +236,21 @@ func extractESPNEvent(raw json.RawMessage, sides map[string]string) (Incident, s
+ 		participantID := cleanEventPersonID(participant.Athlete.ID)
+ 		out.Participants = append(out.Participants, name)
+ 		role := strings.ToLower(strings.TrimSpace(participant.Role))
++		typedRole := strings.ToLower(strings.TrimSpace(participant.Type))
+ 		if role == "" {
+-			role = strings.ToLower(strings.TrimSpace(participant.Type))
++			role = typedRole
++		}
++		if out.Kind == "red_card" {
++			if participant.Role != "" && typedRole != "" && role != typedRole {
++				playerConflict = true
++				out.Issues = append(out.Issues, "conflicting explicit card roles")
++				continue
++			}
++			// Goal and yellow-card roles cannot identify a red-card actor.
++			if role != "red-carded" {
++				continue
++			}
++			role = "player"
+ 		}
+ 		if role == "own-goal" && out.Detail == "own goal" {
+ 			role = "scorer"
+@@ -274,9 +289,38 @@ func extractESPNEvent(raw json.RawMessage, sides map[string]string) (Incident, s
+ 	if out.Player == "" && len(out.Participants) > 0 {
+ 		out.Issues = append(out.Issues, "participant roles not explicit")
+ 	}
++	if out.Kind == "red_card" {
++		out.CardText = strings.TrimSpace(event.Text)
++		out.Detail, out.Issues = espnCardDetail(out.Detail, out.CardText, out.Player, out.Issues)
++	}
+ 	return out, eventType, ""
+ }
+ 
++// These anchored forms match the retained Elliott and Prass notices. A mention,
++// negation, quotation, question or later decision is not a second-yellow notice.
++var espnSecondYellowPattern = regexp.MustCompile(`^Second yellow card to ([^()\r\n]+) \([^()\r\n]+\)(?: for [^.\r\n]+)?\.$`)
++
++// Explicit direct/straight wording only detects a contradiction with a typed
++// second yellow. Generic red-card slugs or prose never establish a direct red.
++var espnExplicitDirectRedPattern = regexp.MustCompile(`^([^()\r\n]+) \([^()\r\n]+\) is shown (?:a|the) (?:direct|straight) red card(?: for [^.\r\n]+)?\.$`)
++
++// espnCardDetail keeps generic reds unspecified and binds a verified prose form
++// to the explicit actor. Conflicting evidence is retained, never arbitrarily won.
++func espnCardDetail(detail, text, player string, issues []string) (string, []string) {
++	if match := espnSecondYellowPattern.FindStringSubmatch(text); match != nil {
++		if player == "" || strings.TrimSpace(match[1]) != player {
++			return "red card", append(issues, "second-yellow text does not match an unambiguous card actor")
++		}
++		return "second yellow card", issues
++	}
++	if detail == "second yellow card" {
++		if match := espnExplicitDirectRedPattern.FindStringSubmatch(text); match != nil {
++			return "red card", append(issues, "conflicting explicit card subtype evidence")
++		}
++	}
++	return detail, issues
++}
++
+ // Display clocks preserve stoppage time that clock.value omits (the observed
+ // 45'+6' label has value 2700). Never round seconds into a different event minute.
+ var espnMinutePattern = regexp.MustCompile(`^([0-9]{1,3})['′]?(?:\+([0-9]{1,2})['′]?)?$`)
+diff --git a/internal/feedcompare/testdata/espn-weekend-cards.json b/internal/feedcompare/testdata/espn-weekend-cards.json
+new file mode 100644
+index 0000000..f9575e3
+--- /dev/null
++++ b/internal/feedcompare/testdata/espn-weekend-cards.json
+@@ -0,0 +1,7 @@
++[
++  {"header":{"id":"401876427","competitions":[{"id":"401876427","competitors":[{"homeAway":"home","team":{"id":"175"}},{"homeAway":"away","team":{"id":"6851"}}]}]},"keyEvents":[{"$key":"54205828"}],"entities":{"teams":{"175":{"id":"175"}},"athletes":{"277327":{"id":"277327","displayName":"Jean-Clair Todibo"}},"plays":{"54205828":{"id":"54205828","type":{"id":"93","slug":"red-card","text":"Red Card"},"clock":{"displayValue":"48'","value":2879},"team":{"$key":"175"},"text":"Jean-Clair Todibo (Lens) is shown the red card.","participants":[{"athlete":{"$key":"277327"},"description":"Defender","type":"red-carded"}]}}}},
++  {"header":{"id":"401882827","competitions":[{"id":"401882827","competitors":[{"homeAway":"home","team":{"id":"94"}},{"homeAway":"away","team":{"id":"102"}}]}]},"keyEvents":[{"$key":"54195810"}],"entities":{"teams":{"102":{"id":"102"}},"athletes":{"255889":{"id":"255889","displayName":"Pape Gueye"}},"plays":{"54195810":{"id":"54195810","type":{"id":"93","slug":"red-card","text":"Red Card"},"clock":{"displayValue":"79'","value":4715},"team":{"$key":"102"},"text":"Pape Gueye (Villarreal) is shown the red card for violent conduct.","participants":[{"athlete":{"$key":"255889"},"description":"Midfielder","type":"red-carded"}]}}}},
++  {"header":{"id":"401882827","competitions":[{"id":"401882827","competitors":[{"homeAway":"home","team":{"id":"94"}},{"homeAway":"away","team":{"id":"102"}}]}]},"keyEvents":[{"$key":"54196979"}],"entities":{"teams":{"94":{"id":"94"}},"athletes":{"280806":{"id":"280806","displayName":"Harvey Elliott"}},"plays":{"54196979":{"id":"54196979","type":{"id":"93","slug":"red-card","text":"Red Card"},"clock":{"displayValue":"89'","value":5335},"team":{"$key":"94"},"text":"Second yellow card to Harvey Elliott (Valencia).","participants":[{"athlete":{"$key":"280806"},"description":"Midfielder","type":"red-carded"}]}}}},
++  {"header":{"id":"401876425","competitions":[{"id":"401876425","competitors":[{"homeAway":"home","team":{"id":"174"}},{"homeAway":"away","team":{"id":"166"}}]}]},"keyEvents":[{"$key":"54285729"}],"entities":{"teams":{"166":{"id":"166"}},"athletes":{"290165":{"id":"290165","displayName":"Tanguy Nianzou"}},"plays":{"54285729":{"id":"54285729","type":{"id":"93","slug":"red-card","text":"Red Card"},"clock":{"displayValue":"66'","value":3929},"team":{"$key":"166"},"text":"Tanguy Nianzou (Lille) is shown the red card.","participants":[{"athlete":{"$key":"290165"},"description":"Defender","type":"red-carded"}]}}}},
++  {"header":{"id":"401884760","competitions":[{"id":"401884760","competitors":[{"homeAway":"home","team":{"id":"7911"}},{"homeAway":"away","team":{"id":"131"}}]}]},"keyEvents":[{"$key":"54293664"}],"entities":{"teams":{"7911":{"id":"7911"}},"athletes":{"320939":{"id":"320939","displayName":"Alexander Prass"}},"plays":{"54293664":{"id":"54293664","type":{"id":"93","slug":"red-card","text":"Red Card"},"clock":{"displayValue":"90'+1'","value":5400},"team":{"$key":"7911"},"text":"Second yellow card to Alexander Prass (Hoffenheim) for excessive celebration.","participants":[{"athlete":{"$key":"320939"},"description":"Defender","type":"red-carded"}]}}}}
++]

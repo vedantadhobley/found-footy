@@ -1,0 +1,57 @@
+diff --git a/tools/feed-compare/main.go b/tools/feed-compare/main.go
+--- a/tools/feed-compare/main.go
++++ b/tools/feed-compare/main.go
+@@ -619,6 +619,6 @@
+ func main() {
+ 	if err := run(); err != nil {
+ 		fmt.Fprintln(os.Stderr, err)
+-		os.Exit(1)
++		os.Exit(recorderExitCode(err))
+ 	}
+ }
+diff --git a/tools/feed-compare/campaign_exit.go b/tools/feed-compare/campaign_exit.go
+new file mode 100644
+--- /dev/null
++++ b/tools/feed-compare/campaign_exit.go
+@@ -0,0 +1,16 @@
++// The campaign coordinator needs a typed refusal even when preflight cannot create a report.
++package main
++
++import (
++	"errors"
++
++	"box-seat/internal/feedcompare/fastcast"
++)
++
++// recorderExitCode reserves three for explicit access refusal; other failures remain generic.
++func recorderExitCode(err error) int {
++	if errors.Is(err, fastcast.ErrAccessRestricted) {
++		return 3
++	}
++	return 1
++}
+diff --git a/tools/feed-compare/campaign_exit_test.go b/tools/feed-compare/campaign_exit_test.go
+new file mode 100644
+--- /dev/null
++++ b/tools/feed-compare/campaign_exit_test.go
+@@ -0,0 +1,20 @@
++// Exit-contract tests keep preflight access refusal distinct from ordinary transport failure.
++package main
++
++import (
++	"errors"
++	"fmt"
++	"testing"
++
++	"box-seat/internal/feedcompare/fastcast"
++)
++
++// TestRecorderAccessExitCode preserves typed refusals through wrapping and joined report errors.
++func TestRecorderAccessExitCode(t *testing.T) {
++	for _, err := range []error{&fastcast.AccessError{Status: 401}, fmt.Errorf("preflight: %w", &fastcast.AccessError{Status: 403}), errors.Join(&fastcast.AccessError{Status: 403}, errors.New("report"))} {
++		if recorderExitCode(err) != 3 {
++			t.Fatal("access refusal lost its dedicated exit status")
++		}
++	}
++	if recorderExitCode(errors.New("transport failed")) != 1 { t.Fatal("ordinary error became access refusal") }
++}

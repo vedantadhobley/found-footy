@@ -1,0 +1,647 @@
+diff --git a/internal/feedcompare/fastcast/diagnostics.go b/internal/feedcompare/fastcast/diagnostics.go
+new file mode 100644
+index 0000000..9c1f09d
+--- /dev/null
++++ b/internal/feedcompare/fastcast/diagnostics.go
+@@ -0,0 +1,331 @@
++// Failure evidence retains protocol structure without credentials or plain text values.
++package fastcast
++
++import (
++	"bytes"
++	"crypto/sha256"
++	"encoding/hex"
++	"encoding/json"
++	"errors"
++	"fmt"
++	"strconv"
++	"strings"
++)
++
++const maxDiagnosticSamples = 16
++const maxDiagnosticSampleBytes = 1 << 20
++const maxDiagnosticTotalBytes = 4 << 20
++
++// PatchFailure identifies an input without storing a WebSocket wire frame,
++// session ID, discovery token, plain string values or provider-supplied URL.
++// Structural samples are not byte-exact upstream captures or proof of fault.
++type PatchFailure struct {
++	Stage               string          `json:"stage"`
++	Reason              string          `json:"reason"`
++	CauseSHA256         string          `json:"cause_sha256"`
++	Operation           string          `json:"operation"`
++	PreviousVersion     int64           `json:"previous_version"`
++	Version             int64           `json:"version"`
++	PayloadBytes        int             `json:"payload_bytes"`
++	DecodedBytes        int             `json:"decoded_bytes"`
++	StateBytes          int             `json:"state_bytes"`
++	PayloadSHA256       string          `json:"payload_sha256"`
++	DecodedSHA256       string          `json:"decoded_sha256"`
++	StateSHA256         string          `json:"state_sha256"`
++	EnvelopeKind        string          `json:"envelope_kind"`
++	EnvelopePayloadKind string          `json:"envelope_payload_kind"`
++	Compression         *int            `json:"compression,omitempty"`
++	CompressionKind     string          `json:"compression_kind"`
++	DecodedKind         string          `json:"decoded_kind"`
++	ValuesHashed        bool            `json:"values_hashed,omitempty"`
++	Patch               json.RawMessage `json:"structural_patch,omitempty"`
++	State               json.RawMessage `json:"structural_state,omitempty"`
++	SampleOmitted       string          `json:"sample_omitted,omitempty"`
++	StateOmitted        string          `json:"state_omitted,omitempty"`
++}
++
++// diagnosticBudget spans reconnects within one recording; metadata stays small
++// after structural samples reach either the count or aggregate byte ceiling.
++type diagnosticBudget struct {
++	samples int
++	bytes   int
++	seen    map[string]bool
++}
++
++// capture keeps every failure visible but limits retained structural samples.
++// Invalid JSON is represented by shape/length/hash, never an unsafe raw prefix.
++func (b *diagnosticBudget) capture(stage string, m message, previous int64, state, patch []byte, cause error) *PatchFailure {
++	d := &PatchFailure{
++		Stage: stage, Operation: m.Op, PreviousVersion: previous, Version: m.Version,
++		PayloadBytes: len(m.Payload), DecodedBytes: len(patch), StateBytes: len(state),
++		PayloadSHA256: digest([]byte(m.Payload)), DecodedSHA256: digest(patch), StateSHA256: digest(state),
++		EnvelopeKind: jsonKind([]byte(m.Payload)), EnvelopePayloadKind: "missing", CompressionKind: "unavailable", DecodedKind: jsonKind(patch),
++	}
++	d.Reason = stage + "_rejected"
++	if cause != nil {
++		d.CauseSHA256 = digest([]byte(cause.Error()))
++		if cause.Error() == "unexpected end of JSON input" {
++			d.Reason = "unexpected_end_of_json"
++		}
++	}
++	var envelope map[string]json.RawMessage
++	if json.Unmarshal([]byte(m.Payload), &envelope) == nil {
++		if raw, ok := envelope["pl"]; ok {
++			d.EnvelopePayloadKind = jsonKind(raw)
++		}
++		d.CompressionKind = "missing"
++		var compression int
++		if raw, ok := envelope["~c"]; ok {
++			d.CompressionKind = jsonKind(raw)
++			if json.Unmarshal(raw, &compression) == nil {
++				if jsonKind(raw) == "number" {
++					d.Compression = &compression
++				}
++			}
++		}
++	}
++	if stage == "decode" || !json.Valid(patch) {
++		d.SampleOmitted = "undecoded_or_invalid_json"
++		return d
++	}
++	if b.samples >= maxDiagnosticSamples || b.bytes >= maxDiagnosticTotalBytes {
++		d.SampleOmitted = "recording_budget"
++		return d
++	}
++	key := stage + ":" + d.DecodedSHA256 + ":" + d.StateSHA256
++	if b.seen[key] {
++		d.SampleOmitted = "duplicate"
++		return d
++	}
++	var reason string
++	d.Patch, reason = structuralJSON(patch, true, state)
++	if reason != "" {
++		d.SampleOmitted = reason
++		return d
++	}
++	d.State, d.StateOmitted = structuralJSON(state, false, nil)
++	size := len(d.Patch) + len(d.State)
++	if size > maxDiagnosticSampleBytes {
++		d.State, d.StateOmitted = nil, "sample_size"
++		size = len(d.Patch)
++	}
++	if size > maxDiagnosticSampleBytes || b.bytes+size > maxDiagnosticTotalBytes {
++		d.Patch, d.State = nil, nil
++		d.SampleOmitted = "recording_budget"
++		return d
++	}
++	d.ValuesHashed = true
++	b.samples++
++	b.bytes += size
++	if b.seen == nil {
++		b.seen = make(map[string]bool)
++	}
++	b.seen[key] = true
++	return d
++}
++
++// failureError avoids copying untrusted paths or values from library errors
++// into observations, while preserving the known historical EOF classification.
++func (d *PatchFailure) failureError() error {
++	if d.Reason == "unexpected_end_of_json" {
++		return errors.New("fastcast: patch rejected: unexpected end of JSON input")
++	}
++	return fmt.Errorf("fastcast: patch %s rejected; see structured failure evidence", d.Stage)
++}
++
++// digest lets operators correlate originals without persisting their contents.
++func digest(raw []byte) string {
++	sum := sha256.Sum256(raw)
++	return hex.EncodeToString(sum[:])
++}
++
++// jsonKind distinguishes an absent envelope field from JSON null and empty bytes.
++func jsonKind(raw []byte) string {
++	raw = bytes.TrimSpace(raw)
++	if len(raw) == 0 {
++		return "empty"
++	}
++	if !json.Valid(raw) {
++		return "invalid"
++	}
++	switch raw[0] {
++	case '{':
++		return "object"
++	case '[':
++		return "array"
++	case '"':
++		return "string"
++	case 'n':
++		return "null"
++	case 't', 'f':
++		return "boolean"
++	default:
++		return "number"
++	}
++}
++
++// structuralJSON hashes every document key and string value. Patch schema
++// names stay explicit; pointers follow the same key transform, preserving
++// genuine prior-state array indices. Samples do not claim byte-exact fidelity.
++func structuralJSON(raw []byte, patch bool, state []byte) (json.RawMessage, string) {
++	if len(raw) == 0 || len(raw) > maxDiagnosticSampleBytes {
++		return nil, "input_size"
++	}
++	if !json.Valid(raw) {
++		return nil, "invalid_json"
++	}
++	value, err := diagnosticDecode(raw)
++	if err != nil {
++		return nil, "invalid_json"
++	}
++	if patch {
++		ops, ok := value.([]any)
++		if !ok {
++			return nil, "not_patch_array"
++		}
++		var document any
++		if len(state) <= maxDiagnosticSampleBytes && json.Valid(state) {
++			document, _ = diagnosticDecode(state)
++		}
++		clean := make([]any, 0, len(ops))
++		for _, entry := range ops {
++			op, ok := entry.(map[string]any)
++			if !ok {
++				return nil, "not_patch_object"
++			}
++			transformed := map[string]any{}
++			for field, original := range op {
++				switch field {
++				case "op":
++					operator, _ := original.(string)
++					switch operator {
++					case "add", "remove", "replace", "copy", "move", "test":
++						transformed[field] = operator
++					default:
++						transformed[field], err = hashTree(original, 0)
++					}
++				case "path", "from":
++					if pointer, ok := original.(string); ok {
++						transformed[field] = structuralPointer(pointer, document)
++					} else {
++						transformed[field], err = hashTree(original, 0)
++					}
++				case "value":
++					transformed[field], err = hashTree(original, 0)
++				default:
++					transformed[diagnosticName(field)], err = hashTree(original, 0)
++				}
++				if err != nil {
++					return nil, "depth_limit"
++				}
++			}
++			clean = append(clean, transformed)
++		}
++		value = clean
++	} else {
++		if _, ok := value.(map[string]any); !ok {
++			return nil, "not_state_object"
++		}
++		value, err = hashTree(value, 0)
++		if err != nil {
++			return nil, "depth_limit"
++		}
++	}
++	encoded, err := json.Marshal(value)
++	if err != nil || len(encoded) > maxDiagnosticSampleBytes {
++		return nil, "encoded_size"
++	}
++	return encoded, ""
++}
++
++// diagnosticDecode retains numeric literals instead of rounding source IDs.
++func diagnosticDecode(raw []byte) (any, error) {
++	decoder := json.NewDecoder(bytes.NewReader(raw))
++	decoder.UseNumber()
++	var value any
++	err := decoder.Decode(&value)
++	return value, err
++}
++
++// diagnosticName pseudonymizes map names and object-pointer components alike.
++func diagnosticName(name string) string { return "k_" + digest([]byte(name)) }
++
++// structuralPointer never stores arbitrary pointer text. Only a genuine array
++// index within the existing array (or append marker) stays literal; unknown
++// components are hashed. Later operations may change types, so this is
++// structural evidence, not an automatic verdict about the original failure.
++func structuralPointer(pointer string, document any) string {
++	if pointer == "" {
++		return ""
++	}
++	if len(pointer) > 4096 || strings.Count(pointer, "/") > 128 {
++		return diagnosticName(pointer)
++	}
++	if !strings.HasPrefix(pointer, "/") {
++		return diagnosticName(pointer)
++	}
++	parts := strings.Split(pointer[1:], "/")
++	out := make([]string, len(parts))
++	current := document
++	for i, raw := range parts {
++		key := strings.ReplaceAll(strings.ReplaceAll(raw, "~1", "/"), "~0", "~")
++		out[i] = diagnosticName(key)
++		switch container := current.(type) {
++		case map[string]any:
++			current = container[key]
++		case []any:
++			if key == "-" {
++				out[i], current = "-", nil
++				continue
++			}
++			index, err := strconv.Atoi(key)
++			if err == nil && strconv.Itoa(index) == key && index >= 0 && index <= len(container) {
++				out[i] = key
++				if index < len(container) {
++					current = container[index]
++				} else {
++					current = nil
++				}
++			} else {
++				current = nil
++			}
++		default:
++			current = nil
++		}
++	}
++	return "/" + strings.Join(out, "/")
++}
++
++// hashTree makes a fresh bounded-depth tree without plain map names or string
++// values. Arrays, numbers, booleans and null retain their JSON types.
++func hashTree(value any, depth int) (any, error) {
++	if depth > 64 {
++		return nil, errors.New("diagnostic depth")
++	}
++	switch v := value.(type) {
++	case map[string]any:
++		out := make(map[string]any, len(v))
++		for key, child := range v {
++			converted, err := hashTree(child, depth+1)
++			if err != nil {
++				return nil, err
++			}
++			out[diagnosticName(key)] = converted
++		}
++		return out, nil
++	case []any:
++		out := make([]any, len(v))
++		for i, child := range v {
++			converted, err := hashTree(child, depth+1)
++			if err != nil {
++				return nil, err
++			}
++			out[i] = converted
++		}
++		return out, nil
++	case string:
++		return "sha256:" + digest([]byte(v)), nil
++	default:
++		return value, nil
++	}
++}
+diff --git a/internal/feedcompare/fastcast/diagnostics_test.go b/internal/feedcompare/fastcast/diagnostics_test.go
+new file mode 100644
+index 0000000..2e3da33
+--- /dev/null
++++ b/internal/feedcompare/fastcast/diagnostics_test.go
+@@ -0,0 +1,170 @@
++// These regressions keep failed-input evidence bounded, private and fail-closed.
++package fastcast
++
++import (
++	"context"
++	"encoding/json"
++	"errors"
++	"fmt"
++	"strings"
++	"testing"
++	"time"
++)
++
++// TestMissingPayloadFailurePreservesThePriorVersion pins the historical EOF
++// failure without pretending that a missing payload is a successful no-op.
++func TestMissingPayloadFailurePreservesThePriorVersion(t *testing.T) {
++	topic := "gp-soccer-ger.1-401884761"
++	c, _ := fakeCollector(t, []message{
++		{Op: "H", Topic: topic, Version: 10, Payload: checkpointURL(topic, 10)},
++		{Op: "P", Topic: topic, Version: 11, Payload: `{"ts":123}`},
++	})
++	stop := errors.New("captured")
++	var got []Result
++	err := c.run(context.Background(), func(r Result) error {
++		got = append(got, r)
++		if r.Error != "" {
++			return stop
++		}
++		return nil
++	})
++	if !errors.Is(err, stop) || len(got) != 2 {
++		t.Fatalf("failed update was hidden: %v %+v", err, got)
++	}
++	r, d := got[1], got[1].PatchFailure
++	if r.Error != "fastcast: patch rejected: unexpected end of JSON input" || !r.Baseline || r.Transport != "patch" || r.Version != 11 || len(r.Raw) != 0 || d == nil {
++		t.Fatalf("failure became a success or lost metadata: %+v", r)
++	}
++	if d.PreviousVersion != 10 || d.Version != 11 || d.Stage != "apply" || d.EnvelopePayloadKind != "missing" || d.DecodedKind != "empty" || d.DecodedBytes != 0 || d.StateSHA256 != digest([]byte(`{"n":0}`)) || d.DecodedSHA256 != digest(nil) || len(d.Patch) != 0 || len(d.State) != 0 {
++		t.Fatalf("cannot distinguish missing/empty input: %+v", d)
++	}
++}
++
++// TestStructuralSamplesHideValuesKeysAndPointers reproduces a structural
++// rejection without retaining tokens embedded in values, object names or paths.
++func TestStructuralSamplesHideValuesKeysAndPointers(t *testing.T) {
++	state := []byte(`{"sessions":{"SECRET123":{"url":"https://private.example/?token=TOKEN123","token":"TOKEN123"}},"items":[{"name":"PRIVATE_NAME"}],"id":9007199254740993}`)
++	patch := []byte(`[{"op":"replace","path":"/sessions/SECRET123/missing","value":"TOKEN123"}]`)
++	_, cause := applyPatch(state, patch)
++	if cause == nil {
++		t.Fatal("fixture must reject")
++	}
++	var budget diagnosticBudget
++	d := budget.capture("apply", message{Op: "P", SID: "PRIVATE_SESSION", Version: 5, Payload: envelope(string(patch))}, 4, state, patch, cause)
++	raw, err := json.Marshal(d)
++	if err != nil || !d.ValuesHashed || len(d.Patch) == 0 || len(d.State) == 0 {
++		t.Fatalf("missing bounded sample: %s %v", raw, err)
++	}
++	for _, secret := range []string{"SECRET123", "TOKEN123", "PRIVATE_SESSION", "private.example", "PRIVATE_NAME"} {
++		if strings.Contains(string(raw), secret) || strings.Contains(d.failureError().Error(), secret) {
++			t.Fatalf("plain private data persisted: %s", secret)
++		}
++	}
++	if _, err := applyPatch(d.State, d.Patch); err == nil {
++		t.Fatal("structural failure no longer reproducible")
++	}
++	if !strings.Contains(string(d.State), "9007199254740993") {
++		t.Fatal("numeric source ID was rounded")
++	}
++	// Genuine prior-state array indices remain indices, not hashed map names.
++	arrayPatch := []byte(`[{"op":"test","path":"/items/0/name","value":"PRIVATE_NAME"}]`)
++	p, reason := structuralJSON(arrayPatch, true, state)
++	s, stateReason := structuralJSON(state, false, nil)
++	if reason != "" || stateReason != "" {
++		t.Fatal(reason, stateReason)
++	}
++	if _, err := applyPatch(s, p); err != nil {
++		t.Fatalf("known array pointer or string equality changed: %v", err)
++	}
++	// A missing numeric token cannot masquerade as a verified array index.
++	p, reason = structuralJSON([]byte(`[{"op":"remove","path":"/items/123456789"}]`), true, state)
++	if reason != "" || strings.Contains(string(p), "123456789") {
++		t.Fatalf("unknown numeric pointer leaked: %s %s", p, reason)
++	}
++}
++
++// TestFailureSamplesHaveCountAndByteBudgets proves reconnect-wide bounds while
++// metadata and input hashes remain available after either limit is exhausted.
++func TestFailureSamplesHaveCountAndByteBudgets(t *testing.T) {
++	state := []byte(`{"n":0}`)
++	var budget diagnosticBudget
++	for i := 0; i <= maxDiagnosticSamples; i++ {
++		patch := []byte(fmt.Sprintf(`[{"op":"replace","path":"/missing","value":%d}]`, i))
++		d := budget.capture("apply", message{Op: "P", Version: int64(i + 2), Payload: envelope(string(patch))}, 1, state, patch, errors.New("rejected"))
++		if i < maxDiagnosticSamples && len(d.Patch) == 0 {
++			t.Fatalf("sample missing before limit: %+v", d)
++		}
++		if i == maxDiagnosticSamples && (d.SampleOmitted != "recording_budget" || len(d.Patch) != 0 || d.Version != int64(i+2) || d.DecodedSHA256 == "") {
++			t.Fatalf("count limit lost metadata: %+v", d)
++		}
++	}
++	if budget.samples != maxDiagnosticSamples || len(budget.seen) != maxDiagnosticSamples || budget.bytes > maxDiagnosticTotalBytes {
++		t.Fatalf("unbounded budget: %+v", budget)
++	}
++	patch := []byte(`[{"op":"remove","path":"/missing"}]`)
++	byteBudget := diagnosticBudget{bytes: maxDiagnosticTotalBytes - 1}
++	d := byteBudget.capture("apply", message{Op: "P"}, 1, state, patch, errors.New("rejected"))
++	if d.SampleOmitted != "recording_budget" || len(d.Patch) != 0 || len(d.State) != 0 || byteBudget.bytes != maxDiagnosticTotalBytes-1 {
++		t.Fatalf("byte limit exceeded: %+v", d)
++	}
++	var dedupe diagnosticBudget
++	dedupe.capture("apply", message{Op: "P"}, 1, state, patch, errors.New("rejected"))
++	d = dedupe.capture("apply", message{Op: "P"}, 1, state, patch, errors.New("rejected"))
++	if d.SampleOmitted != "duplicate" || len(d.Patch) != 0 || dedupe.samples != 1 {
++		t.Fatalf("duplicate sample stored again: %+v", d)
++	}
++}
++
++// TestInvalidAndOversizedEvidenceStaysMetadataOnly prevents raw-prefix leaks
++// and distinguishes missing, null and explicitly numeric compression markers.
++func TestInvalidAndOversizedEvidenceStaysMetadataOnly(t *testing.T) {
++	for _, payload := range []string{`{"ts":1}`, `{"~c":null,"pl":null}`, `{"~c":0,"pl":[]}`, `{"token":"PRIVATE_TOKEN"`} {
++		var b diagnosticBudget
++		d := b.capture("decode", message{Op: "R", Payload: payload}, 1, []byte(`{"n":0}`), nil, errors.New("PRIVATE_ERROR"))
++		raw, _ := json.Marshal(d)
++		if strings.Contains(string(raw), "PRIVATE_") || strings.Contains(d.failureError().Error(), "PRIVATE_") || len(d.Patch) != 0 || len(d.State) != 0 {
++			t.Fatalf("invalid input leaked: %s", raw)
++		}
++		if strings.Contains(payload, `"~c":null`) && (d.Compression != nil || d.CompressionKind != "null" || d.EnvelopePayloadKind != "null") {
++			t.Fatalf("null became numeric zero: %+v", d)
++		}
++		if strings.Contains(payload, `"~c":0`) && (d.Compression == nil || *d.Compression != 0 || d.CompressionKind != "number") {
++			t.Fatalf("numeric compression lost: %+v", d)
++		}
++	}
++	if sample, reason := structuralJSON([]byte(`"PRIVATE_ROOT"`), false, nil); len(sample) != 0 || reason != "not_state_object" {
++		t.Fatal("root scalar bypassed redaction")
++	}
++	if sample, reason := structuralJSON([]byte(strings.Repeat(" ", maxDiagnosticSampleBytes+1)), true, nil); len(sample) != 0 || reason != "input_size" {
++		t.Fatal("oversized input copied")
++	}
++	if pointer := structuralPointer(strings.Repeat("/PRIVATE", 1024), nil); len(pointer) > 128 || strings.Contains(pointer, "PRIVATE") {
++		t.Fatal("oversized pointer amplified or exposed diagnostic input")
++	}
++}
++
++// TestFailedPatchRecoveryStillEstablishesNewBaseline ensures evidence collection
++// does not advance the failed version or turn a recovery checkpoint into live timing.
++func TestFailedPatchRecoveryStillEstablishesNewBaseline(t *testing.T) {
++	topic := "gp-soccer-ger.1-401884761"
++	bad, _ := fakeCollector(t, []message{{Op: "H", Topic: topic, Version: 1, Payload: checkpointURL(topic, 1)}, {Op: "P", Topic: topic, Version: 2, Payload: `{"ts":1}`}})
++	good, _ := fakeCollector(t, []message{{Op: "H", Topic: topic, Version: 20, Payload: checkpointURL(topic, 20)}, {Op: "P", Topic: topic, Version: 21, Payload: envelope(`[{"op":"replace","path":"/n","value":1}]`)}})
++	bad.opts.Interval = time.Second
++	stop := errors.New("done")
++	var got []Result
++	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
++	defer cancel()
++	err := bad.run(ctx, func(r Result) error {
++		got = append(got, r)
++		if r.Error != "" {
++			bad.dial, bad.checkpoint = good.dial, good.checkpoint
++		}
++		if r.Version == 21 {
++			return stop
++		}
++		return nil
++	})
++	if !errors.Is(err, stop) || len(got) != 4 || !got[1].Baseline || got[1].PatchFailure == nil || !got[2].Baseline || got[2].Version != 20 || got[3].Baseline || string(got[3].Raw) != `{"n":1}` {
++		t.Fatalf("recovery changed by diagnostics: %v %+v", err, got)
++	}
++}
+diff --git a/internal/feedcompare/fastcast/fastcast.go b/internal/feedcompare/fastcast/fastcast.go
+index 0a12147..0babf07 100644
+--- a/internal/feedcompare/fastcast/fastcast.go
++++ b/internal/feedcompare/fastcast/fastcast.go
+@@ -48,15 +48,17 @@ type Result struct {
+ 	SkippedVersions                    int64
+ 	Error                              string
+ 	AccessRestricted                   bool
++	PatchFailure                       *PatchFailure
+ }
+ 
+ type collector struct {
+-	opts       Options
+-	topic      string
+-	client     *http.Client
+-	discover   string
+-	dial       func(context.Context, string) (*websocket.Conn, error)
+-	checkpoint func(string, int64) string
++	opts        Options
++	topic       string
++	client      *http.Client
++	discover    string
++	dial        func(context.Context, string) (*websocket.Conn, error)
++	checkpoint  func(string, int64) string
++	diagnostics diagnosticBudget
+ }
+ type callbackError struct{ err error }
+ type observationError struct {
+@@ -364,12 +366,15 @@ func (c *collector) session(ctx context.Context, emit func(Result) error) (bool,
+ 				if m.Op != "I" {
+ 					patch, err := decodePatch(m.Payload)
+ 					if err != nil {
+-						return progressed, err
++						out.PatchFailure = c.diagnostics.capture("decode", m, version, state, nil, err)
++						return progressed, observationError{out, out.PatchFailure.failureError()}
+ 					}
+-					state, err = applyPatch(state, patch)
++					next, err := applyPatch(state, patch)
+ 					if err != nil {
+-						return progressed, fmt.Errorf("fastcast: patch rejected: %w", err)
++						out.PatchFailure = c.diagnostics.capture("apply", m, version, state, patch, err)
++						return progressed, observationError{out, out.PatchFailure.failureError()}
+ 					}
++					state = next
+ 				}
+ 				out.Raw = state
+ 				out.Endpoint = anchor
+diff --git a/tools/feed-compare/diagnostics_test.go b/tools/feed-compare/diagnostics_test.go
+new file mode 100644
+index 0000000..3d258c0
+--- /dev/null
++++ b/tools/feed-compare/diagnostics_test.go
+@@ -0,0 +1,31 @@
++// These tests ensure failed-patch evidence reaches the durable observation format.
++package main
++
++import (
++	"context"
++	"encoding/json"
++	"strings"
++	"testing"
++	"time"
++
++	"box-seat/internal/feedcompare/fastcast"
++)
++
++// TestStreamPersistsFailureMetadataWithoutInventingState covers the callback
++// boundary used by capture, report generation and offline replay.
++func TestStreamPersistsFailureMetadataWithoutInventingState(t *testing.T) {
++	proof := &fastcast.PatchFailure{Stage: "apply", PreviousVersion: 10, Version: 11, DecodedKind: "empty", EnvelopePayloadKind: "missing", DecodedSHA256: "digest"}
++	ch := make(chan record, 2)
++	streamESPNWithRun(context.Background(), options{}, ch, func(_ context.Context, _ fastcast.Options, emit func(fastcast.Result) error) error {
++		return emit(fastcast.Result{ReceivedAt: time.Now().UTC(), Transport: "patch", Version: 11, Error: "patch rejected", PatchFailure: proof})
++	})
++	r := <-ch
++	raw, err := json.Marshal(r)
++	if err != nil || r.State != nil || !r.Baseline || r.Error == "" || !strings.Contains(string(raw), `"patch_failure"`) || !strings.Contains(string(raw), `"previous_version":10`) {
++		t.Fatalf("failed update or evidence lost: %s %v", raw, err)
++	}
++	var restored record
++	if err = json.Unmarshal(raw, &restored); err != nil || restored.PatchFailure == nil || restored.PatchFailure.DecodedKind != "empty" || restored.PatchFailure.DecodedSHA256 != "digest" {
++		t.Fatalf("durable failure evidence cannot roundtrip: %+v %v", restored, err)
++	}
++}
+diff --git a/tools/feed-compare/fastcast.go b/tools/feed-compare/fastcast.go
+index 916f6f8..5bb774d 100644
+--- a/tools/feed-compare/fastcast.go
++++ b/tools/feed-compare/fastcast.go
+@@ -23,6 +23,7 @@ func streamESPNWithRun(ctx context.Context, o options, ch chan<- record, run fun
+ 			HTTPStatus: result.HTTPStatus, ResponseBytes: result.ResponseBytes,
+ 			CacheControl: result.CacheControl, CacheAge: result.CacheAge, RetryAfter: result.RetryAfter,
+ 			AccessRestricted: result.AccessRestricted || result.HTTPStatus == 401 || result.HTTPStatus == 403,
++			PatchFailure:     result.PatchFailure,
+ 		}
+ 		if r.ESPNTransport == "" {
+ 			r.ESPNTransport = "fastcast"
+diff --git a/tools/feed-compare/main.go b/tools/feed-compare/main.go
+index ba27b3a..d084002 100644
+--- a/tools/feed-compare/main.go
++++ b/tools/feed-compare/main.go
+@@ -41,19 +41,20 @@ type options struct {
+ 
+ type record struct {
+ 	feedcompare.Observation
+-	Details          json.RawMessage `json:"details,omitempty"`
+-	CacheControl     string          `json:"cache_control,omitempty"`
+-	CacheAge         string          `json:"cache_age,omitempty"`
+-	HTTPStatus       int             `json:"http_status,omitempty"`
+-	ResponseBytes    int             `json:"response_bytes,omitempty"`
+-	RetryAfter       string          `json:"retry_after,omitempty"`
+-	DetailsPatch     bool            `json:"details_patch,omitempty"`
+-	ESPNTransport    string          `json:"espn_transport,omitempty"`
+-	Topic            string          `json:"topic,omitempty"`
+-	Checkpoint       string          `json:"checkpoint,omitempty"`
+-	Version          int64           `json:"version,omitempty"`
+-	SkippedVersions  int64           `json:"skipped_versions,omitempty"`
+-	AccessRestricted bool            `json:"access_restricted,omitempty"`
++	Details          json.RawMessage        `json:"details,omitempty"`
++	CacheControl     string                 `json:"cache_control,omitempty"`
++	CacheAge         string                 `json:"cache_age,omitempty"`
++	HTTPStatus       int                    `json:"http_status,omitempty"`
++	ResponseBytes    int                    `json:"response_bytes,omitempty"`
++	RetryAfter       string                 `json:"retry_after,omitempty"`
++	DetailsPatch     bool                   `json:"details_patch,omitempty"`
++	ESPNTransport    string                 `json:"espn_transport,omitempty"`
++	Topic            string                 `json:"topic,omitempty"`
++	Checkpoint       string                 `json:"checkpoint,omitempty"`
++	Version          int64                  `json:"version,omitempty"`
++	SkippedVersions  int64                  `json:"skipped_versions,omitempty"`
++	AccessRestricted bool                   `json:"access_restricted,omitempty"`
++	PatchFailure     *fastcast.PatchFailure `json:"patch_failure,omitempty"`
+ }
+ 
+ func client() *http.Client {

@@ -58,6 +58,15 @@ decision supersedes an older target design).
 
 ## Historical evidence
 
+- [ESPN multi-day campaign](./design/audits/espn-multiday-campaign-2026-10-30.md)
+  — October 30 through November 9 rolling comparison, coverage gaps, bounded
+  resources and runtime acceptance; independent of the production provider.
+- [ESPN weekend results](./design/audits/espn-weekend-results-2026-10-26.md)
+  — thirteen completed windows, final incident parity, timing, attribution
+  parser gaps and Fastcast continuity failures.
+- [ESPN provider evaluation](./design/audits/espn-provider-evaluation-2026-10-23.md)
+  — October 23 endpoint and enrichment research, normalization findings and
+  the isolated weekend trial design; no provider cutover.
 - [Attribution rewrite](./decisions/2026-10-21-remove-ai-coauthor-trailers.md)
   — the approved metadata correction, revision map and private-backup recovery
   boundary; historical production release IDs remain unchanged.

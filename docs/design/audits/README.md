@@ -5,6 +5,15 @@ Every surviving finding must have a stable disposition in
 [`todo.md`](../../todo.md), and any old claim must be verified against current
 code before work begins.
 
+- [ESPN multi-day comparison — October 30 through November 9](./espn-multiday-campaign-2026-10-30.md)
+  — bounded rolling fixture discovery, repaired collector, resource limits and
+  runtime acceptance for the second provider comparison campaign.
+- [ESPN weekend results — October 26](./espn-weekend-results-2026-10-26.md)
+  — final incident parity across thirteen fixtures, delivered timing and
+  concrete parser/transport findings from completed recordings.
+- [ESPN provider and enrichment evaluation — October 23](./espn-provider-evaluation-2026-10-23.md)
+  — verified public endpoints, retained rich incident/shot/statistic evidence,
+  parser corrections, identity migration boundary and the isolated weekend trial.
 - [CDN denial and discovery gaps — October 15 UTC](./cdn-and-discovery-gaps-2026-10-15.md)
   — Brunner's two geographic-denial source objects, Keita's three ineligible
   candidates, and separate shared-search budget exhaustion after OCR recovery.

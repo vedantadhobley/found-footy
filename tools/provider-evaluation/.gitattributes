@@ -1,0 +1,3 @@
+# Unified-diff context adds one space before source tabs and empty source lines.
+# Applied Go source is checked by gofmt/vet/tests; retain all other whitespace checks.
+*.patch whitespace=-blank-at-eol,-space-before-tab

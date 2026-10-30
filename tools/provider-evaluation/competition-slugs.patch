@@ -1,0 +1,37 @@
+diff --git a/internal/feedcompare/fastcast/fastcast.go b/internal/feedcompare/fastcast/fastcast.go
+--- a/internal/feedcompare/fastcast/fastcast.go
++++ b/internal/feedcompare/fastcast/fastcast.go
+@@ -27,6 +27,6 @@
+ const maxFrame = 2 << 20
+ 
+-var leaguePattern = regexp.MustCompile(`^[a-z][a-z0-9]{1,15}\.[a-z0-9]{1,16}$`)
++var leaguePattern = regexp.MustCompile(`^[a-z][a-z0-9]{1,15}\.[a-z0-9]{1,16}([._][a-z0-9]{1,16}){0,3}$`)
+ var eventPattern = regexp.MustCompile(`^[1-9][0-9]{0,11}$`)
+ var hostPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,120}\.fastcast\.semfs\.engsvc\.go\.com$`)
+ 
+diff --git a/internal/feedcompare/fastcast/competition_slugs_test.go b/internal/feedcompare/fastcast/competition_slugs_test.go
+new file mode 100644
+--- /dev/null
++++ b/internal/feedcompare/fastcast/competition_slugs_test.go
+@@ -0,0 +1,21 @@
++// Catalog competition slugs may contain multiple dotted or underscored segments without allowing URL syntax.
++package fastcast
++
++import "testing"
++
++// TestCatalogCompetitionTopics covers verified cup/UEFA routes rejected by the original league-only parser.
++func TestCatalogCompetitionTopics(t *testing.T) {
++	for _, league := range []string{"eng.1", "tur.1", "eng.league_cup", "ger.dfb_pokal", "esp.copa_del_rey", "uefa.europa.conf"} {
++		if _, err := newCollector(Options{League: league, Event: "401884761"}); err != nil {
++			t.Fatalf("rejected catalog slug %s: %v", league, err)
++		}
++	}
++	for _, league := range []string{"ger.1/../evil", "eng..1", "eng._cup", "eng.league_cup?x=1", "uefa.europa.conf#x", "all", "ger.1.", "ger.1_"} {
++		if _, err := newCollector(Options{League: league, Event: "401884761"}); err == nil {
++			t.Fatalf("accepted unsafe competition slug %s", league)
++		}
++	}
++	if _, err := newCollector(Options{League: "eng.league_cup", Event: "401884761?x=1"}); err == nil {
++		t.Fatal("competition extension weakened event identity validation")
++	}
++}

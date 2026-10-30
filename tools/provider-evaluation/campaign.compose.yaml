@@ -1,0 +1,48 @@
+# Finite October 30–November 9 read-only comparison; separate from the production application.
+name: found-footy-provider-campaign
+
+services:
+  campaign:
+    image: ${ESPN_TRIAL_IMAGE:?Set ESPN_TRIAL_IMAGE to the validated immutable campaign image}
+    container_name: found-footy-provider-campaign
+    entrypoint: [/campaign-coordinator]
+    command:
+      - -image=${ESPN_TRIAL_IMAGE:?Set the validated image}
+      - -stop-at=2026-11-10T05:00:00Z
+      - -out=/evidence
+      - -poll-interval=1m
+      - -max-parallel=32
+      - -max-captures=512
+      - -max-bytes=17179869184
+    user: "1000:1000"
+    restart: "on-failure:3"
+    read_only: true
+    init: false
+    stop_grace_period: 20s
+    mem_limit: 8g
+    memswap_limit: 8g
+    cpus: 4
+    pids_limit: 512
+    environment:
+      GOMEMLIMIT: 128MiB
+      GOMAXPROCS: "2"
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs: ["/tmp:rw,noexec,nosuid,size=32m,uid=1000,gid=1000"]
+    volumes:
+      - type: bind
+        source: ${ESPN_TRIAL_DATA:?Set ESPN_TRIAL_DATA to the fresh approved campaign directory}
+        target: /evidence
+        bind:
+          create_host_path: false
+    networks: [observation]
+    logging:
+      driver: json-file
+      options:
+        max-size: 1m
+        max-file: "2"
+
+networks:
+  observation:
+    external: true
+    name: luv-prod

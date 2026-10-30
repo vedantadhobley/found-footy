@@ -1,0 +1,531 @@
+diff --git a/internal/feedcompare/fastcast/access.go b/internal/feedcompare/fastcast/access.go
+new file mode 100644
+index 0000000..898e0f4
+--- /dev/null
++++ b/internal/feedcompare/fastcast/access.go
+@@ -0,0 +1,33 @@
++// Access errors let the isolated recorder stop instead of retrying a refusal.
++package fastcast
++
++import (
++	"errors"
++	"fmt"
++	"net/http"
++)
++
++// ErrAccessRestricted distinguishes a refusal from transient transport failures.
++var ErrAccessRestricted = errors.New("public endpoint access restricted")
++
++// AccessError preserves the refusal status without retaining the response body.
++type AccessError struct{ Status int }
++
++// Error omits URLs and discovery credentials from the terminal diagnostic.
++func (e *AccessError) Error() string {
++	if e.Status == 0 {
++		return "websocket handshake rejected (HTTP status unavailable); recording stopped"
++	}
++	return fmt.Sprintf("public endpoint access restricted (HTTP %d); recording stopped", e.Status)
++}
++
++// Unwrap lets callers propagate the terminal condition through transport errors.
++func (e *AccessError) Unwrap() error { return ErrAccessRestricted }
++
++// accessError classifies only explicit authentication or authorization refusals.
++func accessError(status int) error {
++	if status == http.StatusUnauthorized || status == http.StatusForbidden {
++		return &AccessError{Status: status}
++	}
++	return nil
++}
+diff --git a/internal/feedcompare/fastcast/access_test.go b/internal/feedcompare/fastcast/access_test.go
+new file mode 100644
+index 0000000..52088c8
+--- /dev/null
++++ b/internal/feedcompare/fastcast/access_test.go
+@@ -0,0 +1,91 @@
++// These offline tests enforce the trial's no-retry-on-access-refusal boundary.
++package fastcast
++
++import (
++	"context"
++	"errors"
++	"fmt"
++	"net/http"
++	"net/http/httptest"
++	"strings"
++	"sync/atomic"
++	"testing"
++	"time"
++
++	"golang.org/x/net/websocket"
++)
++
++// TestAccessRestrictionsStopDiscoveryAndCheckpoint covers both HTTP entry paths
++// and ensures a terminal refusal reaches the recorder once, without retry.
++func TestAccessRestrictionsStopDiscoveryAndCheckpoint(t *testing.T) {
++	for _, status := range []int{401, 403} {
++		for _, transport := range []string{"discovery", "checkpoint"} {
++			t.Run(fmt.Sprintf("%s/%d", transport, status), func(t *testing.T) {
++				var requests atomic.Int32
++				server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
++					requests.Add(1)
++					w.Header().Set("Retry-After", "120")
++					w.WriteHeader(status)
++					fmt.Fprint(w, "access denied, not JSON")
++				}))
++				defer server.Close()
++				c, _ := newCollector(Options{League: "ger.1", Event: "401884761", Interval: time.Second})
++				if transport == "checkpoint" {
++					topic := c.topic
++					c, _ = fakeCollector(t, []message{{Op: "H", Topic: topic, Version: 1, Payload: checkpointURL(topic, 1)}})
++					c.checkpoint = func(string, int64) string { return server.URL }
++				} else {
++					c.discover = server.URL
++				}
++				ctx, cancel := context.WithTimeout(context.Background(), time.Second)
++				defer cancel()
++				var got []Result
++				err := c.run(ctx, func(r Result) error { got = append(got, r); return nil })
++				var restricted *AccessError
++				if !errors.Is(err, ErrAccessRestricted) || !errors.As(err, &restricted) || restricted.Status != status || requests.Load() != 1 || len(got) != 1 || !got[0].AccessRestricted || got[0].HTTPStatus != status || got[0].Transport != transport || got[0].RetryAfter != "120" {
++					t.Fatalf("refusal retried or hidden: err=%v requests=%d results=%+v", err, requests.Load(), got)
++				}
++			})
++		}
++	}
++}
++
++// TestRejectedHandshakeFailsClosed records the SDK's inability to expose status:
++// HTTP 401/403 and indistinguishable 503 handshakes all stop, never fall back.
++func TestRejectedHandshakeFailsClosed(t *testing.T) {
++	for _, status := range []int{401, 403, 503} {
++		t.Run(fmt.Sprint(status), func(t *testing.T) {
++			var requests atomic.Int32
++			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { requests.Add(1); w.WriteHeader(status) }))
++			defer server.Close()
++			ctx, cancel := context.WithTimeout(context.Background(), time.Second)
++			defer cancel()
++			c, _ := fakeCollector(t, nil)
++			c.dial = func(ctx context.Context, _ string) (*websocket.Conn, error) {
++				return dial(ctx, "ws"+strings.TrimPrefix(server.URL, "http"))
++			}
++			var got []Result
++			err := c.run(ctx, func(r Result) error { got = append(got, r); return nil })
++			var restricted *AccessError
++			if !errors.Is(err, ErrAccessRestricted) || !errors.As(err, &restricted) || restricted.Status != 0 || requests.Load() != 1 || len(got) != 1 || !got[0].AccessRestricted || got[0].HTTPStatus != 0 || got[0].Transport != "websocket" {
++				t.Fatalf("unclassified handshake retried or exposed: %v requests=%d results=%+v", err, requests.Load(), got)
++			}
++		})
++	}
++}
++
++// TestKnownHTTPServiceFailureRemainsRetryable preserves ordinary retry behavior.
++// The existing 429 test separately verifies Retry-After and cancellation.
++func TestKnownHTTPServiceFailureRemainsRetryable(t *testing.T) {
++	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(503) }))
++	defer server.Close()
++	c, _ := newCollector(Options{League: "ger.1", Event: "401884761", Interval: time.Second})
++	c.discover = server.URL
++	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Millisecond)
++	defer cancel()
++	var got []Result
++	err := c.run(ctx, func(r Result) error { got = append(got, r); return nil })
++	if !errors.Is(err, context.DeadlineExceeded) || errors.Is(err, ErrAccessRestricted) || len(got) != 1 || got[0].AccessRestricted || got[0].HTTPStatus != 503 {
++		t.Fatalf("ordinary HTTP failure became terminal: %v %+v", err, got)
++	}
++}
+diff --git a/internal/feedcompare/fastcast/fastcast.go b/internal/feedcompare/fastcast/fastcast.go
+index 07a6b84..0a12147 100644
+--- a/internal/feedcompare/fastcast/fastcast.go
++++ b/internal/feedcompare/fastcast/fastcast.go
+@@ -47,6 +47,7 @@ type Result struct {
+ 	Baseline                           bool
+ 	SkippedVersions                    int64
+ 	Error                              string
++	AccessRestricted                   bool
+ }
+ 
+ type collector struct {
+@@ -64,6 +65,9 @@ type observationError struct {
+ }
+ 
+ func (e observationError) Error() string { return e.err.Error() }
++
++// Unwrap preserves terminal access restrictions through observation metadata.
++func (e observationError) Unwrap() error { return e.err }
+ func retryDelay(value string, now time.Time) time.Duration {
+ 	if n, err := strconv.ParseInt(value, 10, 32); err == nil && n > 0 {
+ 		return time.Duration(n) * time.Second
+@@ -78,6 +82,7 @@ func (e callbackError) Error() string { return e.err.Error() }
+ 
+ // Run observes one pinned topic until cancellation or a callback error. Network
+ // and protocol failures are reported to emit, followed by bounded reconnects.
++// An explicit HTTP 401/403 is reported once and ends collection without retry.
+ // The first checkpoint and replay on every connection are baseline observations.
+ func Run(ctx context.Context, opts Options, emit func(Result) error) error {
+ 	c, err := newCollector(opts)
+@@ -111,7 +116,14 @@ func dial(ctx context.Context, endpoint string) (*websocket.Conn, error) {
+ 	}
+ 	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
+ 	defer cancel()
+-	return cfg.DialContext(ctx)
++	ws, err := cfg.DialContext(ctx)
++	var rejected *websocket.DialError
++	if errors.As(err, &rejected) && rejected.Err == websocket.ErrBadStatus {
++		// x/net hides the HTTP response status. Fail closed on every rejected
++		// handshake, including an indistinguishable 5xx; do not probe a fallback.
++		return nil, &AccessError{}
++	}
++	return ws, err
+ }
+ func (c *collector) run(ctx context.Context, emit func(Result) error) error {
+ 	delay := c.opts.Interval
+@@ -143,9 +155,13 @@ func (c *collector) run(ctx context.Context, emit func(Result) error) error {
+ 					wait = retry
+ 				}
+ 			}
++			out.AccessRestricted = errors.Is(err, ErrAccessRestricted)
+ 			if e := emit(out); e != nil {
+ 				return e
+ 			}
++			if errors.Is(err, ErrAccessRestricted) {
++				return err
++			}
+ 		}
+ 		timer := time.NewTimer(wait)
+ 		select {
+@@ -177,6 +193,11 @@ func (c *collector) readHTTP(ctx context.Context, endpoint string, limit int) (R
+ 	out.CacheControl = resp.Header.Get("Cache-Control")
+ 	out.CacheAge = resp.Header.Get("Age")
+ 	out.RetryAfter = resp.Header.Get("Retry-After")
++	if err := accessError(resp.StatusCode); err != nil {
++		out.AccessRestricted = true
++		out.ReceivedAt = time.Now().UTC()
++		return out, err
++	}
+ 	body, err := io.ReadAll(io.LimitReader(resp.Body, int64(limit+1)))
+ 	out.ReceivedAt = time.Now().UTC()
+ 	out.ResponseBytes = len(body)
+@@ -244,6 +265,9 @@ func (c *collector) session(ctx context.Context, emit func(Result) error) (bool,
+ 	}
+ 	ws, err := c.dial(ctx, endpoint)
+ 	if err != nil {
++		if errors.Is(err, ErrAccessRestricted) {
++			return false, observationError{Result{Transport: "websocket", ReceivedAt: time.Now().UTC(), AccessRestricted: true}, err}
++		}
+ 		return false, errors.New("fastcast: websocket connect failed")
+ 	}
+ 	defer ws.Close()
+diff --git a/internal/footy/feed.go b/internal/footy/feed.go
+index 96cc79d..dd78d3c 100644
+--- a/internal/footy/feed.go
++++ b/internal/footy/feed.go
+@@ -174,7 +174,7 @@ func (f *Feed) session(ctx context.Context) bool {
+ 		}
+ 	}
+ 	options := []nats.Option{
+-		nats.Name("box-seat-fixtures"), nats.Timeout(3 * time.Second), nats.NoReconnect(),
++		nats.Name("found-footy-provider-evaluation"), nats.Timeout(3 * time.Second), nats.NoReconnect(),
+ 		nats.ErrorHandler(func(_ *nats.Conn, _ *nats.Subscription, err error) {
+ 			// Permission errors can leave a TCP connection open with no usable
+ 			// subscription. Only a slow consumer can recover on this connection.
+diff --git a/tools/feed-compare/access_test.go b/tools/feed-compare/access_test.go
+new file mode 100644
+index 0000000..bedb4e5
+--- /dev/null
++++ b/tools/feed-compare/access_test.go
+@@ -0,0 +1,142 @@
++// These offline tests require access refusals to terminate and flush a session.
++package main
++
++import (
++	"context"
++	"encoding/json"
++	"errors"
++	"fmt"
++	"net/http"
++	"net/http/httptest"
++	"net/url"
++	"os"
++	"path/filepath"
++	"strings"
++	"sync/atomic"
++	"testing"
++	"time"
++
++	"box-seat/internal/feedcompare/fastcast"
++)
++
++// accessRoundTripper routes every test request to an offline fixture server.
++type accessRoundTripper func(*http.Request) (*http.Response, error)
++
++// RoundTrip implements the HTTP transport seam without changing public URLs.
++func (f accessRoundTripper) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
++
++// TestCaptureAccessRefusalFlushesAndCancels verifies the whole recorder boundary:
++// one refusal, a terminal report, a nonzero result, and sibling SSE cancellation.
++func TestCaptureAccessRefusalFlushesAndCancels(t *testing.T) {
++	for _, status := range []int{401, 403} {
++		t.Run(fmt.Sprint(status), func(t *testing.T) {
++			foundStarted, foundEnded := make(chan struct{}), make(chan struct{})
++			var requests atomic.Int32
++			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
++				if r.URL.Path == "/api/live" {
++					w.Header().Set("Content-Type", "text/event-stream")
++					w.WriteHeader(200)
++					w.(http.Flusher).Flush()
++					close(foundStarted)
++					<-r.Context().Done()
++					close(foundEnded)
++					return
++				}
++				if strings.HasSuffix(r.URL.Path, "/summary") {
++					requests.Add(1)
++					select {
++					case <-foundStarted:
++					case <-r.Context().Done():
++						return
++					}
++					w.Header().Set("Retry-After", "120")
++					w.WriteHeader(status)
++					fmt.Fprint(w, "access denied, not JSON")
++					return
++				}
++				t.Errorf("unexpected test path %s", r.URL.Path)
++				w.WriteHeader(404)
++			}))
++			defer server.Close()
++			endpoint, err := url.Parse(server.URL)
++			if err != nil {
++				t.Fatal(err)
++			}
++			client := server.Client()
++			client.Transport = accessRoundTripper(func(r *http.Request) (*http.Response, error) {
++				local := r.Clone(r.Context())
++				location := *r.URL
++				location.Scheme, location.Host = endpoint.Scheme, endpoint.Host
++				local.URL = &location
++				return http.DefaultTransport.RoundTrip(local)
++			})
++			ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
++			defer cancel()
++			dir := filepath.Join(t.TempDir(), "session")
++			err = capture(ctx, client, options{Box: server.URL, League: "eng.1", Event: "123", Fixture: 4, Out: dir, Duration: time.Minute, Interval: time.Second}, nil)
++			if !errors.Is(err, fastcast.ErrAccessRestricted) || requests.Load() != 1 {
++				t.Fatalf("refusal retried or became success: %v requests=%d", err, requests.Load())
++			}
++			select {
++			case <-foundEnded:
++			case <-time.After(time.Second):
++				t.Fatal("sibling SSE was not cancelled")
++			}
++			raw, err := os.ReadFile(filepath.Join(dir, "report.json"))
++			if err != nil {
++				t.Fatal(err)
++			}
++			var report report
++			if err = json.Unmarshal(raw, &report); err != nil || report.Status != "stopped: public endpoint access restricted" || report.Latest["espn"].HTTPStatus != status || !report.Latest["espn"].AccessRestricted {
++				t.Fatalf("terminal report missing: %s %v", raw, err)
++			}
++			raw, err = os.ReadFile(filepath.Join(dir, "observations.jsonl"))
++			if err != nil || !strings.Contains(string(raw), `"access_restricted":true`) || !strings.Contains(string(raw), fmt.Sprintf(`"http_status":%d`, status)) {
++				t.Fatalf("refusal evidence missing: %s %v", raw, err)
++			}
++		})
++	}
++}
++
++// TestStreamESPNPropagatesOneTerminalRefusal prevents a typed terminal result
++// from being swallowed or converted into an ordinary reconnect observation.
++func TestStreamESPNPropagatesOneTerminalRefusal(t *testing.T) {
++	for _, status := range []int{0, 401, 403} {
++		t.Run(fmt.Sprint(status), func(t *testing.T) {
++			ch := make(chan record, 2)
++			var callbackError error
++			streamESPNWithRun(context.Background(), options{}, ch, func(ctx context.Context, _ fastcast.Options, emit func(fastcast.Result) error) error {
++				callbackError = emit(fastcast.Result{ReceivedAt: time.Now().UTC(), Transport: "websocket", HTTPStatus: status, AccessRestricted: true, Error: (&fastcast.AccessError{Status: status}).Error()})
++				return callbackError
++			})
++			if !errors.Is(callbackError, fastcast.ErrAccessRestricted) || len(ch) != 1 {
++				t.Fatalf("terminal condition hidden or duplicated: %v records=%d", callbackError, len(ch))
++			}
++			got := <-ch
++			if !got.AccessRestricted || got.HTTPStatus != status || got.Error == "" {
++				t.Fatalf("terminal metadata lost: %+v", got)
++			}
++		})
++	}
++}
++
++// TestReportNamesActualConsumerPath prevents the diagnostic report from claiming
++// SSE delivery when this trial uses the direct HTTP/Core NATS consumer.
++func TestReportNamesActualConsumerPath(t *testing.T) {
++	for _, direct := range []bool{false, true} {
++		r := report{}
++		want, absent := "legacy projection's SSE subscription", "initial HTTP snapshot and Core NATS updates"
++		if direct {
++			r.Options.FoundAPI = "http://found-api:8081"
++			want, absent = "initial HTTP snapshot and Core NATS updates", "legacy projection"
++		}
++		var out strings.Builder
++		if err := page.Execute(&out, r); err != nil {
++			t.Fatal(err)
++		}
++		html := out.String()
++		if !strings.Contains(html, want) || strings.Contains(html, absent) || strings.Contains(html, "Box Seat SSE") || !strings.Contains(html, "unequal delivery paths") {
++			t.Fatalf("consumer-path label is inaccurate: direct=%v html=%s", direct, html)
++		}
++	}
++}
+diff --git a/tools/feed-compare/fastcast.go b/tools/feed-compare/fastcast.go
+index 0a2c67a..916f6f8 100644
+--- a/tools/feed-compare/fastcast.go
++++ b/tools/feed-compare/fastcast.go
+@@ -10,13 +10,19 @@ import (
+ )
+ 
+ func streamESPN(ctx context.Context, o options, ch chan<- record) {
++	streamESPNWithRun(ctx, o, ch, fastcast.Run)
++}
++
++// streamESPNWithRun keeps transport execution injectable for offline stop tests.
++func streamESPNWithRun(ctx context.Context, o options, ch chan<- record, run func(context.Context, fastcast.Options, func(fastcast.Result) error) error) {
+ 	needsBaseline := true
+-	err := fastcast.Run(ctx, fastcast.Options{League: o.League, Event: o.Event, Interval: o.Interval}, func(result fastcast.Result) error {
++	err := run(ctx, fastcast.Options{League: o.League, Event: o.Event, Interval: o.Interval}, func(result fastcast.Result) error {
+ 		r := record{
+ 			Observation:   feedcompare.Observation{Source: "espn", ReceivedAt: result.ReceivedAt, Baseline: result.Baseline || needsBaseline, Error: result.Error},
+ 			ESPNTransport: result.Transport, Topic: result.Topic, Checkpoint: result.Endpoint, Version: result.Version, SkippedVersions: result.SkippedVersions,
+ 			HTTPStatus: result.HTTPStatus, ResponseBytes: result.ResponseBytes,
+ 			CacheControl: result.CacheControl, CacheAge: result.CacheAge, RetryAfter: result.RetryAfter,
++			AccessRestricted: result.AccessRestricted || result.HTTPStatus == 401 || result.HTTPStatus == 403,
+ 		}
+ 		if r.ESPNTransport == "" {
+ 			r.ESPNTransport = "fastcast"
+@@ -41,9 +47,12 @@ func streamESPN(ctx context.Context, o options, ch chan<- record) {
+ 		if !emit(ctx, ch, r) {
+ 			return ctx.Err()
+ 		}
++		if r.AccessRestricted {
++			return &fastcast.AccessError{Status: r.HTTPStatus}
++		}
+ 		return nil
+ 	})
+-	if err != nil && ctx.Err() == nil {
++	if err != nil && ctx.Err() == nil && !errors.Is(err, fastcast.ErrAccessRestricted) {
+ 		emit(ctx, ch, record{Observation: feedcompare.Observation{Source: "espn", ReceivedAt: time.Now().UTC(), Error: "Fastcast stopped: " + err.Error()}, ESPNTransport: "fastcast"})
+ 	}
+ }
+diff --git a/tools/feed-compare/main.go b/tools/feed-compare/main.go
+index d9a7c07..ba27b3a 100644
+--- a/tools/feed-compare/main.go
++++ b/tools/feed-compare/main.go
+@@ -1,4 +1,4 @@
+-// feed-compare records what reaches Box Seat, not intrinsic provider latency.
++// feed-compare records arrival at the isolated consumer, not provider latency.
+ package main
+ 
+ import (
+@@ -21,6 +21,7 @@ import (
+ 	"time"
+ 
+ 	"box-seat/internal/feedcompare"
++	"box-seat/internal/feedcompare/fastcast"
+ 	"box-seat/internal/footy"
+ )
+ 
+@@ -40,18 +41,19 @@ type options struct {
+ 
+ type record struct {
+ 	feedcompare.Observation
+-	Details         json.RawMessage `json:"details,omitempty"`
+-	CacheControl    string          `json:"cache_control,omitempty"`
+-	CacheAge        string          `json:"cache_age,omitempty"`
+-	HTTPStatus      int             `json:"http_status,omitempty"`
+-	ResponseBytes   int             `json:"response_bytes,omitempty"`
+-	RetryAfter      string          `json:"retry_after,omitempty"`
+-	DetailsPatch    bool            `json:"details_patch,omitempty"`
+-	ESPNTransport   string          `json:"espn_transport,omitempty"`
+-	Topic           string          `json:"topic,omitempty"`
+-	Checkpoint      string          `json:"checkpoint,omitempty"`
+-	Version         int64           `json:"version,omitempty"`
+-	SkippedVersions int64           `json:"skipped_versions,omitempty"`
++	Details          json.RawMessage `json:"details,omitempty"`
++	CacheControl     string          `json:"cache_control,omitempty"`
++	CacheAge         string          `json:"cache_age,omitempty"`
++	HTTPStatus       int             `json:"http_status,omitempty"`
++	ResponseBytes    int             `json:"response_bytes,omitempty"`
++	RetryAfter       string          `json:"retry_after,omitempty"`
++	DetailsPatch     bool            `json:"details_patch,omitempty"`
++	ESPNTransport    string          `json:"espn_transport,omitempty"`
++	Topic            string          `json:"topic,omitempty"`
++	Checkpoint       string          `json:"checkpoint,omitempty"`
++	Version          int64           `json:"version,omitempty"`
++	SkippedVersions  int64           `json:"skipped_versions,omitempty"`
++	AccessRestricted bool            `json:"access_restricted,omitempty"`
+ }
+ 
+ func client() *http.Client {
+@@ -75,6 +77,9 @@ func fetch(ctx context.Context, c *http.Client, address string) ([]byte, http.He
+ 		return nil, nil, 0, 0, errors.New("request failed")
+ 	}
+ 	defer res.Body.Close()
++	if res.StatusCode == http.StatusUnauthorized || res.StatusCode == http.StatusForbidden {
++		return nil, res.Header, res.StatusCode, 0, &fastcast.AccessError{Status: res.StatusCode}
++	}
+ 	if res.StatusCode != 200 {
+ 		return nil, res.Header, res.StatusCode, 0, fmt.Errorf("HTTP %d", res.StatusCode)
+ 	}
+@@ -297,6 +302,7 @@ func pollESPN(ctx context.Context, c *http.Client, o options, ch chan<- record)
+ 		}
+ 		if err != nil {
+ 			r.Error = err.Error()
++			r.AccessRestricted = errors.Is(err, fastcast.ErrAccessRestricted)
+ 			baseline = true
+ 			delay = min(max(delay*2, 30*time.Second), 2*time.Minute)
+ 			delay = max(delay, retryDelay(r.RetryAfter, received))
+@@ -304,7 +310,7 @@ func pollESPN(ctx context.Context, c *http.Client, o options, ch chan<- record)
+ 			baseline = false
+ 			delay = o.Interval
+ 		}
+-		if !emit(ctx, ch, r) || !wait(ctx, delay) {
++		if !emit(ctx, ch, r) || r.AccessRestricted || !wait(ctx, delay) {
+ 			return
+ 		}
+ 	}
+@@ -392,12 +398,12 @@ var page = template.Must(template.New("report").Funcs(template.FuncMap{"metric":
+ 		return fmt.Sprintf("%.3f", v)
+ 	}
+ 	return "—"
+-}}).Parse(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Box Seat · Feed comparison</title>
++}}).Parse(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Found Footy · Feed comparison</title>
+ <style>body{font:16px system-ui;margin:2rem auto;padding:0 1rem;max-width:1100px;background:#11151b;color:#e5ebf2}h1{font-size:1.7rem}p{line-height:1.5;color:#bac5d3}table{width:100%;border-collapse:collapse;margin:1rem 0}td,th{text-align:left;border-bottom:1px solid #35404f;padding:.65rem}pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px}details{padding:1rem;background:#1d2530;margin:1rem 0}small{color:#bac5d3}</style>
+ <h1>Feed comparison</h1><p>{{.Options.Home}} vs {{.Options.Away}} · {{.Options.League}}<br>Found Footy {{.Options.Fixture}} · ESPN {{.Options.Event}}</p>
+ {{if .Pair}}<p>Confirmed source identities:<br>Found Footy: {{.Pair.Found.Home}} vs {{.Pair.Found.Away}} · {{.Pair.Found.Competition}} · {{.Pair.Found.Kickoff}}<br>ESPN: {{.Pair.ESPN.Home}} vs {{.Pair.ESPN.Away}} · {{.Pair.ESPN.Competition}} · {{.Pair.ESPN.Kickoff}}</p>{{end}}
+ <p><strong>{{.Status}}</strong> · {{.Count}} observations · updated {{.Updated}}<br>{{if eq .Options.ESPNSource "fastcast"}}ESPN Fastcast: live versioned updates after a checkpoint; reconnects establish a new baseline.{{else}}ESPN polling delay {{.Options.Interval}} after each response; errors back off and honor Retry-After.{{end}} Refresh this file to see updates.</p>
+-<p>Measures arrival at this recorder through Box Seat SSE versus the selected ESPN transport. Positive Δ means Found Footy arrived first. {{if eq .Options.ESPNSource "fastcast"}}Fastcast arrivals include transport and processing; checkpoints and replay history are excluded from timing.{{else}}Differences near the poll interval are inconclusive about provider speed.{{end}} Baselines, gaps and corrections are excluded. Scores and incidents below contain spoilers.</p>
++<p>Measures arrival at this recorder through the Found Footy consumer and the selected ESPN transport. These are unequal delivery paths; differences include transport and processing on each path. Positive Δ means Found Footy arrived first. {{if eq .Options.ESPNSource "fastcast"}}Checkpoints and replay history are excluded from timing.{{else}}Differences near the poll interval are inconclusive about provider speed.{{end}} Baselines, gaps and corrections are excluded. Scores and incidents below contain spoilers.</p>
+ <h2>Event arrival — primary comparison</h2><p>Goals and red cards trigger both applications. Incident reporting is measured independently of the scoreboard; attribution availability is a separate measurement. Score and phase changes appear below as secondary context.</p><h3>Replacement evidence</h3><p><strong>{{.Audit.Verdict}}</strong> — one session cannot establish replacement suitability. Review representative leagues, full match windows, attribution, corrections, discovery and identity migration.</p>
+ <table><tr><th>Source</th><th>Successful observations / errors</th><th>Events / with player ID</th><th>Revisions / removals</th></tr>{{range .Audit.Sources}}<tr><td>{{.Source}}</td><td>{{.Successes}} / {{.Errors}}</td><td>{{.Events}} / {{.EventsWithPlayerID}}</td><td>{{.Revisions}} / {{.Removals}}</td></tr>{{end}}</table>
+ <p>Timed incidents: {{.Audit.EventTiming.Count}} · median Δ {{if .Audit.EventTiming.MedianMS}}{{.Audit.EventTiming.MedianMS}}{{else}}—{{end}} ms · p95 Δ {{if .Audit.EventTiming.P95MS}}{{.Audit.EventTiming.P95MS}}{{else}}—{{end}} ms.<br>Timed attributed incidents: {{.Audit.AttributedTiming.Count}} · median Δ {{if .Audit.AttributedTiming.MedianMS}}{{.Audit.AttributedTiming.MedianMS}}{{else}}—{{end}} ms.</p>
+@@ -405,7 +411,7 @@ var page = template.Must(template.New("report").Funcs(template.FuncMap{"metric":
+ <table><tr><th>Incident</th><th>Found Footy</th><th>ESPN</th><th>Inventory / timing</th></tr>{{range .Audit.Events}}<tr><td>{{.Kind}} · {{.Side}} · {{if .Minute}}{{.Minute}}{{else}}?{{end}}+{{if .Extra}}{{.Extra}}{{else}}0{{end}}</td><td>{{range .Found}}{{.Incident.Player}}<br><small>ID {{.Incident.ID}} · {{.FirstAt}}</small><br>{{end}}</td><td>{{range .ESPN}}{{.Incident.Player}}<br><small>ID {{.Incident.ID}} · {{.FirstAt}}</small><br>{{end}}</td><td>{{.InventoryStatus}}<br><small>Match basis: {{.MatchBasis}}</small>{{if .TimingEligible}}<br>Incident Δ {{.DeltaMS}} ms{{end}}{{if .AttributedTimingEligible}}<br>Attributed Δ {{.AttributedDeltaMS}} ms{{end}}{{range .Notes}}<br><small>{{.}}</small>{{end}}</td></tr>{{else}}<tr><td colspan="4">No incident inventory evidence yet.</td></tr>{{end}}</table>
+ {{range .Audit.Warnings}}<p>{{.}}</p>{{end}}
+ <details><summary>Audit details, exclusions and source gaps</summary><pre>{{.AuditJSON}}</pre></details>
+-<table><tr><th>Transport</th><th>HTTP attempts</th><th>Decoded payload bytes</th><th>Errors</th><th>Longest request</th></tr>{{range $source,$s:=.Transport}}<tr><td>{{$source}}</td><td>{{$s.HTTPRequestAttempts}}</td><td>{{$s.ResponseBytes}}</td><td>{{$s.Errors}}</td><td>{{$s.MaxRequestMS}} ms</td></tr>{{end}}</table><p>Counts cover recording payloads, excluding preflight/discovery and control messages. Fastcast patches are not HTTP requests. Found Footy uses an SSE subscription here, not a paid API poll. No SSE update is not proof of a stale source.</p>
++<table><tr><th>Transport</th><th>HTTP attempts</th><th>Decoded payload bytes</th><th>Errors</th><th>Longest request</th></tr>{{range $source,$s:=.Transport}}<tr><td>{{$source}}</td><td>{{$s.HTTPRequestAttempts}}</td><td>{{$s.ResponseBytes}}</td><td>{{$s.Errors}}</td><td>{{$s.MaxRequestMS}} ms</td></tr>{{end}}</table><p>Counts cover recording payloads, excluding preflight/discovery and control messages. Fastcast patches are not HTTP requests. {{if .Options.FoundAPI}}Found Footy uses an initial HTTP snapshot and Core NATS updates, with HTTP resynchronization.{{else}}Found Footy uses the legacy projection's SSE subscription.{{end}} Neither path issues paid API polls. No consumer update is not proof of a stale source.</p>
+ <h2>Chance data and availability</h2><p>Observed xG and other team-statistic changes, shot detail and momentum coverage. Missing Found Footy fields mean unavailable in this projection, not unavailable from its provider. Provider timestamps are separate from recorder arrival. Baselines and gaps do not create numeric deltas. These signals do not change the director.</p><table><tr><th>Source</th><th>Home / away xG</th><th>Shots / momentum samples</th><th>Successful observations / errors</th></tr>{{range $source,$s:=.Signals.Sources}}<tr><td>{{$source}}</td><td>{{if $s.Latest}}{{metric (index $s.Latest.TeamStatistics "home") "expectedGoals"}} / {{metric (index $s.Latest.TeamStatistics "away") "expectedGoals"}}{{else}}Unavailable{{end}}</td><td>{{if $s.Latest}}{{len $s.Latest.Shots}} / {{len $s.Latest.Momentum}}{{else}}—{{end}}</td><td>{{$s.Observations}} / {{$s.Errors}}{{if $s.LastError}}<br>{{$s.LastError}}{{end}}</td></tr>{{end}}</table><details><summary>Signal availability, first arrival and recent changes</summary><pre>{{.SignalsJSON}}</pre></details>
+ <h2>Score and phase arrival — secondary context</h2><p>A late scoreboard update is not a late event report. No score transition is required for incident timing.</p>
+ <table><tr><th>Change</th><th>Found Footy arrival</th><th>ESPN arrival</th><th>Δ milliseconds</th><th>Use</th></tr>{{range .Rows}}<tr><td>{{.Label}}</td><td>{{if .FoundAt}}{{.FoundAt}}{{else}}—{{end}}</td><td>{{if .ESPNAt}}{{.ESPNAt}}{{else}}—{{end}}</td><td>{{if .DeltaMS}}{{.DeltaMS}}{{else}}—{{end}}</td><td>{{if .Eligible}}Comparable{{else}}Excluded / pending{{end}}<br><small>{{.Note}}</small></td></tr>{{else}}<tr><td colspan="5">No comparable changes yet. Initial match history is a baseline, not a timing result.</td></tr>{{end}}</table>
+@@ -512,6 +518,11 @@ func capture(ctx context.Context, c *http.Client, o options, pair *pairIdentity)
+ 			}
+ 			size += len(b)
+ 			addObservation(&r, tracker, audit, full)
++			if obs.AccessRestricted {
++				cancel()
++				restriction := &fastcast.AccessError{Status: obs.HTTPStatus}
++				return errors.Join(restriction, finish("stopped: public endpoint access restricted"))
++			}
+ 			if e = writeReport(o.Out, r); e != nil {
+ 				return e
+ 			}

@@ -1,0 +1,386 @@
+diff --git a/go.mod b/go.mod
+index ad1a401..55fc7cc 100644
+--- a/go.mod
++++ b/go.mod
+@@ -9,6 +9,7 @@ require (
+ 	github.com/nats-io/nats.go v1.52.0
+ 	golang.org/x/crypto v0.54.0
+ 	golang.org/x/net v0.57.0
++	golang.org/x/text v0.40.0
+ )
+ 
+ require (
+diff --git a/go.sum b/go.sum
+index eca380d..108f14d 100644
+--- a/go.sum
++++ b/go.sum
+@@ -33,3 +33,5 @@ golang.org/x/net v0.57.0/go.mod h1:KpXc8iv+r3XplLAG/f7Jsf9RPszJzdR0f58q9vGOuEU=
+ golang.org/x/sys v0.6.0/go.mod h1:oPkhp1MJrh7nUepCBck5+mAzfO9JrbApNNgaTdGDITg=
+ golang.org/x/sys v0.47.0 h1:o7XGOvZQCADBQQ4Y7VNq2dRWQR7JmOUW8Kxx4ZsNgWs=
+ golang.org/x/sys v0.47.0/go.mod h1:4GL1E5IUh+htKOUEOaiffhrAeqysfVGipDYzABqnCmw=
++golang.org/x/text v0.40.0 h1:Ub2Z6/xjgF1WrYQz2nuITOEegKFtiIy+rieRJ5lHZKs=
++golang.org/x/text v0.40.0/go.mod h1:hpnzDAfGV753zIKo+wk3u1bVKCGPbrnF7+7LBF/UHVY=
+diff --git a/internal/feedcompare/evaluate.go b/internal/feedcompare/evaluate.go
+index ed87e43..4cf182c 100644
+--- a/internal/feedcompare/evaluate.go
++++ b/internal/feedcompare/evaluate.go
+@@ -9,6 +9,9 @@ import (
+ 	"strings"
+ 	"sync"
+ 	"time"
++	"unicode"
++
++	"golang.org/x/text/unicode/norm"
+ )
+ 
+ const maxAuditEvents = 1000
+@@ -436,6 +439,9 @@ func (a *Audit) Summary() AuditSummary {
+ 				if nameBasis == "compatible_initials" {
+ 					group.Notes = append(group.Notes, "Initials and full names are compatible within this unique kind/team/clock pair; this is a candidate match, not a global player-ID mapping.")
+ 				}
++				if strings.Contains(nameBasis, "diacritic") {
++					group.Notes = append(group.Notes, "Unicode diacritics are compatible within this unique kind/team/clock pair only; original names and source IDs are retained, not globally merged.")
++				}
+ 			}
+ 			if conflict {
+ 				group.InventoryStatus = "player_name_conflict"
+@@ -581,7 +587,7 @@ func auditLivePhase(phase string) bool {
+ 	}
+ }
+ 
+-// Initial expansion is accepted only within an already unique incident tuple.
++// Diacritic folding and initial expansion apply only inside a unique incident tuple.
+ // Require equal token counts and the same fully spelled final name; do not use
+ // fuzzy similarity, guess omitted names, or equate provider player IDs.
+ func compatiblePlayerNames(left, right string) (string, bool) {
+@@ -592,6 +598,12 @@ func compatiblePlayerNames(left, right string) (string, bool) {
+ 	if left == right {
+ 		return "exact_player_name", true
+ 	}
++	foldedLeft, foldedRight := auditFoldName(left), auditFoldName(right)
++	diacritics := left != foldedLeft || right != foldedRight
++	left, right = foldedLeft, foldedRight
++	if left == right {
++		return "diacritic_player_name", true
++	}
+ 	a, b := strings.Fields(left), strings.Fields(right)
+ 	if len(a) < 2 || len(a) != len(b) || a[len(a)-1] != b[len(b)-1] || len([]rune(a[len(a)-1])) < 2 {
+ 		return "", false
+@@ -605,9 +617,23 @@ func compatiblePlayerNames(left, right string) (string, bool) {
+ 			return "", false
+ 		}
+ 	}
++	if diacritics {
++		return "compatible_initials+diacritics", true
++	}
+ 	return "compatible_initials", true
+ }
+ 
++// auditFoldName removes canonical combining marks, not punctuation, omitted
++// tokens or edit-distance differences. It never equates provider identifiers.
++func auditFoldName(name string) string {
++	return strings.Map(func(r rune) rune {
++		if unicode.Is(unicode.Mn, r) {
++			return -1
++		}
++		return r
++	}, norm.NFD.String(name))
++}
++
+ func auditName(s string) string        { return strings.Join(strings.Fields(strings.ToLower(s)), " ") }
+ func auditTime(t time.Time) *time.Time { return &t }
+ func cloneAuditInt(v *int) *int {
+diff --git a/internal/feedcompare/events.go b/internal/feedcompare/events.go
+index 1ec5ac7..ef03018 100644
+--- a/internal/feedcompare/events.go
++++ b/internal/feedcompare/events.go
+@@ -212,8 +212,9 @@ func extractESPNEvent(raw json.RawMessage, sides map[string]string) (Incident, s
+ 	case "penalty-scored":
+ 		out.Kind, out.Detail = "goal", "penalty"
+ 	case "own-goal":
+-		out.Kind, out.Detail, out.Side = "goal", "own goal", ""
+-		out.Issues = append(out.Issues, "own-goal team attribution not verified")
++		// The explicit play team is the beneficiary; the actor can belong to
++		// the opposing team. Never invert the side from the actor's membership.
++		out.Kind, out.Detail = "goal", "own goal"
+ 	case "red-card":
+ 		out.Kind, out.Detail = "red_card", "red card"
+ 	case "yellow-red-card", "second-yellow-card":
+@@ -236,6 +237,9 @@ func extractESPNEvent(raw json.RawMessage, sides map[string]string) (Incident, s
+ 		if role == "" {
+ 			role = strings.ToLower(strings.TrimSpace(participant.Type))
+ 		}
++		if role == "own-goal" && out.Detail == "own goal" {
++			role = "scorer"
++		}
+ 		switch role {
+ 		case "scorer", "shooter", "player":
+ 			if out.Player != "" && (out.Player != name || out.PlayerID != participantID) {
+diff --git a/internal/feedcompare/events_test.go b/internal/feedcompare/events_test.go
+index dec9a85..d541676 100644
+--- a/internal/feedcompare/events_test.go
++++ b/internal/feedcompare/events_test.go
+@@ -105,8 +105,8 @@ func TestExtractESPNConservativeOwnGoalsPenaltiesAndRoles(t *testing.T) {
+ 	if err != nil || len(got.Events) != 5 || len(got.Unmapped) != 1 {
+ 		t.Fatalf("inventory: %+v, %v", got, err)
+ 	}
+-	if got.Events[0].Side != "" || got.Events[0].Detail != "own goal" || *got.Events[0].Extra != 3 {
+-		t.Fatalf("own goal attribution guessed: %+v", got.Events[0])
++	if got.Events[0].Side != "home" || got.Events[0].Detail != "own goal" || *got.Events[0].Extra != 3 {
++		t.Fatalf("explicit own goal beneficiary lost: %+v", got.Events[0])
+ 	}
+ 	if got.Events[1].Kind != "missed_penalty" || got.Events[1].PlayerID != "9" {
+ 		t.Fatalf("explicit shooter missing: %+v", got.Events[1])
+diff --git a/internal/feedcompare/normalization_trial_test.go b/internal/feedcompare/normalization_trial_test.go
+new file mode 100644
+index 0000000..8323c50
+--- /dev/null
++++ b/internal/feedcompare/normalization_trial_test.go
+@@ -0,0 +1,113 @@
++// These regressions preserve retained ESPN semantics in the isolated trial.
++package feedcompare
++
++import (
++	"encoding/json"
++	"strings"
++	"testing"
++)
++
++// TestTrialOwnGoalRetainsActorBeneficiaryAndAddedMinute uses the verified rich
++// reference shape: play team is beneficiary, athlete team is the opponent.
++func TestTrialOwnGoalRetainsActorBeneficiaryAndAddedMinute(t *testing.T) {
++	raw := json.RawMessage(`{"header":{"id":"401874957","competitions":[{"id":"401874957","competitors":[{"homeAway":"home","team":{"$key":"239"}},{"homeAway":"away","team":{"$key":"4007"}}]}]},"keyEvents":[{"$key":"54104823"}],"entities":{"teams":{"239":{"id":"239","displayName":"Torino"},"4007":{"id":"4007","displayName":"Monza"}},"athletes":{"271191":{"id":"271191","displayName":"Nathan Patterson","team":{"$key":"239"}}},"plays":{"54104823":{"id":"54104823","type":{"slug":"own-goal"},"team":{"$key":"4007"},"clock":{"value":5400,"displayValue":"90'+4'"},"period":{"number":2},"homeScore":3,"awayScore":2,"scoringPlay":true,"participants":[{"type":"own-goal","athlete":{"$key":"271191"}}]}}}}`)
++	inv, err := ExtractEvents("espn", raw)
++	if err != nil || len(inv.Events) != 1 || len(inv.Unmapped) != 0 {
++		t.Fatalf("inventory: %+v %v", inv, err)
++	}
++	e := inv.Events[0]
++	if e.ID != "54104823" || e.Kind != "goal" || e.Detail != "own goal" || e.Side != "away" || e.Player != "Nathan Patterson" || e.PlayerID != "271191" || e.Minute == nil || *e.Minute != 90 || e.Extra == nil || *e.Extra != 4 || len(e.Issues) != 0 {
++		t.Fatalf("actor, beneficiary or added time lost: %+v", e)
++	}
++	// Missing/unknown play team cannot be reconstructed from athlete membership.
++	raw = json.RawMessage(strings.Replace(string(raw), `"team":{"$key":"4007"},"clock"`, `"clock"`, 1))
++	inv, err = ExtractEvents("espn", raw)
++	if err != nil || len(inv.Events) != 1 || inv.Events[0].Side != "" || inv.Events[0].PlayerID != "271191" {
++		t.Fatalf("missing beneficiary was guessed: %+v %v", inv, err)
++	}
++}
++
++// TestTrialGenericStatusNeedsConsistentContext guards against period-only or
++// cross-sport inference while retaining the exact source status in the output.
++func TestTrialGenericStatusNeedsConsistentContext(t *testing.T) {
++	for _, test := range []struct {
++		state, display, clock string
++		period                int
++		completed             bool
++		want                  string
++	}{
++		{"in", "1st", "31'", 1, false, "first_half"},
++		{"in", "1st", "45'+5'", 1, false, "first_half"},
++		{"in", "2nd", "90'+4'", 2, false, "second_half"},
++		{"in", "", "31'", 1, false, "unknown"},
++		{"pre", "1st", "31'", 1, false, "unknown"},
++		{"in", "2nd", "31'", 1, false, "unknown"},
++		{"in", "1st", "9:19", 1, false, "unknown"},
++		{"in", "1st", "51'", 1, false, "unknown"},
++		{"in", "1st", "31'", 1, true, "unknown"},
++		{"in", "3rd", "100'", 3, false, "unknown"},
++	} {
++		var root map[string]any
++		if err := json.Unmarshal(espnSample("123", "STATUS_IN_PROGRESS", `0`, `0`), &root); err != nil {
++			t.Fatal(err)
++		}
++		status := root["header"].(map[string]any)["competitions"].([]any)[0].(map[string]any)["status"].(map[string]any)
++		status["period"], status["displayPeriod"], status["displayClock"] = test.period, test.display, test.clock
++		status["type"] = map[string]any{"name": "STATUS_IN_PROGRESS", "state": test.state, "completed": test.completed}
++		raw, err := json.Marshal(root)
++		if err != nil {
++			t.Fatal(err)
++		}
++		got, err := NormalizeESPN(raw, "123")
++		if err != nil || got.Phase != test.want || got.Clock != test.clock || got.PhaseContext == nil || got.PhaseContext.Name != "STATUS_IN_PROGRESS" || got.PhaseContext.Period != test.period || got.PhaseContext.State != test.state || got.PhaseContext.DisplayPeriod != test.display || got.PhaseContext.Completed != test.completed {
++			t.Fatalf("context %+v: %+v %v", test, got, err)
++		}
++	}
++}
++
++// TestTrialProvisionalGoalCannotBecomeConfirmed verifies an explicit allowlist,
++// rather than matching any slug that merely contains the word goal.
++func TestTrialProvisionalGoalCannotBecomeConfirmed(t *testing.T) {
++	raw := eventESPNPayload(`[{"id":"54102429","type":{"slug":"temp-goal"},"scoringPlay":false,"clock":{"displayValue":"51'","value":3015},"team":{"id":"349"},"participants":[]}]`)
++	inv, err := ExtractEvents("espn", raw)
++	if err != nil || len(inv.Events) != 0 || len(inv.Unmapped) != 1 || inv.Unmapped[0].ID != "54102429" || inv.Unmapped[0].Type != "temp-goal" {
++		t.Fatalf("provisional goal confirmed or discarded: %+v %v", inv, err)
++	}
++	a := baselineAudit()
++	a.Observe(testObservation("espn", 10, 0, 0, "first_half"), raw)
++	if summary := a.Summary(); len(summary.Events) != 0 || summary.EventTiming.Count != 0 || summary.AttributedTiming.Count != 0 {
++		t.Fatalf("provisional timing manufactured: %+v", summary)
++	}
++	confirmed := strings.Replace(string(raw), `"temp-goal"`, `"goal---header"`, 1)
++	confirmed = strings.Replace(confirmed, `"scoringPlay":false`, `"scoringPlay":true`, 1)
++	inv, err = ExtractEvents("espn", json.RawMessage(confirmed))
++	if err != nil || len(inv.Events) != 1 || inv.Events[0].ID != "54102429" || inv.Events[0].Minute == nil || *inv.Events[0].Minute != 51 {
++		t.Fatalf("confirmed revision lost identity/display minute: %+v %v", inv, err)
++	}
++}
++
++// TestTrialAccentsRequireUniqueCompatibleIncident rejects fuzzy names and any
++// many-to-one clock tuple, even when normalized names would be identical.
++func TestTrialAccentsRequireUniqueCompatibleIncident(t *testing.T) {
++	for _, names := range [][2]string{{"Zeki Çelik", "Zeki Celik"}, {"Ermedin Demirović", "Ermedin Demirovic"}, {"José Álvarez", "Jose\u0301 A\u0301lvarez"}} {
++		a := baselineAudit()
++		auditObserve(a, "found-footy", 10, auditIncident("f", names[0]))
++		auditObserve(a, "espn", 12, auditIncident("e", names[1]))
++		row := oneAuditEvent(t, a)
++		if !row.TimingEligible || !row.AttributedTimingEligible || row.MatchBasis != "unique_kind_side_clock+diacritic_player_name" || row.Found[0].Incident.Player != names[0] || row.ESPN[0].Incident.Player != names[1] {
++			t.Fatalf("unique accent pairing lost evidence: %+v", row)
++		}
++	}
++	for _, names := range [][2]string{{"Zeki Çelik", "Zeki Celikk"}, {"José Álvarez", "Jose Alberto Alvarez"}, {"John Smith", "James Smith"}} {
++		if _, ok := compatiblePlayerNames(names[0], names[1]); ok {
++			t.Fatalf("fuzzy name accepted: %v", names)
++		}
++	}
++	a := baselineAudit()
++	auditObserve(a, "found-footy", 10, auditIncident("f1", "Zeki Çelik"), auditIncident("f2", "Zeki Celik"))
++	auditObserve(a, "espn", 12, auditIncident("e", "Zeki Celik"))
++	row := oneAuditEvent(t, a)
++	if row.InventoryStatus != "ambiguous" || row.TimingEligible || row.AttributedTimingEligible {
++		t.Fatalf("accent fold bypassed tuple ambiguity: %+v", row)
++	}
++}
+diff --git a/internal/feedcompare/normalize.go b/internal/feedcompare/normalize.go
+index cdcb835..0c346d7 100644
+--- a/internal/feedcompare/normalize.go
++++ b/internal/feedcompare/normalize.go
+@@ -11,13 +11,24 @@ import (
+ // State is the comparable soccer state observed in one source response. Clock is
+ // kept as source display text; it is not an arrival timestamp or matching key.
+ type State struct {
+-	Home        string   `json:"home"`
+-	Away        string   `json:"away"`
+-	HomeScore   *int     `json:"home_score"`
+-	AwayScore   *int     `json:"away_score"`
+-	Phase       string   `json:"phase"`
+-	Clock       string   `json:"clock"`
+-	ScoreIssues []string `json:"score_issues,omitempty"`
++	Home         string            `json:"home"`
++	Away         string            `json:"away"`
++	HomeScore    *int              `json:"home_score"`
++	AwayScore    *int              `json:"away_score"`
++	Phase        string            `json:"phase"`
++	Clock        string            `json:"clock"`
++	ScoreIssues  []string          `json:"score_issues,omitempty"`
++	PhaseContext *ESPNPhaseContext `json:"phase_context,omitempty"`
++}
++
++// ESPNPhaseContext preserves the composite source status behind a phase mapping.
++// It is evidence, not a replacement for the collector's arrival timestamp.
++type ESPNPhaseContext struct {
++	Name          string `json:"name"`
++	State         string `json:"state"`
++	Period        int    `json:"period"`
++	DisplayPeriod string `json:"display_period"`
++	Completed     bool   `json:"completed"`
+ }
+ 
+ // NormalizeFound reads the public Found Footy fixture projection, not the paid
+@@ -83,9 +94,13 @@ func NormalizeESPN(raw json.RawMessage, eventID string) (State, error) {
+ 		ID          string       `json:"id"`
+ 		Competitors []competitor `json:"competitors"`
+ 		Status      struct {
+-			DisplayClock string `json:"displayClock"`
+-			Type         struct {
+-				Name string `json:"name"`
++			DisplayClock  string `json:"displayClock"`
++			DisplayPeriod string `json:"displayPeriod"`
++			Period        int    `json:"period"`
++			Type          struct {
++				Name      string `json:"name"`
++				State     string `json:"state"`
++				Completed bool   `json:"completed"`
+ 			} `json:"type"`
+ 		} `json:"status"`
+ 	}
+@@ -121,7 +136,9 @@ func NormalizeESPN(raw json.RawMessage, eventID string) (State, error) {
+ 	if len(selected.Competitors) != 2 {
+ 		return State{}, fmt.Errorf("ESPN competition must contain two teams")
+ 	}
+-	state := State{Phase: espnPhase(selected.Status.Type.Name), Clock: selected.Status.DisplayClock}
++	context := &ESPNPhaseContext{Name: selected.Status.Type.Name, State: selected.Status.Type.State,
++		Period: selected.Status.Period, DisplayPeriod: selected.Status.DisplayPeriod, Completed: selected.Status.Type.Completed}
++	state := State{Phase: espnCompositePhase(*context, selected.Status.DisplayClock), Clock: selected.Status.DisplayClock, PhaseContext: context}
+ 	var homeScore, awayScore json.RawMessage
+ 	hasHome, hasAway := false, false
+ 	for _, team := range selected.Competitors {
+@@ -218,6 +235,27 @@ func foundPhase(short string) string {
+ 	}
+ }
+ 
++// espnCompositePhase accepts generic soccer live status only when independently
++// supplied period, display period and a soccer clock agree. Unknown stays unknown.
++func espnCompositePhase(context ESPNPhaseContext, clock string) string {
++	phase := espnPhase(context.Name)
++	if phase != "unknown" || context.Name != "STATUS_IN_PROGRESS" || context.State != "in" || context.Completed {
++		return phase
++	}
++	minute, _ := espnEventMinute(clock)
++	if minute == nil {
++		return "unknown"
++	}
++	switch {
++	case context.Period == 1 && context.DisplayPeriod == "1st" && *minute <= 45:
++		return "first_half"
++	case context.Period == 2 && context.DisplayPeriod == "2nd" && *minute >= 45 && *minute <= 90:
++		return "second_half"
++	default:
++		return "unknown"
++	}
++}
++
+ func espnPhase(name string) string {
+ 	switch name {
+ 	case "STATUS_SCHEDULED":
+diff --git a/internal/feedcompare/rich_test.go b/internal/feedcompare/rich_test.go
+index 77a9d11..4a04803 100644
+--- a/internal/feedcompare/rich_test.go
++++ b/internal/feedcompare/rich_test.go
+@@ -100,8 +100,8 @@ func TestRichUnknownOrientationAndOwnGoal(t *testing.T) {
+ 	if err != nil {
+ 		t.Fatal(err)
+ 	}
+-	if len(inv.Events) != 1 || inv.Events[0].Side != "" || len(inv.Events[0].Issues) == 0 {
+-		t.Fatalf("inferred own goal beneficiary: %+v", inv)
++	if len(inv.Events) != 1 || inv.Events[0].Side != "home" || len(inv.Events[0].Issues) != 0 {
++		t.Fatalf("lost explicit own goal beneficiary: %+v", inv)
+ 	}
+ }
+ func TestRichSignalsMissingAndMalformed(t *testing.T) {
+@@ -137,12 +137,9 @@ func TestRichSignalsMissingAndMalformed(t *testing.T) {
+ 	}
+ }
+ 
+-// The live Fastcast stream alternated generic In Progress (id 2) with explicit
+-// First Half (id 25) during first-half stoppage time. A period number and "1st"
+-// identify a period, but cannot establish whether play or its break is current.
+-// Preserve unknown until an explicit phase arrives; otherwise arrival reports
+-// could manufacture a halftime transition or erase a source ambiguity.
+-func TestRichGenericLivePhaseRemainsUnknown(t *testing.T) {
++// Generic live state needs the explicit live flag, period, display period and
++// soccer clock together; period alone does not establish a soccer half.
++func TestRichGenericLivePhaseUsesExplicitContext(t *testing.T) {
+ 	raw := richSample(t)
+ 	var root map[string]any
+ 	if err := json.Unmarshal(raw, &root); err != nil {
+@@ -153,8 +150,8 @@ func TestRichGenericLivePhaseRemainsUnknown(t *testing.T) {
+ 	status["type"] = map[string]any{"name": "STATUS_IN_PROGRESS", "id": "2", "description": "In Progress", "state": "in", "completed": false}
+ 	encoded, _ := json.Marshal(root)
+ 	state, err := NormalizeESPN(encoded, "401884761")
+-	if err != nil || state.Phase != "unknown" || state.Clock != "45'+5'" {
+-		t.Fatalf("generic phase inferred: %+v %v", state, err)
++	if err != nil || state.Phase != "first_half" || state.Clock != "45'+5'" || state.PhaseContext == nil || state.PhaseContext.Name != "STATUS_IN_PROGRESS" {
++		t.Fatalf("generic phase context lost: %+v %v", state, err)
+ 	}
+ 	status["displayClock"] = "45'+6'"
+ 	status["type"] = map[string]any{"name": "STATUS_FIRST_HALF", "id": "25", "description": "First Half", "state": "in", "completed": false}

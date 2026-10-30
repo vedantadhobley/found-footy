@@ -1,0 +1,10 @@
+# Send only reviewed build inputs, not evidence, environment files or operator notes.
+*
+!Dockerfile
+!archive.sha256
+!*.patch
+!campaign/
+!campaign/*.go
+!campaign/go.mod
+!campaign/go.sum
+campaign/*.md

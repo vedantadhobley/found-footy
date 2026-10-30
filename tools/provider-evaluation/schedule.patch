@@ -1,0 +1,75 @@
+diff --git a/tools/feed-compare/main.go b/tools/feed-compare/main.go
+index bfc034e..d9a7c07 100644
+--- a/tools/feed-compare/main.go
++++ b/tools/feed-compare/main.go
+@@ -538,7 +538,7 @@ func run() error {
+ 	flag.StringVar(&o.FoundAway, "found-away", "", "exact Found Footy away name from discovery")
+ 	flag.StringVar(&o.Replay, "replay", "", "rebuild reports from a saved session without network calls")
+ 	flag.StringVar(&o.Out, "out", "", "fresh session output directory (parent must exist)")
+-	flag.StringVar(&o.StartAt, "start-at", "", "optional RFC3339 recording start, within 24h; duration ends relative to this time")
++	flag.StringVar(&o.StartAt, "start-at", "", "optional RFC3339 recording start, within 72h; duration ends relative to this time")
+ 	flag.DurationVar(&o.Duration, "duration", 3*time.Hour, "record for at most this long (maximum 6h); include post-match corrections")
+ 	flag.DurationVar(&o.Interval, "interval", 5*time.Second, "summary polling delay, or Fastcast reconnect minimum (1s..1m)")
+ 	flag.Parse()
+diff --git a/tools/feed-compare/schedule.go b/tools/feed-compare/schedule.go
+index 40122eb..0b91503 100644
+--- a/tools/feed-compare/schedule.go
++++ b/tools/feed-compare/schedule.go
+@@ -9,14 +9,19 @@ import (
+ 	"time"
+ )
+ 
++// scheduleWindow keeps weekend arming bounded separately from the six-hour
++// recording cap. A late process start never extends the original stop time.
+ func scheduleWindow(value string, duration time.Duration, now time.Time) (time.Time, time.Time, error) {
++	if duration < time.Second || duration > 6*time.Hour {
++		return time.Time{}, time.Time{}, errors.New("scheduled duration must be between 1 second and 6 hours")
++	}
+ 	start, err := time.Parse(time.RFC3339, value)
+ 	if err != nil {
+ 		return time.Time{}, time.Time{}, errors.New("start-at must be RFC3339 with a timezone")
+ 	}
+ 	end := start.Add(duration)
+-	if start.Sub(now) > 24*time.Hour {
+-		return time.Time{}, time.Time{}, errors.New("scheduled start exceeds 24 hours")
++	if start.Sub(now) > 72*time.Hour {
++		return time.Time{}, time.Time{}, errors.New("scheduled start exceeds 72 hours")
+ 	}
+ 	if !end.After(now) {
+ 		return time.Time{}, time.Time{}, errors.New("scheduled recording window has already ended")
+diff --git a/tools/feed-compare/schedule_test.go b/tools/feed-compare/schedule_test.go
+index 886efda..5a7ca19 100644
+--- a/tools/feed-compare/schedule_test.go
++++ b/tools/feed-compare/schedule_test.go
+@@ -13,13 +13,30 @@ func TestScheduleFixedWindow(t *testing.T) {
+ 	if err != nil || !end.Equal(now.Add(2*time.Hour)) {
+ 		t.Fatalf("late start must preserve stop: %v %v", end, err)
+ 	}
+-	for _, value := range []string{"tomorrow", "2026-10-23T18:30:00", "2026-10-25T18:00:00Z", "2026-10-23T12:00:00Z"} {
++	for _, value := range []string{"tomorrow", "2026-10-23T18:30:00", "2026-10-26T18:00:01Z", "2026-10-23T12:00:00Z"} {
+ 		if _, _, err = scheduleWindow(value, 3*time.Hour, now); err == nil {
+ 			t.Fatalf("accepted %s", value)
+ 		}
+ 	}
+ }
+ 
++// TestScheduleWeekendHorizon checks both the arming and recording boundaries.
++func TestScheduleWeekendHorizon(t *testing.T) {
++	now := time.Date(2026, 10, 23, 18, 0, 0, 0, time.UTC)
++	for _, delay := range []time.Duration{48 * time.Hour, 72 * time.Hour} {
++		want := now.Add(delay)
++		start, end, err := scheduleWindow(want.Format(time.RFC3339), 6*time.Hour, now)
++		if err != nil || !start.Equal(want) || !end.Equal(want.Add(6*time.Hour)) {
++			t.Fatalf("weekend bounded window: %v %v %v", start, end, err)
++		}
++	}
++	for _, duration := range []time.Duration{-time.Second, 0, time.Millisecond, 6*time.Hour + time.Second} {
++		if _, _, err := scheduleWindow(now.Add(time.Hour).Format(time.RFC3339), duration, now); err == nil {
++			t.Fatalf("accepted unbounded recording duration %s", duration)
++		}
++	}
++}
++
+ func TestScheduledWaitCancelsAndRefusesExistingOutput(t *testing.T) {
+ 	dir := t.TempDir()
+ 	o := options{StartAt: time.Now().Add(time.Hour).UTC().Format(time.RFC3339), Duration: time.Hour, Out: filepath.Join(dir, "new")}

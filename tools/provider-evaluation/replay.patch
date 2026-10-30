@@ -1,0 +1,214 @@
+diff --git a/tools/feed-compare/quality.go b/tools/feed-compare/quality.go
+index 0d33fff..bdb5195 100644
+--- a/tools/feed-compare/quality.go
++++ b/tools/feed-compare/quality.go
+@@ -275,8 +275,31 @@ func mergeDetails(previous map[string]json.RawMessage, patch json.RawMessage, is
+ 	return data
+ }
+ 
+-// Replay never calls any source. Preserve original timestamps and baselines;
+-// final corrected snapshots cannot be retroactively presented as timely data.
++// renormalizeReplayRecord applies current normalization only to recorded
++// successes. Arrival, baseline, transport metadata and recorded errors survive.
++func renormalizeReplayRecord(obs record, eventID string) record {
++	if obs.Error != "" || obs.State == nil || len(obs.Details) == 0 {
++		return obs
++	}
++	var state feedcompare.State
++	var err error
++	if obs.Source == "espn" {
++		state, err = feedcompare.NormalizeESPN(obs.Details, eventID)
++	} else {
++		state, err = feedcompare.NormalizeFound(obs.Details)
++	}
++	if err != nil {
++		obs.State = nil
++		obs.Error = "replay normalization failed: " + err.Error()
++		return obs
++	}
++	obs.State = &state
++	return obs
++}
++
++// Replay never calls any source. Re-normalize reconstructed successful raw
++// snapshots while preserving arrival, baseline, recorded errors and gaps; final
++// corrected snapshots cannot be retroactively presented as timely data.
+ func replay(input, output string) error {
+ 	metadata, err := os.ReadFile(filepath.Join(input, "report.json"))
+ 	if err != nil {
+@@ -322,6 +345,7 @@ func replay(input, output string) error {
+ 			cache[obs.Source] = map[string]json.RawMessage{}
+ 		}
+ 		obs.Details = mergeDetails(cache[obs.Source], obs.Details, obs.DetailsPatch)
++		obs = renormalizeReplayRecord(obs, original.Options.Event)
+ 		addObservation(&r, tracker, audit, obs)
+ 	}
+ 	if err = scanner.Err(); err != nil {
+diff --git a/tools/feed-compare/quality_test.go b/tools/feed-compare/quality_test.go
+index c916583..0dd0812 100644
+--- a/tools/feed-compare/quality_test.go
++++ b/tools/feed-compare/quality_test.go
+@@ -120,13 +120,15 @@ func TestReplayPreservesRecordedBaselinesAndErrorEvidence(t *testing.T) {
+ 	state := feedcompare.State{Home: "A", Away: "B", HomeScore: &zero, AwayScore: &zero, Phase: "first_half"}
+ 	tracker := feedcompare.NewTracker()
+ 	audit := feedcompare.NewAudit()
+-	r := report{Version: 2, Started: now, Status: "stopped: test", Latest: map[string]record{}, Data: map[string]string{}, Transport: map[string]transportStats{}}
++	r := report{Version: 2, Options: options{Event: "8"}, Started: now, Status: "stopped: test", Latest: map[string]record{}, Data: map[string]string{}, Transport: map[string]transportStats{}}
++	foundDetails := json.RawMessage(`{"home":{"name":"A","score":0},"away":{"name":"B","score":0},"status":{"short":"1H"},"events":[]}`)
++	espnDetails := json.RawMessage(`{"header":{"id":"8","competitions":[{"id":"8","status":{"type":{"name":"STATUS_FIRST_HALF"}},"competitors":[{"homeAway":"home","team":{"displayName":"A"},"score":"0"},{"homeAway":"away","team":{"displayName":"B"},"score":"0"}]}]},"keyEvents":[]}`)
+ 	previous := map[string]map[string]json.RawMessage{"found-footy": {}, "espn": {}}
+ 	obs := []record{
+-		{Observation: feedcompare.Observation{Source: "found-footy", ReceivedAt: now, State: &state, Baseline: true}, Details: json.RawMessage(`{"events":[]}`)},
+-		{Observation: feedcompare.Observation{Source: "espn", ReceivedAt: now.Add(time.Second), State: &state, Baseline: true}, Details: json.RawMessage(`{"keyEvents":[]}`)},
++		{Observation: feedcompare.Observation{Source: "found-footy", ReceivedAt: now, State: &state, Baseline: true}, Details: foundDetails},
++		{Observation: feedcompare.Observation{Source: "espn", ReceivedAt: now.Add(time.Second), State: &state, Baseline: true}, Details: espnDetails},
+ 		{Observation: feedcompare.Observation{Source: "espn", ReceivedAt: now.Add(2 * time.Second), Error: "HTTP 429"}, HTTPStatus: 429, RetryAfter: "90"},
+-		{Observation: feedcompare.Observation{Source: "espn", ReceivedAt: now.Add(92 * time.Second), State: &state, Baseline: true}, Details: json.RawMessage(`{"keyEvents":null}`)},
++		{Observation: feedcompare.Observation{Source: "espn", ReceivedAt: now.Add(92 * time.Second), State: &state, Baseline: true}, Details: json.RawMessage(strings.Replace(string(espnDetails), `"keyEvents":[]`, `"keyEvents":null`, 1))},
+ 	}
+ 	f, err := os.Create(filepath.Join(input, "observations.jsonl"))
+ 	if err != nil {
+diff --git a/tools/feed-compare/replay_normalization_test.go b/tools/feed-compare/replay_normalization_test.go
+new file mode 100644
+index 0000000..cb35570
+--- /dev/null
++++ b/tools/feed-compare/replay_normalization_test.go
+@@ -0,0 +1,138 @@
++// These offline tests keep replay normalization separate from arrival evidence.
++package main
++
++import (
++	"bytes"
++	"encoding/json"
++	"os"
++	"path/filepath"
++	"strings"
++	"testing"
++	"time"
++
++	"box-seat/internal/feedcompare"
++)
++
++const replayFoundRaw = `{"home":{"name":"A","score":1},"away":{"name":"B","score":0},"status":{"short":"1H"},"clock":{"minute":31},"events":[{"id":"f","kind":"goal","minute":31,"detail":"normal goal","presentation":{"team_side":"home"},"player":{"id":10,"name":"Player"}}]}`
++const replayESPNRaw = `{"header":{"id":"8","competitions":[{"id":"8","status":{"period":1,"displayPeriod":"1st","displayClock":"31'","type":{"name":"STATUS_IN_PROGRESS","state":"in","completed":false}},"competitors":[{"homeAway":"home","team":{"id":"h","displayName":"A"},"score":"1"},{"homeAway":"away","team":{"id":"a","displayName":"B"},"score":"0"}]}]},"keyEvents":[{"id":"e","type":{"slug":"goal"},"team":{"id":"h"},"clock":{"displayValue":"31'"},"participants":[{"type":"scorer","athlete":{"id":"20","displayName":"Player"}}]}]}`
++
++// TestReplayRenormalizesReconstructedStateWithoutRetimingBaselines reproduces
++// the old unknown-phase artifact using an initial snapshot plus recursive delta.
++func TestReplayRenormalizesReconstructedStateWithoutRetimingBaselines(t *testing.T) {
++	input, output := t.TempDir(), filepath.Join(t.TempDir(), "replay")
++	now := time.Date(2026, 10, 23, 18, 0, 0, 0, time.UTC)
++	started := now.Add(1500 * time.Millisecond)
++	zero := 0
++	foundState := feedcompare.State{Home: "A", Away: "B", HomeScore: &zero, AwayScore: &zero, Phase: "first_half"}
++	oldESPNState := foundState
++	oldESPNState.Phase = "unknown"
++	r := report{Version: 3, Options: options{Event: "8"}, Started: now, Status: "stopped: test", Latest: map[string]record{}, Data: map[string]string{}, Transport: map[string]transportStats{}}
++	rows := []record{
++		{Observation: feedcompare.Observation{Source: "found-footy", ReceivedAt: now, State: &foundState, Baseline: true}, Details: json.RawMessage(replayFoundRaw)},
++		{Observation: feedcompare.Observation{Source: "espn", ReceivedAt: now.Add(time.Second), State: &oldESPNState, Baseline: true}, Details: json.RawMessage(replayESPNRaw)},
++		{Observation: feedcompare.Observation{Source: "espn", ReceivedAt: now.Add(2 * time.Second), RequestStartedAt: &started, State: &oldESPNState}, Details: json.RawMessage(strings.Replace(replayESPNRaw, `"displayClock":"31'"`, `"displayClock":"32'"`, 1)), HTTPStatus: 200, CacheAge: "17", ResponseBytes: 55},
++	}
++	file, err := os.Create(filepath.Join(input, "observations.jsonl"))
++	if err != nil {
++		t.Fatal(err)
++	}
++	encoder := json.NewEncoder(file)
++	tracker, audit := feedcompare.NewTracker(), feedcompare.NewAudit()
++	previous := map[string]map[string]json.RawMessage{"found-footy": {}, "espn": {}}
++	for _, obs := range rows {
++		addObservation(&r, tracker, audit, obs)
++		obs.Details = patchDetails(previous[obs.Source], obs.Details)
++		obs.DetailsPatch = true
++		if err = encoder.Encode(obs); err != nil {
++			t.Fatal(err)
++		}
++	}
++	if err = file.Close(); err != nil {
++		t.Fatal(err)
++	}
++	if err = writeReport(input, r); err != nil {
++		t.Fatal(err)
++	}
++	if r.Audit.Sources[1].UnknownPhaseObservations != 2 {
++		t.Fatalf("fixture did not reproduce stored unknown phase: %+v", r.Audit.Sources)
++	}
++	original, err := os.ReadFile(filepath.Join(input, "observations.jsonl"))
++	if err != nil {
++		t.Fatal(err)
++	}
++	if err = replay(input, output); err != nil {
++		t.Fatal(err)
++	}
++	raw, err := os.ReadFile(filepath.Join(output, "report.json"))
++	if err != nil {
++		t.Fatal(err)
++	}
++	var got report
++	if err = json.Unmarshal(raw, &got); err != nil {
++		t.Fatal(err)
++	}
++	latest := got.Latest["espn"]
++	if latest.State == nil || latest.State.Phase != "first_half" || latest.State.Clock != "32'" || latest.State.PhaseContext == nil || latest.State.PhaseContext.Name != "STATUS_IN_PROGRESS" || latest.Error != "" || latest.Baseline || !latest.ReceivedAt.Equal(rows[2].ReceivedAt) || latest.RequestStartedAt == nil || !latest.RequestStartedAt.Equal(started) || latest.HTTPStatus != 200 || latest.CacheAge != "17" || latest.ResponseBytes != 55 {
++		t.Fatalf("replay lost current normalization or arrival metadata: %+v", latest)
++	}
++	for _, source := range got.Audit.Sources {
++		if source.Source == "espn" && (source.UnknownPhaseObservations != 0 || source.Baselines != 1 || source.Errors != 0) {
++			t.Fatalf("phase/baseline evidence changed incorrectly: %+v", source)
++		}
++	}
++	if len(got.Audit.Events) != 1 || got.Audit.EventTiming.Count != 0 || got.Audit.AttributedTiming.Count != 0 {
++		t.Fatalf("baseline event became a live arrival: %+v", got.Audit)
++	}
++	event := got.Audit.Events[0]
++	if event.TimingEligible || event.AttributedTimingEligible || !event.Found[0].FirstAt.Equal(now) || !event.ESPN[0].FirstAt.Equal(now.Add(time.Second)) || got.Latest["found-footy"].State.Phase != "first_half" {
++		t.Fatalf("historical timestamps or eligibility rewritten: %+v", event)
++	}
++	after, err := os.ReadFile(filepath.Join(input, "observations.jsonl"))
++	if err != nil || !bytes.Equal(original, after) {
++		t.Fatal("replay changed the input recording")
++	}
++}
++
++// TestReplayNeverRepairsRecordedFailures ensures valid cached sporting fields
++// cannot erase a recorded throttle, identity error, missing state, or missing raw.
++func TestReplayNeverRepairsRecordedFailures(t *testing.T) {
++	state := feedcompare.State{Home: "old", Away: "old", Phase: "unknown"}
++	now := time.Date(2026, 10, 23, 18, 0, 0, 0, time.UTC)
++	for _, test := range []struct {
++		name, err string
++		state     *feedcompare.State
++		details   json.RawMessage
++	}{
++		{"throttled", "HTTP 429", &state, json.RawMessage(replayESPNRaw)},
++		{"identity_error", "ESPN participants do not match confirmed home/away", &state, json.RawMessage(replayESPNRaw)},
++		{"missing_state", "", nil, json.RawMessage(replayESPNRaw)},
++		{"missing_raw", "", &state, nil},
++	} {
++		t.Run(test.name, func(t *testing.T) {
++			obs := record{Observation: feedcompare.Observation{Source: "espn", ReceivedAt: now, State: test.state, Error: test.err, Baseline: true}, Details: test.details, HTTPStatus: 429, RetryAfter: "90"}
++			before, err := json.Marshal(obs)
++			if err != nil {
++				t.Fatal(err)
++			}
++			got := renormalizeReplayRecord(obs, "8")
++			after, err := json.Marshal(got)
++			if err != nil || !bytes.Equal(before, after) {
++				t.Fatalf("recorded failure/gap was rewritten: before=%s after=%s error=%v", before, after, err)
++			}
++		})
++	}
++}
++
++// TestReplayNormalizationFailureIsAnExplicitGap rejects new malformed/identity
++// failures instead of retaining a stale normalized state or inventing a clean one.
++func TestReplayNormalizationFailureIsAnExplicitGap(t *testing.T) {
++	now := time.Date(2026, 10, 23, 18, 0, 0, 0, time.UTC)
++	state := feedcompare.State{Phase: "first_half"}
++	for _, source := range []string{"found-footy", "espn"} {
++		obs := record{Observation: feedcompare.Observation{Source: source, ReceivedAt: now, State: &state, Baseline: true}, Details: json.RawMessage(`{}`)}
++		got := renormalizeReplayRecord(obs, "8")
++		if got.State != nil || !strings.HasPrefix(got.Error, "replay normalization failed: ") || !got.ReceivedAt.Equal(now) || !got.Baseline {
++			t.Fatalf("failed normalization hid the gap: %+v", got)
++		}
++	}
++}
