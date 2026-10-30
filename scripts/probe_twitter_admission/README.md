@@ -6,12 +6,21 @@ model calls, authenticated X traffic or application-state changes are needed.
 
 ## What runs by default
 
-`make check-short` discovers this package. Only the in-process browser
-characterization runs; real-server/browser probes require explicit opt-in.
-The characterization pins a current defect: a rendered candidate followed by
-429 or 503 pagination is currently returned as a usable `rendered` result.
-Replace that assertion with the target partial-result invariant when fixing
-the runtime path. It is not the intended search policy.
+`make check-short` discovers this package. In-process browser regressions and
+the test-only quota model run; real-server/browser probes require explicit opt-in.
+The characterization pins the interrupted-scan invariant: a rendered candidate
+followed by 429 or 503 pagination is retained, but the scan returns
+`upstream_error` and is not usable. The page closes after the failed scan.
+
+`policy_model_test.go` and its cases exercise finite per-request reservations,
+out-of-order quota observations, shared cooldown and a single useful recovery
+probe. Cancellation and expiry retain uncertain debits. The October 20-shaped
+trace is synthetic, informed by shared production reset timestamps; it is not
+a replay of unseen hypothetical responses. All clocks and fallback values are
+injected. Backoff, padding, permit lifetime and record caps are experiment
+inputs, not accepted runtime policy. The model deliberately omits scheduling,
+fairness, transport, durable recovery and receipt compaction; bounded storage
+fails closed. It cannot prove candidate coverage after restarting a page.
 
 ## Private Temporal probe
 
@@ -76,13 +85,19 @@ docker run --rm --network none --memory 1g --memory-swap 1g \
   -e FF038_DISPOSABLE_BROWSER=1 \
   --mount type=bind,src=/tmp/ff038-browser-probe.bin,dst=/probe.test,readonly \
   --entrypoint /probe.test \
-  found-footy-prod-twitter:55c2afd32355dd0cc24bd0a1454e65f79fafee80 \
-  -test.run TestFirefoxPausedRoute -test.v -test.timeout 30s
+  found-footy-prod-twitter:02f071a46fc55c0d77c5a429ec4f0b98f7fd3796 \
+  -test.run 'TestFirefox(PausedRoute|PageCancellation)$' -test.v -test.timeout 40s
 ```
 
 October 15 result: passed in 1.77 seconds. A paused route did not reach the
 local upstream; other Go driver calls remained responsive; three continuations
 preserved the synthetic cursor; cancellation prevented a fourth send.
+
+October 22: the production `Browser.Navigate` wrapper also passed real-Firefox
+cancellation during navigation and a pending post-navigation evaluation. A
+second page in the same persistent context remained usable after both. The
+single cancellation fixture completed in 2.22 seconds with no credentials,
+production mounts or external network. It does not test authenticated X.
 
 This proves a local short suspension seam, not long-lived X page continuation,
 live service-worker coverage, routing/cache overhead, rate-limit scope, or

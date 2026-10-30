@@ -1,8 +1,9 @@
 # Shared Twitter request admission — FF-038
 
 **Status:** admission proposal; October 16 passive accounting deployed as
-`62af131`. No scheduler, request limiter, search-count policy, or
-production configuration changed.
+`62af131`. Interrupted-scan safety is implemented locally on October 22;
+shared admission is not implemented. No scheduler, request limiter,
+search-count policy, or production configuration changed.
 The separate FF-089 denial classifier is not part of this proposal.
 
 ## Problem and current evidence
@@ -13,6 +14,21 @@ SearchTimeline HTTP 429 with limit 50, remaining zero and roughly 15-minute
 resets. This is an observation, not a documented universal X browser limit;
 account-versus-IP scope and additional overlapping buckets remain unproven.
 
+The October 21 read-only review covered retained telemetry from October 18
+21:15 UTC through October 21 around 22:00 UTC: 1,767 scan identities contained
+1,927 observed physical timeline requests, including 582 HTTP 429s. Of those
+scans, 272 sent two physical requests and 112 observed none. All 1,924 response
+records had quota headers, with no dropped/unmatched accounting records. These
+are retained browser observations, not authoritative upstream charging totals.
+Concurrent Vitinha/Yamal searches shared exhausted remaining counts and reset
+timestamps. Accounting is sufficient to build the offline policy; it does not
+settle scarce-request allocation or live post-deferral coverage.
+
+The October 22 local correctness slice now preserves partial candidates,
+retains timeline failure evidence and closes canceled pages. It uses the
+existing result states and adds no controller or admission. See the
+[interruption decision](../../decisions/2026-10-22-interrupted-searches-retain-candidates.md).
+
 The [October investigation](../audits/cdn-and-discovery-gaps-2026-10-15.md)
 includes workflows exhausting their unavailable budget before completing
 fifteen usable searches. The [September MLS audit](../audits/mls-search-recovery-2026-09-10.md)
@@ -20,9 +36,9 @@ also found failures received after the reported reset. A reset timestamp alone
 does not establish that allowance has recovered.
 
 The October 15 baseline in the [browser ledger](../../twitter-service.md) and
-code showed the following. The October 16 accounting slice addresses the first
-bullet only; it does not fix classification, partial-candidate handling or
-implement admission:
+code showed the following. The October 16 accounting slice addressed the first
+bullet only. October 22 local changes fix failure classification, partial
+candidate handling and page cancellation; admission remains unimplemented:
 
 - `search_evidence.go` observes timeline responses and failures but overwrites
   the previous evidence; it does not count every request or preserve a
@@ -45,8 +61,8 @@ implement admission:
   admission configuration must reach dynamic instances as well as static
   fallback and maintenance.
 
-Production still runs `55c2afd`; read-only image inspection confirmed Temporal
-`auto-setup:1.24`. The repository pins Go SDK `v1.45.0`, playwright-go
+The October 15 probe baseline ran `55c2afd`; read-only image inspection confirmed
+Temporal `auto-setup:1.24`. The repository pins Go SDK `v1.45.0`, playwright-go
 `v0.6100.0`, and driver/runtime `1.61.1`. Do not make this design depend on an
 unverified newer server feature or a Temporal upgrade.
 
@@ -235,9 +251,9 @@ server feature change. A receipt must explicitly exist and authorize the
 request; a successful Signal acknowledgment alone is not a grant.
 
 Characterization through the real search handler confirmed both rendered-
-then-429 and rendered-then-503 return a candidate **and** `rendered`/usable today.
-The tests deliberately preserve the current defect until the runtime fix; they
-do not endorse counting these scans as complete.
+then-429 and rendered-then-503 returned a candidate **and** `rendered`/usable.
+October 22 target regressions now require the candidate plus unavailable
+classification; that local correction is not yet deployed.
 
 A Go/real-Firefox fixture proved that a locally paused route does not block
 other driver calls, can resume the same synthetic page cursor, and can be

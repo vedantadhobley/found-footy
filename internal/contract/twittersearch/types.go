@@ -3,7 +3,8 @@
 package twittersearch
 
 // ResultState classifies whether a browser search produced a usable
-// observation. Keep this set bounded: values are also Prometheus labels.
+// observation, independently of the candidates it extracted before a failure.
+// Keep this set bounded: values are also Prometheus labels.
 type ResultState string
 
 const (
@@ -68,7 +69,8 @@ type SearchRequest struct {
 }
 
 // SearchResponse is returned for every browser page result, including an
-// unavailable page. HTTP/transport failures still use SearchErrorBody.
+// unavailable page. Videos may contain partial candidates even when ResultState
+// is unavailable. HTTP/transport failures still use SearchErrorBody.
 type SearchResponse struct {
 	Status          string         `json:"status"`
 	ResultState     ResultState    `json:"result_state,omitempty"`

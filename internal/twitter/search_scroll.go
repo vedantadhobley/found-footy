@@ -17,12 +17,14 @@ type searchStats struct {
 	videoTweets  int
 }
 
+// scrollAndExtract preserves the rendered prefix but stops paginating after an observed failure.
 func (s *Service) scrollAndExtract(
 	ctx context.Context,
 	page playwright.Page,
 	excludeIDs map[string]struct{},
 	maxAgeMinutes int,
 	window *twittercontract.SearchWindow,
+	upstreamFailed func() bool,
 ) (videos []VideoRef, stopReason string, scrolls int, stats searchStats, err error) {
 	processed := make(map[string]struct{}) // tweet IDs seen in this scroll session
 	consecutiveSeen := 0
@@ -30,6 +32,11 @@ func (s *Service) scrollAndExtract(
 	for scrollCount := 0; scrollCount < s.maxScrolls; scrollCount++ {
 		if err := ctx.Err(); err != nil {
 			return videos, stopReason, scrollCount, stats, err
+		}
+		// Always collect the initial rendered batch, even if its timeline has
+		// already failed. Later iterations must not keep paginating a failed scan.
+		if scrollCount > 0 && upstreamFailed != nil && upstreamFailed() {
+			return videos, stopUpstreamError, scrollCount, stats, nil
 		}
 
 		raw, extractErr := page.Evaluate(extractTweetsJS)
@@ -97,6 +104,10 @@ func (s *Service) scrollAndExtract(
 			})
 		}
 
+		if upstreamFailed != nil && upstreamFailed() {
+			return videos, stopUpstreamError, scrollCount, stats, nil
+		}
+
 		// Stop #3: empty page after >= 1 scroll. First-load emptiness
 		// is handled upstream (WaitForSelector timeout before this
 		// loop starts), so an empty page here means the feed has
@@ -109,6 +120,9 @@ func (s *Service) scrollAndExtract(
 		// and-forget for the scroll effect — return value ignored.
 		if _, err := page.Evaluate(`() => window.scrollBy(0, window.innerHeight)`); err != nil {
 			return videos, stopReason, scrollCount, stats, fmt.Errorf("scroll: %w", err)
+		}
+		if upstreamFailed != nil && upstreamFailed() {
+			return videos, stopUpstreamError, scrollCount + 1, stats, nil
 		}
 
 		// Timing jitter — random 250-500ms sleep between scrolls by default.

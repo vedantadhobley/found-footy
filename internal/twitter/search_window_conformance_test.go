@@ -102,7 +102,7 @@ func assertWindowConformance(t *testing.T, attempt windowAttempt, excluded map[s
 	t.Helper()
 	page := &windowPage{Batches: attempt.Batches}
 	service := &Service{maxScrolls: attempt.MaxScrolls, consecutiveSeenStop: 3}
-	videos, stop, scrolls, stats, err := service.scrollAndExtract(context.Background(), page, excluded, 3, nil)
+	videos, stop, scrolls, stats, err := service.scrollAndExtract(context.Background(), page, excluded, 3, nil, nil)
 	require.NoError(t, err)
 	var urls []string
 	for _, video := range videos {

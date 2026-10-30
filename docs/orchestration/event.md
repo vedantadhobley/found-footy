@@ -88,9 +88,21 @@ FF-038 passive accounting deployed October 16 as `62af131`. Optional
 `SearchEvidence.timeline` passes through existing activity results/error
 details and progress JSON, and is attached to the replay-aware search
 measurement. It introduces no new workflow commands, version branch, wait,
-search counters, or schema. Legacy histories lack the object. The rendered-
-then-429/503 classification defect remains unchanged; records expose the
-partial failure for the later coordinated admission fix.
+search counters, or schema. Legacy histories lack the object. That telemetry
+release retained the rendered-then-429/503 classification defect.
+
+**Interrupted scans (FF-038; implemented locally, not deployed).** Browser
+timeline failures stay sticky and rendered partial results become unavailable
+without losing their candidates. New histories use
+`ff-038-preserve-partial-search-candidates` to process those candidates before
+recording or exhausting the unavailable budget. Candidate launch stays parallel
+with observation persistence, and an insert failure still prevents checkpoint
+advancement while launched work drains. The same tweet returned by a later
+usable scan is excluded rather than processed twice. Old histories retain their
+original unavailable branch. There is no controller, new activity, wait,
+search-count policy, schema or public event-contract change. The
+[decision](../decisions/2026-10-22-interrupted-searches-retain-candidates.md)
+defines the coordinated release boundary.
 
 Classified non-2xx browser responses cross the activity boundary as retryable
 Temporal application errors with typed output details. Pre-FF-061 histories
@@ -107,8 +119,9 @@ before observation. Missing old workflow-input timestamps therefore do not
 require a current-time fallback. Existing malformed window state fails.
 
 SearchTweets passes the typed absolute window through the shared HTTP contract,
-without adding a relative limit. Usable browser responses must echo the applied
-window; an old browser cannot silently substitute its rolling limit. Exclusions
+without adding a relative limit. Usable browser responses and unavailable
+responses carrying partial candidates must echo the applied window; an old
+browser cannot silently substitute its rolling limit. Exclusions
 still skip owned URLs, but the three-known-video shortcut starts disabled.
 Reaching the time boundary enables it; a permitted seen-stop preserves it.
 Capped, empty, unavailable, or unrecognized results disable it. Progress stores

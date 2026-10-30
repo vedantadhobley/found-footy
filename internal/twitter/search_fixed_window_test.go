@@ -24,7 +24,7 @@ func TestFixedSearchWindowScansPastKnownPrefixUntilEligible(t *testing.T) {
 		page := &windowPage{Batches: feed.Batches, KeepTimestamps: true}
 		service := &Service{maxScrolls: 10, consecutiveSeenStop: 3}
 		window := &twittercontract.SearchWindow{EarliestTweetAt: windowAnchor().Add(-3 * time.Minute), AllowSeenStop: allowed}
-		videos, stop, _, _, err := service.scrollAndExtract(context.Background(), page, excluded, 0, window)
+		videos, stop, _, _, err := service.scrollAndExtract(context.Background(), page, excluded, 0, window, nil)
 		require.NoError(t, err)
 		if allowed {
 			require.Empty(t, videos)
@@ -51,7 +51,7 @@ func TestFixedSearchWindowMatchesBufferedReference(t *testing.T) {
 				}
 				page := &windowPage{Batches: attempt.Batches, KeepTimestamps: true}
 				service := &Service{maxScrolls: attempt.MaxScrolls, consecutiveSeenStop: 3}
-				videos, stop, scrolls, _, err := service.scrollAndExtract(context.Background(), page, normalizeExcludeIDs(urls), 0, &window)
+				videos, stop, scrolls, _, err := service.scrollAndExtract(context.Background(), page, normalizeExcludeIDs(urls), 0, &window, nil)
 				require.NoError(t, err)
 				require.LessOrEqual(t, scrolls, attempt.MaxScrolls)
 				for _, video := range videos {

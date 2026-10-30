@@ -76,6 +76,7 @@ const (
 	stopExplicitEmpty   = "explicit_empty"
 	stopFeedExhausted   = "feed_exhausted"
 	stopConsecutiveSeen = "consecutive_seen"
+	stopUpstreamError   = "upstream_error"
 )
 
 // error_class enum values.
@@ -230,8 +231,10 @@ func (s *Service) handleSearch(w http.ResponseWriter, r *http.Request) {
 		Timeout: playwright.Float(2000),
 	})
 
-	videos, stopReason, scrolls, stats, extractErr := s.scrollAndExtract(r.Context(), page, excludeIDs, maxAgeMinutes, req.Window)
-	if extractErr != nil {
+	videos, stopReason, scrolls, stats, extractErr := s.scrollAndExtract(
+		r.Context(), page, excludeIDs, maxAgeMinutes, req.Window, evidenceCollector.upstreamFailed,
+	)
+	if extractErr != nil && !evidenceCollector.upstreamFailed() {
 		writeSearchClassifiedError(w, http.StatusInternalServerError, errClassInternal,
 			"extract: "+extractErr.Error(), "", evidenceCollector.networkSnapshot())
 		return
@@ -241,11 +244,23 @@ func (s *Service) handleSearch(w http.ResponseWriter, r *http.Request) {
 	// dedupe means no-op writes when nothing rotated.
 	_ = s.BackupCookies(r.Context())
 
+	evidence := evidenceCollector.snapshot(page)
+	resultState := twittercontract.ResultRendered
+	status := "success"
+	// Missing-feed body heuristics can also match ordinary tweet text. Only
+	// observed timeline failures interrupt an otherwise rendered search.
+	if evidence.TimelineFailure != "" || timelineStatusFailed(evidence.TimelineStatus) {
+		resultState = twittercontract.ResultUpstreamError
+		status = "unavailable"
+		stopReason = stopUpstreamError
+		s.SetState(StateDegraded, "search scan interrupted by upstream failure")
+	}
+
 	writeSearchOK(w, SearchResponse{
 		Window:          req.Window,
-		Status:          "success",
-		ResultState:     twittercontract.ResultRendered,
-		Evidence:        evidenceCollector.snapshot(page),
+		Status:          status,
+		ResultState:     resultState,
+		Evidence:        evidence,
 		Videos:          videos,
 		Count:           len(videos),
 		Query:           req.Query,

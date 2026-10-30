@@ -6,6 +6,12 @@ first. The previous one-active-scan recommendation is withdrawn: preserve
 healthy concurrency. Scarce-request scheduling remains a design gate, not a
 settled implementation instruction. Only the passive telemetry slice is deployed.
 
+October 22: interrupted-scan candidate durability, sticky failure evidence and
+per-page cancellation are implemented locally, with no admission runtime.
+The [design evidence](./twitter-shared-admission.md#problem-and-current-evidence)
+now includes the October 21 natural request-cost review. The test-only policy
+model exercises conservative quota transitions, not an implemented scheduler.
+
 ## Scope and ownership
 
 Preserve the existing query, fixed earliest-tweet boundary, fifteen usable
@@ -261,7 +267,8 @@ Exhausted quota is not a failed browser or an expired-cookie alert.
 
 1. **Passive baseline:** characterization/protocol probes passed; request
    accounting deployed with explicit approval as `62af131`. There is no routing,
-   limiter, query change, or extra X search. Natural observations remain pending.
+   limiter, query change, or extra X search. October 21 retained observations
+   confirm shared exhausted windows and variable physical request counts.
    Validate changed source/config before expensive admission test work.
 2. **Offline implementation:** pure model tests; worker restart/history rotation;
    idempotent and concurrent mutations; lost acknowledgment; stale lease and

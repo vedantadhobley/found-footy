@@ -119,10 +119,10 @@ duplicates. `result_state` is a bounded enum:
 
 | State | Usable search? | Meaning |
 |---|---:|---|
-| `rendered` | yes | At least one tweet article rendered. Zero video candidates remains valid. |
+| `rendered` | yes | At least one tweet article rendered, with no observed timeline failure. Zero video candidates remains valid. |
 | `explicit_empty` | yes | X rendered a recognized empty-state selector. |
 | `login` | no | Navigation reached X's login/flow route. |
-| `upstream_error` | no | SearchTimeline failed or returned 4xx/5xx, or a recognized error/interstitial rendered. |
+| `upstream_error` | no | SearchTimeline failed or returned 4xx/5xx at any point, or a recognized error/interstitial rendered. Partial video candidates may still be returned. |
 | `unknown_timeout` | no | No usable feed or explicit state appeared before the bound, or the activity failed without classified page evidence. |
 
 `evidence` retains only the final route with its query removed, a bounded page
@@ -153,11 +153,25 @@ already have closed the failed page before the handler sees its evidence.
 This observes existing events only. There is no routing hook, extra X request,
 per-request driver RPC, admission call, new sleep, or change to concurrency or
 scrolling. Listener registration uses normal driver subscription messages.
-Rendered-then-failed pagination still has its existing result classification;
-the new records expose it without changing attempt accounting in this slice.
+That deployed slice retained the old rendered-then-failed classification;
+the records exposed it without changing attempt accounting. The locally
+implemented interruption fix below supersedes that behavior at the next
+coordinated release.
 The [decision](./decisions/2026-10-16-twitter-admission-starts-with-passive-accounting.md)
 and [proposal](./design/proposals/twitter-shared-admission.md) separate this
 instrumentation from future enforcement.
+
+**Interrupted scans (FF-038; implemented locally, not deployed).** Timeline
+failures remain sticky within one scan even if a later response succeeds.
+The rendered branch returns `upstream_error` with already-extracted candidates
+and stops further scrolling at existing loop boundaries. New versioned
+EventWorkflow histories process and persist those candidates before handling
+the unavailable observation; the usable counter does not advance. Partial
+candidate responses must echo the applied fixed window too. Navigation and
+extraction share a per-page cancellation lifetime; cancellation closes that
+page, not the shared browser or another search. This adds no admission calls,
+routing, cooldown or healthy-search delay. See the
+[interruption decision](./decisions/2026-10-22-interrupted-searches-retain-candidates.md).
 
 The service installs response listeners before navigation, so fast timeline
 responses cannot race past the collector. It waits for the first article,

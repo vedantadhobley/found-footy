@@ -89,6 +89,8 @@ const (
 	ff060DownloadFailureVersion       = workflow.Version(1)
 	ff061SearchAvailabilityChangeID   = "ff-061-search-availability"
 	ff061SearchAvailabilityVersion    = workflow.Version(1)
+	ff038PartialCandidatesChangeID    = "ff-038-preserve-partial-search-candidates"
+	ff038PartialCandidatesVersion     = workflow.Version(1)
 	ff065ExactFollowerOutcomeChangeID = "ff-065-exact-follower-outcome"
 	ff065ExactFollowerOutcomeVersion  = workflow.Version(1)
 	ff066AtomicPlacementChangeID      = "ff-066-atomic-clip-placement"
@@ -278,6 +280,11 @@ func EventWorkflow(ctx workflow.Context, in EventWorkflowInput) (EventWorkflowOu
 		workflow.DefaultVersion,
 		ff061SearchAvailabilityVersion,
 	) != workflow.DefaultVersion
+	preservePartialCandidates := workflow.GetVersion(ctx,
+		ff038PartialCandidatesChangeID,
+		workflow.DefaultVersion,
+		ff038PartialCandidatesVersion,
+	) != workflow.DefaultVersion && availabilityAwareSearch
 	deferExactFollowerOutcomes := workflow.GetVersion(ctx,
 		ff065ExactFollowerOutcomeChangeID,
 		workflow.DefaultVersion,
@@ -496,6 +503,86 @@ func EventWorkflow(ctx workflow.Context, in EventWorkflowInput) (EventWorkflowOu
 			).Get(storeOptions, nil)
 		}
 
+		// Candidate durability is independent of scan availability. Keep this
+		// path shared so partial and complete observations use the same launch,
+		// persistence and retry rules without changing legacy command order.
+		processCandidates := func(searchOut discoveryactivity.SearchTweetsOutput, attempt int) error {
+			var observed []discoverycontract.CandidateEvidence
+			for _, v := range searchOut.Videos {
+				if v.TweetURL == "" {
+					continue
+				}
+				if _, dup := seenTweetIDs[v.TweetURL]; dup {
+					continue
+				}
+				seenTweetIDs[v.TweetURL] = struct{}{}
+				excludeURLs = append(excludeURLs, v.TweetURL)
+
+				evidence := discoverycontract.CandidateEvidence{
+					EventID: in.EventID, FixtureID: in.FixtureID, SearchAttempt: attempt,
+					Query: query, TweetURL: v.TweetURL, TweetText: v.TweetText,
+					VideoPageURL: v.VideoPageURL, DurationSeconds: v.DurationSeconds,
+					Username: v.Username, AgeMinutesAtDiscovery: v.AgeMinutes,
+				}
+				if durableCandidates {
+					observed = append(observed, evidence)
+					out.CandidatesFound++
+					continue
+				}
+
+				var storeOut discoveryactivity.StoreCandidateOutput
+				if err := workflow.ExecuteActivity(storeOptions,
+					(*discoveryactivity.Activities).StoreCandidate,
+					evidence).Get(storeOptions, &storeOut); err != nil {
+					if temporal.IsCanceledError(err) {
+						return err
+					}
+					log.Warn("StoreCandidate failed", "tweet_url", v.TweetURL, "err", err)
+				} else if storeOut.Inserted {
+					out.CandidatesFound++
+				}
+				p.spawnCandidate(gctx, evidence, false)
+			}
+
+			if durableCandidates && len(observed) > 0 {
+				// Start every clip before awaiting observation persistence. The
+				// consumer's terminal UPSERT carries the complete evidence too.
+				for _, evidence := range observed {
+					p.spawnCandidate(gctx, evidence, false)
+				}
+				storeFutures := make([]workflow.Future, 0, len(observed))
+				storeStartedAt := make([]time.Time, 0, len(observed))
+				for _, evidence := range observed {
+					storeStartedAt = append(storeStartedAt, workflow.Now(gctx))
+					storeFutures = append(storeFutures, workflow.ExecuteActivity(storeOptions,
+						(*discoveryactivity.Activities).StoreCandidate, evidence))
+				}
+				var observationErr error
+				for i, future := range storeFutures {
+					var storeOut discoveryactivity.StoreCandidateOutput
+					if err := future.Get(storeOptions, &storeOut); err != nil {
+						p.logCandidatePhase(observed[i].TweetURL, "observation_persist", "failed", storeStartedAt[i])
+						if temporal.IsCanceledError(err) {
+							return err
+						}
+						log.Warn("StoreCandidate failed", "tweet_url", observed[i].TweetURL, "err", err)
+						if observationErr == nil {
+							observationErr = fmt.Errorf("persist observed candidate %s: %w", observed[i].TweetURL, err)
+						}
+					} else {
+						p.logCandidatePhase(observed[i].TweetURL, "observation_persist", "passed", storeStartedAt[i],
+							"inserted", storeOut.Inserted)
+					}
+				}
+				// A replacement run must repeat the uncheckpointed search while
+				// already-launched work drains to durable terminal outcomes.
+				if observationErr != nil {
+					return observationErr
+				}
+			}
+			return nil
+		}
+
 		maxUnavailableAttempts := cfgOut.MaxUnavailableAttempts
 		if maxUnavailableAttempts <= 0 {
 			maxUnavailableAttempts = cfgOut.MaxAttempts
@@ -598,6 +685,15 @@ func EventWorkflow(ctx workflow.Context, in EventWorkflowInput) (EventWorkflowOu
 				producerErr = searchErr
 				return
 			}
+			if preservePartialCandidates && !usableObservation {
+				// A classified failure can still carry candidates extracted
+				// before pagination failed. Persist them before checkpointing
+				// the unavailable probe or exhausting its budget.
+				if err := processCandidates(searchOut, attempt); err != nil {
+					producerErr = err
+					return
+				}
+			}
 			if availabilityAwareSearch && !usableObservation {
 				unavailableAttempts++
 				out.UnavailableAttempts = unavailableAttempts
@@ -629,84 +725,9 @@ func EventWorkflow(ctx workflow.Context, in EventWorkflowInput) (EventWorkflowOu
 			if searchErr != nil {
 				log.Warn("SearchTweets attempt failed", "attempt", attempt, "err", searchErr)
 			} else {
-				var observed []discoverycontract.CandidateEvidence
-				for _, v := range searchOut.Videos {
-					if v.TweetURL == "" {
-						continue
-					}
-					if _, dup := seenTweetIDs[v.TweetURL]; dup {
-						continue
-					}
-					seenTweetIDs[v.TweetURL] = struct{}{}
-					excludeURLs = append(excludeURLs, v.TweetURL)
-
-					evidence := discoverycontract.CandidateEvidence{
-						EventID: in.EventID, FixtureID: in.FixtureID, SearchAttempt: attempt,
-						Query: query, TweetURL: v.TweetURL, TweetText: v.TweetText,
-						VideoPageURL: v.VideoPageURL, DurationSeconds: v.DurationSeconds,
-						Username: v.Username, AgeMinutesAtDiscovery: v.AgeMinutes,
-					}
-					if durableCandidates {
-						observed = append(observed, evidence)
-						out.CandidatesFound++
-						continue
-					}
-
-					var storeOut discoveryactivity.StoreCandidateOutput
-					if err := workflow.ExecuteActivity(storeOptions,
-						(*discoveryactivity.Activities).StoreCandidate,
-						evidence).Get(storeOptions, &storeOut); err != nil {
-						if temporal.IsCanceledError(err) {
-							producerErr = err
-							return
-						}
-						log.Warn("StoreCandidate failed", "tweet_url", v.TweetURL, "err", err)
-					} else if storeOut.Inserted {
-						out.CandidatesFound++
-					}
-					p.spawnCandidate(gctx, evidence, false)
-				}
-
-				if durableCandidates && len(observed) > 0 {
-					// Launch every clip before yielding on Postgres. Download and
-					// observation inserts are then dispatched in the same workflow
-					// task and execute concurrently; no candidate waits behind a
-					// prior candidate's insert.
-					for _, evidence := range observed {
-						p.spawnCandidate(gctx, evidence, false)
-					}
-					storeFutures := make([]workflow.Future, 0, len(observed))
-					storeStartedAt := make([]time.Time, 0, len(observed))
-					for _, evidence := range observed {
-						storeStartedAt = append(storeStartedAt, workflow.Now(gctx))
-						storeFutures = append(storeFutures, workflow.ExecuteActivity(storeOptions,
-							(*discoveryactivity.Activities).StoreCandidate, evidence))
-					}
-					var observationErr error
-					for i, future := range storeFutures {
-						var storeOut discoveryactivity.StoreCandidateOutput
-						if err := future.Get(storeOptions, &storeOut); err != nil {
-							p.logCandidatePhase(observed[i].TweetURL, "observation_persist", "failed", storeStartedAt[i])
-							if temporal.IsCanceledError(err) {
-								producerErr = err
-								return
-							}
-							log.Warn("StoreCandidate failed", "tweet_url", observed[i].TweetURL, "err", err)
-							if observationErr == nil {
-								observationErr = fmt.Errorf("persist observed candidate %s: %w", observed[i].TweetURL, err)
-							}
-						} else {
-							p.logCandidatePhase(observed[i].TweetURL, "observation_persist", "passed", storeStartedAt[i],
-								"inserted", storeOut.Inserted)
-						}
-					}
-					if observationErr != nil {
-						// Do not checkpoint this attempt. The already-launched clips
-						// still drain to terminal UPSERTs; a replacement execution
-						// re-runs the attempt and excludes whatever became durable.
-						producerErr = observationErr
-						return
-					}
+				if err := processCandidates(searchOut, attempt); err != nil {
+					producerErr = err
+					return
 				}
 				log.Info("attempt complete", "attempt", attempt, "videos_returned", searchOut.Count,
 					"cumulative_candidates", out.CandidatesFound, "stop_reason", searchOut.StopReason)

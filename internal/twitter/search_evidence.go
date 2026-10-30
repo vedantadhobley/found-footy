@@ -41,8 +41,13 @@ func (c *searchEvidenceCollector) observe(page playwright.Page) {
 		c.mu.Lock()
 		defer c.mu.Unlock()
 		c.evidence.TimelineSeen = true
+		// Keep the first failed response and its quota headers. Pagination can
+		// finish out of order; a later 200 must not make a partial scan usable.
+		if timelineStatusFailed(c.evidence.TimelineStatus) ||
+			(c.evidence.TimelineFailure != "" && !timelineStatusFailed(response.Status())) {
+			return
+		}
 		c.evidence.TimelineStatus = response.Status()
-		c.evidence.TimelineFailure = ""
 		headers := response.Headers()
 		c.evidence.RateLimitLimit = boundedEvidence(headers["x-rate-limit-limit"], maxEvidenceFailureLength)
 		c.evidence.RateLimitRemain = boundedEvidence(headers["x-rate-limit-remaining"], maxEvidenceFailureLength)
@@ -62,13 +67,24 @@ func (c *searchEvidenceCollector) observe(page playwright.Page) {
 		}
 		failure := "request_failed"
 		if err := request.Failure(); err != nil {
-			failure = err.Error()
+			if detail := boundedEvidence(err.Error(), maxEvidenceFailureLength); detail != "" {
+				failure = detail
+			}
 		}
 		c.mu.Lock()
 		defer c.mu.Unlock()
 		c.evidence.TimelineSeen = true
-		c.evidence.TimelineFailure = boundedEvidence(failure, maxEvidenceFailureLength)
+		if c.evidence.TimelineFailure == "" {
+			c.evidence.TimelineFailure = boundedEvidence(failure, maxEvidenceFailureLength)
+		}
 	})
+}
+
+// upstreamFailed stops pagination without another DOM read or driver request.
+func (c *searchEvidenceCollector) upstreamFailed() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.evidence.TimelineFailure != "" || timelineStatusFailed(c.evidence.TimelineStatus)
 }
 
 func (c *searchEvidenceCollector) snapshot(page playwright.Page) twittercontract.SearchEvidence {
@@ -123,8 +139,7 @@ func classifyMissingFeed(evidence twittercontract.SearchEvidence) twittercontrac
 	switch {
 	case evidence.ErrorState,
 		evidence.TimelineFailure != "",
-		evidence.TimelineStatus >= 400 && evidence.TimelineStatus <= 499,
-		evidence.TimelineStatus >= 500 && evidence.TimelineStatus <= 599:
+		timelineStatusFailed(evidence.TimelineStatus):
 		return twittercontract.ResultUpstreamError
 	case evidence.EmptyState:
 		return twittercontract.ResultExplicitEmpty
@@ -132,6 +147,9 @@ func classifyMissingFeed(evidence twittercontract.SearchEvidence) twittercontrac
 		return twittercontract.ResultUnknownTimeout
 	}
 }
+
+// timelineStatusFailed shares the scan-failure boundary with missing-feed classification.
+func timelineStatusFailed(status int) bool { return status >= 400 && status <= 599 }
 
 func isSearchTimelineURL(raw string) bool {
 	lower := strings.ToLower(raw)

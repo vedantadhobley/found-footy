@@ -1,4 +1,4 @@
-// Test-only browser fakes characterize current partial-scan responses without changing production behavior.
+// Test-only browser fixtures pin interrupted-scan classification and candidate preservation.
 package admissionprobe
 
 import (
@@ -162,9 +162,8 @@ func (r *partialResponse) Headers() map[string]string {
 		"x-rate-limit-reset": "2000000000"}
 }
 
-// TestCurrentRenderedPaginationFailure characterizes a defect, not the desired contract.
-// Replace these assertions with target partial-scan assertions when production code changes.
-func TestCurrentRenderedPaginationFailure(t *testing.T) {
+// TestRenderedPaginationFailure preserves candidates without claiming the scan completed.
+func TestRenderedPaginationFailure(t *testing.T) {
 	for _, status := range []int{http.StatusTooManyRequests, http.StatusServiceUnavailable} {
 		t.Run(http.StatusText(status), func(t *testing.T) {
 			page := &partialPage{status: status, newestTime: time.Now().UTC().Format(time.RFC3339)}
@@ -190,11 +189,14 @@ func TestCurrentRenderedPaginationFailure(t *testing.T) {
 			require.Equal(t, 2, result.Evidence.Timeline.Finished)
 			require.Len(t, result.Evidence.Timeline.Records, 2)
 			require.Equal(t, status, result.Evidence.Timeline.Records[1].Status)
-			require.Equal(t, twittercontract.ResultRendered, result.ResultState)
-			require.True(t, result.ResultState.Usable())
+			require.Equal(t, twittercontract.ResultUpstreamError, result.ResultState)
+			require.False(t, result.ResultState.Usable())
+			require.Equal(t, "unavailable", result.Status)
+			require.Equal(t, "upstream_error", result.StopReason)
+			require.Equal(t, 1, result.Scrolls)
 			require.Len(t, result.Videos, 1)
 			require.True(t, page.closed)
-			t.Logf("current_result=%s usable=%t timeline_status=%d candidates=%d page_closed=%t",
+			t.Logf("partial_result=%s usable=%t timeline_status=%d candidates=%d page_closed=%t",
 				result.ResultState, result.ResultState.Usable(), result.Evidence.TimelineStatus, len(result.Videos), page.closed)
 		})
 	}

@@ -14,6 +14,7 @@ package twitter
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"strings"
@@ -162,17 +163,26 @@ func (b *Browser) Close() error {
 
 // Navigate opens a fresh page, installs the optional observer before any
 // request can fire, then goes to url and returns the resulting page. Caller
-// closes the page. Installing network listeners before Goto is load-bearing:
+// closes the page. Cancellation closes only this page, including work after
+// navigation returns. Installing network listeners before Goto is load-bearing:
 // X can finish its timeline request before DOMContentLoaded.
 func (b *Browser) Navigate(
-	_ context.Context,
+	ctx context.Context,
 	url string,
 	timeout time.Duration,
 	beforeNavigation func(playwright.Page),
 ) (playwright.Page, error) {
-	page, err := b.ctx.NewPage()
+	if err := ctx.Err(); err != nil {
+		return nil, fmt.Errorf("twitter.Browser.Navigate: %w", err)
+	}
+	rawPage, err := b.ctx.NewPage()
 	if err != nil {
 		return nil, fmt.Errorf("twitter.Browser.Navigate: new page: %w", err)
+	}
+	page := bindPageContext(ctx, rawPage)
+	if err := ctx.Err(); err != nil {
+		_ = page.Close()
+		return nil, fmt.Errorf("twitter.Browser.Navigate: %w", err)
 	}
 	if beforeNavigation != nil {
 		beforeNavigation(page)
@@ -181,11 +191,44 @@ func (b *Browser) Navigate(
 		Timeout:   playwright.Float(float64(timeout / time.Millisecond)),
 		WaitUntil: playwright.WaitUntilStateDomcontentloaded,
 	})
-	if err != nil {
+	if err = errors.Join(ctx.Err(), err); err != nil {
 		_ = page.Close()
 		return nil, fmt.Errorf("twitter.Browser.Navigate: goto %s: %w", url, err)
 	}
 	return page, nil
+}
+
+// contextPage binds a request's cancellation to its page, not the shared browser.
+// Normal cleanup removes the watcher; concurrent cleanup and cancellation close once.
+type contextPage struct {
+	playwright.Page
+	watcherMu    sync.Mutex
+	stopWatching func() bool
+	closeOnce    sync.Once
+	closeErr     error
+}
+
+// bindPageContext installs cancellation before Goto and keeps it until page cleanup.
+func bindPageContext(ctx context.Context, page playwright.Page) *contextPage {
+	bound := &contextPage{Page: page}
+	// AfterFunc can run immediately for a canceled context. Hold this lock until
+	// its stop handle is installed so Close never races watcher registration.
+	bound.watcherMu.Lock()
+	bound.stopWatching = context.AfterFunc(ctx, func() { _ = bound.Close() })
+	bound.watcherMu.Unlock()
+	return bound
+}
+
+// Close stops the request watcher and joins concurrent page cleanup safely.
+func (p *contextPage) Close(options ...playwright.PageCloseOptions) error {
+	p.closeOnce.Do(func() {
+		p.watcherMu.Lock()
+		stopWatching := p.stopWatching
+		p.watcherMu.Unlock()
+		stopWatching()
+		p.closeErr = p.Page.Close(options...)
+	})
+	return p.closeErr
 }
 
 // Cookie is the on-disk shape written by both Python (session.py's

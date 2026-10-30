@@ -20,6 +20,9 @@ New decisions after the frozen archive:
 - [Dismissal labels require explicit provider detail](./2026-10-26-dismissal-labels-require-explicit-provider-detail.md)
   — recognizes documented combined-card dismissals, preserves generic-red
   uncertainty and event identity, and uses the existing frontend label contract.
+- [Interrupted searches retain their candidates](./2026-10-22-interrupted-searches-retain-candidates.md)
+  — separates candidate durability from scan success, preserves timeline failures,
+  and closes canceled pages without implementing shared admission.
 - [Public source security and third-party references](./2026-10-21-public-source-security-and-references.md)
   — adds isolated staged/outgoing secret gates and keeps full vendor exports
   local without assuming redistribution rights, deleting bytes or rewriting history.

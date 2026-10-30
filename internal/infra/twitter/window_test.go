@@ -67,3 +67,40 @@ func TestSearchRequiresAppliedWindow(t *testing.T) {
 		})
 	}
 }
+
+// TestSearchPartialCandidatesRequireAppliedWindow prevents unavailable pages
+// from bypassing the fixed-floor contract when they carry usable candidates.
+func TestSearchPartialCandidatesRequireAppliedWindow(t *testing.T) {
+	window := twittercontract.SearchWindow{EarliestTweetAt: time.Date(2026, 10, 20, 20, 40, 0, 0, time.UTC)}
+	wrong := window
+	wrong.EarliestTweetAt = wrong.EarliestTweetAt.Add(time.Minute)
+	for _, tc := range []struct {
+		name string
+		echo *twittercontract.SearchWindow
+	}{
+		{"missing", nil}, {"mismatch", &wrong}, {"applied", &window},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			videos := []twitter.VideoRef{{TweetURL: "https://x.com/u/status/1111111111111111111"}}
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				_ = json.NewEncoder(w).Encode(twitter.SearchResponse{
+					ResultState: twittercontract.ResultUpstreamError, Videos: videos,
+					Count: 1, Window: tc.echo, Evidence: twittercontract.SearchEvidence{TimelineStatus: 429},
+				})
+			}))
+			defer srv.Close()
+			ins, _ := newFixture()
+			client, err := twitter.NewClient(config.TwitterConfig{BaseURL: srv.URL, SearchTimeout: time.Second}, ins)
+			require.NoError(t, err)
+			out, err := client.Search(context.Background(), "", twitter.SearchRequest{Query: "goal", Window: &window})
+			if tc.echo != &window {
+				require.ErrorContains(t, err, "did not apply")
+				require.Nil(t, out)
+				return
+			}
+			require.NoError(t, err)
+			require.Equal(t, videos, out.Videos)
+			require.Equal(t, twittercontract.ResultUpstreamError, out.ResultState)
+		})
+	}
+}

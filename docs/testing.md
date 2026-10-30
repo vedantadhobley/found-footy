@@ -30,8 +30,10 @@ staged/outgoing gates and real offline `make test-secrets` acceptance suite.
 The opt-in [FF-038 research probes](../scripts/probe_twitter_admission/README.md)
 use a private disposable Temporal 1.24 stack and network-isolated real Firefox.
 They verify Signal/receipt recovery and the routing seam, not a shipped
-scheduler. Normal short tests run only the synthetic rendered-then-429/503
-characterization; it deliberately pins the current partial-scan defect.
+scheduler. Normal short tests run synthetic rendered-then-429/503 regressions
+and a test-only admission model with an injected clock. The model covers finite
+reservations, response ordering, cooldown/probe recovery and uncertain sends;
+it does not choose scarce-request fairness or run an admission controller.
 
 FF-038 passive-accounting tests in `internal/twitter/search_accounting_test.go`
 pin physical request identity rather than URL, out-of-order responses,
@@ -40,8 +42,16 @@ unmatched events, bounded records with continued totals, concurrent snapshots,
 and diagnostics after canceled-caller navigation failure. Browser fakes expose
 only passive event/getter methods; unexpected routing or response-body I/O
 panics. Contract/client tests cover additive wire compatibility and forwarding.
-The existing partial-scan characterization now also verifies request counts
-without changing rendered/usable outcomes. A focused benchmark measures local
+The partial-scan regressions now require retained candidates with unavailable
+classification, including failure followed by a later successful response.
+Per-page lifecycle tests cover cancellation during navigation/extraction and
+normal cleanup without closing unrelated pages. The opt-in real-Firefox fixture
+uses the production wrapper against container-local HTTP fixtures to verify
+both cancellation paths and concurrent-page isolation. Workflow regressions preserve
+partial candidates before outage exhaustion, retain single processing on a
+later scan, prevent progress after observation failure, and pin the legacy
+version branch. Client tests require applied-window echoes for candidate-bearing
+partial responses. A focused benchmark measures local
 bookkeeping only, not driver setup, network, JSON logging or live-search latency.
 
 For a live inventory, use `rg -n '^func Test' --glob '*_test.go' internal test`

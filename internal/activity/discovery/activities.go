@@ -255,8 +255,8 @@ type SearchTweetsInput struct {
 	InstanceAddr string
 }
 
-// SearchTweetsOutput reports what came back. Videos is the list of
-// tweet + CDN + duration triples for downstream Video pipeline. Empty
+// SearchTweetsOutput reports what came back. Videos contains tweet/video-page
+// candidates, including those extracted before an unavailable scan ended. Empty
 // list is a valid outcome (no candidates found — Discovery just
 // completes with count=0). StopReason is the T/c scroll-loop
 // termination class. The remaining counters distinguish an absent feed from

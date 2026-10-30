@@ -90,6 +90,31 @@ func TestSearchTweetsReturnsTransportError(t *testing.T) {
 	}
 }
 
+// TestSearchTweetsPreservesUnavailableCandidates keeps usable evidence separate
+// from scan success without turning an HTTP-200 page result into an activity retry.
+func TestSearchTweetsPreservesUnavailableCandidates(t *testing.T) {
+	response := &twitter.SearchResponse{
+		ResultState: twittercontract.ResultUpstreamError,
+		Videos:      []twitter.VideoRef{{TweetURL: "https://x.com/u/status/1111111111111111111"}},
+		Count:       1, StopReason: "upstream_error", Scrolls: 2,
+		InitialArticles: 3, TweetsParsed: 4, VideoTweets: 1,
+		Evidence: twittercontract.SearchEvidence{TimelineSeen: true, TimelineStatus: 429},
+	}
+	activities := &Activities{Twitter: fakeSearchClient{out: response}}
+	out, err := activities.SearchTweets(context.Background(), SearchTweetsInput{Query: "goal"})
+	require.NoError(t, err)
+	require.Equal(t, response.Videos, out.Videos)
+	require.Equal(t, response.ResultState, out.ResultState)
+	require.False(t, out.ResultState.Usable())
+	require.Equal(t, response.Evidence, out.Evidence)
+	require.Equal(t, 1, out.Count)
+	require.Equal(t, "upstream_error", out.StopReason)
+	require.Equal(t, 2, out.Scrolls)
+	require.Equal(t, 3, out.InitialArticles)
+	require.Equal(t, 4, out.TweetsParsed)
+	require.Equal(t, 1, out.VideoTweets)
+}
+
 func TestGetDiscoveryConfigDefaultsUnavailableBudgetToSearchBudget(t *testing.T) {
 	out, err := (&Activities{MaxAttempts: 7}).GetDiscoveryConfig(
 		context.Background(), GetDiscoveryConfigInput{},

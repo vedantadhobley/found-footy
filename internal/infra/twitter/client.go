@@ -226,9 +226,10 @@ func (c *Client) Search(ctx context.Context, addr string, req SearchRequest) (*S
 	}
 	// Older browsers ignore unknown request fields. Never treat their rolling
 	// age stop as evidence that the requested fixed floor was reached. Preserve
-	// classified unavailable responses even without an echo: they cannot grant
-	// seen-stop eligibility or contribute candidates.
-	if req.Window != nil && (out.ResultState.Usable() || out.ResultState == "") &&
+	// empty unavailable responses without an echo: they cannot grant seen-stop
+	// eligibility. Partial candidates require the applied window too, because
+	// discovery now preserves them independently of scan availability.
+	if req.Window != nil && (out.ResultState.Usable() || out.ResultState == "" || len(out.Videos) > 0) &&
 		(out.Window == nil || !req.Window.Equal(*out.Window)) {
 		c.ins.calls.WithLabelValues("search", "failure").Inc()
 		return nil, fmt.Errorf("twitter.Search: browser did not apply the requested search window")
