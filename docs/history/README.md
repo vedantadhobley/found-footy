@@ -9,6 +9,9 @@ Use the [`docs` routing index](../README.md) for current ledgers and
   — original-to-rewritten published commit IDs; the
   [rewrite decision](../decisions/2026-10-21-remove-ai-coauthor-trailers.md)
   explains recovery, private research coverage and unchanged release labels.
+- [Interrupted Twitter search rollout — October 30 UTC](./twitter-interruption-rollout-2026-10-30.md)
+  — coordinated worker/browser safety release, isolated Firefox checks,
+  unchanged ESPN campaign and pending natural interrupted-search validation.
 - [Explicit dismissal-label rollout — October 26 UTC](./dismissal-label-rollout-2026-10-26.md)
   — isolated application release, unchanged generic-card projections, passing
   lifecycle regressions and pending natural combined-card validation.

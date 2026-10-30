@@ -4,10 +4,11 @@
 `62af131`. Read the [design and measured evidence](./twitter-shared-admission.md)
 first. The previous one-active-scan recommendation is withdrawn: preserve
 healthy concurrency. Scarce-request scheduling remains a design gate, not a
-settled implementation instruction. Only the passive telemetry slice is deployed.
+settled implementation instruction. Passive telemetry and interruption safety
+are deployed; shared admission is not.
 
 October 22: interrupted-scan candidate durability, sticky failure evidence and
-per-page cancellation are implemented locally, with no admission runtime.
+per-page cancellation deployed October 30 as `4a45e2a8`, with no admission runtime.
 The [design evidence](./twitter-shared-admission.md#problem-and-current-evidence)
 now includes the October 21 natural request-cost review. The test-only policy
 model exercises conservative quota transitions, not an implemented scheduler.

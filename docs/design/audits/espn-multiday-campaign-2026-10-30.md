@@ -60,7 +60,10 @@ that idle sample is not peak-match memory acceptance.
 The first six pairs are waiting, not yet recording. Konyaspor–Galatasaray is due
 at 16:50 UTC. Private evidence at workspace data
 `data/found-footy/provider-campaign-2026-10-30/` retains the immutable launch
-manifest and live campaign state. Existing production application containers
-remain on `0c6a8837` without recreation. Per-fixture `recording verified`,
+manifest and live campaign state. At campaign launch, production application
+containers remained on `0c6a8837`. The later
+[Twitter safety rollout](../../history/twitter-interruption-rollout-2026-10-30.md)
+replaced only the application processes; campaign identity, start time and
+successful discovery remained intact. Per-fixture `recording verified`,
 complete postmatch windows, future ingestion/pairing, patch-failure diagnostics,
 and terminal campaign results remain natural-workload validation.

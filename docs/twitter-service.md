@@ -154,14 +154,13 @@ This observes existing events only. There is no routing hook, extra X request,
 per-request driver RPC, admission call, new sleep, or change to concurrency or
 scrolling. Listener registration uses normal driver subscription messages.
 That deployed slice retained the old rendered-then-failed classification;
-the records exposed it without changing attempt accounting. The locally
-implemented interruption fix below supersedes that behavior at the next
-coordinated release.
+the records exposed it without changing attempt accounting. The October 30
+interruption release below supersedes that behavior.
 The [decision](./decisions/2026-10-16-twitter-admission-starts-with-passive-accounting.md)
 and [proposal](./design/proposals/twitter-shared-admission.md) separate this
 instrumentation from future enforcement.
 
-**Interrupted scans (FF-038; implemented locally, not deployed).** Timeline
+**Interrupted scans (FF-038; deployed October 30 as `4a45e2a8`).** Timeline
 failures remain sticky within one scan even if a later response succeeds.
 The rendered branch returns `upstream_error` with already-extracted candidates
 and stops further scrolling at existing loop boundaries. New versioned

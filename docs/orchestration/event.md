@@ -91,7 +91,7 @@ measurement. It introduces no new workflow commands, version branch, wait,
 search counters, or schema. Legacy histories lack the object. That telemetry
 release retained the rendered-then-429/503 classification defect.
 
-**Interrupted scans (FF-038; implemented locally, not deployed).** Browser
+**Interrupted scans (FF-038; deployed October 30 as `4a45e2a8`).** Browser
 timeline failures stay sticky and rendered partial results become unavailable
 without losing their candidates. New histories use
 `ff-038-preserve-partial-search-candidates` to process those candidates before

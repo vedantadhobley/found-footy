@@ -1,7 +1,7 @@
 # Shared Twitter request admission — FF-038
 
 **Status:** admission proposal; October 16 passive accounting deployed as
-`62af131`. Interrupted-scan safety is implemented locally on October 22;
+`62af131`. October 22 interrupted-scan safety deployed October 30 as `4a45e2a8`;
 shared admission is not implemented. No scheduler, request limiter,
 search-count policy, or production configuration changed.
 The separate FF-089 denial classifier is not part of this proposal.
@@ -24,7 +24,7 @@ Concurrent Vitinha/Yamal searches shared exhausted remaining counts and reset
 timestamps. Accounting is sufficient to build the offline policy; it does not
 settle scarce-request allocation or live post-deferral coverage.
 
-The October 22 local correctness slice now preserves partial candidates,
+The October 22 correctness slice now preserves partial candidates,
 retains timeline failure evidence and closes canceled pages. It uses the
 existing result states and adds no controller or admission. See the
 [interruption decision](../../decisions/2026-10-22-interrupted-searches-retain-candidates.md).
@@ -37,7 +37,7 @@ does not establish that allowance has recovered.
 
 The October 15 baseline in the [browser ledger](../../twitter-service.md) and
 code showed the following. The October 16 accounting slice addressed the first
-bullet only. October 22 local changes fix failure classification, partial
+bullet only. October 22 changes fix failure classification, partial
 candidate handling and page cancellation; admission remains unimplemented:
 
 - `search_evidence.go` observes timeline responses and failures but overwrites
@@ -253,7 +253,7 @@ request; a successful Signal acknowledgment alone is not a grant.
 Characterization through the real search handler confirmed both rendered-
 then-429 and rendered-then-503 returned a candidate **and** `rendered`/usable.
 October 22 target regressions now require the candidate plus unavailable
-classification; that local correction is not yet deployed.
+classification; that correction deployed October 30 as `4a45e2a8`.
 
 A Go/real-Firefox fixture proved that a locally paused route does not block
 other driver calls, can resume the same synthetic page cursor, and can be

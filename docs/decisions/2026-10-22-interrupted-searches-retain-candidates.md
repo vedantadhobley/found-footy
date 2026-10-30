@@ -1,6 +1,6 @@
 # Interrupted searches retain their candidates
 
-**Date:** 2026-10-22. **Status:** implemented locally; not deployed.
+**Date:** 2026-10-22. **Status:** deployed October 30 as `4a45e2a8`.
 **Issue:** FF-038. This is the first correctness slice of the
 [shared-admission plan](../design/proposals/twitter-shared-admission.md), not
 an admission controller or enforcement release.
@@ -60,5 +60,8 @@ scarce-request fairness or prove live search coverage after deferral.
 
 Release worker and browser changes together in an approved quiet window with
 no active discovery histories. Old histories intentionally retain old partial
-handling; replacing their browser mid-search is not a safe cutover. No data
-repair, replay, quota enforcement or production change is authorized here.
+handling; replacing their browser mid-search is not a safe cutover. Production
+rollout requires separate explicit approval. The approved
+[October 30 rollout](../history/twitter-interruption-rollout-2026-10-30.md)
+included no data repair, replay or quota enforcement. Natural-search validation
+remains pending; startup acceptance is not proof of live interrupted-scan recovery.

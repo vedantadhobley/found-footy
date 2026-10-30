@@ -2494,7 +2494,7 @@ and [rollout record](./history/twitter-accounting-rollout-2026-10-16.md).
 Admission runtime changes, scheduling review, natural coverage evidence, and
 explicit production approval remain; this is not an admission release.
 
-October 22 interruption safety is implemented locally, not deployed. Sticky
+October 22 interruption safety deployed October 30 as `4a45e2a8`. Sticky
 timeline failures produce unavailable partial results; versioned workflows
 persist their candidates before handling outage counters, without checkpointing
 failed observations. Candidate-bearing partial responses require an applied
@@ -2502,7 +2502,10 @@ fixed-window echo, and canceled navigation closes only its own page. The
 [decision](./decisions/2026-10-22-interrupted-searches-retain-candidates.md)
 records the coordinated worker/browser release gate. A test-only quota model
 exercises conservative reservations and recovery; no controller, scheduling
-policy, enforced quota wait, new service or production change is included.
+policy, enforced quota wait or new service is included. Health, release
+identities, resumed polling and retained playback passed; natural interrupted
+searches remain to validate. See the
+[rollout record](./history/twitter-interruption-rollout-2026-10-30.md).
 
 The [completed September 9 MLS audit](./design/audits/mls-search-recovery-2026-09-10.md)
 extends FF-038's evidence: 35 HTTP 429s across six reported reset values, with
