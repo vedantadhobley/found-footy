@@ -4,7 +4,7 @@ set -euo pipefail
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
 : "${ESPN_ARCHIVE:?Set ESPN_ARCHIVE to the reviewed replay-source directory}"
 test -f "$ESPN_ARCHIVE/go.mod"
-trial_hash=$({ sha256sum .dockerignore archive.sha256 normalization.patch schedule.patch access.patch replay.patch cards.patch diagnostics.patch competition-slugs.patch campaign-exit.patch Dockerfile; rg --files campaign -g '*.go' -g go.mod -g go.sum | LC_ALL=C sort | xargs sha256sum; } | sha256sum | cut -c1-16)
+trial_hash=$({ sha256sum .dockerignore archive.sha256 normalization.patch schedule.patch access.patch replay.patch cards.patch diagnostics.patch competition-slugs.patch campaign-exit.patch cdn-checkpoint.patch Dockerfile; rg --files campaign -g '*.go' -g go.mod -g go.sum | LC_ALL=C sort | xargs sha256sum; } | sha256sum | cut -c1-16)
 trial_image="found-footy-provider-evaluation:$trial_hash"
 trial_builder="ff-provider-evaluation-$$"
 # Remove only the disposable builder created by this invocation, never a shared builder.

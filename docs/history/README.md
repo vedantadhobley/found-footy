@@ -9,6 +9,9 @@ Use the [`docs` routing index](../README.md) for current ledgers and
   — original-to-rewritten published commit IDs; the
   [rewrite decision](../decisions/2026-10-21-remove-ai-coauthor-trailers.md)
   explains recovery, private research coverage and unchanged release labels.
+- [ESPN CDN continuation — November 4 UTC](./espn-cdn-continuation-2026-11-04.md)
+  — validated recorder-only rollout, preserved original captures, linked fresh
+  continuation, carried-over budgets and unchanged production application.
 - [Interrupted Twitter search rollout — October 30 UTC](./twitter-interruption-rollout-2026-10-30.md)
   — coordinated worker/browser safety release, isolated Firefox checks,
   unchanged ESPN campaign and pending natural interrupted-search validation.

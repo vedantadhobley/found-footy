@@ -57,7 +57,7 @@ Its user, read-only root, private evidence mount, memory/no-swap cap and zero
 restarts/OOMs match Compose. Initial resident memory was approximately 10.6 MiB;
 that idle sample is not peak-match memory acceptance.
 
-The first six pairs are waiting, not yet recording. Konyaspor–Galatasaray is due
+At launch, the first six pairs were waiting; Konyaspor–Galatasaray was due
 at 16:50 UTC. Private evidence at workspace data
 `data/found-footy/provider-campaign-2026-10-30/` retains the immutable launch
 manifest and live campaign state. At campaign launch, production application
@@ -67,3 +67,25 @@ replaced only the application processes; campaign identity, start time and
 successful discovery remained intact. Per-fixture `recording verified`,
 complete postmatch windows, future ingestion/pairing, patch-failure diagnostics,
 and terminal campaign results remain natural-workload validation.
+
+## November 3 recorder diagnosis
+
+The campaign continued without a restart and completed 65 match windows through
+November 3, 06:00 UTC. All recorded final scores agree; both paths retain 211
+goals, eleven red cards and seven missed penalties. Seven completed fixtures
+were not paired; at least three are confirmed collector alias omissions. These
+coverage gaps are not missing ESPN incidents and remain separate from decoding.
+
+The 5,174 patch rejections represent 124 distinct fixture/version/payload
+identities. A bounded completed-match probe reproduced a valid CDN replacement
+instruction with the exact hash of 1,878 retained failures. Our decoder was
+treating that instruction as an empty patch. The
+[CDN decision](../../decisions/2026-11-03-espn-cdn-directives-replace-documents.md)
+records the evidence, target-validation and replay invariants. Isolated image
+`be0c96b6cc1cb717` passes the source/image gates and a built-image completed-match
+smoke: the CDN replacement and following updates succeed without errors. The
+approved [November 4 continuation](../../history/espn-cdn-continuation-2026-11-04.md)
+now runs that image with a fresh linked directory and the remaining aggregate
+budgets. All 72 captures completed before that rollout remain unchanged in the
+original directory; Found Footy's application is untouched. Historical replay cannot reconstruct
+the updates or timing lost during those repeated reconnects.

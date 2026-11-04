@@ -14,6 +14,9 @@ its historical heading anchors valid.
 
 New decisions after the frozen archive:
 
+- [ESPN CDN directives replace documents](./2026-11-03-espn-cdn-directives-replace-documents.md)
+  — handles validated same-topic replacement checkpoints in the isolated
+  recorder without treating directives as empty patches or changing production.
 - [Dismissal icons use a normalized subtype](./2026-10-27-dismissal-icons-use-normalized-subtype.md)
   — exposes explicit second-yellow evidence for consumer icon selection without
   provider parsing, label matching or a database change.

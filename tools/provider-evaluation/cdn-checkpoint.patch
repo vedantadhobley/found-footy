@@ -1,0 +1,479 @@
+diff --git a/internal/feedcompare/fastcast/cdn.go b/internal/feedcompare/fastcast/cdn.go
+new file mode 100644
+index 00000000..689eaf96
+--- /dev/null
++++ b/internal/feedcompare/fastcast/cdn.go
+@@ -0,0 +1,46 @@
++// CDN directives replace the full document through a validated same-topic checkpoint.
++package fastcast
++
++import (
++	"bytes"
++	"encoding/json"
++	"errors"
++	"strconv"
++	"strings"
++)
++
++// cdnCheckpointVersion recognizes the observed replacement-document instruction.
++// Its source version may precede the wire ID. Never fetch the supplied URL:
++// return only a validated version for the existing fixed checkpoint constructor.
++func cdnCheckpointVersion(m message, topic string) (int64, bool, error) {
++	var fields map[string]json.RawMessage
++	if err := json.Unmarshal([]byte(m.Payload), &fields); err != nil || fields == nil {
++		if m.UseCDN {
++			return 0, false, errors.New("fastcast: invalid CDN checkpoint directive")
++		}
++		return 0, false, nil
++	}
++	useCDN := m.UseCDN
++	if raw, present := fields["useCDN"]; present {
++		var flag bool
++		if bytes.Equal(bytes.TrimSpace(raw), []byte("null")) || json.Unmarshal(raw, &flag) != nil {
++			return 0, false, errors.New("fastcast: invalid CDN checkpoint flag")
++		}
++		useCDN = useCDN || flag
++	}
++	if !useCDN {
++		return 0, false, nil
++	}
++	var target string
++	if json.Unmarshal(fields["edgeUrl"], &target) != nil || target == "" {
++		return 0, false, errors.New("fastcast: missing CDN checkpoint target")
++	}
++	prefix := checkpointBase + topic + "/message/"
++	versionText := strings.TrimSuffix(strings.TrimPrefix(target, prefix), "/checkpoint")
++	version, err := strconv.ParseInt(versionText, 10, 64)
++	if err != nil || version < 1 || version > 999999999999 || version > m.Version ||
++		m.Version > 999999999999 || target != checkpointURL(topic, version) {
++		return 0, false, errors.New("fastcast: unsafe CDN checkpoint target")
++	}
++	return version, true, nil
++}
+diff --git a/internal/feedcompare/fastcast/cdn_test.go b/internal/feedcompare/fastcast/cdn_test.go
+new file mode 100644
+index 00000000..43661860
+--- /dev/null
++++ b/internal/feedcompare/fastcast/cdn_test.go
+@@ -0,0 +1,319 @@
++// CDN regressions distinguish replacement documents from patches without trusting URLs.
++package fastcast
++
++import (
++	"context"
++	"encoding/json"
++	"errors"
++	"fmt"
++	"net/http"
++	"net/http/httptest"
++	"reflect"
++	"strings"
++	"sync/atomic"
++	"testing"
++	"time"
++)
++
++// cdnDirective models the retained inner-envelope replacement instruction.
++func cdnDirective(target string) string {
++	raw, _ := json.Marshal(map[string]any{"useCDN": true, "edgeUrl": target})
++	return string(raw)
++}
++
++// TestCDNCheckpointTargetValidation accepts only canonical same-topic anchors.
++func TestCDNCheckpointTargetValidation(t *testing.T) {
++	topic := "gp-soccer-ger.1-401884761"
++	valid := checkpointURL(topic, 710)
++	tests := []struct {
++		name    string
++		payload string
++		outer   bool
++		wire    int64
++		want    int64
++		isCDN   bool
++		wantErr bool
++	}{
++		{name: "inner directive", payload: cdnDirective(valid), wire: 711, want: 710, isCDN: true},
++		{name: "wire version anchor", payload: cdnDirective(checkpointURL(topic, 711)), wire: 711, want: 711, isCDN: true},
++		{name: "outer directive", payload: fmt.Sprintf(`{"edgeUrl":%q}`, valid), outer: true, wire: 711, want: 710, isCDN: true},
++		{name: "maximum version", payload: cdnDirective(checkpointURL(topic, 999999999999)), wire: 999999999999, want: 999999999999, isCDN: true},
++		{name: "normal raw patch", payload: envelope(`[{"op":"replace","path":"/n","value":2}]`), wire: 711},
++		{name: "normal string patch", payload: `{"pl":"[]"}`, wire: 711},
++		{name: "explicit false", payload: `{"useCDN":false,"pl":[]}`, wire: 711},
++		{name: "missing target", payload: `{"useCDN":true}`, wire: 711, wantErr: true},
++		{name: "outer missing target", payload: `{}`, outer: true, wire: 711, wantErr: true},
++		{name: "null target", payload: `{"useCDN":true,"edgeUrl":null}`, wire: 711, wantErr: true},
++		{name: "numeric target", payload: `{"useCDN":true,"edgeUrl":710}`, wire: 711, wantErr: true},
++		{name: "empty target", payload: `{"useCDN":true,"edgeUrl":""}`, wire: 711, wantErr: true},
++		{name: "string flag", payload: fmt.Sprintf(`{"useCDN":"true","edgeUrl":%q}`, valid), wire: 711, wantErr: true},
++		{name: "null flag", payload: fmt.Sprintf(`{"useCDN":null,"edgeUrl":%q}`, valid), wire: 711, wantErr: true},
++		{name: "numeric flag", payload: fmt.Sprintf(`{"useCDN":1,"edgeUrl":%q}`, valid), wire: 711, wantErr: true},
++		{name: "outer malformed object", payload: `{"edgeUrl":`, outer: true, wire: 711, wantErr: true},
++		{name: "outer null object", payload: `null`, outer: true, wire: 711, wantErr: true},
++		{name: "outer array", payload: `[]`, outer: true, wire: 711, wantErr: true},
++	}
++	unsafe := map[string]string{
++		"http":                 strings.Replace(valid, "https:", "http:", 1),
++		"host alias":           strings.Replace(valid, "fcast.espncdn.com", "fcast.espncdn.com.evil.invalid", 1),
++		"host case":            strings.Replace(valid, "fcast.espncdn.com", "FCAST.espncdn.com", 1),
++		"explicit port":        strings.Replace(valid, "fcast.espncdn.com", "fcast.espncdn.com:443", 1),
++		"credentials":          strings.Replace(valid, "https://", "https://user@", 1),
++		"query":                valid + "?token=ignored",
++		"empty query":          valid + "?",
++		"fragment":             valid + "#checkpoint",
++		"other topic":          checkpointURL("gp-soccer-eng.1-401884761", 710),
++		"dot segment":          strings.Replace(valid, "/message/", "/ignored/../message/", 1),
++		"escaped version":      strings.Replace(valid, "/710/", "/%37%31%30/", 1),
++		"escaped topic":        strings.Replace(valid, "ger.1", "ger%2e1", 1),
++		"leading zero":         strings.Replace(valid, "/710/", "/0710/", 1),
++		"plus sign":            strings.Replace(valid, "/710/", "/+710/", 1),
++		"zero version":         checkpointURL(topic, 0),
++		"negative version":     checkpointURL(topic, -1),
++		"future version":       checkpointURL(topic, 712),
++		"excess version":       checkpointURL(topic, 1000000000000),
++		"decimal version":      strings.Replace(valid, "/710/", "/710.0/", 1),
++		"trailing slash":       valid + "/",
++		"leading whitespace":   " " + valid,
++		"trailing whitespace":  valid + " ",
++		"protocol relative":    strings.TrimPrefix(valid, "https:"),
++		"wrong resource":       strings.TrimSuffix(valid, "checkpoint") + "snapshot",
++		"duplicated separator": strings.Replace(valid, "/message/", "//message/", 1),
++	}
++	for name, target := range unsafe {
++		tests = append(tests, struct {
++			name    string
++			payload string
++			outer   bool
++			wire    int64
++			want    int64
++			isCDN   bool
++			wantErr bool
++		}{name: name, payload: cdnDirective(target), wire: 711, wantErr: true})
++	}
++	for _, tt := range tests {
++		t.Run(tt.name, func(t *testing.T) {
++			got, isCDN, err := cdnCheckpointVersion(message{Payload: tt.payload, UseCDN: tt.outer, Version: tt.wire}, topic)
++			if (err != nil) != tt.wantErr || got != tt.want || isCDN != tt.isCDN {
++				t.Fatalf("version=%d CDN=%v error=%v; want version=%d CDN=%v error=%v", got, isCDN, err, tt.want, tt.isCDN, tt.wantErr)
++			}
++		})
++	}
++}
++
++// TestCDNReplacementPreservesWireContinuity proves both replay and live replacement
++// use the fetched document, retain the wire ID, and ignore duplicate directives.
++func TestCDNReplacementPreservesWireContinuity(t *testing.T) {
++	const topic = "gp-soccer-ger.1-401884761"
++	for _, op := range []string{"R", "P"} {
++		t.Run(op, func(t *testing.T) {
++			payload := cdnDirective(checkpointURL(topic, 710))
++			if op == "P" {
++				payload = fmt.Sprintf(`{"edgeUrl":%q}`, checkpointURL(topic, 710))
++			}
++			c, initialRequests := fakeCollector(t, []message{
++				{Op: "H", Topic: topic, Version: 710, Payload: checkpointURL(topic, 710)},
++				{Op: op, Topic: topic, Version: 711, Payload: payload, UseCDN: op == "P", Last: true},
++				{Op: op, Topic: topic, Version: 711, Payload: "invalid duplicate", UseCDN: true},
++				{Op: "P", Topic: topic, Version: 712, Payload: envelope(`[{"op":"test","path":"/n","value":40},{"op":"replace","path":"/n","value":42}]`)},
++			})
++			var cdnRequests atomic.Int32
++			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
++				cdnRequests.Add(1)
++				fmt.Fprint(w, `{"n":40}`)
++			}))
++			defer server.Close()
++			initialCheckpoint := c.checkpoint
++			var fetchedVersions []int64
++			c.checkpoint = func(gotTopic string, version int64) string {
++				if gotTopic != topic {
++					t.Errorf("wrong checkpoint topic %q", gotTopic)
++				}
++				fetchedVersions = append(fetchedVersions, version)
++				if len(fetchedVersions) == 1 {
++					return initialCheckpoint(gotTopic, version)
++				}
++				return server.URL
++			}
++			stop := errors.New("complete")
++			var got []Result
++			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
++			defer cancel()
++			_, err := c.session(ctx, func(r Result) error {
++				got = append(got, r)
++				if r.Version == 712 {
++					return stop
++				}
++				return nil
++			})
++			var cb callbackError
++			if !errors.As(err, &cb) || !errors.Is(cb.err, stop) || len(got) != 3 {
++				t.Fatalf("replacement or following patch failed: %v %+v", err, got)
++			}
++			if initialRequests.Load() != 1 || cdnRequests.Load() != 1 || !reflect.DeepEqual(fetchedVersions, []int64{710, 710}) {
++				t.Fatalf("duplicate refetched or wire ID used as target: initial=%d CDN=%d versions=%v", initialRequests.Load(), cdnRequests.Load(), fetchedVersions)
++			}
++			if got[1].Version != 711 || got[1].Transport != "cdn_checkpoint" || got[1].Endpoint != server.URL || got[1].Baseline != (op == "R") || string(got[1].Raw) != `{"n":40}` || got[1].HTTPStatus != 200 || got[1].RequestStartedAt.IsZero() {
++				t.Fatalf("replacement lost source or replay semantics: %+v", got[1])
++			}
++			if got[2].Version != 712 || got[2].Baseline || got[2].Transport != "patch" || got[2].Endpoint != server.URL || string(got[2].Raw) != `{"n":42}` {
++				t.Fatalf("following patch did not use replacement: %+v", got[2])
++			}
++		})
++	}
++}
++
++// TestCDNFailuresNeverFetchUnsafeOrDiscontinuousTargets keeps validation ahead of IO.
++func TestCDNFailuresNeverFetchUnsafeOrDiscontinuousTargets(t *testing.T) {
++	const topic = "gp-soccer-ger.1-401884761"
++	for _, tt := range []struct {
++		name    string
++		version int64
++		payload string
++		wantErr string
++	}{
++		{"gap", 712, cdnDirective(checkpointURL(topic, 710)), "discontinuity"},
++		{"unsafe target", 711, cdnDirective("http://127.0.0.1/private"), "decode rejected"},
++		{"missing target", 711, `{"useCDN":true}`, "decode rejected"},
++	} {
++		t.Run(tt.name, func(t *testing.T) {
++			c, requests := fakeCollector(t, []message{
++				{Op: "H", Topic: topic, Version: 710, Payload: checkpointURL(topic, 710)},
++				{Op: "P", Topic: topic, Version: tt.version, Payload: tt.payload},
++			})
++			var got []Result
++			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
++			defer cancel()
++			_, err := c.session(ctx, func(r Result) error { got = append(got, r); return nil })
++			if err == nil || !strings.Contains(err.Error(), tt.wantErr) || requests.Load() != 1 || len(got) != 1 || string(got[0].Raw) != `{"n":0}` {
++				t.Fatalf("invalid update fetched or advanced state: %v requests=%d results=%+v", err, requests.Load(), got)
++			}
++			var observed observationError
++			if !errors.As(err, &observed) || observed.result.Version != tt.version {
++				t.Fatalf("failure lost wire version: %v", err)
++			}
++			if tt.version == 711 && (observed.result.PatchFailure == nil || observed.result.PatchFailure.PreviousVersion != 710 || observed.result.PatchFailure.StateSHA256 != digest([]byte(`{"n":0}`))) {
++				t.Fatalf("failure lost prior-state evidence: %+v", observed.result)
++			}
++		})
++	}
++}
++
++// TestCDNFetchFailuresRemainFailures preserves HTTP metadata without emitting a
++// replacement, retaining an invalid response body, or accepting non-object JSON.
++func TestCDNFetchFailuresRemainFailures(t *testing.T) {
++	const topic = "gp-soccer-ger.1-401884761"
++	for _, tt := range []struct {
++		name   string
++		status int
++		body   string
++	}{
++		{"unauthorized", 401, `{"error":"restricted"}`},
++		{"forbidden", 403, `{"error":"restricted"}`},
++		{"rate limited", 429, `{"error":"slow down"}`},
++		{"unavailable", 503, `{"error":"unavailable"}`},
++		{"malformed object", 200, `{"n":`},
++		{"array root", 200, `[]`},
++		{"null root", 200, `null`},
++		{"string root", 200, `"not a state"`},
++	} {
++		t.Run(tt.name, func(t *testing.T) {
++			c, requests := fakeCollector(t, []message{
++				{Op: "H", Topic: topic, Version: 710, Payload: checkpointURL(topic, 710)},
++				{Op: "P", Topic: topic, Version: 711, Payload: cdnDirective(checkpointURL(topic, 710))},
++			})
++			var cdnRequests atomic.Int32
++			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
++				cdnRequests.Add(1)
++				w.Header().Set("Retry-After", "120")
++				w.WriteHeader(tt.status)
++				fmt.Fprint(w, tt.body)
++			}))
++			defer server.Close()
++			initialCheckpoint := c.checkpoint
++			c.checkpoint = func(topic string, version int64) string {
++				if requests.Load() == 0 {
++					return initialCheckpoint(topic, version)
++				}
++				return server.URL
++			}
++			var got []Result
++			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
++			defer cancel()
++			_, err := c.session(ctx, func(r Result) error { got = append(got, r); return nil })
++			var observed observationError
++			if !errors.As(err, &observed) || len(got) != 1 || requests.Load() != 1 || cdnRequests.Load() != 1 {
++				t.Fatalf("failure emitted or retried as success: %v initial=%d CDN=%d results=%+v", err, requests.Load(), cdnRequests.Load(), got)
++			}
++			failure := observed.result
++			if failure.Version != 711 || failure.Transport != "cdn_checkpoint" || failure.HTTPStatus != tt.status || failure.RetryAfter != "120" || failure.Endpoint != server.URL || len(failure.Raw) != 0 || string(got[0].Raw) != `{"n":0}` {
++				t.Fatalf("failure lost metadata or leaked replacement: %+v prior=%+v", failure, got[0])
++			}
++			if errors.Is(err, ErrAccessRestricted) != (tt.status == 401 || tt.status == 403) {
++				t.Fatalf("access classification changed: %v", err)
++			}
++		})
++	}
++}
++
++// TestFailedCDNReplacementRebaselinesBeforeContinuing keeps failed replacement
++// state out of later observations and marks reconnect history as baseline.
++func TestFailedCDNReplacementRebaselinesBeforeContinuing(t *testing.T) {
++	const topic = "gp-soccer-ger.1-401884761"
++	bad, initialRequests := fakeCollector(t, []message{
++		{Op: "H", Topic: topic, Version: 710, Payload: checkpointURL(topic, 710)},
++		{Op: "P", Topic: topic, Version: 711, Payload: cdnDirective(checkpointURL(topic, 710))},
++	})
++	good, _ := fakeCollector(t, []message{
++		{Op: "H", Topic: topic, Version: 900, Payload: checkpointURL(topic, 900)},
++		{Op: "P", Topic: topic, Version: 901, Payload: envelope(`[{"op":"replace","path":"/n","value":1}]`)},
++	})
++	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
++		fmt.Fprint(w, `[]`)
++	}))
++	defer server.Close()
++	initialCheckpoint := bad.checkpoint
++	bad.checkpoint = func(topic string, version int64) string {
++		if initialRequests.Load() == 0 {
++			return initialCheckpoint(topic, version)
++		}
++		return server.URL
++	}
++	bad.opts.Interval = time.Second
++	stop := errors.New("recovered")
++	var got []Result
++	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
++	defer cancel()
++	err := bad.run(ctx, func(r Result) error {
++		got = append(got, r)
++		if r.Error != "" {
++			bad.dial, bad.checkpoint = good.dial, good.checkpoint
++		}
++		if r.Version == 901 {
++			return stop
++		}
++		return nil
++	})
++	if !errors.Is(err, stop) || len(got) != 4 {
++		t.Fatalf("failed replacement did not recover: %v %+v", err, got)
++	}
++	if got[1].Version != 711 || !got[1].Baseline || got[1].Transport != "cdn_checkpoint" || len(got[1].Raw) != 0 || got[1].Error == "" {
++		t.Fatalf("failed replacement became a live state: %+v", got[1])
++	}
++	if got[2].Version != 900 || !got[2].Baseline || got[2].Transport != "checkpoint" || string(got[2].Raw) != `{"n":0}` || got[3].Version != 901 || got[3].Baseline || string(got[3].Raw) != `{"n":1}` {
++		t.Fatalf("recovery did not establish fresh baseline: %+v", got[2:])
++	}
++}
++
++// TestDecodePatchRejectsMissingAndEmptyPayload prevents envelope-only messages
++// from becoming successful empty patches; a real empty patch remains valid.
++func TestDecodePatchRejectsMissingAndEmptyPayload(t *testing.T) {
++	for _, payload := range []string{`{}`, `null`, `{"pl":null}`, `{"pl":""}`, `{"pl":"   "}`} {
++		if _, err := decodePatch(payload); err == nil {
++			t.Fatalf("missing or empty payload accepted: %s", payload)
++		}
++	}
++	if got, err := decodePatch(envelope(`[]`)); err != nil || string(got) != `[]` {
++		t.Fatalf("valid no-op patch rejected: %s %v", got, err)
++	}
++}
+diff --git a/internal/feedcompare/fastcast/diagnostics_test.go b/internal/feedcompare/fastcast/diagnostics_test.go
+index 2e3da33d..83f6160f 100644
+--- a/internal/feedcompare/fastcast/diagnostics_test.go
++++ b/internal/feedcompare/fastcast/diagnostics_test.go
+@@ -11,8 +11,8 @@ import (
+ 	"time"
+ )
+ 
+-// TestMissingPayloadFailurePreservesThePriorVersion pins the historical EOF
+-// failure without pretending that a missing payload is a successful no-op.
++// TestMissingPayloadFailurePreservesThePriorVersion rejects a missing payload
++// at decoding without pretending that it is a successful no-op.
+ func TestMissingPayloadFailurePreservesThePriorVersion(t *testing.T) {
+ 	topic := "gp-soccer-ger.1-401884761"
+ 	c, _ := fakeCollector(t, []message{
+@@ -32,10 +32,10 @@ func TestMissingPayloadFailurePreservesThePriorVersion(t *testing.T) {
+ 		t.Fatalf("failed update was hidden: %v %+v", err, got)
+ 	}
+ 	r, d := got[1], got[1].PatchFailure
+-	if r.Error != "fastcast: patch rejected: unexpected end of JSON input" || !r.Baseline || r.Transport != "patch" || r.Version != 11 || len(r.Raw) != 0 || d == nil {
++	if r.Error != "fastcast: patch decode rejected; see structured failure evidence" || !r.Baseline || r.Transport != "patch" || r.Version != 11 || len(r.Raw) != 0 || d == nil {
+ 		t.Fatalf("failure became a success or lost metadata: %+v", r)
+ 	}
+-	if d.PreviousVersion != 10 || d.Version != 11 || d.Stage != "apply" || d.EnvelopePayloadKind != "missing" || d.DecodedKind != "empty" || d.DecodedBytes != 0 || d.StateSHA256 != digest([]byte(`{"n":0}`)) || d.DecodedSHA256 != digest(nil) || len(d.Patch) != 0 || len(d.State) != 0 {
++	if d.PreviousVersion != 10 || d.Version != 11 || d.Stage != "decode" || d.EnvelopePayloadKind != "missing" || d.DecodedKind != "empty" || d.DecodedBytes != 0 || d.StateSHA256 != digest([]byte(`{"n":0}`)) || d.DecodedSHA256 != digest(nil) || len(d.Patch) != 0 || len(d.State) != 0 {
+ 		t.Fatalf("cannot distinguish missing/empty input: %+v", d)
+ 	}
+ }
+diff --git a/internal/feedcompare/fastcast/fastcast.go b/internal/feedcompare/fastcast/fastcast.go
+index c1fbd500..15835f5d 100644
+--- a/internal/feedcompare/fastcast/fastcast.go
++++ b/internal/feedcompare/fastcast/fastcast.go
+@@ -248,6 +248,7 @@ type message struct {
+ 	Version int64  `json:"mid"`
+ 	Payload string `json:"pl"`
+ 	Last    bool   `json:"lt"`
++	UseCDN  bool   `json:"useCDN"`
+ }
+ 
+ func send(ws *websocket.Conn, m any) error {
+@@ -364,17 +365,38 @@ func (c *collector) session(ctx context.Context, emit func(Result) error) (bool,
+ 					return progressed, observationError{out, fmt.Errorf("fastcast: version discontinuity %d to %d", version, m.Version)}
+ 				}
+ 				if m.Op != "I" {
+-					patch, err := decodePatch(m.Payload)
++					checkpointVersion, isCDN, err := cdnCheckpointVersion(m, c.topic)
+ 					if err != nil {
+ 						out.PatchFailure = c.diagnostics.capture("decode", m, version, state, nil, err)
+ 						return progressed, observationError{out, out.PatchFailure.failureError()}
+ 					}
+-					next, err := applyPatch(state, patch)
+-					if err != nil {
+-						out.PatchFailure = c.diagnostics.capture("apply", m, version, state, patch, err)
+-						return progressed, observationError{out, out.PatchFailure.failureError()}
++					if isCDN {
++						// A CDN instruction carries a replacement document, not a
++						// delta. Its target version is independent of the wire ID.
++						fetched, fetchErr := c.readHTTP(ctx, c.checkpoint(c.topic, checkpointVersion), maxBody)
++						fetched.Topic, fetched.Version = c.topic, m.Version
++						fetched.Transport = "cdn_checkpoint"
++						if fetchErr == nil && !bytes.HasPrefix(bytes.TrimSpace(fetched.Raw), []byte("{")) {
++							fetchErr = errors.New("fastcast: CDN checkpoint must be object")
++						}
++						if fetchErr != nil {
++							fetched.Raw = nil
++							return progressed, observationError{fetched, fetchErr}
++						}
++						state, anchor, out = fetched.Raw, fetched.Endpoint, fetched
++					} else {
++						patch, err := decodePatch(m.Payload)
++						if err != nil {
++							out.PatchFailure = c.diagnostics.capture("decode", m, version, state, nil, err)
++							return progressed, observationError{out, out.PatchFailure.failureError()}
++						}
++						next, err := applyPatch(state, patch)
++						if err != nil {
++							out.PatchFailure = c.diagnostics.capture("apply", m, version, state, patch, err)
++							return progressed, observationError{out, out.PatchFailure.failureError()}
++						}
++						state = next
+ 					}
+-					state = next
+ 				}
+ 				out.Raw = state
+ 				out.Endpoint = anchor
+@@ -402,9 +424,15 @@ func decodePatch(payload string) ([]byte, error) {
+ 	if err := json.Unmarshal([]byte(payload), &env); err != nil {
+ 		return nil, errors.New("fastcast: invalid patch envelope")
+ 	}
++	if len(bytes.TrimSpace(env.Payload)) == 0 || bytes.Equal(bytes.TrimSpace(env.Payload), []byte("null")) {
++		return nil, errors.New("fastcast: missing patch payload")
++	}
+ 	if env.Compression == 0 {
+ 		var s string
+ 		if json.Unmarshal(env.Payload, &s) == nil {
++			if strings.TrimSpace(s) == "" {
++				return nil, errors.New("fastcast: empty patch payload")
++			}
+ 			return []byte(s), nil
+ 		}
+ 		return env.Payload, nil
+

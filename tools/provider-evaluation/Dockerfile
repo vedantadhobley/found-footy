@@ -3,10 +3,10 @@ FROM golang:1.26.5-bookworm@sha256:53eeac89074db483fdf0ab3be1df32bf6e47562263d2d
 WORKDIR /src
 ENV GOMEMLIMIT=1536MiB GOMAXPROCS=2 CGO_ENABLED=0
 COPY --from=archive / /src/
-COPY archive.sha256 normalization.patch schedule.patch access.patch replay.patch cards.patch diagnostics.patch competition-slugs.patch campaign-exit.patch /trial/
+COPY archive.sha256 normalization.patch schedule.patch access.patch replay.patch cards.patch diagnostics.patch competition-slugs.patch campaign-exit.patch cdn-checkpoint.patch /trial/
 RUN test "$(find . ! -type d | wc -l)" -eq "$(wc -l < /trial/archive.sha256)" \
     && sha256sum --check /trial/archive.sha256 \
-    && for patch in normalization schedule access replay cards diagnostics competition-slugs campaign-exit; do git apply "/trial/$patch.patch"; done
+    && for patch in normalization schedule access replay cards diagnostics competition-slugs campaign-exit cdn-checkpoint; do git apply "/trial/$patch.patch"; done
 RUN --mount=type=cache,target=/go/pkg/mod go mod download
 RUN --network=none --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
     go test ./internal/footy ./internal/feedcompare/... ./tools/feed-compare \

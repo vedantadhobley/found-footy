@@ -92,7 +92,7 @@ unresolved and needs a future bounded live capture.
 
 ## October 30–November 9 campaign
 
-The independent multi-day coordinator is armed as of October 30 at 09:20 UTC,
+The independent multi-day coordinator first armed on October 30 at 09:20 UTC,
 using `found-footy-provider-evaluation:98ebe9bc0b40076f`, image ID
 `sha256:ef650470c357074a348bfef9080e7b790ee44a9308e5792e86ce120de65441c2`.
 It ends at November 10, 05:00 UTC: midnight after Monday, November 9 in
@@ -112,6 +112,43 @@ exit code. It preserves the repaired card/diagnostic behavior and leaves all
 production application containers on their existing release. Use
 `campaign.compose.yaml`, not the expired fixed-cohort Compose below. Do not
 overwrite or repurpose either campaign's evidence.
+
+## November 3 CDN checkpoint fix
+
+The [CDN decision](../../docs/decisions/2026-11-03-espn-cdn-directives-replace-documents.md)
+records a confirmed recorder bug: a valid `useCDN` replacement instruction was
+decoded as an empty patch. A bounded completed-match probe reproduced the exact
+payload hash responsible for 1,878 retained failures. The 5,174 campaign patch
+errors collapse to 124 distinct messages; other payloads have not been individually
+reconstructed. They are not evidence of 5,174 bad upstream updates.
+
+`cdn-checkpoint.patch` extends only this isolated tool. It validates a same-topic
+checkpoint target, loads the full JSON document through the existing bounded HTTP
+client and preserves wire continuity, replay classification and access-refusal
+handling. The referenced checkpoint can precede the wire message ID. Missing,
+null and empty ordinary patch payloads now fail at decoding rather than producing
+successful nil bytes. Unsupported unrelated formats remain explicit failures.
+
+Validated image: `found-footy-provider-evaluation:be0c96b6cc1cb717`, image ID
+`sha256:64e9bb165ee24544cf2186f26b9379606b9bfdb19159dd2585a2b7073b571a27`.
+Fastcast race tests/vet, the full isolated image build and a ten-second built-image
+completed-match smoke passed. The smoke handled the CDN instruction and
+subsequent updates without errors. Natural in-play acceptance remains pending.
+
+The approved [November 4 continuation](../../docs/history/espn-cdn-continuation-2026-11-04.md)
+now runs this image. Its fresh evidence directory is
+`data/found-footy/provider-campaign-2026-11-04/`; the original October 30 directory
+retains all 72 completed captures and its closed coordinator snapshot. Review both
+directories together. Their image pins were not edited to bypass resume checks.
+
+Use `campaign.compose.yaml` **with** `campaign-cdn-continuation.compose.yaml`
+for this continuation. The override preserves the deadline and resource caps,
+limits new attempts to 440 and new evidence to 15,484,626,258 bytes, accounting
+for the predecessor within the original 512-attempt/16-GiB aggregate threshold.
+Set `ESPN_TRIAL_IMAGE` to the validated image above and `ESPN_TRIAL_DATA` to the
+November 4 directory; never point it at the original directory or drop the override.
+The first discovery found five upcoming pairs and three unresolved pairing gaps.
+Found Footy's application remains unchanged.
 
 ## Build and start
 

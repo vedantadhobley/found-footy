@@ -61,15 +61,21 @@ approved scope and evidence; never repurpose the October 24 cohort directory.
 
 ## Run and inspect
 
+The active November 4 continuation uses the
+[CDN continuation override](../campaign-cdn-continuation.compose.yaml) in addition
+to the base Compose below. Its [rollout record](../../../docs/history/espn-cdn-continuation-2026-11-04.md)
+pins the image, fresh evidence directory and remaining aggregate budgets.
+Do not resume the original directory with a different image or omit the override.
+
 Use the [parent runbook](../README.md) to build the image. Set
 `ESPN_TRIAL_IMAGE` to its validated immutable tag and `ESPN_TRIAL_DATA` to a
 fresh directory owned by UID/GID 1000, mode 0700, under
 `~/workspace/data/found-footy/`. Do not load production `.env`:
 
 ```bash
-docker compose --env-file /dev/null -f tools/provider-evaluation/campaign.compose.yaml config --quiet
-docker compose --env-file /dev/null -f tools/provider-evaluation/campaign.compose.yaml up -d
-docker compose --env-file /dev/null -f tools/provider-evaluation/campaign.compose.yaml logs --tail 30
+docker compose --env-file /dev/null -f tools/provider-evaluation/campaign.compose.yaml -f tools/provider-evaluation/campaign-cdn-continuation.compose.yaml config --quiet
+docker compose --env-file /dev/null -f tools/provider-evaluation/campaign.compose.yaml -f tools/provider-evaluation/campaign-cdn-continuation.compose.yaml up -d
+docker compose --env-file /dev/null -f tools/provider-evaluation/campaign.compose.yaml -f tools/provider-evaluation/campaign-cdn-continuation.compose.yaml logs --tail 30
 ```
 
 `campaign started` plus a fresh successful discovery timestamp in

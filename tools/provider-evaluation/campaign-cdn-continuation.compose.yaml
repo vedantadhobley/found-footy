@@ -1,0 +1,11 @@
+# November 4 continuation preserves the original deadline and deducts the first segment's budgets.
+services:
+  campaign:
+    command:
+      - -image=${ESPN_TRIAL_IMAGE:?Set the validated CDN-fix image}
+      - -stop-at=2026-11-10T05:00:00Z
+      - -out=/evidence
+      - -poll-interval=1m
+      - -max-parallel=32
+      - -max-captures=440
+      - -max-bytes=15484626258
