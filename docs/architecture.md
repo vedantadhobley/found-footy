@@ -32,6 +32,7 @@ found-footy/
 │   ├── contract/fixturepresentation/     ✓ FF-077/FF-100 REST/NATS status projection plus normalized competition round/order metadata
 │   ├── contract/twittersearch/           ✓ FF-061: one browser/HTTP/activity wire contract for classified search states, evidence, and video refs
 │   ├── domain/                          active domain logic only
+│   │   ├── football/                    ✓ normalized source observations + pure validation/change classification + offline targets; not wired into live provider/reconciliation
 │   │   ├── fixture/                     ✓ D1: model + State + Repo + tests
 │   │   ├── event/                       ✓ D2: model + State + Repo + tests
 │   │   ├── video/                       ✓ D3 + V/2 + V/3a + FF-041 + FF-066: model + repos + atomic placement contract + read rank + versioned perceptual dHash + tiered Match + hard-filter + tests
@@ -51,6 +52,7 @@ found-footy/
 │   │   ├── llm/                         ✓ S6: OpenAI-compatible client + typed errors + Chat
 │   │   ├── temporal/                    ✓ S5: Client (with workerShutdownTimeout) + Worker
 │   │   ├── apifootball/                 ✓ S7 + O1a + FF-075: /status + typed /fixtures contract, exact by-ID coverage, and missing/null/empty event distinction
+│   │   ├── espn/                        ✓ offline rich-document decoder to normalized football observations; bounded local references/lifecycle/clock extraction, no client or runtime wiring
 │   │   ├── twitter/                     ✓ classified HTTP Search + forced-Verify client for the Go Twitter service + mock-backed tests
 │   │   ├── syndication/                 ✓ S7 + T/f: FetchJSON + ResolveVideo/Download (cookieless mp4) + typed taxonomy + tests
 │   │   ├── event/                       ✓ N1+N5+FF-077/FF-085 NatsPublisher — 3-subject live-feed (fixture.status/update, event.update) + Envelope + source config + golden tests

@@ -49,6 +49,43 @@ the current branch.
 | `P2` | Bounded failure-state bug, operability gap, or performance debt. |
 | `P3` | Cleanup or improvement without a current correctness failure. |
 
+## Accepted provider migration
+
+### AUD-PROVIDER-ESPN — migrate the primary football provider
+
+- **Status:** `confirmed` — ESPN selected; pure observations and offline native
+  decoder implemented locally November 6; delivery/integration and cutover remain.
+- **Decision:** [ESPN becomes the primary provider](./decisions/2026-11-05-espn-becomes-primary-football-provider.md).
+  Remove API-Football after a controlled cutover, not a permanent dual-provider
+  platform. The known Turkish assist and Turkish Cup coverage loss is accepted.
+- **Plan:** [Native ESPN integration and migration](./design/proposals/espn-primary-provider.md).
+  Preserve public identities and media; replace provider-shaped inputs and
+  heuristic ESPN event matching with source-native identity and explicit
+  application generations.
+- **Runtime recommendation:** [Owned feed and cutover plan](./design/proposals/espn-native-runtime.md)
+  records the November 6 HTTP findings, per-fixture reader/queue ownership,
+  replay-end readiness, typed identity storage, stale receipt-effect fencing and
+  the conditional Monday, November 9 target. The operator reopened poll/count
+  mechanics while retaining deliberate roughly one-minute confirmation; local
+  timers and contradiction/recovery rules remain proposed, not implemented.
+- **Evidence:** [Independent discovery](./design/audits/espn-independent-discovery-2026-11-05.md)
+  supports tracked-team lookup across competitions and retains kickoff and
+  national-team orientation disagreements for migration tests. The
+  [ongoing comparison](./history/espn-cdn-continuation-2026-11-04.md) keeps its
+  existing November 10 05:00 UTC deadline and resource bounds.
+- **Implemented slice:** [Pure football observations](./football-observations.md)
+  validate source ownership/availability and compare lifecycle, attribution and
+  semantic changes. The pure native rich-document decoder preserves explicit
+  lifecycle, roles, credited sides, source order/score context and added-time
+  periods. Missing clocks do not block searching. No current matcher change,
+  production import, schema or workflow mutation ships.
+- **Next:** Implement the bounded native reader/readiness contract and offline
+  protocol tests, choose timing/correction policy, then finalize typed identity
+  DDL and prove migration/application-generation transitions. Test safe
+  cutover, not identical coverage or provider selection.
+- **Boundary:** No production migration, provider-authority change, credential
+  removal, historical repair or new recording campaign is authorized here.
+
 ## Confirmed issues
 
 ### FF-105 — failed browser recovery snapshots are not retried on healthy SSE
@@ -563,6 +600,11 @@ the current branch.
   Club `1570389` now have NS status and future October 21 kickoffs at 23:00 and
   18:00 UTC respectively, but remain active and poll every 30 seconds. This is
   also a rescheduling/reactivation defect, not only an overdue-PST policy gap.
+- **November 6 cutover inspection:** Five active rows repeat this pattern: one
+  PST, one overdue NS and three future NS kickoffs after rescheduling. None had
+  a playing status. The [ESPN carryover plan](./design/proposals/espn-native-runtime.md#cutover-gates-and-observed-carryovers)
+  records exact IDs; source transfer needs explicit reviewed disposition, not a
+  requirement to wait for zero processing-active rows. No repair was made.
 - **Cause:** PST is considered `Live()` for short delays, with no bounded
   deferred policy. `Reschedule` has no runtime caller; moving the row to
   staging alone fails because past-kickoff activation and PST emergency
@@ -2444,7 +2486,6 @@ the [2026-08-17 Codex audit](./design/audits/audit-2026-08-17-codex.md#prior-aud
 
 | Source | Decision or evidence still required |
 |---|---|
-| `AUD-PROVIDER-ESPN` | [Weekend results](./design/audits/espn-weekend-results-2026-10-26.md) and [multi-day campaign](./design/audits/espn-multiday-campaign-2026-10-30.md): final parity across 65 recorded October 30–November 2 matches, with seven unpaired completed fixtures. November 3 reproduced a valid CDN instruction behind repeated empty-patch failures. The [CDN fix](./decisions/2026-11-03-espn-cdn-directives-replace-documents.md) passes race/image/completed-match gates; the approved [November 4 continuation](./history/espn-cdn-continuation-2026-11-04.md) runs `be0c96b6cc1cb717`, preserving all 72 prior captures and deducting their budgets. Deadline remains November 10 05:00 UTC. Review natural in-play CDN delivery, alias gaps, correction/recovery, cups, shootouts and unsupported competitions before provider-ID migration. No production provider cutover or enrichment rollout. |
 | Historical credential exposure | New staged/outgoing scans do not prove old credentials revoked. October 21 read-only comparison found no historical API value in current config and neither historical Twitter cookie in persisted prod cookies. Owner-side revocation/session review remains; no authenticated validity probe, rotation or history purge ran. See the [source-security ledger](./security.md). |
 | `FF-104` follow-up | Define scheduled Garage metadata snapshots, off-volume backup coverage, and a restore test. The completed repair and enabled syncing do not protect this single-node store against disk loss. |
 | `AUD-0813-CF-153` | Promoted to FF-059: current VNC contradicts the locked raw-Firefox recovery decision; implement and prove the corrected path before waiting for another expiry. |

@@ -28,6 +28,11 @@ decision supersedes an older target design).
   rebuild. The ledgers below.
 - **`docs/design/` — design history and evidence.** Target architecture,
   proposals, and point-in-time audits. Index: [`design/README.md`](./design/README.md).
+  Active provider work: [ESPN primary-provider proposal](./design/proposals/espn-primary-provider.md)
+  — identity compatibility, discovery/transport gates and staged removal of
+  API-Football; [native runtime follow-up](./design/proposals/espn-native-runtime.md)
+  covers the reader/storage recommendation, confirmation-policy review and
+  conditional November 9 cutover. Neither describes deployed behavior.
 - **Retired Python source and docs — Git history.** The old `archive/` tree
   is preserved at revision `bfcbc42`; use the retrieval guide above. The frozen
   behavioral specification remains under `docs/design/`. Neither is a supported
@@ -41,6 +46,9 @@ decision supersedes an older target design).
   routed by workflow family
 - [`observability.md`](./observability.md) — vocabulary + logging + metrics substrate
 - [Provider health and guarded writes](./provider-health.md) — durable polling evidence, cause-specific recovery, atomic provider mutation policy, and retry receipts
+- [Normalized football observations](./football-observations.md) — pure source-ID,
+  match/incident validation/comparison and native ESPN rich-document decoding;
+  implemented offline, not wired into live delivery or production reconciliation.
 - [`logging.md`](./logging.md) — Emit reference (how to add a Module/Action)
 - [`temporal.md`](./temporal.md) — Client/Worker adapter + registration flow
 - [`twitter-service.md`](./twitter-service.md) — Playwright search, raw-Firefox login, maintenance, and shared-cookie fleet contract
@@ -58,6 +66,9 @@ decision supersedes an older target design).
 
 ## Historical evidence
 
+- [ESPN independent discovery audit](./design/audits/espn-independent-discovery-2026-11-05.md)
+  — tracked-team membership, independent fixture lookup, Turkish Cup gaps,
+  kickoff disagreements and historical national-team orientation evidence.
 - [ESPN multi-day campaign](./design/audits/espn-multiday-campaign-2026-10-30.md)
   — October 30 through November 9 rolling comparison, coverage gaps, bounded
   resources and runtime acceptance; independent of the production provider.

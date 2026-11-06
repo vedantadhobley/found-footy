@@ -59,6 +59,24 @@ and `rg --files test/scenarios -g '*.yaml'`.
 
 ## Tier 1 — pure Go unit tests
 
+The [normalized football observation contract](./football-observations.md) has
+offline tests under `internal/domain/football`: typed source ownership,
+complete/partial/unavailable inventories, nullable zero values, source occurrence
+comparison, actor ambiguity and independent search/clock inputs. Retained-case
+targets use hand-authored sporting facts; shootout and unobserved refinement/ET
+cases are labeled synthetic. No private payload mount, HTTP, inference,
+canonical writes or live provider is needed.
+
+`internal/infra/espn` separately tests the pure native rich-document decoder:
+explicit roles/orientation, own-goal beneficiaries, provisional/review-deleted
+lifecycle, false scoring flags on missed penalties, literal added-time clocks,
+unknown periods, partial/unavailable inventory, reference ambiguity and bounded
+malformed input. Fixtures are minimized hand-authored JSON, not copied private
+exports. Synthetic extra-time/shootout tests are not claims of native coverage.
+An opt-in `ESPN_RETAINED_ROOT` test reads campaign reports from a read-only mount;
+normal gates skip it and require no private data. No test fetches ESPN or mutates
+production. See the [decoder ledger](./football-observations.md#native-espn-decoder).
+
 Event-presentation regressions preserve independent aggregate/event arrival,
 unknown aggregate scores, Málaga's October 18 scorer correction, late earlier
 goals, VAR removal, equal-clock ambiguity and unknown-team propagation. Read-API

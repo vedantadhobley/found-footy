@@ -7,6 +7,12 @@ work.
 
 ## Active proposals
 
+- [ESPN primary provider](./espn-primary-provider.md) — `AUD-PROVIDER-ESPN`
+  accepted provider choice with implementation design in progress: source/identity
+  separation, native semantics, delivery ownership and removal of API-Football.
+  [Native runtime and cutover](./espn-native-runtime.md) narrows the owned-reader,
+  identity-storage and timing-policy recommendations and conditional November 9
+  release gates; no live integration is shipped.
 - [Shared Twitter request admission](./twitter-shared-admission.md) — FF-038
   existing-pattern research, verified Temporal 1.24 Signal/receipt and Firefox
   seams, partial-scan defects, and proposed first-release policy;

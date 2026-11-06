@@ -14,6 +14,9 @@ its historical heading anchors valid.
 
 New decisions after the frozen archive:
 
+- [ESPN becomes the primary football provider](./2026-11-05-espn-becomes-primary-football-provider.md)
+  — selects ESPN, accepts the known Turkish assist/cup coverage tradeoff and
+  focuses remaining work on native identity, adaptation and safe cutover.
 - [ESPN CDN directives replace documents](./2026-11-03-espn-cdn-directives-replace-documents.md)
   — handles validated same-topic replacement checkpoints in the isolated
   recorder without treating directives as empty patches or changing production.
