@@ -1,0 +1,168 @@
+# ESPN acquisition adapter
+
+**Implementation state:** native reader and offline protocol tests implemented
+on `feat/espn-primary-provider`, November 6, 2026. No production wiring,
+Temporal reader lane, source-session persistence, identity migration or
+confirmation-policy change is included. API-Football remains the application
+source. Follow the [migration plan](./design/proposals/espn-primary-provider.md)
+and [native runtime design](./design/proposals/espn-native-runtime.md) for the
+remaining integration and cutover gates.
+
+## Boundaries
+
+[`internal/infra/espn`](../internal/infra/espn/) contains two separate entry points:
+
+- `Decode`: pure materialized-document conversion under the
+  [football-observation contract](./football-observations.md).
+- `NewReader` / `Reader.Run`: explicit native Fastcast acquisition for one
+  validated `ReaderTopic`. Construction makes no request. Run discovers the
+  source host, subscribes, reconstructs bounded native state and sends normalized
+  `ReaderUpdate` values to one serial sink.
+
+The reader does not persist, bind canonical IDs, claim database ownership,
+cast debounce votes, start searches or publish NATS. It is a usable library,
+not an installed production service. The running comparison campaign and its
+source/patch chain are unchanged.
+
+## Delivery and readiness
+
+`ReaderState` is `catching_up`, `ready` or `unavailable`. Delivery separately
+identifies session start, checkpoint, replay, live data, no-op, heartbeat or
+failure. Every new connection starts with no document and no ready state.
+
+The protocol requires ordered connection/subscription acknowledgements, matching
+topic and any supplied session identifier, a valid checkpoint and contiguous
+updates. A successful replay-end marker or live publish establishes catch-up.
+The final replay can be both `Baseline=true` and `State=ready`: provenance and
+current acquisition eligibility are different facts. A loaded checkpoint or
+heartbeat alone never establishes readiness.
+
+`WireMID` orders accepted source messages. `CheckpointMID` identifies the most
+recent source document anchor and can be lower than the wire MID. A CDN
+instruction replaces the document; it is not a patch or permission to use the
+wire MID as a checkpoint URL. The [CDN decision](./decisions/2026-11-03-espn-cdn-directives-replace-documents.md)
+owns the verified source convention. Duplicate/older messages neither refetch
+nor reapply their payload and cannot upgrade readiness through changed flags.
+
+`Snapshot` contains a normalized decoder result, never the raw Gamecast document.
+Application heartbeats, WebSocket ping/pong controls and native no-op messages
+have no new snapshot. No-ops can advance the wire cursor without re-decoding
+unchanged football data. Quiet caught-up state remains usable while liveness
+and continuity hold; it need not wait forever for another football update.
+
+`ReceivedAt` records delivery after required fetching/normalization;
+`WireReceivedAt` preserves the preceding wire arrival separately. The callback
+receives immutable snapshots: subsequent patches cannot change previously
+emitted facts. Sinks must not mutate supplied results.
+
+Partial inventory can be transport-ready. This does not make absent incidents
+safe to remove. Decoder completeness, semantic health, source authority and
+confirmation remain separate application checks.
+
+## Recovery and ownership obligations
+
+A gap, malformed/rejected patch, invalid normalized document, failed replacement,
+disconnect, maintenance instruction or expired liveness invalidates readiness
+before reconnect waiting. No partially reconstructed candidate escapes. A new
+checkpoint or unexpected replay segment also removes prior ready state before
+rebaseline processing. Unknown source status/kind remains the decoder's explicit
+unknown/partial evidence rather than a fabricated empty feed.
+
+`Continuity` is a counter local to one `Run`. It is not a durable reader-session
+fence, fixture-authority epoch or health generation. The later persistence/owner
+integration must supply those fences and invalidate acquisition on every Run
+exit, including a sink error. Last-good snapshots are diagnostic data after
+readiness expires; they are not fresh empty observations or elapsed-stability
+proof.
+
+Sinks run serially and must return promptly, using the owning cancellation
+context for their work. A sink error stops the reader without retrying source
+work or logging arbitrary sink error text. The library cannot guarantee durable
+invalidation if that same sink fails: the owner must also enforce its persisted
+lease/liveness deadline.
+
+Cancellation closes active sockets and interrupts HTTP, handshake and reconnect
+waits. `Close` releases idle HTTP connections after callers stop Run contexts;
+the future worker must register this through the existing closer lifecycle.
+
+## Bounds and access handling
+
+| Work | Current bound |
+|---|---|
+| Discovery JSON | 16 KiB, fixed HTTPS endpoint |
+| HTTP request / socket handshake | 15 seconds |
+| Catch-up | Absolute 60 seconds per initial/rebaseline segment |
+| Connection inactivity | 90 seconds; valid application and transport heartbeats renew it |
+| WebSocket message | 2 MiB |
+| Document / inflated patch | 8 MiB |
+| Patch operations | 20,000 |
+| Patch pointer | 4,096 bytes / 128 separators |
+| Accumulated patch copy growth | 8 MiB, with final document limit also checked |
+| Reconnect | Nominal 5 seconds doubling to 60 seconds, plus 0–20% positive jitter |
+
+Initial checkpoint traffic or heartbeats cannot perpetually renew the absolute
+catch-up bound. Backoff resets only after a continuously ready session lasts at
+least one minute, not merely because another checkpoint loaded successfully.
+The catch-up/backoff minute is a transport limit, **not** the proposed event
+confirmation window and not a substitute for it.
+
+Valid positive `Retry-After` overrides a shorter reconnect delay, even above
+the nominal backoff cap. HTTP-date and integer-second forms are supported;
+invalid/overflow hints remain unknown. HTTP or protocol 401/403 is reported once
+as access refusal and ends Run without automatic retry. HTTP and native protocol
+status fields are separate. The eventual activity wrapper must preserve this
+terminal classification instead of restarting refusals through generic retries.
+
+Public construction fixes the trusted discovery/checkpoint hosts and validates
+the discovered socket suffix, port and path. Source tokens stay transient and
+URL-escaped. Supplied checkpoint URLs must match the exact same-topic constructor;
+the reader fetches its own reconstructed URL. Redirects, foreign URLs, credentials,
+queries, fragments and escaped/ambiguous checkpoint versions do not become
+fetch destinations. Cup and international topic slugs support reviewed
+underscores/multiple dots without permitting URL syntax.
+
+RFC6902 uses pinned `evanphx/json-patch/v5`, including copy/move/test, with local
+strict options rather than global mutation or a custom patch engine. Gorilla
+WebSocket preserves the handshake response status for access/rate-limit/server
+classification; see its [client contract](https://github.com/gorilla/websocket/blob/v1.5.3/client.go)
+and the [patch options](https://github.com/evanphx/json-patch/blob/v5.9.11/v5/patch.go).
+Neither library supplies source readiness or application confirmation policy.
+
+## Instrumentation
+
+`Instruments` / `RegisterMetrics` follow the existing adapter pattern. New module
+`infra_espn` emits typed `espn_reader_state` and `espn_reader_failure` actions only
+for transitions/failures, not every packet. Logs can correlate source match,
+competition and accepted versions, but never include session IDs, discovery
+tokens, supplied URLs, raw bodies or arbitrary library error strings.
+
+Metrics use bounded dimensions only:
+
+- `found_footy_espn_readers{state}`: active Run gauges; all states drain on exit.
+- `found_footy_espn_reader_updates_total{delivery,state}`: acquisition updates,
+  not logical observations or confirmation votes.
+- `found_footy_espn_reader_failures_total{reason}`: classified source failures or
+  cancellation; cancellation is distinguishable from an upstream fault.
+- `found_footy_espn_http_requests_total{stage,outcome}` and
+  `found_footy_espn_http_request_duration_seconds{stage,outcome}`: discovery and
+  ordinary/CDN checkpoint GETs, not socket football-update latency.
+
+No source match, event, URL, topic or token is a metric label. Metrics/logging
+exist in the adapter but do not appear in production until a caller wires it.
+
+## Tests and remaining acceptance
+
+Tests use localhost HTTP/WebSocket peers and hand-authored sporting documents.
+They exercise acknowledgement ordering, SID/topic correlation, initial/repeated
+checkpoints, replay-end, quiet control traffic, no-ops, duplicates, gaps,
+rebaseline, atomic CDN replacement, rejected/oversized payloads, compression,
+numeric precision, access refusal, Retry-After, cancellation and sink failure.
+Instrumentation tests verify drained gauges, bounded label dimensions and
+secret-free logs. The reader remains under root Go 1.25.11; it does not import
+the diagnostic tool's separate Go module or depend on private evidence at build.
+
+Protocol semantics were ported from the hash-verified export and reviewed repairs,
+not from the original broken CDN path. No public subscription or production
+acceptance ran in this implementation slice. Offline tests are not live-source
+availability proof. A bounded live/shadow acceptance, durable session fencing,
+identity storage and canonical reconciliation still precede production use.

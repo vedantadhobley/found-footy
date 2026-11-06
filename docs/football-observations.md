@@ -7,9 +7,11 @@ wired into ingest, polling, storage, presentation or production. API-Football
 still supplies the live application. Follow the [ESPN migration decision](./decisions/2026-11-05-espn-becomes-primary-football-provider.md)
 and [delivery plan](./design/proposals/espn-primary-provider.md) for the remaining
 delivery, identity-storage and cutover work.
-The [native runtime follow-up](./design/proposals/espn-native-runtime.md) now
-recommends owned Fastcast delivery and reviews confirmation timers independently
-of transport packet count; neither is implemented here.
+The [native acquisition reader](./espn.md) is now implemented and tested offline,
+but has no worker/persistence wiring. The
+[native runtime follow-up](./design/proposals/espn-native-runtime.md) reviews
+confirmation timers independently of transport packet count; no confirmation
+policy is implemented by these packages.
 
 ## Boundary
 
@@ -152,7 +154,8 @@ conflicts, same-play metadata refinement, ambiguous attribution and simultaneous
 lifecycle/semantic changes. These are **contract targets and pure behavior
 regressions**. Separate adapter tests now exercise native JSON decoding against
 minimized hand-authored documents, plus optional read-only retained-corpus tests.
-Transport and application integration remain unshipped.
+Transport reconstruction now has separate [reader tests](./espn.md#tests-and-remaining-acceptance);
+live-source acceptance and application integration remain unshipped.
 
 ## Native ESPN decoder
 
@@ -218,8 +221,9 @@ prove their production shapes. Before enabling those paths, capture native
 extra-time/shootout documents and verify their mappings.
 
 No decoded inventory, even complete and issue-free, proves transport freshness
-or grants an absence vote. The next slice must settle delivery ownership and
-logical-sample evidence before touching reconciliation, schema or production.
+or grants an absence vote. The reader supplies acquisition readiness, not durable
+source ownership. The next slice must add session/authority fencing and settle
+confirmation evidence before touching canonical reconciliation or production.
 
 ### Offline validation receipt — November 6, 2026
 

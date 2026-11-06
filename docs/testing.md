@@ -77,6 +77,16 @@ An opt-in `ESPN_RETAINED_ROOT` test reads campaign reports from a read-only moun
 normal gates skip it and require no private data. No test fetches ESPN or mutates
 production. See the [decoder ledger](./football-observations.md#native-espn-decoder).
 
+Native reader tests use actual localhost HTTP/WebSocket peers, not public
+subscriptions: C/S ordering/SID correlation, H/R/P/I continuity, replay-end versus
+readiness, control-only quiet state, absolute catch-up bounds, duplicates, gaps,
+CDN replacement/fetch suppression, malformed documents, access refusal,
+Retry-After, cancellation and sink failure. Patch tests preserve integer
+precision and atomicity through compression/copy/move/test and bounded growth.
+Reader instrumentation verifies secret-free logs and drained gauges without
+high-cardinality metric labels. These are not live-source or canonical-write
+acceptance; see the [reader ledger](./espn.md).
+
 Event-presentation regressions preserve independent aggregate/event arrival,
 unknown aggregate scores, Málaga's October 18 scorer correction, late earlier
 goals, VAR removal, equal-clock ambiguity and unknown-team propagation. Read-API

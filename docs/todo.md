@@ -53,8 +53,9 @@ the current branch.
 
 ### AUD-PROVIDER-ESPN — migrate the primary football provider
 
-- **Status:** `confirmed` — ESPN selected; pure observations and offline native
-  decoder implemented locally November 6; delivery/integration and cutover remain.
+- **Status:** `confirmed` — ESPN selected; pure observations, native decoder and
+  bounded reader implemented/tested offline November 6; durable integration and
+  cutover remain.
 - **Decision:** [ESPN becomes the primary provider](./decisions/2026-11-05-espn-becomes-primary-football-provider.md).
   Remove API-Football after a controlled cutover, not a permanent dual-provider
   platform. The known Turkish assist and Turkish Cup coverage loss is accepted.
@@ -79,9 +80,12 @@ the current branch.
   lifecycle, roles, credited sides, source order/score context and added-time
   periods. Missing clocks do not block searching. No current matcher change,
   production import, schema or workflow mutation ships.
-- **Next:** Implement the bounded native reader/readiness contract and offline
-  protocol tests, choose timing/correction policy, then finalize typed identity
-  DDL and prove migration/application-generation transitions. Test safe
+- **Reader slice:** [Native acquisition](./espn.md) now supplies explicit replay/
+  catch-up readiness, bounded recovery, HTTP/protocol failures and instruments.
+  Local HTTP/WebSocket/race regressions do not grant durable ownership or replace
+  live-source/canonical acceptance. Production and the campaign are unchanged.
+- **Next:** Add durable session/authority and typed identity DDL with migration
+  proof; choose timing/correction policy and prove application generations. Test safe
   cutover, not identical coverage or provider selection.
 - **Boundary:** No production migration, provider-authority change, credential
   removal, historical repair or new recording campaign is authorized here.

@@ -49,6 +49,9 @@ decision supersedes an older target design).
 - [Normalized football observations](./football-observations.md) — pure source-ID,
   match/incident validation/comparison and native ESPN rich-document decoding;
   implemented offline, not wired into live delivery or production reconciliation.
+- [ESPN acquisition adapter](./espn.md) — native reader, replay/catch-up readiness,
+  bounded recovery, typed failures and offline HTTP/WebSocket tests; not wired
+  into production or canonical persistence.
 - [`logging.md`](./logging.md) — Emit reference (how to add a Module/Action)
 - [`temporal.md`](./temporal.md) — Client/Worker adapter + registration flow
 - [`twitter-service.md`](./twitter-service.md) — Playwright search, raw-Firefox login, maintenance, and shared-cookie fleet contract

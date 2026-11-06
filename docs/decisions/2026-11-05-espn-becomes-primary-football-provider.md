@@ -1,8 +1,9 @@
 # ESPN becomes the primary football data provider
 
 **Date:** November 5, 2026. **Status:** provider choice accepted; the pure
-observation contract and offline rich-document decoder were implemented locally
-November 6, but live delivery/integration and production cutover have not shipped.
+observation contract, rich-document decoder and native reader were implemented
+locally November 6. The reader has offline protocol coverage, not live acceptance,
+application wiring or a production cutover.
 **Work:** `AUD-PROVIDER-ESPN` in the
 [issue register](../todo.md#aud-provider-espn--migrate-the-primary-football-provider).
 
@@ -55,7 +56,9 @@ or build a generic multi-provider platform.
 
 The first [observation/extraction increments](../football-observations.md) are a
 pure domain model, validation, same-occurrence comparison and native rich-document
-decoder—not a live client or mutation path. Source collection order and reported
+decoder. The separate [acquisition adapter](../espn.md) adds a network reader
+with offline recovery tests, not application persistence or a mutation path.
+Source collection order and reported
 play score remain optional metadata, not identity or a new public score policy.
 Search-input completeness remains independent of clock-target availability.
 Structural validity and inventory completeness do not establish source freshness
@@ -66,8 +69,9 @@ the normalized observation contract and tests, implement reliable rich-data
 delivery, separate source/canonical identity, replay against disposable state,
 then perform a separately approved cutover. The
 [November 6 native-runtime follow-up](../design/proposals/espn-native-runtime.md)
-recommends an owned reader after bounded HTTP investigation; implementation and
-acceptance remain.
+recommends an owned reader after bounded HTTP investigation. That reader is now
+implemented; durable ownership, identity storage, live acceptance and application
+integration remain.
 
 Keep public fixture/event/share identities, historical media paths, guarded
 atomic mutations and established REST/NATS semantics. Preserve deliberate event

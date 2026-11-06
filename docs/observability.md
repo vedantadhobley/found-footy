@@ -43,7 +43,7 @@ contains only labels emitted by current code:
 - **Workflow:** EventWorkflow, whose stable wire value remains
   `discovery_workflow` for log-query compatibility.
 - **Adapters:** InfraPG, InfraNATS, InfraS3, InfraLLM,
-  InfraTemporal, InfraAPIFootball, InfraTwitter, InfraSyndication, and
+  InfraTemporal, InfraAPIFootball, InfraESPN, InfraTwitter, InfraSyndication, and
   InfraFFmpeg.
 - **Cross-cutting:** API and Deploy.
 
@@ -97,6 +97,14 @@ emitter. `internal/workflow/telemetry.go` adds the same typed `module` and
 `action` vocabulary to those lines while preserving the SDK's replay
 suppression. These workflow lines do not increment the emitter-derived call
 metrics.
+
+The [native ESPN reader](./espn.md#instrumentation) adds `infra_espn`,
+`espn_reader_state` and `espn_reader_failure`. Acquisition readiness, source
+versions and bounded failure/HTTP/protocol status fields are separate from
+canonical health/confirmation. Reader state gauges drain on Run exit; updates,
+failures and HTTP attempts/durations use bounded dimensions without source IDs,
+URLs or tokens as labels. These instruments are implemented and tested but not
+registered by the production worker yet.
 
 LLM success/request-failure logs include `phase=request`, `admission_wait_ms`,
 and `request_ms`; the existing `elapsed_ms` remains request time. An interrupted

@@ -33,6 +33,7 @@ const (
 	ModuleInfraLLM         Module = "infra_llm"
 	ModuleInfraTemporal    Module = "infra_temporal"
 	ModuleInfraAPIFootball Module = "infra_apifootball"
+	ModuleInfraESPN        Module = "infra_espn"
 	ModuleInfraTwitter     Module = "infra_twitter"
 	ModuleInfraSyndication Module = "infra_syndication"
 	ModuleInfraFFmpeg      Module = "infra_ffmpeg"
@@ -49,7 +50,7 @@ var ValidModules = []Module{
 	ModuleEventWorkflow,
 
 	ModuleInfraPG, ModuleInfraNATS, ModuleInfraS3,
-	ModuleInfraLLM, ModuleInfraTemporal, ModuleInfraAPIFootball,
+	ModuleInfraLLM, ModuleInfraTemporal, ModuleInfraAPIFootball, ModuleInfraESPN,
 	ModuleInfraTwitter, ModuleInfraSyndication, ModuleInfraFFmpeg,
 
 	ModuleAPI, ModuleDeploy,

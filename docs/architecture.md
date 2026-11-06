@@ -52,7 +52,7 @@ found-footy/
 │   │   ├── llm/                         ✓ S6: OpenAI-compatible client + typed errors + Chat
 │   │   ├── temporal/                    ✓ S5: Client (with workerShutdownTimeout) + Worker
 │   │   ├── apifootball/                 ✓ S7 + O1a + FF-075: /status + typed /fixtures contract, exact by-ID coverage, and missing/null/empty event distinction
-│   │   ├── espn/                        ✓ offline rich-document decoder to normalized football observations; bounded local references/lifecycle/clock extraction, no client or runtime wiring
+│   │   ├── espn/                        ✓ pure native decoder + explicit bounded Fastcast reader/readiness/recovery + instruments + offline protocol tests; no worker/persistence wiring
 │   │   ├── twitter/                     ✓ classified HTTP Search + forced-Verify client for the Go Twitter service + mock-backed tests
 │   │   ├── syndication/                 ✓ S7 + T/f: FetchJSON + ResolveVideo/Download (cookieless mp4) + typed taxonomy + tests
 │   │   ├── event/                       ✓ N1+N5+FF-077/FF-085 NatsPublisher — 3-subject live-feed (fixture.status/update, event.update) + Envelope + source config + golden tests

@@ -7,6 +7,11 @@ The [migration overview](./espn-primary-provider.md) owns the overall scope;
 this document narrows delivery, identity storage and rollout work under
 `AUD-PROVIDER-ESPN` in the [issue register](../../todo.md).
 
+**Implemented increment:** the [native reader](../../espn.md) now covers bounded
+acquisition, explicit replay/catch-up readiness, recovery and instrumentation
+with offline tests. The owner workflow, persistent session fences, canonical
+identity storage, timer policy and production wiring below remain proposals.
+
 ## Direction
 
 Use ESPN's native occurrence identity and live transport. Do not reproduce the
@@ -318,7 +323,8 @@ that source-change boundary in analysis: later Found Footy-versus-ESPN captures
 are not an independent two-provider parity test. Do not extend or repurpose the
 campaign silently.
 
-**Next implementation slice:** the bounded native reader/readiness contract and
-offline protocol tests, then typed identity DDL and migration proof. No source
+**Next implementation slice:** durable session/authority and typed identity DDL
+with migration proof, plus the pending confirmation/correction policy. The
+reader/readiness library has offline tests but no live or ownership acceptance. No source
 authority change, new production reader, migration, deployment, historical repair
 or credential removal is authorized by this proposal.

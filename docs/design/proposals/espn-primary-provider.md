@@ -2,8 +2,9 @@
 
 **Status:** [provider choice accepted](../../decisions/2026-11-05-espn-becomes-primary-football-provider.md),
 November 5, 2026. The [pure observation contract](../../football-observations.md)
-and pure native rich-document decoding were implemented locally November 6.
-Delivery and identity-storage design remain in progress; no runtime wiring,
+and pure native rich-document decoding were implemented locally November 6;
+the [bounded native reader](../../espn.md) now has offline protocol coverage.
+Durable delivery ownership and identity storage remain in progress; no worker wiring,
 schema, provider-authority or production change has shipped.
 Track delivery under `AUD-PROVIDER-ESPN` in the [issue register](../../todo.md).
 Implementation continues on `feat/espn-primary-provider`; `main` remains the
@@ -288,9 +289,11 @@ observations, validation, independent search/clock inputs, change classification
 and pure native rich-document decoding. The [decoder ledger](../../football-observations.md#native-espn-decoder)
 records limits, explicit lifecycle/role/clock rules and synthetic-only paths.
 Optional source order and play score are retained as metadata, not identity or
-public-score policy. The [native-runtime recommendation](./espn-native-runtime.md)
+public-score policy. The native reader now implements bounded socket/checkpoint
+acquisition, explicit catch-up and fresh-baseline recovery with offline tests,
+without worker/session storage integration. The [native-runtime recommendation](./espn-native-runtime.md)
 now narrows delivery/storage and records the timing and cutover gates. Next,
-implement the bounded native reader/readiness contract and settle timer policy.
+add durable session/authority fencing, finalize identity DDL and settle timer policy.
 Do not call this an ESPN application integration yet.
 
 1. **Settle the contracts with fixtures, not runtime edits.** Extract bounded
