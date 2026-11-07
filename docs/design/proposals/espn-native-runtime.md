@@ -10,9 +10,10 @@ this document narrows delivery, identity storage and rollout work under
 **Implemented increment:** the [native reader](../../espn.md) now covers bounded
 acquisition, explicit replay/catch-up readiness, recovery and instrumentation
 with offline tests. The [source-storage foundation](../../football-source-storage.md)
-now implements match/play bindings and durable claims/latest state. The owner
-workflow, canonical entity allocation, reconciliation, timer policy and production
-wiring below remain proposals.
+now implements match/play bindings and durable claims/latest state. The
+[canonical extension](../../football-canonical-storage.md) adds entity mappings/
+allocation and native read/creation. Owner workflow, fixture import, reconciliation,
+timer policy and production wiring below remain proposals.
 
 ## Direction
 
@@ -325,9 +326,10 @@ that source-change boundary in analysis: later Found Footy-versus-ESPN captures
 are not an independent two-provider parity test. Do not extend or repurpose the
 campaign silently.
 
-**Next implementation slice:** canonical entity mappings/allocation and native
-read/write adaptation, plus the pending confirmation/correction policy. Durable
-claim/storage APIs exist but have no reader/canonical integration. The
+**Next implementation slice:** source-aware fixture import and the pending
+confirmation/correction/completion policy, followed by guarded native
+reconciliation. Durable claim/storage/native-event APIs have no reader/owner
+integration. The
 reader/readiness library has offline tests but no live or runtime ownership acceptance. No source
 authority change, new production reader, migration, deployment, historical repair
 or credential removal is authorized by this proposal.

@@ -75,7 +75,7 @@ func TestEventRepo_UpdateMutableFields(t *testing.T) {
 	fresh := makeGoalEvent(7301, 1)
 	aid, aname, x := 777, "Late Assister", 2
 	fresh.Assist = event.Player{ID: &aid, Name: &aname}
-	fresh.Minute = 45
+	fresh.Minute = eventMinute(45)
 	fresh.Extra = &x
 	fresh.Detail = "Penalty"
 
@@ -91,7 +91,7 @@ func TestEventRepo_UpdateMutableFields(t *testing.T) {
 	if got.Assist.ID == nil || *got.Assist.ID != 777 || got.Assist.Name == nil || *got.Assist.Name != "Late Assister" {
 		t.Errorf("assist = %+v, want {777, Late Assister}", got.Assist)
 	}
-	if got.Minute != 45 || got.Extra == nil || *got.Extra != 2 {
+	if got.Minute == nil || *got.Minute != 45 || got.Extra == nil || *got.Extra != 2 {
 		t.Errorf("minute/extra = %d/%v, want 45/2", got.Minute, got.Extra)
 	}
 	if got.Detail != "Penalty" {
@@ -182,7 +182,7 @@ func TestEventRepo_InsertThenGet(t *testing.T) {
 	if got.Player.Name == nil || *got.Player.Name != "Test Scorer" {
 		t.Errorf("Player.Name = %v", got.Player.Name)
 	}
-	if got.Minute != 30 {
+	if got.Minute == nil || *got.Minute != 30 {
 		t.Errorf("Minute = %d, want 30", got.Minute)
 	}
 	if got.Extra != nil {

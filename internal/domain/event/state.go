@@ -5,6 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"time"
+
+	"github.com/google/uuid"
+	"github.com/vedantadhobley/found-footy/internal/domain/football"
 )
 
 // State transition errors.
@@ -13,6 +16,7 @@ var (
 	ErrAlreadyRemoved         = errors.New("event: already removed")
 	ErrInvalidRemovalReason   = errors.New("event: unknown removal reason")
 	ErrStateTimestampMismatch = errors.New("event: state and timestamp fields inconsistent")
+	ErrNativeMutation         = errors.New("event: native mutation requires source fencing")
 )
 
 // MarkMonitorComplete flips the legacy MonitorComplete field to true.
@@ -86,7 +90,7 @@ func (e *Event) UpdatePlayer(newPlayer Player, at time.Time) {
 // UpdateMinute captures a refreshed minute + stoppage-extra from a
 // monitor poll. The API can adjust these as stoppage extends.
 func (e *Event) UpdateMinute(minute int, extra *int, at time.Time) {
-	e.Minute = minute
+	e.Minute = &minute
 	e.Extra = extra
 	e.UpdatedAt = at.UTC()
 }
@@ -112,6 +116,15 @@ func (e *Event) ValidateInvariants() error {
 	}
 	if !e.Type.Valid() {
 		return fmt.Errorf("event: invalid Type %q", e.Type)
+	}
+	if e.Native != nil && (e.NaturalKey != "" || e.Native.OccurrenceID == uuid.Nil || e.Native.Generation < 1) {
+		return fmt.Errorf("event: invalid native identity")
+	}
+	if e.Native == nil && (e.NaturalKey == "" || e.Minute == nil) {
+		return fmt.Errorf("event: legacy identity requires a natural key and reported minute")
+	}
+	if err := (football.Clock{Minute: e.Minute, Extra: e.Extra, Period: e.Period}).Validate(); err != nil {
+		return fmt.Errorf("event: invalid clock: %w", err)
 	}
 	return nil
 }

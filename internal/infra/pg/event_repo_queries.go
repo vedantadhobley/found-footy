@@ -27,7 +27,8 @@ func (r *EventRepo) GetByIDs(ctx context.Context, ids []uuid.UUID) ([]*event.Eve
 }
 
 // ListByFixtures returns every non-removed event for the requested fixtures in
-// authoritative match-clock order. The API preserves this order; consumers do
+// authoritative match-clock order, with unclocked rows last. Their position
+// does not establish football chronology. The API preserves order; consumers do
 // not invent observation timestamps to reconstruct event chronology.
 func (r *EventRepo) ListByFixtures(ctx context.Context, fixtureIDs []int64) ([]*event.Event, error) {
 	if len(fixtureIDs) == 0 {
@@ -36,7 +37,7 @@ func (r *EventRepo) ListByFixtures(ctx context.Context, fixtureIDs []int64) ([]*
 	rows, err := r.pool.Query(ctx,
 		"SELECT "+eventColumns+` FROM events
 		 WHERE fixture_id = ANY($1::bigint[]) AND NOT removed
-		 ORDER BY array_position($1::bigint[], fixture_id), minute,
+		 ORDER BY array_position($1::bigint[], fixture_id), minute NULLS LAST,
 		          extra NULLS FIRST, first_seen_at, id`, fixtureIDs)
 	if err != nil {
 		return nil, fmt.Errorf("pg.EventRepo.ListByFixtures: %w", err)
@@ -83,7 +84,7 @@ func (r *EventRepo) ListByFixture(ctx context.Context, fixtureID int64) ([]*even
 	rows, err := r.pool.Query(ctx,
 		"SELECT "+eventColumns+` FROM events
 		 WHERE fixture_id = $1 AND NOT removed
-		 ORDER BY minute, extra NULLS FIRST, first_seen_at, id`,
+		 ORDER BY minute NULLS LAST, extra NULLS FIRST, first_seen_at, id`,
 		fixtureID)
 	if err != nil {
 		return nil, fmt.Errorf("pg.EventRepo.ListByFixture: %w", err)

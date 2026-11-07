@@ -9,6 +9,26 @@ import (
 	"github.com/vedantadhobley/found-footy/internal/infra/apifootball"
 )
 
+// TestUnclockedGoalDoesNotInventTimelinePosition keeps unknown chronology explicit.
+func TestUnclockedGoalDoesNotInventTimelinePosition(t *testing.T) {
+	f := &fixture.Fixture{Home: fixture.Team{ID: 10}, Away: fixture.Team{ID: 20}}
+	known := makeEvent(1, event.TypeGoal, apifootball.DetailNormalGoal, 10, 30, nil, false)
+	unknown := makeEvent(2, event.TypeGoal, apifootball.DetailNormalGoal, 20, 60, nil, false)
+	unknown.Minute = nil
+	got := Build(f, []*event.Event{known, unknown})
+	for _, e := range []*event.Event{known, unknown} {
+		if got[e.ID].Presentation.ScoreBefore != nil || got[e.ID].Presentation.ScoreAfter != nil {
+			t.Fatal("an unclocked surviving goal acquired an invented place in the timeline")
+		}
+	}
+	unknown.Removed = true
+	got = Build(f, []*event.Event{unknown, known})
+	assertProjection(t, got[known.ID], KindGoal, "Goal", TeamSideHome, &Score{0, 0}, &Score{1, 0})
+	if got[unknown.ID].Presentation.ScoreBefore != nil {
+		t.Fatal("removed unclocked history acquired a fabricated boundary")
+	}
+}
+
 // TestBuildMalagaScorerCorrection pins the October 18 transient double-goal inventory.
 func TestBuildMalagaScorerCorrection(t *testing.T) {
 	f := &fixture.Fixture{Home: fixture.Team{ID: 10}, Away: fixture.Team{ID: 20}, HomeScore: intPointer(2), AwayScore: intPointer(4)}

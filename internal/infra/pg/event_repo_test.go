@@ -56,7 +56,10 @@ func seedFixture(t *testing.T, ctx context.Context, repo *pg.FixtureRepo, id int
 	}
 }
 
-// makeGoalEvent — helper for a standard goal event on a given fixture.
+// eventMinute retains explicit clock evidence in nullable-clock repository tests.
+func eventMinute(value int) *int { return &value }
+
+// makeGoalEvent returns a standard legacy goal on a given fixture.
 func makeGoalEvent(fixtureID int64, seq int) *event.Event {
 	playerID := 999
 	playerName := "Test Scorer"

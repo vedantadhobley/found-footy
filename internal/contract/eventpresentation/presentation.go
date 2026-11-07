@@ -95,7 +95,7 @@ func DeriveState(e *event.Event, discoveryComplete bool) State {
 	switch {
 	case e.Removed:
 		return StateRemoved
-	case !e.Player.Known():
+	case !e.Player.Searchable():
 		return StateUnidentified
 	case discoveryComplete:
 		return StateComplete
@@ -113,8 +113,12 @@ func Build(f *fixture.Fixture, events []*event.Event) map[uuid.UUID]Projection {
 	ordered := append([]*event.Event(nil), events...)
 	sort.SliceStable(ordered, func(i, j int) bool {
 		left, right := ordered[i], ordered[j]
-		if left.Minute != right.Minute {
-			return left.Minute < right.Minute
+		if left.Minute == nil || right.Minute == nil {
+			if left.Minute != nil || right.Minute != nil {
+				return left.Minute != nil
+			}
+		} else if *left.Minute != *right.Minute {
+			return *left.Minute < *right.Minute
 		}
 		leftExtra, rightExtra := intValue(left.Extra), intValue(right.Extra)
 		if leftExtra != rightExtra {
@@ -135,6 +139,13 @@ func Build(f *fixture.Fixture, events []*event.Event) map[uuid.UUID]Projection {
 
 	home, away := 0, 0
 	boundaryKnown := true
+	for _, e := range ordered {
+		// An unclocked surviving goal could precede any known-clock goal.
+		// Unknown chronology is not permission to place it at minute zero.
+		if e.Type == event.TypeGoal && !e.Removed && e.Minute == nil {
+			boundaryKnown = false
+		}
+	}
 	for start := 0; start < len(ordered); {
 		end := start + 1
 		for end < len(ordered) && sameClock(ordered[start], ordered[end]) {
@@ -157,11 +168,11 @@ func Build(f *fixture.Fixture, events []*event.Event) map[uuid.UUID]Projection {
 		// by observation timestamp or UUID. Their aggregate still advances the
 		// baseline used by later, unambiguous goals.
 		for _, e := range goals {
-			orderedBoundary := survivingGoals == 1
+			orderedBoundary := survivingGoals == 1 && e.Minute != nil
 			if e.Removed {
 				// Removed history is tentative and cannot make a surviving
 				// same-clock goal ambiguous in a targeted event response.
-				orderedBoundary = len(goals) == 1
+				orderedBoundary = len(goals) == 1 && e.Minute != nil
 			}
 			if !boundaryKnown || !orderedBoundary {
 				continue
@@ -203,7 +214,10 @@ func Build(f *fixture.Fixture, events []*event.Event) map[uuid.UUID]Projection {
 }
 
 func sameClock(left, right *event.Event) bool {
-	return left.Minute == right.Minute && intValue(left.Extra) == intValue(right.Extra)
+	if left.Minute == nil || right.Minute == nil {
+		return left.Minute == nil && right.Minute == nil
+	}
+	return *left.Minute == *right.Minute && intValue(left.Extra) == intValue(right.Extra)
 }
 
 func kind(t event.Type) Kind {

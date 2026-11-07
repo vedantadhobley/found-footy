@@ -110,6 +110,9 @@ func verifyCurrentSchema(ctx context.Context, tx pgx.Tx) error {
 		"provider_mutation_receipts", "provider_mutation_receipts_observed",
 		"fixture_source_refs", "fixture_source_refs_current", "fixture_source_authorities",
 		"fixture_source_state", "source_occurrences",
+		"football_team_ids", "football_player_ids", "football_competition_ids",
+		"football_teams", "football_players", "football_competitions",
+		"team_source_refs", "player_source_refs", "competition_source_refs",
 	} {
 		if err := requireRelation(ctx, tx, name); err != nil {
 			return err
@@ -129,6 +132,12 @@ func verifyCurrentSchema(ctx context.Context, tx pgx.Tx) error {
 		}
 	}
 	for _, pair := range [][2]string{
+		{"football_teams", "id"}, {"football_players", "id"},
+		{"football_competitions", "id"}, {"football_competitions", "priority"},
+		{"team_source_refs", "team_id"}, {"team_source_refs", "source"}, {"team_source_refs", "external_id"},
+		{"player_source_refs", "player_id"}, {"player_source_refs", "source"}, {"player_source_refs", "external_id"},
+		{"competition_source_refs", "competition_id"}, {"competition_source_refs", "source"}, {"competition_source_refs", "external_id"},
+		{"events", "event_period"},
 		{"fixture_source_refs", "source"},
 		{"fixture_source_refs", "external_id"},
 		{"fixture_source_refs", "fixture_id"},
@@ -213,6 +222,15 @@ func verifyCurrentSchema(ctx context.Context, tx pgx.Tx) error {
 		}
 	}
 	for _, name := range append([]string{
+		"football_teams_pkey", "football_teams_id_check", "football_players_pkey", "football_players_id_check",
+		"football_competitions_pkey", "football_competitions_id_check", "football_competitions_priority_check",
+		"team_source_refs_pkey", "team_source_refs_source_check", "team_source_refs_external_id_check",
+		"team_source_refs_team_id_fkey", "team_source_refs_source_team_id_key",
+		"player_source_refs_pkey", "player_source_refs_source_check", "player_source_refs_external_id_check",
+		"player_source_refs_player_id_fkey", "player_source_refs_source_player_id_key",
+		"competition_source_refs_pkey", "competition_source_refs_source_check", "competition_source_refs_external_id_check",
+		"competition_source_refs_competition_id_fkey", "competition_source_refs_source_competition_id_key",
+		"events_native_clock_check",
 		"fixture_source_refs_pkey", "fixture_source_refs_source_check",
 		"fixture_source_refs_external_id_check", "fixture_source_refs_identity_unique",
 		"fixture_source_refs_fixture_id_fkey",
@@ -250,6 +268,7 @@ func verifyCurrentSchema(ctx context.Context, tx pgx.Tx) error {
 	for _, name := range []string{
 		"trg_fixture_source_refs_identity", "trg_fixture_source_authorities_identity",
 		"trg_source_occurrences_identity", "trg_events_source_identity",
+		"trg_team_source_refs_identity", "trg_player_source_refs_identity", "trg_competition_source_refs_identity",
 	} {
 		var exists bool
 		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = $1 AND NOT tgisinternal)`, name).Scan(&exists); err != nil {
@@ -257,6 +276,15 @@ func verifyCurrentSchema(ctx context.Context, tx pgx.Tx) error {
 		}
 		if !exists {
 			return fmt.Errorf("required trigger %s is missing", name)
+		}
+	}
+	for _, function := range []string{"guard_football_entity_ref()", "backfill_legacy_football_identities()"} {
+		var exists bool
+		if err := tx.QueryRow(ctx, `SELECT to_regprocedure('public.' || $1) IS NOT NULL`, function).Scan(&exists); err != nil {
+			return fmt.Errorf("check function %s: %w", function, err)
+		}
+		if !exists {
+			return fmt.Errorf("required function %s is missing", function)
 		}
 	}
 	return nil

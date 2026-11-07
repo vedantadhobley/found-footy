@@ -104,7 +104,7 @@ func TestProviderMutationPositiveOnlyBlocksAugustRegression(t *testing.T) {
 		FixtureID: f.ID, Availability: providerintegrity.AvailabilityUsable, BaselineLastPolled: copyTestTime(f.LastPolledAt),
 		Comparison: providerintegrity.FixtureComparison{
 			Stored: storedFacts, Observed: observedFacts,
-			ConfirmedEvents: []providerintegrity.EventFact{{Key: old.NaturalKey, TeamID: old.Team.ID, PlayerID: old.Player.ID, Type: string(old.Type), Detail: string(old.Detail), Minute: old.Minute, DebounceCount: 3}},
+			ConfirmedEvents: []providerintegrity.EventFact{{Key: old.NaturalKey, TeamID: old.Team.ID, PlayerID: old.Player.ID, Type: string(old.Type), Detail: string(old.Detail), Minute: *old.Minute, DebounceCount: 3}},
 		},
 	}}}
 	health, err := pg.NewProviderHealthRepo(pool).Observe(ctx, healthPoll)

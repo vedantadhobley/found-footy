@@ -40,7 +40,7 @@ func TestMigrateFootballSourceStoragePreservesLegacyHistory(t *testing.T) {
 		ALTER TABLE events DROP COLUMN source_occurrence_id;
 		ALTER TABLE events DROP COLUMN source_generation;
 		ALTER TABLE events ALTER COLUMN natural_key SET NOT NULL;
-		DELETE FROM schema_migrations WHERE version='20261107_01_add_football_source_storage';
+		DELETE FROM schema_migrations WHERE version>='20261107_01_add_football_source_storage';
 	`)
 	require.NoError(t, err)
 	require.Error(t, pool.VerifyMigrations(ctx, migrations.FS))

@@ -3,7 +3,8 @@
 // shared column list, rowScanner-based scan, ErrNoRows → domain
 // sentinel translation.
 //
-// Implements the symmetric-counter debounce model per decisions.md
+// Shared readers support legacy and native event identity/clock fields.
+// Legacy creation implements the symmetric-counter model per decisions.md
 // 2026-07-07 entry:
 //   - Insert(ctx, e, workflowID) — atomic new-event + first vote seed
 //   - RegisterEventPresence — idempotent increment, may flip
@@ -39,12 +40,12 @@ func NewEventRepo(pool *Pool) *EventRepo {
 // Column list for events. Same shared-const discipline as the other
 // repos — read + write column order stay aligned in one place.
 const eventColumns = `
-	id, fixture_id, natural_key,
+	id, fixture_id, natural_key, source_occurrence_id, source_generation,
 	event_type, detail,
 	team_id, team_name,
 	player_id, player_name,
 	assist_id, assist_name,
-	minute, extra,
+	minute, extra, event_period,
 	first_seen_at,
 	debounce_count, downstream_triggered,
 	monitor_complete, download_complete,
@@ -64,14 +65,17 @@ func scanEvent(row rowScanner) (*event.Event, error) {
 	var telemetryBytes []byte
 	var eventType string
 	var removedReason *string
+	var naturalKey *string
+	var occurrenceID *uuid.UUID
+	var generation *int64
 
 	if err := row.Scan(
-		&e.ID, &e.FixtureID, &e.NaturalKey,
+		&e.ID, &e.FixtureID, &naturalKey, &occurrenceID, &generation,
 		&eventType, &e.Detail,
 		&e.Team.ID, &e.Team.Name,
 		&e.Player.ID, &e.Player.Name,
 		&e.Assist.ID, &e.Assist.Name,
-		&e.Minute, &e.Extra,
+		&e.Minute, &e.Extra, &e.Period,
 		&e.FirstSeenAt,
 		&e.DebounceCount, &e.DownstreamTriggered,
 		&e.MonitorComplete, &e.DownloadComplete,
@@ -84,6 +88,13 @@ func scanEvent(row rowScanner) (*event.Event, error) {
 		}
 		return nil, fmt.Errorf("pg.EventRepo.scanEvent: %w", err)
 	}
+	if naturalKey != nil && occurrenceID == nil && generation == nil {
+		e.NaturalKey = *naturalKey
+	} else if naturalKey == nil && occurrenceID != nil && generation != nil && *generation > 0 {
+		e.Native = &event.SourceBinding{OccurrenceID: *occurrenceID, Generation: *generation}
+	} else {
+		return nil, fmt.Errorf("pg.EventRepo.scanEvent: invalid mixed event identity")
+	}
 	e.Type = event.Type(eventType)
 	if removedReason != nil {
 		r := event.RemovalReason(*removedReason)
@@ -93,6 +104,9 @@ func scanEvent(row rowScanner) (*event.Event, error) {
 		if err := json.Unmarshal(telemetryBytes, &e.Telemetry); err != nil {
 			return nil, fmt.Errorf("pg.EventRepo.scanEvent: telemetry unmarshal: %w", err)
 		}
+	}
+	if err := e.ValidateInvariants(); err != nil {
+		return nil, fmt.Errorf("pg.EventRepo.scanEvent: %w", err)
 	}
 	return &e, nil
 }

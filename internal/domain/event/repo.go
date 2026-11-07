@@ -28,7 +28,8 @@ type Repo interface {
 	// too — callers filter based on their needs.
 	GetByNaturalKey(ctx context.Context, fixtureID int64, naturalKey string) (*Event, error)
 
-	// Insert creates a new event row. A KNOWN-scorer event lands with
+	// Insert is legacy-only; native generations require the fenced source writer.
+	// A KNOWN-scorer event lands with
 	// debounce_count=1 and one seeded presence vote in
 	// event_monitor_workflows. An UNKNOWN-scorer event (Player.Known()
 	// false) lands as a placeholder with debounce_count=0 and NO vote —
@@ -44,13 +45,14 @@ type Repo interface {
 	// because Insert's vote is already recorded).
 	Insert(ctx context.Context, e *Event, workflowID string) error
 
-	// UpdateMutableFields re-persists an existing event's provider-mutable,
+	// UpdateMutableFields re-persists a legacy event's provider-mutable,
 	// non-identity fields (assist, minute, extra, detail) onto row id — data
 	// that arrives or changes AFTER first detection: late assists (API-Football
 	// fills the assister post-goal), VAR minute/extra corrections, detail
 	// reclassification. Identity (team/player/type/natural_key) and lifecycle
 	// (debounce, downstream, removal) are untouched. The reconcile calls this
-	// only on a real delta (Event.MutableFieldsChanged). See #199.
+	// only on a real delta (Event.MutableFieldsChanged). Native enrichment
+	// requires the fenced source writer. See #199.
 	UpdateMutableFields(ctx context.Context, id uuid.UUID, fresh *Event) error
 
 	// DeleteUnknownEvent hard-deletes an unknown-scorer placeholder by

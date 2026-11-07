@@ -45,6 +45,9 @@ func (r *EventRepo) registerEventPresence(
 		return 0, false, fmt.Errorf("pg.EventRepo.RegisterEventPresence: begin tx: %w", err)
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
+	if err := rejectNativeCounterVote(ctx, tx, eventID); err != nil {
+		return 0, false, err
+	}
 
 	// Attempt to record the vote. RETURNING true fires only if a row
 	// was actually inserted; ON CONFLICT is silent.
@@ -154,6 +157,9 @@ func (r *EventRepo) registerEventAbsence(
 		return 0, false, fmt.Errorf("pg.EventRepo.RegisterEventAbsence: begin tx: %w", err)
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
+	if err := rejectNativeCounterVote(ctx, tx, eventID); err != nil {
+		return 0, false, err
+	}
 
 	// Record the vote (idempotent).
 	var voteInserted bool
@@ -235,4 +241,16 @@ func (r *EventRepo) registerEventAbsence(
 		return 0, false, fmt.Errorf("pg.EventRepo.RegisterEventAbsence: commit: %w", err)
 	}
 	return newCount, hitZero, nil
+}
+
+// rejectNativeCounterVote keeps poll counts from becoming an implicit native confirmation/removal policy.
+func rejectNativeCounterVote(ctx context.Context, tx pgx.Tx, eventID uuid.UUID) error {
+	var native bool
+	if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM events WHERE id=$1 AND source_occurrence_id IS NOT NULL)`, eventID).Scan(&native); err != nil {
+		return err
+	}
+	if native {
+		return event.ErrNativeMutation
+	}
+	return nil
 }

@@ -172,6 +172,7 @@ display value, and `round_kind` is `regular_season`, `final`, `other`, or
   "presentation_state": "searching",
   "minute": 62,
   "extra": null,
+  "period": "",
   "team": { "id": 505, "name": "Inter" },
   "player": { "id": 1234, "name": "Lautaro" },
   "assist": { "id": 5678, "name": "Barella" },
@@ -188,7 +189,14 @@ display value, and `round_kind` is `regular_season`, `final`, `other`, or
 }
 ```
 
-`player` and `assist` can be `null`. `presentation_state` is the complete
+`player` and `assist` can be `null`; a known name can also have `id: null`.
+Event `minute` is nullable. `period` is empty (unknown), `first_half`,
+`second_half`, `extra_first`, `extra_second` or `shootout`. Do not infer it from
+the minute or render an unknown minute as zero. These local native-contract
+changes need the [coordinated consumer cutover](./design/proposals/espn-consumer-nullability.md)
+before real native rows are enabled; legacy numeric values remain numbers.
+
+`presentation_state` is the complete
 consumer lifecycle: `unidentified`, `confirming`, `searching`, `complete`, or
 `removed`. An unidentified event lacks the searchable player identity required
 to enter confirmation; confirming means a known-player event is still passing
@@ -226,7 +234,9 @@ advances the score of later surviving events. The
 record the deployed backend policy and separate frontend rollout.
 
 Fixture event arrays are in ascending match-clock order, then first-observed
-and UUID order for deterministic ties. Those final tie-breakers make transport
+and UUID order for deterministic ties. Unknown clocks sort last and do not
+establish chronology; a surviving unclocked goal leaves score boundaries unknown.
+The final tie-breakers make transport
 deterministic; they do not claim a real order between goals with the same
 minute and stoppage minute. Equal-clock surviving goals therefore receive null
 score context. Their aggregate still advances the baseline for later unambiguous
@@ -321,11 +331,11 @@ REST. Applying the same refetch more than once must be harmless.
 - Use `kind`, `presentation`, `round_label`, `round_kind`, and league
   `priority` directly. Do not parse provider event/round strings or sort
   competitions by provider identity.
-- `player: null` is a valid unknown-player event. It is not searched until the
-  provider supplies a player identity.
+- `player: null` is a valid unknown-player event. A name-only player object is
+  also valid; consumers use backend presentation state rather than requiring ID.
 - Search consumers trust `search_match` for competition, team, player, and
   assist highlights. They do not reconstruct matches from display strings.
-- `score`, `clock.minute`, `clock.extra`, and `penalty` use `null` for
+- `score`, event `minute`, `clock.minute`, `clock.extra`, and `penalty` use `null` for
   not-reported. A
   normal or extra-time `winner` is derived from the current score; a terminal
   shootout uses `penalty`. A tie or incomplete relevant score returns

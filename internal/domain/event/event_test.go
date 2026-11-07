@@ -13,6 +13,9 @@ import (
 
 // helpers ---------------------------------------------------------
 
+// eventMinute keeps explicit test clock evidence distinct from an unavailable minute.
+func eventMinute(value int) *int { return &value }
+
 func player(id int, name string) event.Player {
 	return event.Player{ID: &id, Name: &name}
 }
@@ -123,7 +126,7 @@ func TestEvent_MutableFieldsChanged(t *testing.T) {
 	// A fully-populated stored event: assist present, 45+2', normal goal.
 	stored := func() *event.Event {
 		return &event.Event{
-			Minute: 45,
+			Minute: eventMinute(45),
 			Extra:  &x2,
 			Detail: "Normal Goal",
 			Assist: player(10, "A. Assister"),
@@ -136,13 +139,13 @@ func TestEvent_MutableFieldsChanged(t *testing.T) {
 		want  bool
 	}{
 		{"identical (same values, different pointers)", stored(), false},
-		{"assist cleared", &event.Event{Minute: 45, Extra: &x2, Detail: "Normal Goal", Assist: unknownPlayer()}, true},
-		{"assist id differs", &event.Event{Minute: 45, Extra: &x2, Detail: "Normal Goal", Assist: player(20, "A. Assister")}, true},
-		{"assist name differs", &event.Event{Minute: 45, Extra: &x2, Detail: "Normal Goal", Assist: player(10, "B. Other")}, true},
-		{"minute differs (VAR)", &event.Event{Minute: 47, Extra: &x2, Detail: "Normal Goal", Assist: player(10, "A. Assister")}, true},
-		{"extra differs", &event.Event{Minute: 45, Extra: &x3, Detail: "Normal Goal", Assist: player(10, "A. Assister")}, true},
-		{"extra nil vs set", &event.Event{Minute: 45, Extra: nil, Detail: "Normal Goal", Assist: player(10, "A. Assister")}, true},
-		{"detail reclassified", &event.Event{Minute: 45, Extra: &x2, Detail: "Penalty", Assist: player(10, "A. Assister")}, true},
+		{"assist cleared", &event.Event{Minute: eventMinute(45), Extra: &x2, Detail: "Normal Goal", Assist: unknownPlayer()}, true},
+		{"assist id differs", &event.Event{Minute: eventMinute(45), Extra: &x2, Detail: "Normal Goal", Assist: player(20, "A. Assister")}, true},
+		{"assist name differs", &event.Event{Minute: eventMinute(45), Extra: &x2, Detail: "Normal Goal", Assist: player(10, "B. Other")}, true},
+		{"minute differs (VAR)", &event.Event{Minute: eventMinute(47), Extra: &x2, Detail: "Normal Goal", Assist: player(10, "A. Assister")}, true},
+		{"extra differs", &event.Event{Minute: eventMinute(45), Extra: &x3, Detail: "Normal Goal", Assist: player(10, "A. Assister")}, true},
+		{"extra nil vs set", &event.Event{Minute: eventMinute(45), Extra: nil, Detail: "Normal Goal", Assist: player(10, "A. Assister")}, true},
+		{"detail reclassified", &event.Event{Minute: eventMinute(45), Extra: &x2, Detail: "Penalty", Assist: player(10, "A. Assister")}, true},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -327,8 +330,8 @@ func TestUpdateMinute(t *testing.T) {
 	extra := 3
 	at := time.Date(2026, 7, 8, 15, 26, 0, 0, time.UTC)
 	e.UpdateMinute(45, &extra, at)
-	if e.Minute != 45 {
-		t.Errorf("Minute = %d, want 45", e.Minute)
+	if e.Minute == nil || *e.Minute != 45 {
+		t.Errorf("Minute = %v, want 45", e.Minute)
 	}
 	if e.Extra == nil || *e.Extra != 3 {
 		t.Errorf("Extra = %v, want 3", e.Extra)

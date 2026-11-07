@@ -89,7 +89,7 @@ func (s *Store) ListFixtures(ctx context.Context, opts model.ListOptions) (model
 		JOIN fixtures f ON f.id=matched.id
 		JOIN events e ON e.fixture_id=f.id
 		ORDER BY COALESCE(f.last_activity_at,f.kickoff) DESC,f.id DESC,
-			e.minute DESC,e.extra DESC NULLS LAST,e.first_seen_at DESC,e.id DESC`,
+			e.minute DESC NULLS LAST,e.extra DESC NULLS LAST,e.first_seen_at DESC,e.id DESC`,
 		opts.Query, opts.EventType, opts.OnlyWithAssets, opts.Limit, opts.Offset)
 	if err != nil {
 		return model.FixtureList{}, fmt.Errorf("list fixtures: %w", err)

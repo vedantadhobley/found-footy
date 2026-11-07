@@ -71,7 +71,7 @@ func (s *CandidateReplayStore) ListCandidateReplayEvents(
 
 	rows, err := tx.Query(ctx, `
 		SELECT e.id, e.fixture_id, COALESCE(e.player_name, ''),
-		       e.team_name, e.team_id, e.minute, e.extra, e.first_seen_at,
+		       e.team_name, e.team_id, COALESCE(e.minute,0), e.extra, e.first_seen_at,
 		       e.event_type::text, e.detail,
 		       COALESCE(
 		           (replay.metadata->>'selected_candidates')::int,

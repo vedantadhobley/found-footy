@@ -150,6 +150,10 @@ func (a *Activities) registerAndSpawnEvent(ctx context.Context, existing *event.
 		// the error without failing reconciliation; next cycle re-attempts.
 		return fmt.Errorf("register downstream: %w", err)
 	}
+	minute := 0
+	if domainEv.Minute != nil {
+		minute = *domainEv.Minute
+	}
 
 	in := discoverycontract.EventWorkflowInput{
 		EventID:     existing.ID,
@@ -157,7 +161,7 @@ func (a *Activities) registerAndSpawnEvent(ctx context.Context, existing *event.
 		PlayerName:  playerName(domainEv.Player),
 		TeamName:    domainEv.Team.Name,
 		TeamID:      int64(domainEv.Team.ID),
-		Minute:      domainEv.Minute,
+		Minute:      minute,
 		Extra:       domainEv.Extra,
 		FirstSeenAt: existing.FirstSeenAt,
 	}

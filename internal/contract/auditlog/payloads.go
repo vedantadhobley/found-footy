@@ -31,7 +31,7 @@ type EventDetectedPayload struct {
 	FixtureID  int64     `json:"fixture_id"`
 	EventType  string    `json:"event_type"`
 	Detail     string    `json:"detail"`
-	Minute     int       `json:"minute"`
+	Minute     *int      `json:"minute"`
 	Extra      *int      `json:"extra,omitempty"`
 	PlayerName string    `json:"player_name"`
 	TeamID     int64     `json:"team_id"`
@@ -45,7 +45,7 @@ type EventStablePayload struct {
 	FixtureID  int64     `json:"fixture_id"`
 	EventType  string    `json:"event_type"`
 	Detail     string    `json:"detail"`
-	Minute     int       `json:"minute"`
+	Minute     *int      `json:"minute"`
 	Extra      *int      `json:"extra,omitempty"`
 	PlayerName string    `json:"player_name"`
 	TeamID     int64     `json:"team_id"`

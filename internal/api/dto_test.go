@@ -136,7 +136,7 @@ func TestToEventDTO_Assist(t *testing.T) {
 	// with an assister → populated
 	withAssist := base(event.Player{ID: &aid, Name: &aname})
 	d := toEventDTO(withAssist, nil, false, eventpresentation.Basic(withAssist))
-	if d.Assist == nil || d.Assist.ID != 8 || d.Assist.Name != "Assister" {
+	if d.Assist == nil || d.Assist.ID == nil || *d.Assist.ID != 8 || d.Assist.Name != "Assister" {
 		t.Errorf("with assist: got %+v, want {8, Assister}", d.Assist)
 	}
 	// no assister → nil

@@ -118,7 +118,7 @@ func TestEventRepo_DisplayReadsUseMatchClockOrder(t *testing.T) {
 	late := makeGoalEvent(7012, 1)
 	early := makeGoalEvent(7012, 2)
 	extraOne, extraTwo := 1, 2
-	late.Minute, early.Minute = 45, 45
+	late.Minute, early.Minute = eventMinute(45), eventMinute(45)
 	late.Extra, early.Extra = &extraTwo, &extraOne
 	// Make detection order disagree with stoppage-time order. Presentation must
 	// still follow the match clock.

@@ -178,7 +178,7 @@ func TestReconcileFixture_BraceKeepsLaterSequenceAfterFirstGoalVAR(t *testing.T)
 	if err != nil {
 		t.Fatalf("get surviving second goal: %v", err)
 	}
-	if survivor.Removed || survivor.Minute != 60 || survivor.DebounceCount != 2 {
+	if survivor.Removed || survivor.Minute == nil || *survivor.Minute != 60 || survivor.DebounceCount != 2 {
 		t.Fatalf("survivor = removed %v minute %d count %d, want false/60/2",
 			survivor.Removed, survivor.Minute, survivor.DebounceCount)
 	}
@@ -249,7 +249,7 @@ func TestReconcileFixture_BraceArrayReorderDoesNotSwapRows(t *testing.T) {
 	if err != nil {
 		t.Fatalf("get second stored goal: %v", err)
 	}
-	if first.Minute != 30 || second.Minute != 60 {
+	if first.Minute == nil || *first.Minute != 30 || second.Minute == nil || *second.Minute != 60 {
 		t.Fatalf("stored clocks swapped: seq1=%d seq2=%d", first.Minute, second.Minute)
 	}
 }
@@ -301,7 +301,7 @@ func TestReconcileFixture_IncompleteGoalInventoryDoesNotConsumeNearbyIdentity(t 
 	if err != nil {
 		t.Fatalf("nearby goal was not assigned a new identity: %v", err)
 	}
-	if storedFirst.Minute != 30 || storedSecond.Minute != 34 {
+	if storedFirst.Minute == nil || *storedFirst.Minute != 30 || storedSecond.Minute == nil || *storedSecond.Minute != 34 {
 		t.Fatalf("stored clocks = seq1:%d seq2:%d, want 30/34", storedFirst.Minute, storedSecond.Minute)
 	}
 }
@@ -346,7 +346,7 @@ func TestReconcileFixture_ClockCorrectionKeepsNaturalKey(t *testing.T) {
 	if err != nil {
 		t.Fatalf("corrected row: %v", err)
 	}
-	if stored.Minute != 31 {
+	if stored.Minute == nil || *stored.Minute != 31 {
 		t.Fatalf("corrected minute = %d, want 31", stored.Minute)
 	}
 }

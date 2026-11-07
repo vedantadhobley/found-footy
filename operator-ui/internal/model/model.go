@@ -52,7 +52,7 @@ type EventSummary struct {
 	Detail         string    `json:"detail"`
 	PlayerName     string    `json:"player_name"`
 	TeamName       string    `json:"team_name"`
-	Minute         int       `json:"minute"`
+	Minute         *int      `json:"minute"`
 	Extra          int       `json:"extra"`
 	FirstSeenAt    time.Time `json:"first_seen_at"`
 	Removed        bool      `json:"removed"`

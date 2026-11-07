@@ -48,6 +48,7 @@ found-footy/
 │   ├── infra/                           live infrastructure adapters
 │   │   ├── pg/                          ✓ S2 + FF-013/FF-066/FF-070/FF-071/FF-075/FF-084/FF-101: pool + instruments + ordered gates + guarded operator replay + provider health/atomic mutation repos + event-serialized candidate/removal and placement/audit + relational identity constraints
 │   │   │                                ✓ local-only FootballSourceRepo: reviewed match/play bindings, authority/session fencing, bounded latest evidence and native-generation schema; no runtime caller
+│   │   │                                ✓ local-only FootballIdentityRepo + fenced native creation; typed entity refs/allocation and nullable native event reads, no provider coordinator
 │   │   ├── nats/                        ✓ S3: client + instruments
 │   │   ├── s3/                          ✓ S4: Garage client + instruments
 │   │   ├── llm/                         ✓ S6: OpenAI-compatible client + typed errors + Chat

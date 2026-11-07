@@ -172,7 +172,7 @@ func TestDeriveState(t *testing.T) {
 func makeEvent(sequence int, eventType event.Type, detail apifootball.APIEventDetail, teamID, minute int, extra *int, removed bool) *event.Event {
 	return &event.Event{
 		ID:   uuid.New(),
-		Type: eventType, Detail: detail, Team: event.Team{ID: teamID}, Minute: minute, Extra: extra,
+		Type: eventType, Detail: detail, Team: event.Team{ID: teamID}, Minute: &minute, Extra: extra,
 		FirstSeenAt: time.Date(2026, 9, 18, 12, sequence, 0, 0, time.UTC), Removed: removed,
 	}
 }

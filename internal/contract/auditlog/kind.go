@@ -9,7 +9,8 @@ const (
 	KindFixtureActivated Kind = "fixture.activated"
 	// KindFixtureCompleted records active to completed.
 	KindFixtureCompleted Kind = "fixture.completed"
-	// KindEventDetected records the first known-player debounce vote.
+	// KindEventDetected records initial detection: a legacy first named-player
+	// vote or native generation creation whose explicit counter may still be zero.
 	KindEventDetected Kind = "event.detected"
 	// KindEventStable records the first downstream-trigger crossing.
 	KindEventStable Kind = "event.stable"

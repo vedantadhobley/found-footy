@@ -437,7 +437,7 @@ func TestRegisterAndSpawnEventCarriesFirstSeenTimestamp(t *testing.T) {
 	domainEvent := &event.Event{
 		Team:   event.Team{ID: 40, Name: "Liverpool"},
 		Player: event.Player{ID: &playerID, Name: &playerName},
-		Minute: 30,
+		Minute: pi(30),
 	}
 	spawner := &recordingSpawner{}
 	activities := &Activities{EventRepo: newFakeEventRepo(), Spawner: spawner}

@@ -35,6 +35,16 @@ type SourceOccurrence struct {
 	CurrentGeneration *int64
 }
 
+// SourceEventCreate is an explicit canonical creation command, not a timer or
+// correction policy. EventID is caller-owned for retries; source revision and
+// generation expectations must still match before any cached result escapes.
+type SourceEventCreate struct {
+	EventID            uuid.UUID
+	OccurrenceID       uuid.UUID
+	ExpectedGeneration int64
+	ExpectedRevision   int64
+}
+
 // SourceAuthority is an immutable fixture ownership assignment, not a reader process.
 type SourceAuthority struct {
 	FixtureBinding

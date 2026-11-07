@@ -12,6 +12,7 @@ import (
 	"github.com/vedantadhobley/found-footy/internal/contract/fixturepresentation"
 	"github.com/vedantadhobley/found-footy/internal/domain/event"
 	"github.com/vedantadhobley/found-footy/internal/domain/fixture"
+	"github.com/vedantadhobley/found-footy/internal/domain/football"
 	"github.com/vedantadhobley/found-footy/internal/domain/video"
 )
 
@@ -53,7 +54,7 @@ type teamRefDTO struct {
 }
 
 type playerDTO struct {
-	ID   int    `json:"id"`
+	ID   *int   `json:"id"`
 	Name string `json:"name"`
 }
 
@@ -72,15 +73,16 @@ type videoDTO struct {
 }
 
 type eventDTO struct {
-	ID        string     `json:"id"`
-	FixtureID int64      `json:"fixture_id"`
-	Type      string     `json:"type"`
-	Detail    string     `json:"detail"`
-	Minute    int        `json:"minute"`
-	Extra     *int       `json:"extra"`
-	Team      teamRefDTO `json:"team"`
-	Player    *playerDTO `json:"player"` // null for an unknown scorer
-	Assist    *playerDTO `json:"assist"` // the assisting player; null when none
+	ID        string          `json:"id"`
+	FixtureID int64           `json:"fixture_id"`
+	Type      string          `json:"type"`
+	Detail    string          `json:"detail"`
+	Minute    *int            `json:"minute"`
+	Extra     *int            `json:"extra"`
+	Period    football.Period `json:"period"`
+	Team      teamRefDTO      `json:"team"`
+	Player    *playerDTO      `json:"player"` // null for an unknown scorer
+	Assist    *playerDTO      `json:"assist"` // the assisting player; null when none
 	// Kind and Presentation are provider-independent semantic display inputs.
 	// Type/detail remain during the additive cutover for older consumers.
 	Kind         eventpresentation.Kind         `json:"kind"`
@@ -171,7 +173,7 @@ func toEventDTO(
 	d := eventDTO{
 		ID: e.ID.String(), FixtureID: e.FixtureID,
 		Type: string(e.Type), Detail: string(e.Detail),
-		Minute: e.Minute, Extra: e.Extra,
+		Minute: e.Minute, Extra: e.Extra, Period: e.Period,
 		Team:              teamRefDTO{ID: e.Team.ID, Name: e.Team.Name},
 		Kind:              projection.Kind,
 		Presentation:      projection.Presentation,
@@ -180,11 +182,11 @@ func toEventDTO(
 		DebounceCount:     e.DebounceCount,
 		Videos:            ensureVideos(videos),
 	}
-	if e.Player.Known() {
-		d.Player = &playerDTO{ID: *e.Player.ID, Name: *e.Player.Name}
+	if e.Player.Searchable() {
+		d.Player = &playerDTO{ID: e.Player.ID, Name: *e.Player.Name}
 	}
-	if e.Assist.Known() {
-		d.Assist = &playerDTO{ID: *e.Assist.ID, Name: *e.Assist.Name}
+	if e.Assist.Searchable() {
+		d.Assist = &playerDTO{ID: e.Assist.ID, Name: *e.Assist.Name}
 	}
 	return d
 }
@@ -258,7 +260,7 @@ func deriveLastActivity(f *fixture.Fixture, events []*event.Event) *time.Time {
 		consider(*f.CompletedAt)
 	}
 	for _, e := range events {
-		if e.Player.Known() {
+		if e.Player.Searchable() {
 			consider(e.FirstSeenAt)
 		}
 	}

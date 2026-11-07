@@ -56,6 +56,9 @@ func assignEventSequences(
 ) (map[int]int, error) {
 	groups := make(map[string]*eventSequenceGroup)
 	for _, stored := range storedEvents {
+		if stored.Native != nil || stored.Minute == nil {
+			return nil, fmt.Errorf("monitor.assignEventSequences: native or unclocked event cannot enter the legacy matcher")
+		}
 		sequence, err := sequenceFromNaturalKey(stored.NaturalKey)
 		if err != nil {
 			return nil, err
@@ -153,8 +156,8 @@ func matchEventSequences(
 		return providers[i] < providers[j]
 	})
 	sort.Slice(stored, func(i, j int) bool {
-		leftClock := eventClockMinute(stored[i].event.Minute, stored[i].event.Extra)
-		rightClock := eventClockMinute(stored[j].event.Minute, stored[j].event.Extra)
+		leftClock := eventClockMinute(*stored[i].event.Minute, stored[i].event.Extra)
+		rightClock := eventClockMinute(*stored[j].event.Minute, stored[j].event.Extra)
 		if leftClock != rightClock {
 			return leftClock < rightClock
 		}
@@ -181,7 +184,7 @@ func matchEventSequences(
 		apiEvent := apiEvents[providerIndex]
 		storedEvent := stored[storedPosition]
 		distance := absInt(eventClockMinute(apiEvent.Time.Elapsed, apiEvent.Time.Extra) -
-			eventClockMinute(storedEvent.event.Minute, storedEvent.event.Extra))
+			eventClockMinute(*storedEvent.event.Minute, storedEvent.event.Extra))
 		detailDiffers := apiEvent.Detail != storedEvent.event.Detail
 		if distance <= clockTolerance {
 			tail := best(providerPosition+1, storedPosition+1)

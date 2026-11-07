@@ -21,6 +21,7 @@
   }
 
   function clock(event) {
+    if (event.minute === null || event.minute === undefined) return 'time unavailable';
     return event.extra >= 0 ? `${event.minute}+${event.extra}′` : `${event.minute}′`;
   }
 

@@ -124,6 +124,14 @@ func validateIncident(m Match, i Incident) error {
 	return validateClock(i.Clock)
 }
 
+// Validate applies the same canonical clock rules to source observations and stored events.
+func (c Clock) Validate() error {
+	if err := validateClock(c); err != nil {
+		return fmt.Errorf("%w: %s", ErrInvalidObservation, err)
+	}
+	return nil
+}
+
 // validateClock keeps unknown and zero distinct and never derives period from elapsed time.
 func validateClock(c Clock) error {
 	if c.Period != PeriodUnknown && c.Period != PeriodFirstHalf && c.Period != PeriodSecondHalf && c.Period != PeriodExtraFirst && c.Period != PeriodExtraSecond && c.Period != PeriodShootout {

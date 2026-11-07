@@ -4,8 +4,9 @@
 November 5, 2026. The [pure observation contract](../../football-observations.md)
 and pure native rich-document decoding were implemented locally November 6;
 the [bounded native reader](../../espn.md) now has offline protocol coverage.
-The [source-storage foundation](../../football-source-storage.md) adds a local
-migration and repository APIs November 7. Canonical adaptation remains in progress;
+The [source-storage foundation](../../football-source-storage.md) and
+[canonical extension](../../football-canonical-storage.md) add local migrations,
+entity mappings, nullable event reads and fenced creation November 7. Runtime adaptation remains in progress;
 no worker wiring, production migration or provider-authority change has shipped.
 Track delivery under `AUD-PROVIDER-ESPN` in the [issue register](../../todo.md).
 Implementation continues on `feat/espn-primary-provider`; `main` remains the
@@ -116,8 +117,9 @@ paths do not change. Never overwrite a canonical column with an ESPN integer
 merely because both values fit the same SQL type.
 
 The [storage foundation](../../football-source-storage.md) now implements the
-fixture/play and reader-claim responsibilities. Typed entity mappings and
-allocation below remain proposed:
+fixture/play and reader-claim responsibilities. The canonical extension now adds
+typed entity references/allocators; enabling them and fixture creation remain
+gated as described below:
 
 - Fixture references bind `(provider, external_fixture_id)` to `fixtures.id`,
   with one current reference per canonical fixture/provider. A reviewed upstream
@@ -133,10 +135,11 @@ seeded above existing values. Every newly created canonical ID, including during
 the temporary API-Football transition, must use that allocation boundary rather
 than importing new vendor integers directly.
 
-There are no independent player/competition parent tables today. Decide the
-small typed identity-table shape before writing migrations; do not claim foreign
-keys to parents that do not exist. The retained canonical-team record may be
-reusable after a completeness check. Do not normalize unrelated sporting data.
+Small typed team/player/competition parents now exist. They are identity records,
+not a duplicate catalog of display names. Legacy references are backfilled from
+all retained owners, not only the incomplete alias cache. Native allocation is
+still unwired until raw-ID creation paths have resolved or retired. Do not
+normalize unrelated sporting data.
 Source occurrence and application generation are distinct. The schema must
 enforce one current generation per occurrence; selecting it, allocating a
 generation and committing its event state must share the fixture transaction.
@@ -297,8 +300,9 @@ acquisition, explicit catch-up and fresh-baseline recovery with offline tests,
 without worker/session storage integration. The [native-runtime recommendation](./espn-native-runtime.md)
 now narrows delivery/storage and records the timing and cutover gates. The
 [local storage foundation](../../football-source-storage.md) now covers match/play
-bindings and durable claims; canonical entity allocation/read-write adaptation,
-runtime fence integration and timer policy remain.
+bindings and durable claims. The canonical extension adds entity allocation and
+native creation/read support; source-aware fixture import, runtime fence/health
+integration and confirmation/correction policy remain.
 Do not call this an ESPN application integration yet.
 
 1. **Settle the contracts with fixtures, not runtime edits.** Extract bounded

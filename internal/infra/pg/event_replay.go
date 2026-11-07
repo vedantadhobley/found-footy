@@ -298,7 +298,7 @@ func loadEventReplayPlan(
 	var removed, triggered bool
 	err := tx.QueryRow(ctx, `
 		SELECT e.id, e.fixture_id, COALESCE(e.player_name, ''), e.team_name,
-		       e.team_id, e.minute, e.extra, e.first_seen_at,
+		       e.team_id, COALESCE(e.minute,0), e.extra, e.first_seen_at,
 		       f.state::text, e.removed, e.downstream_triggered
 		FROM events e JOIN fixtures f ON f.id = e.fixture_id
 		WHERE e.id = $1`+lockClause,

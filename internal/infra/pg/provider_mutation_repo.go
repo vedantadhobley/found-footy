@@ -634,14 +634,18 @@ func validateActiveEventScope(ctx context.Context, tx pgx.Tx, fixtureID int64, p
 	}
 	for _, id := range ids {
 		var owner int64
-		var naturalKey string
-		if err := tx.QueryRow(ctx, `SELECT fixture_id,natural_key FROM events WHERE id=$1 FOR UPDATE`, id).Scan(&owner, &naturalKey); err != nil {
+		var naturalKey *string
+		var occurrenceID *uuid.UUID
+		if err := tx.QueryRow(ctx, `SELECT fixture_id,natural_key,source_occurrence_id FROM events WHERE id=$1 FOR UPDATE`, id).Scan(&owner, &naturalKey, &occurrenceID); err != nil {
 			return fmt.Errorf("lock planned event %s: %w", id, err)
+		}
+		if occurrenceID != nil || naturalKey == nil {
+			return event.ErrNativeMutation
 		}
 		if owner != fixtureID {
 			return fmt.Errorf("planned event %s belongs to fixture %d, not %d", id, owner, fixtureID)
 		}
-		if expected, update := updateKeys[id]; update && expected != naturalKey {
+		if expected, update := updateKeys[id]; update && expected != *naturalKey {
 			return fmt.Errorf("planned event %s identity changed", id)
 		}
 	}
@@ -651,6 +655,9 @@ func validateActiveEventScope(ctx context.Context, tx pgx.Tx, fixtureID int64, p
 func insertPlannedEvent(ctx context.Context, tx pgx.Tx, workflowID string, op providerintegrity.PlannedEventInsert) error {
 	if op.Event == nil || op.Event.FixtureID <= 0 || workflowID == "" {
 		return fmt.Errorf("invalid planned event insert")
+	}
+	if op.Event.Native != nil {
+		return fmt.Errorf("native events require a fenced source writer")
 	}
 	if err := op.Event.ValidateInvariants(); err != nil {
 		return err

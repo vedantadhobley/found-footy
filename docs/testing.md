@@ -95,6 +95,15 @@ contract tests, not runtime native-event support. An old-prefix migration case
 preserves legacy event keys and media references and repeats migration and
 startup verification; see the [source storage ledger](./football-source-storage.md).
 
+Native canonical storage adds real-Postgres entity backfill/concurrent allocation,
+immutable source crosswalks, source-fenced generation creation and cached-retry
+expiry after a blocking fixture lock. Audit failure rolls back event, generation
+allocator and pointer. Shared read/replay tests retain native identity, name-only
+actors and null clock; only the discovery input becomes zero/unverified.
+Public/independent operator-UI tests retain null minute, while legacy matching
+and counter votes reject native rows. See the
+[canonical storage ledger](./football-canonical-storage.md).
+
 Event-presentation regressions preserve independent aggregate/event arrival,
 unknown aggregate scores, Málaga's October 18 scorer correction, late earlier
 goals, VAR removal, equal-clock ambiguity and unknown-team propagation. Read-API

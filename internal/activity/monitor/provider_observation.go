@@ -51,7 +51,7 @@ func providerFixtureComparison(
 			storedEvent.Player.ID,
 			storedEvent.Type,
 			storedEvent.Detail,
-			storedEvent.Minute,
+			*storedEvent.Minute,
 			storedEvent.Extra,
 			storedEvent.DebounceCount,
 		)

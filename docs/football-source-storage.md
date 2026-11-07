@@ -8,10 +8,11 @@ and reconciliation. The [native reader](./espn.md) has no persistence caller yet
 
 ## Scope and identity
 
-`FootballSourceRepo` reuses the traced PostgreSQL pool. It stores explicitly
+`FootballSourceRepo` reuses the traced PostgreSQL pool. Its foundation stores
 reviewed source mappings, compare-and-swap ownership and latest-only normalized
-acquisition evidence. It never creates a fixture, starts discovery, publishes
-NATS, changes a canonical event or chooses an application generation.
+evidence. Those methods never create fixtures/events, start discovery or publish
+NATS. The later [canonical extension](./football-canonical-storage.md) adds fenced
+native generation creation without a runtime caller or confirmation policy.
 
 | Storage | Invariant |
 |---|---|
@@ -108,20 +109,16 @@ same occurrence, fixture and generation; it is not a free event UUID.
 
 Generation transitions must eventually create/retire events, update the
 allocator/current pointer and record their audit in one fixture transaction.
-No standalone generation reservation or native event-creation API ships here.
-Correction timing and oscillation policy remain the next reconciliation work.
+No standalone generation reservation exists. The canonical extension now commits
+initial generation creation atomically; live correction timing and oscillation
+policy remain reconciliation work.
 
-The existing event scanner still expects a legacy key and a concrete minute.
-Therefore **do not insert native event rows into a running application yet**.
-Native rows in this slice exist only in disposable constraint tests. The
-schema is not evidence that canonical read/write, actor nullability or clock
-adaptation is complete.
-
-Typed canonical team/player/competition parents, source mappings for those
-entities, collision-safe allocation across all creation paths and legacy
-reference backfill remain unimplemented. They must land before ESPN creates
-application fixtures. Seeding a sequence above today's maximum while the old
-ingest still imports future vendor integers would not solve collisions.
+Shared scanners now support native identity and nullable clock, and the
+canonical extension adds typed entity references, allocation and legacy backfill.
+**Do not insert native rows into production yet:** the old provider coordinator
+still lacks source ownership integration, and consumer nullability needs its
+coordinated cutover. New runtime creation paths must be source-aware before local
+allocation is enabled; a sequence cannot predict future raw vendor IDs.
 
 ## Validation and release boundary
 

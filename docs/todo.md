@@ -88,8 +88,12 @@ the current branch.
   preserve canonical identities, add native-generation constraints and latest-only
   normalized evidence under durable CAS/lease/ordinal checks. This has no runtime
   caller and does not yet fence legacy canonical writers or cached effects.
-- **Next:** Complete typed entity mappings/allocation and canonical read/write
-  adaptation; choose timing/correction policy and prove application generations. Test safe
+- **Canonical slice:** [Entity identity and native event storage](./football-canonical-storage.md)
+  now supplies local mappings/allocation, native nullable reads and fenced
+  generation creation. The new public nullability has a coordinated consumer
+  handoff; no runtime caller is enabled.
+- **Next:** Implement source-aware fixture import, settle native confirmation/
+  correction/completion policy and integrate guarded reconciliation. Test safe
   cutover, not identical coverage or provider selection.
 - **Boundary:** No production migration, provider-authority change, credential
   removal, historical repair or new recording campaign is authorized here.

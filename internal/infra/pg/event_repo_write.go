@@ -32,6 +32,9 @@ func (r *EventRepo) InsertWithAudit(
 }
 
 func (r *EventRepo) insert(ctx context.Context, e *event.Event, workflowID string, record *auditlog.Record) error {
+	if e.Native != nil {
+		return fmt.Errorf("pg.EventRepo.Insert: native events require a fenced source writer")
+	}
 	if err := e.ValidateInvariants(); err != nil {
 		return fmt.Errorf("pg.EventRepo.Insert: %w", err)
 	}
@@ -149,6 +152,9 @@ func (r *EventRepo) insert(ctx context.Context, e *event.Event, workflowID strin
 // ReconcileFixture calls this only when the values actually changed, so it is
 // not a per-cycle write. See #199.
 func (r *EventRepo) UpdateMutableFields(ctx context.Context, id uuid.UUID, fresh *event.Event) error {
+	if fresh.Native != nil {
+		return fmt.Errorf("pg.EventRepo.UpdateMutableFields: native events require a fenced source writer")
+	}
 	if _, err := r.pool.Exec(ctx, `
 		UPDATE events SET
 			assist_id   = $2,
@@ -157,7 +163,7 @@ func (r *EventRepo) UpdateMutableFields(ctx context.Context, id uuid.UUID, fresh
 			extra       = $5,
 			detail      = $6,
 			updated_at  = now()
-		WHERE id = $1
+		WHERE id = $1 AND source_occurrence_id IS NULL
 	`, id, fresh.Assist.ID, fresh.Assist.Name, fresh.Minute, fresh.Extra, fresh.Detail); err != nil {
 		return fmt.Errorf("pg.EventRepo.UpdateMutableFields: %w", err)
 	}
@@ -181,7 +187,7 @@ func (r *EventRepo) UpdateMutableFields(ctx context.Context, id uuid.UUID, fresh
 // as a fail-loud guard if one ever did. See decisions.md unknown-scorer entry.
 func (r *EventRepo) DeleteUnknownEvent(ctx context.Context, id uuid.UUID) error {
 	tag, err := r.pool.Exec(ctx,
-		`DELETE FROM events WHERE id = $1 AND debounce_count = 0`, id)
+		`DELETE FROM events WHERE id = $1 AND debounce_count = 0 AND source_occurrence_id IS NULL`, id)
 	if err != nil {
 		return fmt.Errorf("pg.EventRepo.DeleteUnknownEvent: %w", err)
 	}

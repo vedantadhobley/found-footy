@@ -113,6 +113,44 @@ func TestListFixtures(t *testing.T) {
 	}
 }
 
+// TestOperatorUnknownMinuteRemainsNull keeps all navigation/detail projections from inventing minute zero.
+func TestOperatorUnknownMinuteRemainsNull(t *testing.T) {
+	id := uuid.NewString()
+	e := model.EventSummary{ID: id, FixtureID: 1, EventType: "goal", PlayerName: "Named scorer"}
+	repo := &fakeRepo{
+		fixtures: model.FixtureList{Fixtures: []model.FixtureSummary{{ID: 1, Events: []model.EventSummary{e}}}},
+		list:     model.EventList{Events: []model.EventSummary{e}},
+		detail:   model.EventDetail{Event: e},
+	}
+	server := testServer(t, repo, &fakeObjects{})
+	for _, path := range []string{"/api/fixtures", "/api/events", "/api/events/" + id} {
+		recorder := httptest.NewRecorder()
+		server.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, path, nil))
+		if recorder.Code != http.StatusOK || !bytes.Contains(recorder.Body.Bytes(), []byte(`"minute":null`)) || bytes.Contains(recorder.Body.Bytes(), []byte(`"minute":0`)) {
+			t.Fatalf("%s: unknown minute was lost: %d %s", path, recorder.Code, recorder.Body.String())
+		}
+	}
+}
+
+// TestBrowserRendersUnknownMinuteExplicitly ensures nullable clocks cannot interpolate as null-prime or fabricated zero.
+func TestBrowserRendersUnknownMinuteExplicitly(t *testing.T) {
+	body, err := staticFiles.ReadFile("static/app.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	start := bytes.Index(body, []byte("function clock(event)"))
+	end := bytes.Index(body, []byte("function bytes(value)"))
+	if start < 0 || end <= start {
+		t.Fatal("clock formatter not found")
+	}
+	clock := body[start:end]
+	guard := bytes.Index(clock, []byte("if (event.minute === null || event.minute === undefined) return 'time unavailable';"))
+	format := bytes.Index(clock, []byte("return event.extra"))
+	if guard < 0 || format <= guard {
+		t.Fatal("unknown-minute guard must precede clock formatting")
+	}
+}
+
 // TestEventNotFound preserves a real 404 instead of returning an empty shell.
 func TestEventNotFound(t *testing.T) {
 	repo := &fakeRepo{err: store.ErrNotFound}

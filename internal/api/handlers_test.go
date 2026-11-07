@@ -148,7 +148,7 @@ func scaffold() (*Handlers, int64, uuid.UUID) {
 		APIElapsed: ip(67), HomeScore: ip(1), AwayScore: ip(0),
 	}
 	ev := &event.Event{
-		ID: evID, FixtureID: fxID, Type: event.Type("goal"), Minute: 23,
+		ID: evID, FixtureID: fxID, Type: event.Type("goal"), Minute: ip(23),
 		Team:   event.Team{ID: 1, Name: "Alpha"},
 		Player: event.Player{ID: ip(9), Name: sp("Scorer")},
 	}
@@ -329,7 +329,7 @@ func TestGetEvents_RemovedEventUsesParentContextWithoutChangingSurvivingScore(t 
 	h, fxID, _ := scaffold()
 	removedID := uuid.New()
 	removed := &event.Event{
-		ID: removedID, FixtureID: fxID, Type: event.TypeGoal, Minute: 40,
+		ID: removedID, FixtureID: fxID, Type: event.TypeGoal, Minute: ip(40),
 		Team: event.Team{ID: 2, Name: "Beta"}, Removed: true,
 	}
 	h.Events.(*fakeEvents).byID[removedID] = removed

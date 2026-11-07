@@ -17,6 +17,8 @@ The UI reads the existing contracts directly:
   operator routes, not additions to Found Footy's public API.
 
 The PostgreSQL pool sets `default_transaction_read_only=on` for every session.
+Native nullable event minute remains null in its private API and renders as
+`time unavailable`; it is never coerced to a fabricated zero-minute event.
 The code contains no mutating SQL and the Garage adapter exposes only HEAD/GET
 behavior. The current deployment reuses the application's Garage key because a
 dedicated read-only key has not been provisioned; that is an infrastructure

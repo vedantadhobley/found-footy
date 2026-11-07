@@ -2,22 +2,20 @@
 // substitutions, VAR reviews). Pure Go — no HTTP, no DB, no Temporal.
 // Mirrors the schema's events + event_*_workflows tables.
 //
-// An event's identity has two components:
-//   - id (UUID) — internal, primary key, referenced by video_shares
-//   - natural_key (TEXT) — "{team_id}_{player_id}_{type}_{seq}",
-//     UNIQUE per fixture. This is what prevents concurrent
-//     duplicate reconcile attempts from inserting the same detected goal.
-//
-// Both are set at construction and immutable. Player refinement
-// (unknown → known scorer) is handled by orchestration removing the
-// old row + inserting a new one, NOT by mutating natural_key in place.
+// Every event has an immutable UUID referenced by media and workflows.
+// Legacy events also have an immutable per-fixture natural key; native events
+// instead bind one source occurrence and application generation. Native actor
+// or clock refinements never rewrite that binding. The legacy reconciler keeps
+// its existing remove/insert treatment of player-key changes.
 package event
 
 import (
 	"fmt"
 	"strconv"
+	"strings"
 	"time"
 
+	"github.com/vedantadhobley/found-footy/internal/domain/football"
 	"github.com/vedantadhobley/found-footy/internal/infra/apifootball"
 
 	"github.com/google/uuid"
@@ -124,11 +122,21 @@ type Player struct {
 	Name *string
 }
 
-// Known returns true when both ID and Name are populated. Callers gate
-// on this before starting the EventWorkflow — no point searching
-// Twitter for "goal by unknown player".
+// Known retains the legacy player-key matcher/voting predicate. Native search
+// and public presentation use Searchable instead of requiring identification.
 func (p Player) Known() bool {
 	return p.ID != nil && p.Name != nil
+}
+
+// Searchable requires a usable name, independently of optional provider identification.
+// Known retains the legacy matcher contract until that provider path is retired.
+func (p Player) Searchable() bool { return p.Name != nil && strings.TrimSpace(*p.Name) != "" }
+
+// SourceBinding identifies one application generation of a native source occurrence.
+// Player attribution and clock changes never manufacture or rewrite this identity.
+type SourceBinding struct {
+	OccurrenceID uuid.UUID
+	Generation   int64
 }
 
 // Event is the domain type. Fields align with the events table for
@@ -137,7 +145,8 @@ func (p Player) Known() bool {
 type Event struct {
 	ID         uuid.UUID
 	FixtureID  int64
-	NaturalKey string // immutable after construction
+	NaturalKey string         // immutable after construction
+	Native     *SourceBinding // mutually exclusive with the legacy natural key
 
 	Type   Type
 	Detail apifootball.APIEventDetail // canonical enum value from the vendor
@@ -148,8 +157,9 @@ type Event struct {
 	// metadata: deliberately NOT part of NaturalKey. Surfaced in the event DTO
 	// and searchable via GET /api/v1/search alongside scorer/team/league.
 	Assist Player
-	Minute int
+	Minute *int
 	Extra  *int
+	Period football.Period
 
 	FirstSeenAt time.Time
 
@@ -221,7 +231,7 @@ func New(
 		Detail:      detail,
 		Team:        team,
 		Player:      player,
-		Minute:      minute,
+		Minute:      &minute,
 		Extra:       extra,
 		FirstSeenAt: utc,
 		CreatedAt:   utc,
@@ -241,8 +251,9 @@ func New(
 func (e *Event) MutableFieldsChanged(fresh *Event) bool {
 	return !eqIntPtr(e.Assist.ID, fresh.Assist.ID) ||
 		!eqStrPtr(e.Assist.Name, fresh.Assist.Name) ||
-		e.Minute != fresh.Minute ||
+		!eqIntPtr(e.Minute, fresh.Minute) ||
 		!eqIntPtr(e.Extra, fresh.Extra) ||
+		e.Period != fresh.Period ||
 		e.Detail != fresh.Detail
 }
 
