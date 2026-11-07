@@ -32,7 +32,7 @@ found-footy/
 │   ├── contract/fixturepresentation/     ✓ FF-077/FF-100 REST/NATS status projection plus normalized competition round/order metadata
 │   ├── contract/twittersearch/           ✓ FF-061: one browser/HTTP/activity wire contract for classified search states, evidence, and video refs
 │   ├── domain/                          active domain logic only
-│   │   ├── football/                    ✓ normalized source observations + pure validation/change classification + offline targets; not wired into live provider/reconciliation
+│   │   ├── football/                    ✓ normalized observations/validation/change classification + typed source binding/authority/claim/delivery identities; not wired into live reconciliation
 │   │   ├── fixture/                     ✓ D1: model + State + Repo + tests
 │   │   ├── event/                       ✓ D2: model + State + Repo + tests
 │   │   ├── video/                       ✓ D3 + V/2 + V/3a + FF-041 + FF-066: model + repos + atomic placement contract + read rank + versioned perceptual dHash + tiered Match + hard-filter + tests
@@ -47,6 +47,7 @@ found-footy/
 │   │   └── vision/                      ✓ D5 (2026-07-28): clock.go + evaluate.go + schema.go + tests — clip-clock validation, wired into EventWorkflow consumer
 │   ├── infra/                           live infrastructure adapters
 │   │   ├── pg/                          ✓ S2 + FF-013/FF-066/FF-070/FF-071/FF-075/FF-084/FF-101: pool + instruments + ordered gates + guarded operator replay + provider health/atomic mutation repos + event-serialized candidate/removal and placement/audit + relational identity constraints
+│   │   │                                ✓ local-only FootballSourceRepo: reviewed match/play bindings, authority/session fencing, bounded latest evidence and native-generation schema; no runtime caller
 │   │   ├── nats/                        ✓ S3: client + instruments
 │   │   ├── s3/                          ✓ S4: Garage client + instruments
 │   │   ├── llm/                         ✓ S6: OpenAI-compatible client + typed errors + Chat

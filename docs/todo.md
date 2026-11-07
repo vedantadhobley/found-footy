@@ -54,8 +54,8 @@ the current branch.
 ### AUD-PROVIDER-ESPN — migrate the primary football provider
 
 - **Status:** `confirmed` — ESPN selected; pure observations, native decoder and
-  bounded reader implemented/tested offline November 6; durable integration and
-  cutover remain.
+  bounded reader implemented/tested offline November 6; source-storage foundation
+  added locally November 7. Runtime integration and cutover remain.
 - **Decision:** [ESPN becomes the primary provider](./decisions/2026-11-05-espn-becomes-primary-football-provider.md).
   Remove API-Football after a controlled cutover, not a permanent dual-provider
   platform. The known Turkish assist and Turkish Cup coverage loss is accepted.
@@ -78,14 +78,18 @@ the current branch.
   validate source ownership/availability and compare lifecycle, attribution and
   semantic changes. The pure native rich-document decoder preserves explicit
   lifecycle, roles, credited sides, source order/score context and added-time
-  periods. Missing clocks do not block searching. No current matcher change,
-  production import, schema or workflow mutation ships.
+  periods. Missing clocks do not block searching. These pure packages do not
+  change the current matcher or start application workflows.
 - **Reader slice:** [Native acquisition](./espn.md) now supplies explicit replay/
   catch-up readiness, bounded recovery, HTTP/protocol failures and instruments.
   Local HTTP/WebSocket/race regressions do not grant durable ownership or replace
   live-source/canonical acceptance. Production and the campaign are unchanged.
-- **Next:** Add durable session/authority and typed identity DDL with migration
-  proof; choose timing/correction policy and prove application generations. Test safe
+- **Storage slice:** [Match/play identity and reader fences](./football-source-storage.md)
+  preserve canonical identities, add native-generation constraints and latest-only
+  normalized evidence under durable CAS/lease/ordinal checks. This has no runtime
+  caller and does not yet fence legacy canonical writers or cached effects.
+- **Next:** Complete typed entity mappings/allocation and canonical read/write
+  adaptation; choose timing/correction policy and prove application generations. Test safe
   cutover, not identical coverage or provider selection.
 - **Boundary:** No production migration, provider-authority change, credential
   removal, historical repair or new recording campaign is authorized here.

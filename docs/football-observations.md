@@ -222,8 +222,9 @@ extra-time/shootout documents and verify their mappings.
 
 No decoded inventory, even complete and issue-free, proves transport freshness
 or grants an absence vote. The reader supplies acquisition readiness, not durable
-source ownership. The next slice must add session/authority fencing and settle
-confirmation evidence before touching canonical reconciliation or production.
+source ownership. The [storage foundation](./football-source-storage.md) adds
+durable claim/identity APIs without a runtime caller. Canonical adaptation,
+fence integration and confirmation policy still precede production reconciliation.
 
 ### Offline validation receipt — November 6, 2026
 

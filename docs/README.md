@@ -52,6 +52,9 @@ decision supersedes an older target design).
 - [ESPN acquisition adapter](./espn.md) — native reader, replay/catch-up readiness,
   bounded recovery, typed failures and offline HTTP/WebSocket tests; not wired
   into production or canonical persistence.
+- [Football source storage](./football-source-storage.md) — reviewed match/play
+  bindings, durable reader claims, latest normalized state and native-generation
+  schema; implemented locally, not wired into canonical reconciliation.
 - [`logging.md`](./logging.md) — Emit reference (how to add a Module/Action)
 - [`temporal.md`](./temporal.md) — Client/Worker adapter + registration flow
 - [`twitter-service.md`](./twitter-service.md) — Playwright search, raw-Firefox login, maintenance, and shared-cookie fleet contract

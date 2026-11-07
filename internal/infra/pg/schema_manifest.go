@@ -105,7 +105,12 @@ func verifyCurrentSchema(ctx context.Context, tx pgx.Tx) error {
 	if err := requireExtension(ctx, tx, "unaccent"); err != nil {
 		return err
 	}
-	for _, name := range []string{"provider_health", "provider_fixture_health", "provider_health_polls", "provider_health_polls_observed", "provider_mutation_receipts", "provider_mutation_receipts_observed"} {
+	for _, name := range []string{
+		"provider_health", "provider_fixture_health", "provider_health_polls", "provider_health_polls_observed",
+		"provider_mutation_receipts", "provider_mutation_receipts_observed",
+		"fixture_source_refs", "fixture_source_refs_current", "fixture_source_authorities",
+		"fixture_source_state", "source_occurrences",
+	} {
 		if err := requireRelation(ctx, tx, name); err != nil {
 			return err
 		}
@@ -124,6 +129,38 @@ func verifyCurrentSchema(ctx context.Context, tx pgx.Tx) error {
 		}
 	}
 	for _, pair := range [][2]string{
+		{"fixture_source_refs", "source"},
+		{"fixture_source_refs", "external_id"},
+		{"fixture_source_refs", "fixture_id"},
+		{"fixture_source_refs", "is_current"},
+		{"fixture_source_authorities", "fixture_id"},
+		{"fixture_source_authorities", "authority_epoch"},
+		{"fixture_source_authorities", "source"},
+		{"fixture_source_authorities", "external_id"},
+		{"fixture_source_state", "authority_epoch"},
+		{"fixture_source_state", "session_generation"},
+		{"fixture_source_state", "session_id"},
+		{"fixture_source_state", "lease_until"},
+		{"fixture_source_state", "continuity"},
+		{"fixture_source_state", "delivery_ordinal"},
+		{"fixture_source_state", "wire_mid"},
+		{"fixture_source_state", "checkpoint_mid"},
+		{"fixture_source_state", "revision"},
+		{"fixture_source_state", "readiness"},
+		{"fixture_source_state", "baseline"},
+		{"fixture_source_state", "normalized_observation"},
+		{"fixture_source_state", "received_at"},
+		{"fixture_source_state", "wire_received_at"},
+		{"fixture_source_state", "delivery_hash"},
+		{"source_occurrences", "fixture_id"},
+		{"source_occurrences", "source"},
+		{"source_occurrences", "external_match_id"},
+		{"source_occurrences", "play_id"},
+		{"source_occurrences", "last_generation"},
+		{"source_occurrences", "current_event_id"},
+		{"source_occurrences", "current_generation"},
+		{"events", "source_occurrence_id"},
+		{"events", "source_generation"},
 		{"provider_health", "last_observed_at"},
 		{"provider_health", "generation"},
 		{"provider_health", "policy"},
@@ -176,6 +213,21 @@ func verifyCurrentSchema(ctx context.Context, tx pgx.Tx) error {
 		}
 	}
 	for _, name := range append([]string{
+		"fixture_source_refs_pkey", "fixture_source_refs_source_check",
+		"fixture_source_refs_external_id_check", "fixture_source_refs_identity_unique",
+		"fixture_source_refs_fixture_id_fkey",
+		"fixture_source_authorities_pkey", "fixture_source_authorities_authority_epoch_check",
+		"fixture_source_authorities_fixture_id_fkey", "fixture_source_authorities_ref_fkey",
+		"fixture_source_state_pkey", "fixture_source_state_fixture_id_fkey",
+		"fixture_source_state_authority_fkey", "fixture_source_state_session_check",
+		"fixture_source_state_versions_check", "fixture_source_state_readiness_check",
+		"fixture_source_state_observation_check", "fixture_source_state_hash_check",
+		"source_occurrences_pkey", "source_occurrences_fixture_id_fkey",
+		"source_occurrences_last_generation_check", "source_occurrences_source_unique",
+		"source_occurrences_identity_unique", "source_occurrences_ref_fkey",
+		"source_occurrences_play_id_check", "source_occurrences_current_check",
+		"source_occurrences_current_event_fkey", "events_native_identity_unique",
+		"events_source_binding_unique", "events_source_identity_check", "events_source_occurrence_fkey",
 		"video_assets_hash_version_check", "provider_health_evidence_check",
 		"provider_fixture_health_evidence_check", "provider_fixture_health_times_check",
 		"provider_fixture_health_fixture_id_fkey", "provider_health_poll_evidence_check",
@@ -186,6 +238,25 @@ func verifyCurrentSchema(ctx context.Context, tx pgx.Tx) error {
 		}
 		if !exists {
 			return fmt.Errorf("required constraint %s is missing", name)
+		}
+	}
+	var sourceGuardExists bool
+	if err := tx.QueryRow(ctx, `SELECT to_regprocedure('public.guard_football_source_identity()') IS NOT NULL`).Scan(&sourceGuardExists); err != nil {
+		return fmt.Errorf("check football source identity guard: %w", err)
+	}
+	if !sourceGuardExists {
+		return fmt.Errorf("required football source identity guard is missing")
+	}
+	for _, name := range []string{
+		"trg_fixture_source_refs_identity", "trg_fixture_source_authorities_identity",
+		"trg_source_occurrences_identity", "trg_events_source_identity",
+	} {
+		var exists bool
+		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = $1 AND NOT tgisinternal)`, name).Scan(&exists); err != nil {
+			return fmt.Errorf("check trigger %s: %w", name, err)
+		}
+		if !exists {
+			return fmt.Errorf("required trigger %s is missing", name)
 		}
 	}
 	return nil

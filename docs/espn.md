@@ -2,7 +2,7 @@
 
 **Implementation state:** native reader and offline protocol tests implemented
 on `feat/espn-primary-provider`, November 6, 2026. No production wiring,
-Temporal reader lane, source-session persistence, identity migration or
+Temporal reader lane, reader-to-storage integration, identity backfill or
 confirmation-policy change is included. API-Football remains the application
 source. Follow the [migration plan](./design/proposals/espn-primary-provider.md)
 and [native runtime design](./design/proposals/espn-native-runtime.md) for the
@@ -164,5 +164,8 @@ the diagnostic tool's separate Go module or depend on private evidence at build.
 Protocol semantics were ported from the hash-verified export and reviewed repairs,
 not from the original broken CDN path. No public subscription or production
 acceptance ran in this implementation slice. Offline tests are not live-source
-availability proof. A bounded live/shadow acceptance, durable session fencing,
-identity storage and canonical reconciliation still precede production use.
+availability proof. A bounded live/shadow acceptance, durable fence integration,
+identity backfill and canonical reconciliation still precede production use.
+The separate [source storage foundation](./football-source-storage.md) now has
+durable claim/delivery APIs and disposable database tests; this reader is not
+yet connected to them.

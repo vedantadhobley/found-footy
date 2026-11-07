@@ -1,0 +1,187 @@
+// Reader claims and ordered deliveries use durable compare-and-swap fences and short database-time leases.
+package pg
+
+import (
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"encoding/json"
+	"math"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/vedantadhobley/found-footy/internal/domain/football"
+)
+
+const maximumSourceLease = 5 * time.Minute
+
+// validSourceLease bounds crash-stale evidence; no default scheduling policy is installed here.
+func validSourceLease(lease time.Duration) bool {
+	return lease >= time.Second && lease <= maximumSourceLease
+}
+
+// ClaimSourceSession fences a successor with a caller-owned token and expected
+// durable generation. Same-token retries are idempotent only while live; an
+// expired or superseded token cannot silently claim another generation.
+func (r *FootballSourceRepo) ClaimSourceSession(ctx context.Context, authority football.SourceAuthority, expectedGeneration int64, sessionID uuid.UUID, lease time.Duration) (football.SourceState, error) {
+	var out football.SourceState
+	if authority.Match.Source != football.SourceESPN || sessionID == uuid.Nil || expectedGeneration < 0 || expectedGeneration == math.MaxInt64 || !validSourceLease(lease) {
+		return out, football.ErrSourceFence
+	}
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return out, err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if err := lockSourceAuthority(ctx, tx, authority); err != nil {
+		return out, err
+	}
+	current, live, _, err := loadSourceState(ctx, tx, authority.FixtureID)
+	if err != nil {
+		return out, err
+	}
+	if current.Fence.SessionID == sessionID {
+		if !live || current.Fence.Generation != expectedGeneration+1 {
+			return out, football.ErrSourceFence
+		}
+		return current, tx.Commit(ctx)
+	}
+	if current.Fence.Generation != expectedGeneration {
+		return out, football.ErrSourceFence
+	}
+	_, err = tx.Exec(ctx, `UPDATE fixture_source_state SET session_generation=session_generation+1,
+		session_id=$2,lease_until=clock_timestamp()+($3*interval '1 microsecond'),
+		readiness='catching_up',continuity=0,delivery_ordinal=0,wire_mid=0,checkpoint_mid=0,
+		baseline=true,normalized_observation=NULL,received_at=NULL,wire_received_at=NULL,delivery_hash=NULL
+		WHERE fixture_id=$1`, authority.FixtureID, sessionID, lease.Microseconds())
+	if err != nil {
+		return out, err
+	}
+	out, _, _, err = loadSourceState(ctx, tx, authority.FixtureID)
+	if err != nil {
+		return out, err
+	}
+	return out, tx.Commit(ctx)
+}
+
+// PersistSourceDelivery validates the fence before duplicate handling. Replays
+// of a committed ordinal cannot renew a lease or increment normalized revision.
+func (r *FootballSourceRepo) PersistSourceDelivery(ctx context.Context, fence football.SourceFence, delivery football.SourceDelivery, lease time.Duration) (football.SourceState, error) {
+	var out football.SourceState
+	if !validSourceLease(lease) || !validSourceDelivery(delivery) {
+		return out, football.ErrSourceFence
+	}
+	if delivery.Observation != nil && (delivery.Observation.Validate() != nil || delivery.Observation.Match.Ref != fence.Authority.Match) {
+		return out, football.ErrInvalidObservation
+	}
+	rawDelivery, err := json.Marshal(delivery)
+	if err != nil {
+		return out, err
+	}
+	hash := sha256.Sum256(rawDelivery)
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return out, err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if err := lockSourceAuthority(ctx, tx, fence.Authority); err != nil {
+		return out, err
+	}
+	current, live, previousHash, err := loadSourceState(ctx, tx, fence.Authority.FixtureID)
+	if err != nil {
+		return out, err
+	}
+	if !live || current.Fence != fence {
+		return out, football.ErrSourceFence
+	}
+	if delivery.Ordinal == current.Ordinal && bytes.Equal(hash[:], previousHash) {
+		return current, tx.Commit(ctx)
+	}
+	if delivery.Ordinal != current.Ordinal+1 || delivery.Continuity < current.Continuity {
+		return out, football.ErrSourceFence
+	}
+	if current.State == football.AcquisitionUnavailable && delivery.Continuity == current.Continuity && delivery.State != football.AcquisitionUnavailable {
+		return out, football.ErrSourceFence
+	}
+	if delivery.Continuity > current.Continuity {
+		if delivery.Continuity != current.Continuity+1 || delivery.State != football.AcquisitionCatchingUp || delivery.Observation != nil || delivery.WireMID != 0 {
+			return out, football.ErrSourceFence
+		}
+		current.Observation = nil
+	} else if delivery.WireMID < current.WireMID || (delivery.Observation != nil && delivery.WireMID <= current.WireMID) {
+		return out, football.ErrSourceFence
+	}
+	var snapshot []byte
+	revision := current.Revision
+	if delivery.Observation != nil {
+		before, _ := json.Marshal(current.Observation)
+		after, _ := json.Marshal(delivery.Observation)
+		if !bytes.Equal(before, after) {
+			revision++
+		}
+		current.Observation = delivery.Observation
+	}
+	if current.Observation != nil {
+		snapshot, err = json.Marshal(sourceObservation{Version: 1, Observation: *current.Observation})
+		if err != nil {
+			return out, err
+		}
+	}
+	if delivery.State == football.AcquisitionReady && (current.State == football.AcquisitionUnavailable || current.Observation == nil || (delivery.Observation == nil && current.State != football.AcquisitionReady && delivery.WireMID <= current.WireMID)) {
+		return out, football.ErrSourceFence
+	}
+	tag, err := tx.Exec(ctx, `UPDATE fixture_source_state SET continuity=$2,delivery_ordinal=$3,
+		readiness=$4,wire_mid=$5,checkpoint_mid=$6,baseline=$7,received_at=$8,wire_received_at=$9,
+		normalized_observation=$10,delivery_hash=$11,revision=$12,
+		lease_until=clock_timestamp()+($13*interval '1 microsecond')
+		WHERE fixture_id=$1 AND lease_until>clock_timestamp()`,
+		fence.Authority.FixtureID, delivery.Continuity, delivery.Ordinal, delivery.State, delivery.WireMID,
+		delivery.CheckpointMID, delivery.Baseline, delivery.ReceivedAt, delivery.WireReceivedAt,
+		snapshot, hash[:], revision, lease.Microseconds())
+	if err != nil {
+		return out, err
+	}
+	if tag.RowsAffected() != 1 {
+		return out, football.ErrSourceFence
+	}
+	out, _, _, err = loadSourceState(ctx, tx, fence.Authority.FixtureID)
+	if err != nil {
+		return out, err
+	}
+	return out, tx.Commit(ctx)
+}
+
+// ReleaseSourceSession removes eligibility and heavy state without touching a successor's claim.
+func (r *FootballSourceRepo) ReleaseSourceSession(ctx context.Context, fence football.SourceFence) error {
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if err := lockSourceAuthority(ctx, tx, fence.Authority); err != nil {
+		return err
+	}
+	current, _, _, err := loadSourceState(ctx, tx, fence.Authority.FixtureID)
+	if err != nil {
+		return err
+	}
+	if current.Fence != fence {
+		return football.ErrSourceFence
+	}
+	_, err = tx.Exec(ctx, `UPDATE fixture_source_state SET readiness='unavailable',
+		lease_until=LEAST(lease_until,clock_timestamp()),normalized_observation=NULL
+		WHERE fixture_id=$1`, fence.Authority.FixtureID)
+	if err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}
+
+// validSourceDelivery keeps persisted control/version metadata bounded and explicit.
+func validSourceDelivery(d football.SourceDelivery) bool {
+	if d.Ordinal < 1 || d.Continuity < 1 || d.ReceivedAt.IsZero() || d.WireMID < 0 || d.CheckpointMID < 0 || d.CheckpointMID > d.WireMID || d.WireMID > 999999999999 {
+		return false
+	}
+	return d.State == football.AcquisitionCatchingUp || d.State == football.AcquisitionReady || d.State == football.AcquisitionUnavailable
+}

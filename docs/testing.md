@@ -87,6 +87,14 @@ Reader instrumentation verifies secret-free logs and drained gauges without
 high-cardinality metric labels. These are not live-source or canonical-write
 acceptance; see the [reader ledger](./espn.md).
 
+Source-storage tests use disposable PostgreSQL to prove reviewed binding
+conflicts, authority/claim compare-and-swap, idempotent delivery ordinals,
+database-time expiry, old-reader rejection and changed-only normalized revision.
+Native-event XOR/current-generation foreign keys and cascade tests are SQL
+contract tests, not runtime native-event support. An old-prefix migration case
+preserves legacy event keys and media references and repeats migration and
+startup verification; see the [source storage ledger](./football-source-storage.md).
+
 Event-presentation regressions preserve independent aggregate/event arrival,
 unknown aggregate scores, Málaga's October 18 scorer correction, late earlier
 goals, VAR removal, equal-clock ambiguity and unknown-team propagation. Read-API

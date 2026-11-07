@@ -14,6 +14,9 @@ its historical heading anchors valid.
 
 New decisions after the frozen archive:
 
+- [Source identity and reader ownership are separate](./2026-11-07-source-identity-and-reader-fences.md)
+  — preserves canonical IDs and distinguishes authority, reader claims, delivery
+  ordering and latest-only normalized evidence before ESPN runtime integration.
 - [ESPN becomes the primary football provider](./2026-11-05-espn-becomes-primary-football-provider.md)
   — selects ESPN, accepts the known Turkish assist/cup coverage tradeoff and
   focuses remaining work on native identity, adaptation and safe cutover.

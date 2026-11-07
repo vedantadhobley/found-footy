@@ -1,0 +1,143 @@
+# Football source identity and reader storage
+
+**State:** implemented locally on `feat/espn-primary-provider`, November 7,
+2026; not migrated to production or wired into a worker. This is the storage
+foundation for the [ESPN migration](./design/proposals/espn-primary-provider.md),
+not a completed provider cutover. API-Football still owns application ingestion
+and reconciliation. The [native reader](./espn.md) has no persistence caller yet.
+
+## Scope and identity
+
+`FootballSourceRepo` reuses the traced PostgreSQL pool. It stores explicitly
+reviewed source mappings, compare-and-swap ownership and latest-only normalized
+acquisition evidence. It never creates a fixture, starts discovery, publishes
+NATS, changes a canonical event or chooses an application generation.
+
+| Storage | Invariant |
+|---|---|
+| `fixture_source_refs` | One `(source, external_id)` belongs to one canonical fixture; at most one current reference per fixture/source. |
+| `fixture_source_authorities` | Immutable `(fixture_id, authority_epoch)` assigns a source match belonging to that same fixture. |
+| `fixture_source_state` | One current authority/session/state row per fixture; old documents are not archived per packet or epoch. |
+| `source_occurrences` | One source match/play belongs to one fixture; actor and clock are not identity. |
+| Native columns on `events` | An occurrence plus positive application generation identifies one ordinary event UUID. |
+
+The migration creates no source mappings or authority assignments. A crosswalk
+must first verify competition, participant identity, orientation and kickoff.
+`BindFixture` is retry-idempotent and rejects a different canonical destination
+or an unreviewed second current source ID. `ResolveFixture` can resolve retained
+historical aliases, but no alias-switch operation ships here.
+
+Database foreign keys correlate source match, occurrence, event generation and
+canonical fixture. UPDATE guards reject source rebinds, authority-history edits
+and native event-binding changes. These guards do not claim to stop a privileged
+administrator from deleting and recreating history; no repository operation
+exposes that behavior. Fixture deletion still cascades through the controlled
+occurrence/event FK cycle.
+
+## Authority, claims and delivery order
+
+The separate counters have separate meanings:
+
+- Authority epoch: changes when a fixture receives an explicit new source owner.
+- Session generation plus caller-owned UUID: changes when a reader claim wins
+  compare-and-swap under that authority.
+- Continuity: the reader's local reconnect/baseline segment inside that claim.
+- Delivery ordinal: orders every persisted update, including failures and
+  heartbeats, which can share a wire MID.
+- Wire/checkpoint MIDs: source protocol lineage, not ownership or confirmation.
+- Revision: advances when the stored normalized football observation changes;
+  heartbeats and byte-identical retries do not advance it.
+
+`AssignAuthority` requires the expected epoch and a current reviewed binding.
+It records immutable history and resets the current reader state atomically.
+A same-assignment retry does not reset an already-running reader. This is a
+storage primitive, **not** permission to transfer a played/draining fixture:
+the future coordinator must enforce the migration's lifecycle eligibility.
+
+`ClaimSourceSession` requires the expected session generation and a fresh
+caller-owned UUID. A retry with the same token returns its committed live claim
+without renewing the lease. Expired/superseded retries cannot accidentally
+reacquire the claim. A successor uses the current expected generation and a new
+UUID; the old reader then fails its fence even if it is still running.
+A restarted Run/process needs a new claim; token reuse is only for retrying
+the same claim RPC, not resuming an unknown worker-local cursor.
+
+`PersistSourceDelivery` checks the current authority and live session **before**
+returning a retry result. The next ordinal must be contiguous. The same ordinal
+is idempotent only for the same immutable delivery hash and cannot renew the
+lease. Older deliveries, altered retries and old sessions fail closed. A new
+continuity starts catching up without a snapshot; a heartbeat cannot invent a
+baseline, restore a failed session or establish readiness by itself.
+
+These short transactions reuse the canonical fixture advisory lock. Source
+fetching and external effects never run inside them. The final evidence UPDATE
+also checks database-time lease validity, so expiry during local processing
+cannot resurrect the writer.
+
+## Bounded snapshots and leases
+
+The repository accepts explicitly supplied leases between one second and five
+minutes. This is an upper safety bound, not a production renewal cadence. It
+uses `clock_timestamp()` rather than a client timestamp to grant/check them.
+`CurrentSourceState` returns an expired lease as `unavailable`, even if the
+crashed process left a stored `ready` flag. A retained snapshot remains
+diagnostic, not authorization to reconcile.
+
+Snapshots contain `{ "version": 1, "observation": ... }`, at most 8 MiB of
+normalized JSON. Both application validation and schema shape/version bounds
+apply. Source identity must match the pinned authority. No raw Gamecast
+document, token, socket session secret or per-packet journal is stored.
+
+`ReleaseSourceSession` expires only its matching fence and drops the heavy
+snapshot. A delayed release cannot clear a successor. New claims, reconnect
+segments and authority changes do not inherit usable old readiness.
+
+Transport-ready partial inventories remain partial. None of these operations
+turns a heartbeat, replay or elapsed lease time into a confirmation vote or an
+absence-safe inventory. Semantic health and its future source/authority namespace
+remain separate from this acquisition record.
+
+## Native event schema and compatibility
+
+Existing event UUIDs, legacy natural keys, fixture IDs, shares and asset paths
+are unchanged. Legacy rows retain a non-null natural key and null native
+binding. Native rows require a null legacy key, an occurrence and a positive
+generation. The schema rejects partial or mixed bindings and duplicate native
+generations. The occurrence's optional current pointer must reference that
+same occurrence, fixture and generation; it is not a free event UUID.
+
+Generation transitions must eventually create/retire events, update the
+allocator/current pointer and record their audit in one fixture transaction.
+No standalone generation reservation or native event-creation API ships here.
+Correction timing and oscillation policy remain the next reconciliation work.
+
+The existing event scanner still expects a legacy key and a concrete minute.
+Therefore **do not insert native event rows into a running application yet**.
+Native rows in this slice exist only in disposable constraint tests. The
+schema is not evidence that canonical read/write, actor nullability or clock
+adaptation is complete.
+
+Typed canonical team/player/competition parents, source mappings for those
+entities, collision-safe allocation across all creation paths and legacy
+reference backfill remain unimplemented. They must land before ESPN creates
+application fixtures. Seeding a sequence above today's maximum while the old
+ingest still imports future vendor integers would not solve collisions.
+
+## Validation and release boundary
+
+The ordered migration supports both the fresh snapshot and an old durable
+prefix. Tests retain legacy fixture/event/asset identity across upgrade, repeat
+migration/startup verification, exercise native XOR/correlated foreign keys and
+fixture cascades, and reject immutable binding rewrites. Repository tests use
+disposable PostgreSQL for claim races, retry order, expiry and successor fences.
+No public provider or production resource is used by these tests.
+
+The new tables belong to post-migration schema verification, not the historical
+baseline gate; otherwise an old database could never reach the migration that
+creates them. No old migration is changed.
+
+The existing API-Football mutation repository is **not fenced by this new
+storage yet**. Later integration must validate source/authority/session/version
+before applying canonical writes **and before replaying cached receipt effects**.
+API-Football health history must not become an ESPN baseline. These are mandatory
+cutover gates, not protection this unused adapter already provides.

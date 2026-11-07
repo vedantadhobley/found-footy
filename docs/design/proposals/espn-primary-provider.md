@@ -4,8 +4,9 @@
 November 5, 2026. The [pure observation contract](../../football-observations.md)
 and pure native rich-document decoding were implemented locally November 6;
 the [bounded native reader](../../espn.md) now has offline protocol coverage.
-Durable delivery ownership and identity storage remain in progress; no worker wiring,
-schema, provider-authority or production change has shipped.
+The [source-storage foundation](../../football-source-storage.md) adds a local
+migration and repository APIs November 7. Canonical adaptation remains in progress;
+no worker wiring, production migration or provider-authority change has shipped.
 Track delivery under `AUD-PROVIDER-ESPN` in the [issue register](../../todo.md).
 Implementation continues on `feat/espn-primary-provider`; `main` remains the
 integration/production-fix branch until the migration passes its release gates.
@@ -114,7 +115,9 @@ their original values came from API-Football. Event/share/asset IDs and object
 paths do not change. Never overwrite a canonical column with an ESPN integer
 merely because both values fit the same SQL type.
 
-Proposed minimal mapping responsibilities, with final DDL still to review:
+The [storage foundation](../../football-source-storage.md) now implements the
+fixture/play and reader-claim responsibilities. Typed entity mappings and
+allocation below remain proposed:
 
 - Fixture references bind `(provider, external_fixture_id)` to `fixtures.id`,
   with one current reference per canonical fixture/provider. A reviewed upstream
@@ -292,8 +295,10 @@ Optional source order and play score are retained as metadata, not identity or
 public-score policy. The native reader now implements bounded socket/checkpoint
 acquisition, explicit catch-up and fresh-baseline recovery with offline tests,
 without worker/session storage integration. The [native-runtime recommendation](./espn-native-runtime.md)
-now narrows delivery/storage and records the timing and cutover gates. Next,
-add durable session/authority fencing, finalize identity DDL and settle timer policy.
+now narrows delivery/storage and records the timing and cutover gates. The
+[local storage foundation](../../football-source-storage.md) now covers match/play
+bindings and durable claims; canonical entity allocation/read-write adaptation,
+runtime fence integration and timer policy remain.
 Do not call this an ESPN application integration yet.
 
 1. **Settle the contracts with fixtures, not runtime edits.** Extract bounded

@@ -4,6 +4,8 @@
 observation contract, rich-document decoder and native reader were implemented
 locally November 6. The reader has offline protocol coverage, not live acceptance,
 application wiring or a production cutover.
+The [source-storage foundation](../football-source-storage.md) adds local
+match/play bindings and reader fences November 7, without runtime integration.
 **Work:** `AUD-PROVIDER-ESPN` in the
 [issue register](../todo.md#aud-provider-espn--migrate-the-primary-football-provider).
 
@@ -70,8 +72,8 @@ delivery, separate source/canonical identity, replay against disposable state,
 then perform a separately approved cutover. The
 [November 6 native-runtime follow-up](../design/proposals/espn-native-runtime.md)
 recommends an owned reader after bounded HTTP investigation. That reader is now
-implemented; durable ownership, identity storage, live acceptance and application
-integration remain.
+implemented; durable fence integration, canonical entity allocation/adaptation,
+live acceptance and application integration remain.
 
 Keep public fixture/event/share identities, historical media paths, guarded
 atomic mutations and established REST/NATS semantics. Preserve deliberate event
