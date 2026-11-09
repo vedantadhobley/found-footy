@@ -11,6 +11,14 @@ import (
 // ErrInvalidObservation supports typed classification without matching error prose.
 var ErrInvalidObservation = errors.New("football: invalid observation")
 
+// Validate checks match facts without claiming incident inventory completeness.
+func (m Match) Validate() error {
+	if err := validateMatch(m); err != nil {
+		return fmt.Errorf("%w: %s", ErrInvalidObservation, err)
+	}
+	return nil
+}
+
 // Validate checks ownership, nullable values and explicit collection semantics.
 // A successful result does not prove a current, ordered or absence-safe sample.
 func (o Observation) Validate() error {

@@ -104,6 +104,15 @@ Public/independent operator-UI tests retain null minute, while legacy matching
 and counter votes reject native rows. See the
 [canonical storage ledger](./football-canonical-storage.md).
 
+Native fixture-import tests add bounded membership/date/summary HTTP fixtures,
+international UTC boundaries and failure-before-write application commands.
+Disposable PostgreSQL tests cover concurrent allocation, reviewed old numbers,
+orientation conflicts, native staging reschedules, protected live/completed
+rows, immutable origin and backfill exclusion. Migration suffix tests preserve
+retained event/media identities and never rewind local fixture numbers. These
+tests do not wire ingestion or transfer production authority; see the
+[import ledger](./football-fixture-import.md).
+
 Event-presentation regressions preserve independent aggregate/event arrival,
 unknown aggregate scores, Málaga's October 18 scorer correction, late earlier
 goals, VAR removal, equal-clock ambiguity and unknown-team propagation. Read-API

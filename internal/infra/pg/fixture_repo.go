@@ -15,6 +15,7 @@ import (
 
 	"github.com/vedantadhobley/found-footy/internal/contract/auditlog"
 	"github.com/vedantadhobley/found-footy/internal/domain/fixture"
+	"github.com/vedantadhobley/found-footy/internal/domain/football"
 )
 
 // FixtureRepo backs fixture.Repo with the pg pool. Kept as a
@@ -39,7 +40,8 @@ const fixtureColumns = `
 	home_score, away_score, home_winner, away_winner,
 	activated_at, completed_at, terminal_observed_at, last_activity_at, last_polled_at,
 	league_country, league_round, home_penalty, away_penalty,
-	created_at, updated_at
+	created_at, updated_at, origin_source,
+	COALESCE((SELECT priority FROM football_competitions WHERE id=fixtures.league_id), fixtures.league_id)
 `
 
 // rowScanner is implemented by both pgx.Row (single-row QueryRow
@@ -79,6 +81,7 @@ func fixtureScanDestinations(f *fixture.Fixture, stateStr *string) []any {
 		&f.ActivatedAt, &f.CompletedAt, &f.TerminalObservedAt, &f.LastActivityAt, &f.LastPolledAt,
 		&f.League.Country, &f.League.Round, &f.HomePenalty, &f.AwayPenalty,
 		&f.CreatedAt, &f.UpdatedAt,
+		&f.OriginSource, &f.League.Priority,
 	}
 }
 
@@ -105,6 +108,9 @@ func (r *FixtureRepo) Insert(ctx context.Context, f *fixture.Fixture) error {
 // Equality is an idempotent no-op and gives a simultaneous monitor poll
 // precedence over ingestion for an already-known fixture.
 func (r *FixtureRepo) StoreFromIngest(ctx context.Context, f *fixture.Fixture) (fixture.State, error) {
+	if f.OriginSource != "" && f.OriginSource != football.SourceAPIFootball {
+		return "", football.ErrSourceConflict
+	}
 	if err := f.ValidateInvariants(); err != nil {
 		return "", fmt.Errorf("pg.FixtureRepo.StoreFromIngest: %w", err)
 	}
@@ -332,7 +338,7 @@ func insertFixture(ctx context.Context, exec fixtureExecer, f *fixture.Fixture) 
 			league_id, league_name, league_season,
 			home_score, away_score, home_winner, away_winner,
 			activated_at, completed_at, terminal_observed_at, last_activity_at, last_polled_at,
-			league_country, league_round, home_penalty, away_penalty
+			league_country, league_round, home_penalty, away_penalty, origin_source
 		) VALUES (
 			$1, $2,
 			$3, $4, $5, $6,
@@ -341,10 +347,14 @@ func insertFixture(ctx context.Context, exec fixtureExecer, f *fixture.Fixture) 
 			$12, $13, $14,
 			$15, $16, $17, $18,
 			$19, $20, $21, $22, $23,
-			$24, $25, $26, $27
+			$24, $25, $26, $27, $28
 		)
 	`
-	_, err := exec.Exec(ctx, query, fixtureArgs(f)...)
+	origin := f.OriginSource
+	if origin == "" {
+		origin = football.SourceAPIFootball
+	}
+	_, err := exec.Exec(ctx, query, append(fixtureArgs(f), origin)...)
 	return err
 }
 

@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/vedantadhobley/found-footy/internal/domain/football"
 	"github.com/vedantadhobley/found-footy/internal/infra/apifootball"
 )
 
@@ -110,6 +111,9 @@ type League struct {
 	ID     int
 	Name   string
 	Season int
+	// Priority is product metadata, not a source competition number. Zero is
+	// allowed on legacy in-memory fixtures and falls back to their old order.
+	Priority int
 	// Country + Round are vendor display facts (e.g. "USA" / "World",
 	// "Group Stage - 1") the portal renders on the competition line. Parsed
 	// from the API-Football league object; empty until the vendor reports them.
@@ -123,6 +127,8 @@ type League struct {
 type Fixture struct {
 	ID    int64
 	State State
+	// OriginSource records creation provenance, not current reader authority.
+	OriginSource football.Source
 
 	APIStatus  APIStatus
 	APIElapsed *int // match minute; nil pre-kickoff
@@ -172,15 +178,16 @@ type Fixture struct {
 func New(id int64, apiStatus APIStatus, kickoff time.Time, home, away Team, league League) *Fixture {
 	now := time.Now().UTC()
 	return &Fixture{
-		ID:        id,
-		State:     StateStaging,
-		APIStatus: apiStatus,
-		Kickoff:   kickoff,
-		Home:      home,
-		Away:      away,
-		League:    league,
-		CreatedAt: now,
-		UpdatedAt: now,
+		ID:           id,
+		State:        StateStaging,
+		OriginSource: football.SourceAPIFootball,
+		APIStatus:    apiStatus,
+		Kickoff:      kickoff,
+		Home:         home,
+		Away:         away,
+		League:       league,
+		CreatedAt:    now,
+		UpdatedAt:    now,
 	}
 }
 

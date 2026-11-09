@@ -12,8 +12,10 @@ acquisition, explicit replay/catch-up readiness, recovery and instrumentation
 with offline tests. The [source-storage foundation](../../football-source-storage.md)
 now implements match/play bindings and durable claims/latest state. The
 [canonical extension](../../football-canonical-storage.md) adds entity mappings/
-allocation and native read/creation. Owner workflow, fixture import, reconciliation,
-timer policy and production wiring below remain proposals.
+allocation and native read/creation. The [fixture import extension](../../football-fixture-import.md)
+now implements isolated native discovery and guarded canonical fixture storage.
+Owner workflow, reconciliation, timer policy and production wiring below remain
+proposals.
 
 ## Direction
 

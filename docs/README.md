@@ -58,6 +58,9 @@ decision supersedes an older target design).
 - [Canonical football storage](./football-canonical-storage.md) — typed entity
   mappings/allocators, nullable native reads and fenced generation creation;
   no live provider caller or confirmation-policy change.
+- [Native fixture import](./football-fixture-import.md) — bounded ESPN membership/
+  schedule discovery and atomic canonical fixture creation; locally tested,
+  disconnected from production ingestion and reader ownership.
 - [`logging.md`](./logging.md) — Emit reference (how to add a Module/Action)
 - [`temporal.md`](./temporal.md) — Client/Worker adapter + registration flow
 - [`twitter-service.md`](./twitter-service.md) — Playwright search, raw-Firefox login, maintenance, and shared-cookie fleet contract

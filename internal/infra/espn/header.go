@@ -209,7 +209,7 @@ func decodePhase(name string) football.Phase {
 		return football.PhaseInterval
 	case "STATUS_SHOOTOUT":
 		return football.PhaseShootout
-	case "STATUS_FULL_TIME":
+	case "STATUS_FULL_TIME", "STATUS_FINAL_AET", "STATUS_FINAL_PEN":
 		return football.PhaseFinished
 	case "STATUS_POSTPONED":
 		return football.PhasePostponed

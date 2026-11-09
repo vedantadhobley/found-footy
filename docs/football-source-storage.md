@@ -12,7 +12,9 @@ and reconciliation. The [native reader](./espn.md) has no persistence caller yet
 reviewed source mappings, compare-and-swap ownership and latest-only normalized
 evidence. Those methods never create fixtures/events, start discovery or publish
 NATS. The later [canonical extension](./football-canonical-storage.md) adds fenced
-native generation creation without a runtime caller or confirmation policy.
+native generation creation. The [fixture import extension](./football-fixture-import.md)
+adds guarded native fixture creation/staging refresh. Neither has a runtime
+caller or changes confirmation policy.
 
 | Storage | Invariant |
 |---|---|

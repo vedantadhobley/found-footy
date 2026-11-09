@@ -77,7 +77,9 @@ END $$ LANGUAGE plpgsql;
 
 -- 1. fixtures — one row per match, lifecycle state in a column
 CREATE TABLE fixtures (
-    id BIGINT PRIMARY KEY,                                  -- API-Football fixture ID
+    id BIGINT PRIMARY KEY,                                  -- canonical fixture number; retained legacy IDs stay unchanged
+    origin_source TEXT NOT NULL DEFAULT 'api-football'
+        CONSTRAINT fixtures_origin_source_check CHECK (origin_source IN ('api-football', 'espn')),
     state fixture_state NOT NULL DEFAULT 'staging',
 
     -- API-reported (refreshed on each monitor poll for state='active')
@@ -139,6 +141,20 @@ CREATE INDEX fixtures_completed_by_kickoff ON fixtures (kickoff DESC) WHERE stat
 CREATE TRIGGER trg_fixtures_updated_at
     BEFORE UPDATE ON fixtures
     FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+
+-- Creation provenance is not current source authority and cannot be rewritten
+-- by a reviewed crosswalk or later provider transfer.
+CREATE OR REPLACE FUNCTION guard_fixture_origin_source() RETURNS trigger AS $$
+BEGIN
+    IF NEW.origin_source IS DISTINCT FROM OLD.origin_source THEN
+        RAISE EXCEPTION 'fixture creation source is immutable' USING ERRCODE='23514';
+    END IF;
+    RETURN NEW;
+END $$ LANGUAGE plpgsql;
+
+CREATE TRIGGER trg_fixtures_origin_source
+    BEFORE UPDATE OF origin_source ON fixtures
+    FOR EACH ROW EXECUTE FUNCTION guard_fixture_origin_source();
 
 -- 2. events — one row per API-reported event, per-fixture unique on natural key
 CREATE TABLE events (
@@ -956,6 +972,9 @@ CREATE TRIGGER trg_events_source_identity
 
 -- Add typed canonical entity namespaces; no legacy runtime is switched to local allocation.
 CREATE SEQUENCE IF NOT EXISTS football_team_ids AS INTEGER NO CYCLE;
+-- Fixture allocation is local only after raw vendor-ID creation has retired.
+CREATE SEQUENCE IF NOT EXISTS football_fixture_ids AS BIGINT NO CYCLE;
+SELECT setval('football_fixture_ids',GREATEST(COALESCE((SELECT max(id) FROM fixtures),1),(SELECT last_value FROM football_fixture_ids)),true);
 CREATE SEQUENCE IF NOT EXISTS football_player_ids AS INTEGER NO CYCLE;
 CREATE SEQUENCE IF NOT EXISTS football_competition_ids AS INTEGER NO CYCLE;
 
@@ -1024,7 +1043,7 @@ CREATE OR REPLACE FUNCTION backfill_legacy_football_identities() RETURNS void AS
 BEGIN
     PERFORM pg_advisory_xact_lock(7381240941004933444);
 
-    IF EXISTS (SELECT 1 FROM fixtures WHERE home_team_id<=0 OR away_team_id<=0 OR league_id<=0)
+    IF EXISTS (SELECT 1 FROM fixtures WHERE origin_source='api-football' AND (home_team_id<=0 OR away_team_id<=0 OR league_id<=0))
         OR EXISTS (SELECT 1 FROM events WHERE source_occurrence_id IS NULL AND (team_id<=0 OR player_id<=0 OR assist_id<=0))
         OR EXISTS (SELECT 1 FROM team_aliases WHERE team_id<=0)
         OR EXISTS (SELECT 1 FROM tracked_teams_cache WHERE team_id<=0 OR league_id<=0) THEN
@@ -1035,7 +1054,7 @@ BEGIN
     -- merely because a new provider integer happens to equal it.
     IF EXISTS (
         WITH ids AS (
-            SELECT home_team_id id FROM fixtures UNION SELECT away_team_id FROM fixtures
+            SELECT home_team_id id FROM fixtures WHERE origin_source='api-football' UNION SELECT away_team_id FROM fixtures WHERE origin_source='api-football'
             UNION SELECT team_id FROM events WHERE source_occurrence_id IS NULL UNION SELECT team_id FROM team_aliases
             UNION SELECT team_id FROM tracked_teams_cache
         ) SELECT 1 FROM ids JOIN team_source_refs r ON r.team_id=ids.id
@@ -1053,7 +1072,7 @@ BEGIN
         RAISE EXCEPTION 'legacy player identity conflicts with an existing source binding' USING ERRCODE='23514';
     END IF;
     IF EXISTS (
-        WITH ids AS (SELECT league_id id FROM fixtures UNION SELECT league_id FROM tracked_teams_cache)
+        WITH ids AS (SELECT league_id id FROM fixtures WHERE origin_source='api-football' UNION SELECT league_id FROM tracked_teams_cache)
         SELECT 1 FROM ids JOIN competition_source_refs r ON r.competition_id=ids.id
         WHERE NOT EXISTS (SELECT 1 FROM competition_source_refs old WHERE old.source='api-football' AND old.external_id=ids.id::text AND old.competition_id=ids.id)
     ) THEN
@@ -1061,19 +1080,19 @@ BEGIN
     END IF;
 
     INSERT INTO football_teams(id)
-        SELECT home_team_id FROM fixtures UNION SELECT away_team_id FROM fixtures
+        SELECT home_team_id FROM fixtures WHERE origin_source='api-football' UNION SELECT away_team_id FROM fixtures WHERE origin_source='api-football'
         UNION SELECT team_id FROM events WHERE source_occurrence_id IS NULL UNION SELECT team_id FROM team_aliases
         UNION SELECT team_id FROM tracked_teams_cache ON CONFLICT DO NOTHING;
     INSERT INTO football_players(id)
         SELECT player_id FROM events WHERE player_id IS NOT NULL AND source_occurrence_id IS NULL
         UNION SELECT assist_id FROM events WHERE assist_id IS NOT NULL AND source_occurrence_id IS NULL ON CONFLICT DO NOTHING;
     INSERT INTO football_competitions(id,priority)
-        SELECT league_id,league_id FROM fixtures UNION SELECT league_id,league_id FROM tracked_teams_cache
+        SELECT league_id,league_id FROM fixtures WHERE origin_source='api-football' UNION SELECT league_id,league_id FROM tracked_teams_cache
         ON CONFLICT DO NOTHING;
 
     INSERT INTO team_source_refs(source,external_id,team_id)
         SELECT 'api-football',id::text,id FROM football_teams
-        WHERE id IN (SELECT home_team_id FROM fixtures UNION SELECT away_team_id FROM fixtures
+        WHERE id IN (SELECT home_team_id FROM fixtures WHERE origin_source='api-football' UNION SELECT away_team_id FROM fixtures WHERE origin_source='api-football'
             UNION SELECT team_id FROM events WHERE source_occurrence_id IS NULL UNION SELECT team_id FROM team_aliases UNION SELECT team_id FROM tracked_teams_cache)
         ON CONFLICT DO NOTHING;
     INSERT INTO player_source_refs(source,external_id,player_id)
@@ -1082,12 +1101,12 @@ BEGIN
         ON CONFLICT DO NOTHING;
     INSERT INTO competition_source_refs(source,external_id,competition_id)
         SELECT 'api-football',id::text,id FROM football_competitions
-        WHERE id IN (SELECT league_id FROM fixtures UNION SELECT league_id FROM tracked_teams_cache)
+        WHERE id IN (SELECT league_id FROM fixtures WHERE origin_source='api-football' UNION SELECT league_id FROM tracked_teams_cache)
         ON CONFLICT DO NOTHING;
 
     -- ON CONFLICT must never turn an external-ID collision into a silent skip.
     IF EXISTS (
-        WITH ids AS (SELECT home_team_id id FROM fixtures UNION SELECT away_team_id FROM fixtures
+        WITH ids AS (SELECT home_team_id id FROM fixtures WHERE origin_source='api-football' UNION SELECT away_team_id FROM fixtures WHERE origin_source='api-football'
             UNION SELECT team_id FROM events WHERE source_occurrence_id IS NULL UNION SELECT team_id FROM team_aliases UNION SELECT team_id FROM tracked_teams_cache)
         SELECT 1 FROM ids LEFT JOIN team_source_refs r ON r.source='api-football' AND r.external_id=ids.id::text AND r.team_id=ids.id
         WHERE r.team_id IS NULL
@@ -1096,7 +1115,7 @@ BEGIN
         SELECT 1 FROM ids LEFT JOIN player_source_refs r ON r.source='api-football' AND r.external_id=ids.id::text AND r.player_id=ids.id
         WHERE r.player_id IS NULL
     ) OR EXISTS (
-        WITH ids AS (SELECT league_id id FROM fixtures UNION SELECT league_id FROM tracked_teams_cache)
+        WITH ids AS (SELECT league_id id FROM fixtures WHERE origin_source='api-football' UNION SELECT league_id FROM tracked_teams_cache)
         SELECT 1 FROM ids LEFT JOIN competition_source_refs r ON r.source='api-football' AND r.external_id=ids.id::text AND r.competition_id=ids.id
         WHERE r.competition_id IS NULL
     ) THEN

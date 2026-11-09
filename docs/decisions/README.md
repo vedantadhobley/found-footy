@@ -14,6 +14,9 @@ its historical heading anchors valid.
 
 New decisions after the frozen archive:
 
+- [Native fixture import preserves creation origin](./2026-11-09-native-fixture-import-preserves-origin.md)
+  — separates source discovery, canonical allocation and immutable provenance
+  from live ownership and protected fixture reconciliation.
 - [Canonical football identity and clock precision](./2026-11-07-canonical-football-identity-and-clock.md)
   — adds typed entity mappings and native event storage while preserving null
   clocks/names and keeping allocation/confirmation behind runtime cutover gates.

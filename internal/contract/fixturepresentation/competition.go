@@ -4,6 +4,8 @@ package fixturepresentation
 import (
 	"regexp"
 	"strings"
+
+	"github.com/vedantadhobley/found-footy/internal/domain/fixture"
 )
 
 // RoundKind is the normalized semantic class of a provider round string.
@@ -40,7 +42,11 @@ func PresentRound(raw string) Round {
 	return Round{Label: trimmed, Kind: RoundKindOther}
 }
 
-// CompetitionPriority preserves today's ascending API-Football competition
-// order behind a producer-owned field. Consumers no longer depend on provider
-// identity, and Found Footy can later change policy without a contract change.
-func CompetitionPriority(leagueID int) int { return leagueID }
+// CompetitionPriority uses stored product policy. Unregistered legacy fixtures
+// retain their old order without treating new ESPN numbers as product priority.
+func CompetitionPriority(league fixture.League) int {
+	if league.Priority > 0 {
+		return league.Priority
+	}
+	return league.ID
+}

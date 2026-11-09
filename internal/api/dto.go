@@ -204,7 +204,7 @@ func toFixtureDTO(f *fixture.Fixture, events []eventDTO, lastActivityAt *time.Ti
 		League: leagueDTO{
 			ID: f.League.ID, Name: f.League.Name, Season: f.League.Season,
 			Country:  f.League.Country,
-			Priority: fixturepresentation.CompetitionPriority(f.League.ID),
+			Priority: fixturepresentation.CompetitionPriority(f.League),
 			Round:    f.League.Round, RoundLabel: round.Label, RoundKind: round.Kind,
 		},
 		Home:           sideDTO{ID: f.Home.ID, Name: f.Home.Name, Score: f.HomeScore, Winner: f.HomeWinner},

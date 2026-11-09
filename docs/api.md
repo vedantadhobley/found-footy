@@ -156,8 +156,10 @@ later active-to-completed transition therefore does not reorder a fixture that
 already rendered as finished during terminal grace.
 
 `league.priority` is the producer-owned competition order; lower values render
-first. The initial policy preserves the former ascending league-ID order, but
-consumers no longer depend on API-Football identity to sort competitions.
+first. Shared reads use stored canonical competition priority; unregistered
+legacy fixtures retain the former ascending league-ID order. Native imports
+require explicit product priority rather than treating ESPN IDs as ordering.
+Consumers do not infer competition order from source identity.
 `round` retains the raw provider value for diagnostics. `round_label` is the
 display value, and `round_kind` is `regular_season`, `final`, `other`, or
 `unknown`. Consumers never parse provider round strings.

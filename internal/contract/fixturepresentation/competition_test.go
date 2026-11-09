@@ -1,7 +1,11 @@
 // Tests for normalized competition round and priority presentation.
 package fixturepresentation
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/vedantadhobley/found-footy/internal/domain/fixture"
+)
 
 func TestPresentRound(t *testing.T) {
 	cases := []struct {
@@ -24,7 +28,10 @@ func TestPresentRound(t *testing.T) {
 }
 
 func TestCompetitionPriorityPreservesCurrentOrder(t *testing.T) {
-	if CompetitionPriority(39) != 39 || CompetitionPriority(140) != 140 {
+	if CompetitionPriority(fixture.League{ID: 39}) != 39 || CompetitionPriority(fixture.League{ID: 140}) != 140 {
 		t.Fatal("competition priority no longer preserves the current league-id order")
+	}
+	if CompetitionPriority(fixture.League{ID: 999999, Priority: 40}) != 40 {
+		t.Fatal("native competition priority must not depend on its allocated ID")
 	}
 }

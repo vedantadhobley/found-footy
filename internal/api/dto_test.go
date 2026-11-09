@@ -120,6 +120,10 @@ func TestToFixtureDTOEmbedsPresentationProjection(t *testing.T) {
 	if !ok || league["priority"] != float64(3) || league["round_label"] != "Matchweek 5" || league["round_kind"] != "regular_season" {
 		t.Fatalf("league presentation = %#v, want priority 3 / Matchweek 5 / regular_season", got["league"])
 	}
+	f.League.Priority = 17
+	if native := toFixtureDTO(f, nil, nil); native.League.Priority != 17 {
+		t.Fatal("explicit competition priority was replaced with its canonical identity")
+	}
 }
 
 // TestToEventDTO_Assist — the assister surfaces on the event DTO when present,

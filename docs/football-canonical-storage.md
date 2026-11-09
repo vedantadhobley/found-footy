@@ -36,11 +36,13 @@ conflict; it does not intercept the legacy runtime. Allocation has no applicatio
 caller until all creation paths resolve source IDs or legacy creation retires.
 Do not enable it beside raw-ID ingest and claim seamless mixed-provider safety.
 
-Backfill is a reviewed pre-cutover operation. No native fixture importer or
-fixture-number allocator ships here. A future importer must make source origin
-explicit before reusing legacy registration. Stored competition priority also
-needs integration with that future fixture projection; legacy ordering remains
-unchanged today.
+Backfill is a reviewed pre-cutover operation. The later
+[native fixture importer](./football-fixture-import.md) now adds fixture-number
+allocation and immutable creation origin. Backfill excludes native-origin
+fixtures, and shared fixture reads load stored competition priority. Unregistered
+legacy fixtures retain their old ordering. Native creation still has no runtime
+caller; native membership must not enter the legacy-only alias/roster backfill
+inputs without their own source-aware migration.
 
 ## Event identity and clocks
 

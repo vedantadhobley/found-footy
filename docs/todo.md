@@ -92,8 +92,17 @@ the current branch.
   now supplies local mappings/allocation, native nullable reads and fenced
   generation creation. The new public nullability has a coordinated consumer
   handoff; no runtime caller is enabled.
-- **Next:** Implement source-aware fixture import, settle native confirmation/
-  correction/completion policy and integrate guarded reconciliation. Test safe
+- **Fixture slice:** [Native fixture import](./football-fixture-import.md) adds
+  bounded membership/date discovery, guarded canonical creation and immutable
+  origin locally. Reviewed mappings retain IDs; raw-ID creation still blocks
+  runtime enablement. No production migration or authority transfer occurred.
+- **Remaining native edges:** Fixture import rejects AET/PEN finals without
+  coherent explicit period evidence; native final-result stage needs a distinct
+  representation before reconciliation can handle that ambiguity. Owner
+  onboarding must also pin/reacquire verified competition routing rather than
+  reconstructing a slug from canonical identity. See the import ledger above.
+- **Next:** Settle native confirmation/correction/completion policy and integrate
+  guarded reconciliation, feed ownership and replacement ingestion. Test safe
   cutover, not identical coverage or provider selection.
 - **Boundary:** No production migration, provider-authority change, credential
   removal, historical repair or new recording campaign is authorized here.

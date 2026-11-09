@@ -132,14 +132,25 @@ func (r *FootballIdentityRepo) create(ctx context.Context, source football.Sourc
 	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock($1)`, footballIdentityLock); err != nil {
 		return 0, err
 	}
+	id, err := createFootballIdentity(ctx, tx, source, externalID, parent, refs, column, priority)
+	if err != nil {
+		return 0, err
+	}
+	return id, tx.Commit(ctx)
+}
+
+// createFootballIdentity joins an existing registry-locked transaction so a
+// fixture and all newly required typed parents either commit together or not at all.
+func createFootballIdentity(ctx context.Context, tx pgx.Tx, source football.Source, externalID, parent, refs, column string, priority int) (int, error) {
 	if existing, err := resolveFootballIdentity(ctx, tx, source, externalID, refs, column); !errors.Is(err, football.ErrSourceNotFound) {
 		if err != nil {
 			return 0, err
 		}
-		return existing, tx.Commit(ctx)
+		return existing, nil
 	}
 	query := fmt.Sprintf(`INSERT INTO %s DEFAULT VALUES RETURNING id`, pgx.Identifier{parent}.Sanitize())
 	var id int
+	var err error
 	if priority > 0 {
 		query = `INSERT INTO football_competitions(priority) VALUES($1) RETURNING id`
 		err = tx.QueryRow(ctx, query, priority).Scan(&id)
@@ -153,7 +164,7 @@ func (r *FootballIdentityRepo) create(ctx context.Context, source football.Sourc
 	if _, err := tx.Exec(ctx, query, source, externalID, id); err != nil {
 		return 0, err
 	}
-	return id, tx.Commit(ctx)
+	return id, nil
 }
 
 // resolveFootballIdentity keeps source namespaces separate and does not turn absence into allocation.

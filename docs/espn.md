@@ -10,7 +10,7 @@ remaining integration and cutover gates.
 
 ## Boundaries
 
-[`internal/infra/espn`](../internal/infra/espn/) contains two separate entry points:
+[`internal/infra/espn`](../internal/infra/espn/) contains separate entry points:
 
 - `Decode`: pure materialized-document conversion under the
   [football-observation contract](./football-observations.md).
@@ -18,6 +18,10 @@ remaining integration and cutover gates.
   validated `ReaderTopic`. Construction makes no request. Run discovers the
   source host, subscribes, reconstructs bounded native state and sends normalized
   `ReaderUpdate` values to one serial sink.
+- `NewScheduleClient` / `Membership` / `Discover`: bounded source membership,
+  adjacent-date inventories and header-only corroboration for the isolated
+  [native fixture import](./football-fixture-import.md). This does not read
+  summary incidents or start readers; it remains unwired from production.
 
 The reader does not persist, bind canonical IDs, claim database ownership,
 cast debounce votes, start searches or publish NATS. It is a usable library,
@@ -144,8 +148,9 @@ Metrics use bounded dimensions only:
 - `found_footy_espn_reader_failures_total{reason}`: classified source failures or
   cancellation; cancellation is distinguishable from an upstream fault.
 - `found_footy_espn_http_requests_total{stage,outcome}` and
-  `found_footy_espn_http_request_duration_seconds{stage,outcome}`: discovery and
-  ordinary/CDN checkpoint GETs, not socket football-update latency.
+  `found_footy_espn_http_request_duration_seconds{stage,outcome}`: reader discovery,
+  ordinary/CDN checkpoint GETs, and schedule membership/scoreboard/summary GETs;
+  not socket football-update latency. Schedule stages are fixed labels.
 
 No source match, event, URL, topic or token is a metric label. Metrics/logging
 exist in the adapter but do not appear in production until a caller wires it.

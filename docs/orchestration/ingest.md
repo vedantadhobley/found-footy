@@ -3,6 +3,12 @@
 Current behavior for `IngestWorkflow`. See the
 [orchestration index](./README.md) for the complete workflow map.
 
+**Local ESPN path, not registered:** `ingest.ESPNImport.Run` now composes native
+membership, bounded schedule discovery and guarded canonical fixture storage.
+It is tested independently and does not replace the workflow below. The
+[fixture import ledger](../football-fixture-import.md) records identity,
+provenance, failure and runtime-integration boundaries.
+
 ## IngestWorkflow — as shipped
 
 Daily fixture ingest. Refreshes the tracked-teams filter, fetches the

@@ -49,12 +49,13 @@ found-footy/
 │   │   ├── pg/                          ✓ S2 + FF-013/FF-066/FF-070/FF-071/FF-075/FF-084/FF-101: pool + instruments + ordered gates + guarded operator replay + provider health/atomic mutation repos + event-serialized candidate/removal and placement/audit + relational identity constraints
 │   │   │                                ✓ local-only FootballSourceRepo: reviewed match/play bindings, authority/session fencing, bounded latest evidence and native-generation schema; no runtime caller
 │   │   │                                ✓ local-only FootballIdentityRepo + fenced native creation; typed entity refs/allocation and nullable native event reads, no provider coordinator
+│   │   │                                ✓ local-only native fixture import: source-aware allocation/origin, guarded staging refresh and explicit competition priority
 │   │   ├── nats/                        ✓ S3: client + instruments
 │   │   ├── s3/                          ✓ S4: Garage client + instruments
 │   │   ├── llm/                         ✓ S6: OpenAI-compatible client + typed errors + Chat
 │   │   ├── temporal/                    ✓ S5: Client (with workerShutdownTimeout) + Worker
 │   │   ├── apifootball/                 ✓ S7 + O1a + FF-075: /status + typed /fixtures contract, exact by-ID coverage, and missing/null/empty event distinction
-│   │   ├── espn/                        ✓ pure native decoder + explicit bounded Fastcast reader/readiness/recovery + instruments + offline protocol tests; no worker/persistence wiring
+│   │   ├── espn/                        ✓ native decoder, bounded schedule membership/discovery and Fastcast reader/readiness/recovery + offline tests; no worker wiring
 │   │   ├── twitter/                     ✓ classified HTTP Search + forced-Verify client for the Go Twitter service + mock-backed tests
 │   │   ├── syndication/                 ✓ S7 + T/f: FetchJSON + ResolveVideo/Download (cookieless mp4) + typed taxonomy + tests
 │   │   ├── event/                       ✓ N1+N5+FF-077/FF-085 NatsPublisher — 3-subject live-feed (fixture.status/update, event.update) + Envelope + source config + golden tests
@@ -79,6 +80,7 @@ found-footy/
 │   │   ├── ingest/                      ✓ config, roster, guarded monotonic fixture fetch/store, and canonical-team placeholder activities
 │   │   │   ├── activities.go
 │   │   │   ├── tracked_teams.go / fetch.go / categorize.go / aliases.go
+│   │   │   ├── espn.go                  local-only native membership/discovery → guarded fixture import; not registered by current worker
 │   │   │   └── focused colocated test files by responsibility
 │   │   ├── retention/                   ✓ FF-079 completed-date cutoff and unreclaimed-asset worklist planning
 │   │   ├── monitor/                     ✓ shared deps/config plus activation, health collection, guarded reconciliation, provider-observation translation, event identity, and failed-only spawn recovery

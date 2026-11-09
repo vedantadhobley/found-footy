@@ -29,7 +29,7 @@ func TestMigrateCanonicalIdentitiesBackfillsLegacyAndAdaptsNativeClock(t *testin
 		ALTER TABLE events DROP CONSTRAINT events_native_clock_check;
 		ALTER TABLE events DROP COLUMN event_period;
 		ALTER TABLE events ALTER COLUMN minute SET NOT NULL;
-		DELETE FROM schema_migrations WHERE version='20261107_02_add_canonical_football_identities';`)
+		DELETE FROM schema_migrations WHERE version>='20261107_02_add_canonical_football_identities';`)
 	require.NoError(t, err)
 	require.Error(t, pool.VerifyMigrations(ctx, migrations.FS))
 	require.NoError(t, pool.Migrate(ctx, migrations.FS))
