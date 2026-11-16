@@ -51,8 +51,9 @@ func FromFootballMatch(id int64, match football.Match, homeID, awayID, competiti
 		if err := f.Complete(at); err != nil {
 			return nil, err
 		}
-	case match.Phase == football.PhasePlaying || match.Phase == football.PhaseInterval || match.Phase == football.PhaseShootout ||
-		match.Phase == football.PhaseSuspended || match.Phase == football.PhaseInterrupted || f.ShouldActivateNow(at, activationWindow):
+	case football.MatchProvesPlay(match) ||
+		match.Phase == football.PhaseSuspended || match.Phase == football.PhaseInterrupted ||
+		(football.FeedPolicy{At: at, ActivationWindow: activationWindow, UnstartedGrace: football.DefaultUnstartedGrace}).UnstartedDue(f.Kickoff):
 		if err := f.Activate(at); err != nil {
 			return nil, err
 		}

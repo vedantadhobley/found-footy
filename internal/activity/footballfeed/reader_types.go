@@ -58,6 +58,12 @@ type ReaderNotifier interface {
 	SignalWorkflow(context.Context, string, string, string, any) error
 }
 
+// FeedManagement reads current eligibility and the durable reviewed reader route.
+// Narrow component tests may omit it; production composition supplies it.
+type FeedManagement interface {
+	CurrentFixtureFeed(context.Context, football.SourceAuthority) (*football.FeedTarget, error)
+}
+
 // ReaderActivities owns no shared mutable session state and never performs canonical or downstream work.
 type ReaderActivities struct {
 	Reader     FootballReader
@@ -65,6 +71,7 @@ type ReaderActivities struct {
 	Fixtures   ReaderFixtureStore
 	Identities ReaderIdentityStore
 	Notifier   ReaderNotifier
+	Management FeedManagement
 	// Now measures local continuously-ready time for backoff reset, not event confirmation or source leases.
 	Now func() time.Time
 }

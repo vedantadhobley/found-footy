@@ -109,7 +109,7 @@ func verifyCurrentSchema(ctx context.Context, tx pgx.Tx) error {
 		"provider_health", "provider_fixture_health", "provider_health_polls", "provider_health_polls_observed",
 		"provider_mutation_receipts", "provider_mutation_receipts_observed",
 		"fixture_source_refs", "fixture_source_refs_current", "fixture_source_authorities",
-		"fixture_source_state", "football_source_health", "source_occurrences",
+		"fixture_source_state", "football_source_health", "source_occurrences", "football_memberships",
 		"football_team_ids", "football_player_ids", "football_competition_ids", "football_fixture_ids",
 		"football_teams", "football_players", "football_competitions",
 		"team_source_refs", "player_source_refs", "competition_source_refs",
@@ -143,6 +143,11 @@ func verifyCurrentSchema(ctx context.Context, tx pgx.Tx) error {
 		{"fixture_source_refs", "external_id"},
 		{"fixture_source_refs", "fixture_id"},
 		{"fixture_source_refs", "is_current"},
+		{"fixture_source_refs", "reader_league"},
+		{"fixture_source_refs", "route_observed_at"},
+		{"fixture_source_refs", "play_observed_at"},
+		{"football_memberships", "source"}, {"football_memberships", "seed_slug"},
+		{"football_memberships", "season"}, {"football_memberships", "refreshed_at"}, {"football_memberships", "teams"},
 		{"fixture_source_authorities", "fixture_id"},
 		{"fixture_source_authorities", "authority_epoch"},
 		{"fixture_source_authorities", "source"},
@@ -233,6 +238,7 @@ func verifyCurrentSchema(ctx context.Context, tx pgx.Tx) error {
 		}
 	}
 	for _, name := range append([]string{
+		"fixture_source_refs_route_check", "fixture_source_refs_play_time_check", "football_memberships_teams_check",
 		"fixtures_origin_source_check",
 		"source_occurrences_evidence_check", "source_occurrences_accepted_incident_check",
 		"football_teams_pkey", "football_teams_id_check", "football_players_pkey", "football_players_id_check",
@@ -284,6 +290,7 @@ func verifyCurrentSchema(ctx context.Context, tx pgx.Tx) error {
 	}
 	for _, name := range []string{
 		"trg_fixtures_origin_source",
+		"trg_fixture_source_refs_feed_metadata",
 		"trg_fixture_source_refs_identity", "trg_fixture_source_authorities_identity",
 		"trg_source_occurrences_identity", "trg_events_source_identity",
 		"trg_team_source_refs_identity", "trg_player_source_refs_identity", "trg_competition_source_refs_identity",
@@ -296,7 +303,7 @@ func verifyCurrentSchema(ctx context.Context, tx pgx.Tx) error {
 			return fmt.Errorf("required trigger %s is missing", name)
 		}
 	}
-	for _, function := range []string{"guard_football_entity_ref()", "backfill_legacy_football_identities()"} {
+	for _, function := range []string{"guard_football_entity_ref()", "backfill_legacy_football_identities()", "guard_football_feed_metadata()"} {
 		var exists bool
 		if err := tx.QueryRow(ctx, `SELECT to_regprocedure('public.' || $1) IS NOT NULL`, function).Scan(&exists); err != nil {
 			return fmt.Errorf("check function %s: %w", function, err)

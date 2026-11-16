@@ -14,6 +14,9 @@ its historical heading anchors valid.
 
 New decisions after the frozen archive:
 
+- [Native ingestion owns tracking eligibility](./2026-11-16-native-ingestion-owns-tracking-eligibility.md)
+  — caches explicit seed rosters, pins verified reader routes and returns
+  never-started fixtures to slow checks after six hours without losing history.
 - [Native health keeps source and authority scope](./2026-11-16-native-health-keeps-source-and-authority-scope.md)
   — isolates native causes and whole-source recovery, preserves evidence across
   claims, and fences obsolete mutations and receipts.

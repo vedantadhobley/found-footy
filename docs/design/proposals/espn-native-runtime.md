@@ -22,8 +22,10 @@ the local default-off reader lane, durable acquisition controls and independent
 existing effect dispatch. The [fixture lifecycle](../../football-fixture-lifecycle.md)
 now adds status/results, ordered terminal episodes and guarded grace completion.
 The [native health boundary](../../native-football-health.md) now records
-authority causes/source policy and isolates legacy writers locally. Reviewed
-onboarding and production cutover below remain proposals.
+authority causes/source policy and isolates legacy writers locally. Default-off
+[native ingestion](../../orchestration/football-ingest.md) now implements reviewed
+onboarding, membership caching and bounded fast/slow tracking. Source/schedule
+cutover and production acceptance below remain proposals.
 
 ## Direction
 
@@ -351,8 +353,11 @@ Its retained captures remain parity evidence, not application-owned runtime
 acceptance. No replacement campaign is required merely to revisit provider
 selection, which is settled.
 
-**Next implementation slice:** reviewed onboarding, replacement ingestion and
-consumer/live acceptance. The local owner now connects
+**Next implementation slice:** explicit source selection, paid-client removal,
+paused/drained legacy-schedule cutover and consumer/live acceptance. Local
+[native ingestion](../../orchestration/football-ingest.md) now adds durable
+membership, reviewed onboarding, verified routes and six-hour never-started
+tracking with slow refresh; it creates no native schedules. The local owner connects
 the reader to storage/reconciliation and protects native browser warm-up, with
 disposable runtime tests but no live ESPN or production acceptance. No source
 authority change, new production reader, migration, deployment, historical

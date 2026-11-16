@@ -51,6 +51,7 @@ type ReconcileActivities struct {
 	Fixtures     nativeFixtureReader
 	Events       nativeEventReader
 	Health       nativeHealthRefresher
+	Management   FeedManagement
 	Spawner      monitor.DownstreamSpawner
 	Options      pg.NativeReconcileOptions
 	FleetEnabled bool
@@ -61,6 +62,7 @@ type ReconcileActivities struct {
 type ReconcileFootballFeedInput struct {
 	Authority football.SourceAuthority
 	SessionID uuid.UUID
+	League    string
 }
 
 // ReconcileFootballFeedOutput keeps source documents and bulk event telemetry
@@ -94,6 +96,14 @@ func (a *ReconcileActivities) ReconcileFootballFeed(ctx context.Context, in Reco
 	}
 	if a.Sources == nil || a.Fixtures == nil || (a.Options.LifecycleEnabled && a.Events == nil) {
 		return out, fmt.Errorf("footballfeed: missing reconciliation dependency")
+	}
+	current, err := currentFeedMatches(ctx, a.Management, in.Authority, in.League)
+	if err != nil {
+		return out, err
+	}
+	if !current {
+		out.Stop = true
+		return a.withNativeCleanup(ctx, in.Authority, out)
 	}
 	f, err := a.Fixtures.Get(ctx, in.Authority.FixtureID)
 	if errors.Is(err, fixture.ErrNotFound) {

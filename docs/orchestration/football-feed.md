@@ -16,6 +16,12 @@ competition route. Changing a slug does not change canonical identity. The
 workflow rejects an unexpected workflow ID; it never binds or transfers a
 fixture itself.
 
+The default-off [ingestion/controller path](./football-ingest.md) now assures
+owners from durable eligibility and verified header routes. A route change
+revokes the old claim; reader/reconcile checks stop and drain the pinned old
+owner. Closed owners may restart under the same fixture/epoch ID, and a running
+duplicate start is success. Restarting never clears refusal or changes authority.
+
 Each enabled worker adds an activity-only `<base>-espn-reader` lane. Its
 `ESPN_READER_CONCURRENCY` defaults to sixteen per process, with allowed bounds
 one through sixty-four. Excess work waits in Temporal before execution starts;
@@ -155,11 +161,12 @@ retirement.
 ## Remaining release gates
 
 This runtime is executable only when explicitly enabled and started against a
-reviewed active authority. There is no production launcher or automatic fixture
-onboarding in this slice. Enabling the flag is not a provider cutover.
+reviewed active authority. Local native workflows now support guarded onboarding,
+ingestion and fast/slow tracking. They create no production launcher or native
+schedules. Enabling the flag is not a provider cutover.
 
 Legacy writer/health isolation and source/authority semantic evidence now exist
-locally. Reviewed onboarding, replacement scheduled ingestion, consumer
+locally. Source-selection/legacy-schedule drain, consumer
 nullability acceptance and bounded live/restart acceptance remain. Native
 status/results and guarded grace/completion are also local; destructive caps
 stay false in both reader deliveries and reconciliation composition until a

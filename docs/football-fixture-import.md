@@ -1,8 +1,9 @@
 # Native ESPN fixture import
 
 **State:** implemented locally on `feat/espn-primary-provider`, November 9,
-2026. No worker registration, production migration, provider transfer or campaign
-change. This completes the isolated discovery-to-fixture storage path, not the
+2026. Later default-off [native ingestion](./orchestration/football-ingest.md)
+registers a caller; no production migration, provider transfer or campaign
+change occurred. This completes the source-to-fixture storage path, not the
 [native runtime](./design/proposals/espn-native-runtime.md).
 
 ## Discovery
@@ -34,7 +35,8 @@ source-supplied fetch URLs are refused. Discovery permits at most a 14-day windo
 adjacent date requests and 128 selected-match summaries; exceeding a bound is an
 error, not silent omission. Ordinary production-size windows are expected to be
 smaller; callers can split larger windows rather than raising this budget.
-No retry loop, background cache or additional service ships here.
+The adapter contains no retry loop, background cache or additional service.
+The replacement ingestion workflow owns durable roster caching and retries.
 Typed failures preserve HTTP status, cancellation and bounded Retry-After without
 raw bodies, credentials or arbitrary transport error text.
 
@@ -57,14 +59,15 @@ priority is never rewritten by an import retry.
 
 Each fixture commits independently. If storage fails after a prefix, the caller
 receives that committed prefix and the error; retry resolves the same source
-references. No all-batch transaction encloses HTTP. This command is not installed
-on the current Temporal worker and publishes no NATS messages or workflow starts.
-Roster durability, alias placeholders, smart lookahead, notifications and
-retention remain integration work in the replacement ingest workflow.
-Discovery returns the source competition slug, but this storage slice does not
-persist reader routing metadata. Owner onboarding must either durably pin that
-verified route or reacquire it from the fixed header endpoint; it cannot derive
-a slug from a canonical competition number or assume a worker-local cache.
+references. No all-batch transaction encloses HTTP. This isolated command is not
+installed on the worker and publishes no NATS messages or workflow starts. The
+separate native ingestion workflow adds roster durability, smart lookahead,
+notifications, owner assurance and retention. It uses canonical team names
+directly; no fabricated alias geography is needed.
+Import now persists a valid source competition route with its observation time.
+The fixed header refresh can reacquire it; neither path derives a slug from a
+canonical competition number or worker-local cache. Invalid component-only
+routes remain non-onboardable; runtime activities reject them before import.
 
 ## Canonical import transaction
 
@@ -91,6 +94,8 @@ agree. A mismatch fails even when the row is otherwise protected. After that:
 
 Fresh fixtures keep the existing lifecycle intent: future scheduled rows stage,
 imminent/live rows activate, and fresh terminal history directly completes.
+Native never-started activation also has a six-hour overdue bound; returning an
+expired NS/PST to staging therefore cannot immediately reactivate it again.
 Future postponed rows also stage until due; unlike the old shared API polling
 batch, a postponement alone must not allocate an immediate per-fixture reader.
 This does not bypass terminal grace for a previously tracked live match. Existing
@@ -109,7 +114,7 @@ Shared fixture readers load stored competition priority, with the previous
 numeric ordering retained for unregistered legacy fixtures. REST field names,
 NATS subjects, event/share identities and media paths do not change here.
 
-**Allocation stays unwired while raw-ID creation runs.** Sequences cannot predict
+**Allocation must stay disabled while raw-ID creation runs.** Sequences cannot predict
 future vendor integers. The legacy creation paths must retire or resolve source
 IDs before this importer enters a durable environment. Legacy alias/roster
 backfill inputs also remain legacy-only; native membership is not written into

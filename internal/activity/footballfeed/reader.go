@@ -47,6 +47,12 @@ func (a *ReaderActivities) ReadFootballFeed(ctx context.Context, in ReadFootball
 		}
 	}()
 	dbCtx, dbCancel := context.WithTimeout(runCtx, readerStoreTimeout)
+	current, err := currentFeedMatches(dbCtx, a.Management, in.Authority, in.League)
+	if err != nil || !current {
+		dbCancel()
+		out.Stop = !current && err == nil
+		return out, err
+	}
 	stored, err := a.Fixtures.Get(dbCtx, in.Authority.FixtureID)
 	if errors.Is(err, fixture.ErrNotFound) || (err == nil && stored != nil && stored.State != fixture.StateActive) {
 		dbCancel()
@@ -104,6 +110,16 @@ func (a *ReaderActivities) ReadFootballFeed(ctx context.Context, in ReadFootball
 			}
 		}
 	}()
+	// A verified route may have changed between the first eligibility read and
+	// this claim. Recheck after admission: an earlier change stops this reader;
+	// a later change revokes this exact lease before any delivery can commit.
+	routeCtx, routeCancel := context.WithTimeout(runCtx, readerStoreTimeout)
+	current, err = currentFeedMatches(routeCtx, a.Management, in.Authority, in.League)
+	routeCancel()
+	if err != nil || !current {
+		out.Stop = !current && err == nil
+		return out, err
+	}
 	now := a.Now
 	if now == nil {
 		now = time.Now

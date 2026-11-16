@@ -113,6 +113,16 @@ retained event/media identities and never rewind local fixture numbers. These
 tests do not wire ingestion or transfer production authority; see the
 [import ledger](./football-fixture-import.md).
 
+Native ingestion/controller tests add durable membership monotonicity, explicit
+seed provenance, stale-cache preservation, smart UTC lookahead, import/effect
+retry recovery and independent slow refresh. Real PostgreSQL tests pin six-hour
+never-started deferral, future reschedules, obsolete-kickoff live resumption,
+zero-score played-history protection, explicit legacy transfer and route-change
+claim fencing. A cross-layer activity/PG test connects native roster, canonical
+import and owner assurance while replacing only provider/Temporal I/O. The
+additive migration preserves unknown historical route/play evidence. These tests
+do not create native schedules or prove production cutover readiness.
+
 Native incident stability adds pure continuous-window and interruption tests,
 plus real-Postgres ordered evidence, hidden withdrawal/return, policy holds,
 atomic confirmation/correction/removal, concurrent retries and final lease

@@ -802,15 +802,64 @@ CREATE TABLE fixture_source_refs (
     external_id TEXT NOT NULL,
     fixture_id BIGINT NOT NULL REFERENCES fixtures(id) ON DELETE CASCADE,
     is_current BOOLEAN NOT NULL DEFAULT TRUE,
+    reader_league TEXT,
+    route_observed_at TIMESTAMPTZ,
+    play_observed_at TIMESTAMPTZ,
     PRIMARY KEY (source, external_id),
     CONSTRAINT fixture_source_refs_external_id_check CHECK (
         octet_length(external_id) BETWEEN 1 AND 128
         AND external_id !~ '[[:space:][:cntrl:]]'
     ),
-    CONSTRAINT fixture_source_refs_identity_unique UNIQUE (source, external_id, fixture_id)
+    CONSTRAINT fixture_source_refs_identity_unique UNIQUE (source, external_id, fixture_id),
+    CONSTRAINT fixture_source_refs_route_check CHECK (
+        (reader_league IS NULL AND route_observed_at IS NULL)
+        OR (source='espn' AND reader_league IS NOT NULL AND route_observed_at IS NOT NULL
+            AND external_id ~ '^[1-9][0-9]{0,11}$'
+            AND octet_length(reader_league) <= 64
+            AND reader_league ~ '^[a-z][a-z0-9_]{1,15}(\.[a-z0-9_]{1,32}){1,3}$'
+            AND isfinite(route_observed_at))
+    ),
+    CONSTRAINT fixture_source_refs_play_time_check CHECK (play_observed_at IS NULL OR isfinite(play_observed_at))
 );
 CREATE UNIQUE INDEX fixture_source_refs_current
     ON fixture_source_refs (fixture_id, source) WHERE is_current;
+
+-- A late schedule response cannot retarget a newer reader route or erase proof
+-- that a scoreless fixture already played before a provider status regression.
+CREATE FUNCTION guard_football_feed_metadata() RETURNS trigger AS $$
+BEGIN
+    IF OLD.play_observed_at IS NOT NULL AND NEW.play_observed_at IS DISTINCT FROM OLD.play_observed_at THEN
+        RAISE EXCEPTION 'football play evidence is immutable' USING ERRCODE='23514';
+    END IF;
+    IF OLD.route_observed_at IS NOT NULL AND (
+        NEW.route_observed_at IS NULL OR NEW.route_observed_at < OLD.route_observed_at
+        OR (NEW.route_observed_at = OLD.route_observed_at AND NEW.reader_league IS DISTINCT FROM OLD.reader_league)
+    ) THEN
+        RAISE EXCEPTION 'football reader route is stale' USING ERRCODE='23514';
+    END IF;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+CREATE TRIGGER trg_fixture_source_refs_feed_metadata
+    BEFORE UPDATE ON fixture_source_refs
+    FOR EACH ROW EXECUTE FUNCTION guard_football_feed_metadata();
+
+-- Whole-seed replacement keeps roster provenance and success time atomic.
+-- This cache is independent of legacy tracked_teams_cache and canonical teams.
+CREATE TABLE football_memberships (
+    source TEXT NOT NULL CHECK (source='espn'),
+    seed_slug TEXT NOT NULL CHECK (
+        octet_length(seed_slug) <= 64 AND seed_slug ~ '^[a-z][a-z0-9_]{1,15}(\.[a-z0-9_]{1,32}){1,3}$'
+    ),
+    season INTEGER NOT NULL CHECK (season > 0),
+    refreshed_at TIMESTAMPTZ NOT NULL CHECK (isfinite(refreshed_at)),
+    teams JSONB NOT NULL,
+    PRIMARY KEY(source,seed_slug,season),
+    CONSTRAINT football_memberships_teams_check CHECK ((
+        jsonb_typeof(teams)='array' AND jsonb_array_length(teams) BETWEEN 1 AND 4096
+        AND octet_length(teams::text) <= 1048576
+    ) IS TRUE)
+);
 
 -- An authority epoch is an immutable ownership assignment, not a timestamp,
 -- health generation or reader reconnect counter.

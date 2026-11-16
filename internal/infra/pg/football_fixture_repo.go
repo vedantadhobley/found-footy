@@ -47,6 +47,16 @@ func (r *FootballSourceRepo) ImportFixture(ctx context.Context, in football.Fixt
 	if err != nil {
 		return football.FixtureImportResult{}, fmt.Errorf("import native fixture: %w", err)
 	}
+	// Component callers may omit routing. Runtime acquisition validates topic
+	// identifiers before import; only verified routes can enable onboarding.
+	if football.ValidFeedRoute(in.Match.Ref, in.Match.Competition.Slug) {
+		if err := lockFixtureMutation(ctx, tx, result.Binding.FixtureID); err != nil {
+			return football.FixtureImportResult{}, err
+		}
+		if err := persistFixtureFeedRouteTx(ctx, tx, result.Binding, in.Match, in.ObservedAt); err != nil {
+			return football.FixtureImportResult{}, err
+		}
+	}
 	if err := tx.Commit(ctx); err != nil {
 		return football.FixtureImportResult{}, err
 	}
@@ -131,6 +141,14 @@ func importBoundFootballFixture(ctx context.Context, tx pgx.Tx, binding football
 	target, err := fixture.FromFootballMatch(current.ID, in.Match, home, away, competition, current.League.Priority, in.ObservedAt, in.ActivationWindow)
 	if err != nil {
 		return "", err
+	}
+	if target.State == fixture.StateCompleted {
+		// This match was already retained before its terminal observation.
+		// A lost onboarding response must not turn a known fixture into a
+		// fresh historical import and bypass reader/event completion gates.
+		target.State, target.CompletedAt = fixture.StateActive, nil
+		at := in.ObservedAt.UTC()
+		target.ActivatedAt, target.TerminalObservedAt = &at, &at
 	}
 	const query = `UPDATE fixtures SET
 		state=$2,api_status_short=$3,api_status_long=$4,api_elapsed=$5,api_extra=$6,kickoff=$7,

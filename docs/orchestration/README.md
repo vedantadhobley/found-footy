@@ -24,6 +24,8 @@ the same commit. Per the [2026-07-07 working rule](../decisions.md).
   authentication persistence and live-search DOM canary.
 - [Native fixture ownership](./football-feed.md) — local opt-in ESPN reader,
   durable source recovery and asynchronous existing pipeline dispatch.
+- [Native ingestion and tracking](./football-ingest.md) — default-off membership,
+  fixture import, reviewed owner startup and bounded delayed-fixture tracking.
 - [`testing.md`](./testing.md) — workflow test shape and related references.
 
 ## Workflow inventory
@@ -37,6 +39,7 @@ the same commit. Per the [2026-07-07 working rule](../decisions.md).
 | EventWorkflow | ✓ spawned | `ReconcileFixture` starts `event-{id}` when `downstream_triggered` flips. | `internal/workflow/event.go` + `event_pipeline*.go` |
 | VideoWorkflow | ✓ replay compatibility | EventWorkflow histories started before FF-022 retain their awaited child per candidate; new executions schedule the two activities directly around an exact-MD5 claim. | `internal/workflow/video.go` |
 | FootballFeedWorkflow | local opt-in, not deployed | Explicit start for a reviewed active source authority; no new schedule or automatic transfer. | `internal/workflow/football_feed.go` |
+| FootballIngestWorkflow / FootballFeedWatchdogWorkflow / FootballScheduleRefreshWorkflow | local opt-in, not deployed | Explicit starts only; no native schedule created. | `internal/workflow/football_ingest*.go` |
 | ~~VideoValidationWorkflow~~ / ~~AssetPersistenceWorkflow~~ | ⊘ superseded | Validation and persistence run as activities inside EventWorkflow's serialized queue. | — |
 
 **Note on the ActivePoll + StagingPoll split** (2026-07-11): plan §5 W2

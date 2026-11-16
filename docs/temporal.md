@@ -135,6 +135,14 @@ activities; an activity-only `<base>-espn-reader` worker registers
 startup/drain lifecycle below. Reader closers run only after workers drain.
 No existing schedule starts native ownership, and enabling registration transfers
 no fixture authority or ingestion responsibility.
+The same default-off composition now registers `FootballIngestWorkflow`,
+`FootballFeedWatchdogWorkflow` and `FootballScheduleRefreshWorkflow` plus their
+native activities. Explicit seed/season configuration is required. These are
+separate workflow names/payloads, not branches in old ingest/poll histories;
+no native schedule is ensured yet. Detached owner assurance permits restart of
+a closed owner and treats an already-running fixture/epoch ID as success.
+See [native ingestion](./orchestration/football-ingest.md) for the remaining
+source-selection and paused/drained legacy-schedule gate.
 
 `internal/app/worker/worker.go`:
 

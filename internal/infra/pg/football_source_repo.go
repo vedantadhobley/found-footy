@@ -102,35 +102,7 @@ func (r *FootballSourceRepo) AssignAuthority(ctx context.Context, binding footba
 	if err != nil {
 		return out, err
 	}
-	var epoch int64
-	var source, external string
-	err = tx.QueryRow(ctx, `SELECT s.authority_epoch,a.source,a.external_id
-		FROM fixture_source_state s JOIN fixture_source_authorities a USING(fixture_id,authority_epoch)
-		WHERE s.fixture_id=$1 FOR UPDATE OF s`, binding.FixtureID).Scan(&epoch, &source, &external)
-	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-		return out, err
-	}
-	if source == string(binding.Match.Source) && external == string(binding.Match.ID) {
-		if epoch != expectedEpoch && epoch != expectedEpoch+1 {
-			return out, football.ErrSourceFence
-		}
-		return football.SourceAuthority{FixtureBinding: binding, Epoch: epoch}, tx.Commit(ctx)
-	}
-	if epoch != expectedEpoch {
-		return out, football.ErrSourceFence
-	}
-	out = football.SourceAuthority{FixtureBinding: binding, Epoch: epoch + 1}
-	_, err = tx.Exec(ctx, `INSERT INTO fixture_source_authorities(fixture_id,authority_epoch,source,external_id)
-		VALUES($1,$2,$3,$4)`, binding.FixtureID, out.Epoch, binding.Match.Source, binding.Match.ID)
-	if err != nil {
-		return out, err
-	}
-	_, err = tx.Exec(ctx, `INSERT INTO fixture_source_state(fixture_id,authority_epoch)
-		VALUES($1,$2) ON CONFLICT(fixture_id) DO UPDATE SET authority_epoch=EXCLUDED.authority_epoch,
-		session_generation=0,session_id=NULL,lease_until=NULL,readiness='unavailable',destructive_allowed=false,
-		continuity=0,delivery_ordinal=0,wire_mid=0,checkpoint_mid=0,revision=0,
-		baseline=true,normalized_observation=NULL,received_at=NULL,wire_received_at=NULL,delivery_hash=NULL,
-		retry_not_before=NULL,access_refused=false,last_failure='',terminal_since=NULL,health_evidence=NULL`, binding.FixtureID, out.Epoch)
+	out, err = assignFixtureFeedAuthorityTx(ctx, tx, binding, expectedEpoch)
 	if err != nil {
 		return out, err
 	}

@@ -99,13 +99,14 @@ The reconciliation extension now reuses transaction-local creation, persists
 accepted source facts and implements metadata refinement, correction/removal and
 continuous confirmation. Its canonical creation preserves an earlier durable
 first-seen receipt; this standalone method still uses database creation time.
-Health-policy integration and post-commit public/workflow effects remain unwired.
+The default-off owner now integrates health policy and post-commit public/workflow
+effects; production remains disconnected. See [native ownership](./orchestration/football-feed.md).
 No standalone generation reservation is introduced.
 
-Native pending confirmation must also gate fixture completion independently of
-the legacy counter. The existing completion query's `debounce_count > 0` test
-does not represent a native event created at zero; it is not ready for native
-runtime use. Do not fake a vote to make that old predicate appear correct.
+Native pending confirmation gates local fixture completion independently of
+the legacy counter through `NativeReconcileResult.Pending`. The old completion
+query's `debounce_count > 0` predicate does not represent a native event created
+at zero and is not used as its substitute. Do not fabricate a vote.
 
 ## Compatibility and validation
 

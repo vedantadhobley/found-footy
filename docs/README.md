@@ -72,7 +72,10 @@ decision supersedes an older target design).
   destructive runtime caps still false.
 - [Native fixture import](./football-fixture-import.md) — bounded ESPN membership/
   schedule discovery and atomic canonical fixture creation; locally tested,
-  disconnected from production ingestion and reader ownership.
+  disconnected from production ingestion.
+- [Native ingestion and tracking](./orchestration/football-ingest.md) — default-off
+  roster caching, smart lookahead, reviewed onboarding and fast/slow tracking;
+  native schedules and production source cutover remain gated.
 - [`logging.md`](./logging.md) — Emit reference (how to add a Module/Action)
 - [`temporal.md`](./temporal.md) — Client/Worker adapter + registration flow
 - [`twitter-service.md`](./twitter-service.md) — Playwright search, raw-Firefox login, maintenance, and shared-cookie fleet contract

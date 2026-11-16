@@ -23,10 +23,7 @@ const (
 
 // FootballFeedWorkflowInput pins reviewed source routing independently of the
 // canonical fixture and authority epoch. It never assigns or transfers ownership.
-type FootballFeedWorkflowInput struct {
-	Authority football.SourceAuthority
-	League    string
-}
+type FootballFeedWorkflowInput = football.FeedTarget
 
 // FootballFeedWorkflowOutput reports tracking exit or source refusal. Canonical
 // status and completion changes belong to the fenced reconciliation transaction,
@@ -146,7 +143,7 @@ func FootballFeedWorkflow(ctx workflow.Context, in FootballFeedWorkflowInput) (F
 		} else if needReconcile {
 			var state feedactivity.ReconcileFootballFeedOutput
 			err := workflow.ExecuteActivity(ctx, "ReconcileFootballFeed", feedactivity.ReconcileFootballFeedInput{
-				Authority: in.Authority, SessionID: sessionID,
+				Authority: in.Authority, SessionID: sessionID, League: in.League,
 			}).Get(ctx, &state)
 			needReconcile, deadline = false, nil
 			safetyAt = workflow.Now(ctx).Add(footballFeedSafetyInterval)

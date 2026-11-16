@@ -8,6 +8,7 @@ import (
 	"go.temporal.io/sdk/worker"
 
 	feedactivity "github.com/vedantadhobley/found-footy/internal/activity/footballfeed"
+	ingestactivity "github.com/vedantadhobley/found-footy/internal/activity/footballingest"
 	monitoractivity "github.com/vedantadhobley/found-footy/internal/activity/monitor"
 	"github.com/vedantadhobley/found-footy/internal/bootstrap"
 	feedcontract "github.com/vedantadhobley/found-footy/internal/contract/footballfeed"
@@ -27,11 +28,25 @@ func newFootballFeedWorker(deps *bootstrap.Deps, client *temporal.Client, instru
 	if cap := deps.Cfg.ESPN.ReaderConcurrency; cap < 1 || cap > 64 {
 		return nil, fmt.Errorf("invalid native reader admission cap")
 	}
-	reader, err := espn.NewReader(espn.RegisterMetrics(deps.Metrics, deps.Log))
+	seeds, err := deps.Cfg.ESPN.Seeds()
+	if err != nil || len(seeds) == 0 {
+		return nil, fmt.Errorf("native ingestion requires explicit ESPN membership seeds")
+	}
+	priorities, err := deps.Cfg.ESPN.Priorities()
+	if err != nil {
+		return nil, err
+	}
+	ins := espn.RegisterMetrics(deps.Metrics, deps.Log)
+	reader, err := espn.NewReader(ins)
 	if err != nil {
 		return nil, err
 	}
 	deps.RegisterCloser("espn-reader", func(_ context.Context) error { reader.Close(); return nil })
+	schedule, err := espn.NewScheduleClient(nil, ins)
+	if err != nil {
+		return nil, err
+	}
+	deps.RegisterCloser("espn-schedule", func(_ context.Context) error { schedule.Close(); return nil })
 	sources, err := pg.NewFootballSourceRepoWithHealth(pool, providerintegrity.EnforcementMode(deps.Cfg.ProviderIntegrity.Mode))
 	if err != nil {
 		return nil, err
@@ -39,17 +54,34 @@ func newFootballFeedWorker(deps *bootstrap.Deps, client *temporal.Client, instru
 	fixtures := pg.NewFixtureRepo(pool)
 	general.RegisterWorkflow(ffwf.FootballFeedWorkflow)
 	general.RegisterActivity(&feedactivity.ReconcileActivities{
-		Sources: sources, Health: sources, Fixtures: fixtures, Events: pg.NewEventRepo(pool), Spawner: spawner,
+		Sources: sources, Health: sources, Management: sources, Fixtures: fixtures, Events: pg.NewEventRepo(pool), Spawner: spawner,
 		FleetEnabled: deps.Cfg.FirefoxFleet.Enabled,
 		// Native health is recorded/evaluated locally. Destructive runtime
 		// permission still awaits bounded live acceptance and reviewed cutover.
 		Options: pg.NativeReconcileOptions{DestructiveAllowed: false, LifecycleEnabled: true,
 			TerminalGracePeriod: deps.Cfg.Workflows.TerminalGracePeriod},
 	})
+	// Registration is not cutover: no native schedule is created and the paid
+	// ingestion/poll schedules remain unchanged. Allocation still requires their
+	// separately reviewed retirement and retained fixture crosswalks.
+	general.RegisterWorkflow(ffwf.FootballIngestWorkflow)
+	general.RegisterWorkflow(ffwf.FootballFeedWatchdogWorkflow)
+	general.RegisterWorkflow(ffwf.FootballScheduleRefreshWorkflow)
+	general.RegisterActivity(&ingestactivity.Activities{
+		Schedule: schedule, Memberships: sources, Fixtures: sources,
+		Owners: temporal.NewFootballFeedStarter(client, client.TaskQueue()),
+		Config: ingestactivity.Config{
+			Seeds: seeds, MembershipTTL: deps.Cfg.ESPN.MembershipTTL,
+			ActivationWindow: deps.Cfg.Workflows.ActivationWindow, UnstartedGrace: deps.Cfg.ESPN.UnstartedGrace,
+			LookaheadDays: deps.Cfg.ESPN.LookaheadDays, CompetitionPriorities: priorities,
+			OtherCompetitionPriority: deps.Cfg.ESPN.OtherCompetitionPriority,
+			CompletedFixtureDates:    deps.Cfg.History.CompletedFixtureDates,
+		},
+	})
 	w := temporal.NewWorkerForQueue(client, instruments, feedcontract.ReaderTaskQueue(client.TaskQueue()),
 		footballReaderWorkerOptions(deps.Cfg.ESPN.ReaderConcurrency))
 	w.RegisterActivity(&feedactivity.ReaderActivities{
-		Reader: reader, Sources: sources, Fixtures: fixtures,
+		Reader: reader, Sources: sources, Management: sources, Fixtures: fixtures,
 		Identities: pg.NewFootballIdentityRepo(pool), Notifier: client,
 	})
 	return w, nil

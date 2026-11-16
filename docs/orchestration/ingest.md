@@ -3,11 +3,14 @@
 Current behavior for `IngestWorkflow`. See the
 [orchestration index](./README.md) for the complete workflow map.
 
-**Local ESPN path, not registered:** `ingest.ESPNImport.Run` now composes native
+**Local ESPN component:** `ingest.ESPNImport.Run` composes native
 membership, bounded schedule discovery and guarded canonical fixture storage.
 It is tested independently and does not replace the workflow below. The
 [fixture import ledger](../football-fixture-import.md) records identity,
-provenance, failure and runtime-integration boundaries.
+provenance and failure boundaries. The separate default-off
+[native ingestion/controller workflows](./football-ingest.md) now add durable
+rosters, owner assurance and delayed-fixture recovery, without creating schedules
+or replacing production ingestion.
 
 ## IngestWorkflow — as shipped
 

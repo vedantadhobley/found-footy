@@ -70,6 +70,7 @@ found-footy/
 │   │   ├── staging_poll.go              ✓ O2: StagingPollWorkflow (*/15 cron)
 │   │   ├── twitter_maintenance.go       ✓ FF-058: six-hour static-session persistence + search-DOM canary
 │   │   ├── football_feed*.go            ✓ local opt-in fixture owner: precise deadlines, durable acquisition recovery and independent existing effects
+│   │   ├── football_ingest*.go          ✓ local opt-in ingestion + fast/slow tracking controllers; no native schedules
 │   │   ├── event.go                     ✓ #164c + FF-022 + FF-034 + FF-061: per-goal producer, classified usable/outage budgets, immediate candidate launch, durable recovery
 │   │   ├── event_pipeline.go            ✓ shared Selector state, deterministic contexts, live-asset/canonical-exact restoration, and construction
 │   │   ├── event_pipeline_intake.go     ✓ candidate launch, event-scoped exact-media ownership, hash claimant failover, and consumer loop
@@ -82,6 +83,7 @@ found-footy/
 │   │   └── video.go                     ✓ #165: pre-FF-022 VideoWorkflow child retained for Temporal replay; shared download/hash activity contracts
 │   ├── activity/                        activity packages + shared heartbeat helper
 │   │   ├── footballfeed/                ✓ local reader/PG bridge, compact lifecycle/health/publication and fresh source-fenced discovery dispatch
+│   │   ├── footballingest/              ✓ local native roster cache, schedule/import boundaries and guarded owner assurance
 │   │   ├── ingest/                      ✓ config, roster, guarded monotonic fixture fetch/store, and canonical-team placeholder activities
 │   │   │   ├── activities.go
 │   │   │   ├── tracked_teams.go / fetch.go / categorize.go / aliases.go

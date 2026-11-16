@@ -17,7 +17,8 @@ evidence. Those methods never create fixtures/events, start discovery or publish
 NATS. The later [canonical extension](./football-canonical-storage.md) adds fenced
 native generation creation. The [fixture import extension](./football-fixture-import.md)
 adds guarded native fixture creation/staging refresh. The reconciliation owner
-is opt-in; scheduled fixture import remains disconnected. The
+is opt-in; the [native ingestion/controller path](./orchestration/football-ingest.md)
+now registers locally without creating schedules. The
 [reconciliation extension](./football-reconciliation.md) now folds
 ordered deliveries into bounded occurrence episodes and applies the accepted
 continuous-minute policy. Its local opt-in owner reuses those APIs; production
@@ -26,6 +27,7 @@ remains disconnected.
 | Storage | Invariant |
 |---|---|
 | `fixture_source_refs` | One `(source, external_id)` belongs to one canonical fixture; at most one current reference per fixture/source. |
+| `football_memberships` | One complete successful native roster per explicit seed/season; stale refreshes cannot replace newer success. |
 | `fixture_source_authorities` | Immutable `(fixture_id, authority_epoch)` assigns a source match belonging to that same fixture. |
 | `fixture_source_state` | One current authority/session/state row per fixture; old documents are not archived per packet or epoch. |
 | `football_source_health` | One source-keyed semantic policy/generation; separate from legacy provider health. |
@@ -62,8 +64,9 @@ The separate counters have separate meanings:
 `AssignAuthority` requires the expected epoch and a current reviewed binding.
 It records immutable history and resets the current reader state atomically.
 A same-assignment retry does not reset an already-running reader. This is a
-storage primitive, **not** permission to transfer a played/draining fixture:
-the future coordinator must enforce the migration's lifecycle eligibility.
+storage primitive, **not** permission to transfer a played/draining fixture.
+`ReviewFixtureTransfer` now provides the explicit eligibility/orientation review;
+automatic onboarding applies only to native-origin or already ESPN-owned rows.
 
 The application uses `NewFootballSourceRepoWithHealth` to fold ordered native
 health before incident evidence and recheck it during reconciliation. The plain
@@ -180,11 +183,18 @@ The new tables belong to post-migration schema verification, not the historical
 baseline gate; otherwise an old database could never reach the migration that
 creates them. No old migration is changed.
 
+The native-ingestion suffix adds verified route metadata and monotonic first-play
+proof without inventing historical values. A binding with no route cannot start
+a managed reader. Route changes revoke current readiness/lease atomically;
+inactive routed fixtures reject late claims/deliveries. Reader startup and
+reconciliation also verify the owner's pinned route. These tracking fences do
+not clear durable source refusal, retry controls or health causes.
+
 The API-Football mutation repository, direct fixture/event writers and health
 paths now reject native-origin or ESPN-owned fixtures before applying writes
 **or replaying cached receipt effects**. Legacy selectors exclude native rows
 before source requests; generic public/history reads remain all-source.
 Provider-neutral downstream completion cannot overwrite native removal state.
-Reviewed onboarding, replacement ingestion, consumer acceptance and bounded
+Source selection/schedule drain, consumer acceptance and bounded
 live/restart acceptance still gate cutover. This local integration changes no
 production owner, schema or runtime flag.

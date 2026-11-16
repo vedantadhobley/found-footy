@@ -59,7 +59,9 @@ the current branch.
   November 15. The local opt-in owner now connects acquisition, confirmation
   and existing pipeline effects. Native status/results and guarded terminal
   lifecycle added locally November 16; native semantic health and legacy-writer
-  isolation are now local as well. Production cutover remains.
+  isolation are now local as well. Default-off native ingestion, durable
+  membership, reviewed onboarding and fast/slow tracking are implemented.
+  Production cutover remains.
 - **Decision:** [ESPN becomes the primary provider](./decisions/2026-11-05-espn-becomes-primary-football-provider.md).
   Remove API-Football after a controlled cutover, not a permanent dual-provider
   platform. The known Turkish assist and Turkish Cup coverage loss is accepted.
@@ -119,9 +121,11 @@ the current branch.
   stage, records ordered terminal episodes and assesses grace/debt atomically.
   It preserves final-whistle recency and existing status-versus-dirty messages.
   Retirement remains permission-gated and false in worker composition.
-- **Remaining native edges:** Owner onboarding must pin/reacquire verified
-  competition routing rather than
-  reconstructing a slug from canonical identity. See the import ledger above.
+- **Ingestion slice:** [Native ingestion and tracking](./orchestration/football-ingest.md)
+  now retains complete seed/season rosters, pins verified competition routes,
+  assures owners after retried/no-op imports and bounds never-started tracking.
+  Six-hour NS/PST deferral preserves identity/history and slow refresh; legacy
+  transfers require explicit per-fixture review. No native schedule is created.
 - **Removal recovery:** Trusted negatives now clear the ended candidate cutoff,
   preserving diagnostic facts; removal/reclaim/return tests prove fresh cutoff,
   UUID and full minute. Ordinary gaps preserve live candidate cutoffs.
@@ -132,8 +136,8 @@ the current branch.
   stream or watchdog ticks. Shadow/enforce reuse the existing mode, while both
   application destructive caps remain false. Source-generation changes revoke
   old negative credit without resetting positive confirmation/tweet cutoffs.
-- **Next:** Reviewed onboarding/replacement ingestion and consumer/live
-  acceptance. Add a reviewed operator route for
+- **Next:** Explicit source selection, paid-client removal and paused/drained
+  legacy-schedule cutover, then consumer/live acceptance. Add a reviewed operator route for
   clearing a resolved same-authority access refusal before enablement. Test safe
   cutover, not identical coverage or provider selection. Do not use timer Pending
   alone as a health gate.
@@ -675,6 +679,12 @@ the current branch.
   path; do not force-complete/delete it or introduce a new lifecycle state
   without an explicit need. Pin short delay, stale kickoff, future reschedule,
   resumed play, and existing-event cases before implementation.
+- **Native implementation:** The default-off ESPN controller now uses six hours
+  for genuinely never-started NS/PST, then staging plus intended fifteen-minute
+  known-match refresh. Future reschedules stop fast readers; explicit play
+  reactivates even with an obsolete kickoff. Monotonic play/history proof prevents
+  false deferral of played fixtures. See [native ingestion](./orchestration/football-ingest.md).
+  Legacy production behavior remains open until reviewed provider cutover.
 - **Related, not identical:** The pre-fix FF-075 evaluator compared retained
   0–0 against repeated provider null scores and emitted the same anomaly every
   poll. The September 8 repair, deployed September 9 as `a7c9f53`, excludes

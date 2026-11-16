@@ -42,6 +42,7 @@ type readerStoreFake struct {
 	expected       int64
 	claimedLease   time.Duration
 	claimErr       error
+	onClaim        func()
 	persistErr     error
 	releaseErr     error
 	cleanupHealthy bool
@@ -63,6 +64,9 @@ func (f *readerStoreFake) ClaimSourceSession(ctx context.Context, authority foot
 	}
 	f.state.Fence = football.SourceFence{Authority: authority, Generation: expected + 1, SessionID: session}
 	f.state.SourceDelivery = football.SourceDelivery{State: football.AcquisitionCatchingUp}
+	if f.onClaim != nil {
+		f.onClaim()
+	}
 	return f.state, nil
 }
 

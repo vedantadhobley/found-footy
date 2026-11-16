@@ -41,6 +41,9 @@ func (r *FootballSourceRepo) ClaimSourceSession(ctx context.Context, authority f
 	if err := lockSourceAuthority(ctx, tx, authority); err != nil {
 		return out, err
 	}
+	if err := requireManagedFeedActiveTx(ctx, tx, authority); err != nil {
+		return out, err
+	}
 	if err := r.requireNativeHealthLane(ctx, tx, authority.FixtureID); err != nil {
 		return out, err
 	}
@@ -115,6 +118,9 @@ func (r *FootballSourceRepo) PersistSourceDelivery(ctx context.Context, fence fo
 	if err := lockSourceAuthority(ctx, tx, fence.Authority); err != nil {
 		return out, err
 	}
+	if err := requireManagedFeedActiveTx(ctx, tx, fence.Authority); err != nil {
+		return out, err
+	}
 	if err := r.requireNativeHealthLane(ctx, tx, fence.Authority.FixtureID); err != nil {
 		return out, err
 	}
@@ -170,6 +176,9 @@ func (r *FootballSourceRepo) PersistSourceDelivery(ctx context.Context, fence fo
 	}
 	var evidenceAt time.Time
 	if err := tx.QueryRow(ctx, `SELECT clock_timestamp()`).Scan(&evidenceAt); err != nil {
+		return out, err
+	}
+	if err := recordFixtureFeedPlayTx(ctx, tx, fence.Authority.FixtureBinding, delivery.Observation, evidenceAt); err != nil {
 		return out, err
 	}
 	health, err := r.foldNativeHealthTx(ctx, tx, current, delivery, current.Observation, evidenceAt, sourceHealth, true)

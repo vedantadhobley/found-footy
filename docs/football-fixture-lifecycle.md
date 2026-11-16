@@ -1,5 +1,12 @@
 # Native fixture status, results and retirement
 
+Never-started tracking eligibility is separate from terminal retirement. The
+default-off [ingestion/controller path](./orchestration/football-ingest.md) now
+returns future-rescheduled or six-hour-overdue NS/PST fixtures to staging while
+preserving identity, health and affirmative play history. Known-match slow
+refresh can reactivate actual play even with an obsolete kickoff; the final
+whistle/grace policy below is unchanged.
+
 **State:** implemented locally on `feat/espn-primary-provider`, November 16,
 2026. Not deployed. The default-off [feed owner](./orchestration/football-feed.md)
 uses this path; API-Football still owns production. Destructive permission,
@@ -87,11 +94,10 @@ dirty-ID update. Terminal shutdown drains the final notification.
 
 This is not permission to enable production readers or destructive writes.
 Source/authority-scoped health and legacy writer/health isolation now exist
-locally. Remaining work includes reviewed route/authority onboarding, replacement
-scheduled ingestion, nullability consumer acceptance and bounded live/restart
-acceptance before destructive enablement. Scheduled/postponed carryover exit and
-later re-entry still belong to the replacement ingest/watchdog design; an active
-clock projection does not
-invent those processing-state transitions. The [issue register](./todo.md#aud-provider-espn--migrate-the-primary-football-provider)
+locally. The native ingestion/controller path now implements reviewed onboarding
+and never-started carryover exit/re-entry. Source selection, paused/drained legacy
+schedules, nullability consumer acceptance and bounded live/restart acceptance
+remain before destructive enablement. An active clock projection does not invent
+those processing-state transitions. The [issue register](./todo.md#aud-provider-espn--migrate-the-primary-football-provider)
 tracks those gates. No production migration, provider transfer or credential
 removal occurred in this slice.
