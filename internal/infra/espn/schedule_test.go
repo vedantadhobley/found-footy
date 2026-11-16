@@ -194,7 +194,10 @@ func TestScheduleFinishedVariants(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			document := scheduleSummary("401931660", "4002", "usa.usl.1", "2026-10-30T23:00Z", "9729", "22164")
 			competition := nativeCompetition(document)
-			period, display := 4, "120'+3'"
+			period, display := 2, "90'+3'"
+			if name == "STATUS_FINAL_AET" {
+				period, display = 4, "120'+3'"
+			}
 			if name == "STATUS_FINAL_PEN" {
 				period, display = 5, "120'"
 			}
@@ -219,18 +222,22 @@ func TestScheduleFinishedVariants(t *testing.T) {
 	}
 }
 
-// TestScheduleFinalNamesRequireExplicitPeriods prevents import as FT after losing knockout-final subtype.
-func TestScheduleFinalNamesRequireExplicitPeriods(t *testing.T) {
+// TestScheduleFinalNamesRetainStageWithoutPeriods accepts explicit knockout
+// finals without inventing a clock period or downgrading their result to FT.
+func TestScheduleFinalNamesRetainStageWithoutPeriods(t *testing.T) {
 	for _, name := range []string{"STATUS_FINAL_AET", "STATUS_FINAL_PEN"} {
 		for _, period := range []any{nil, 0, 1, 2, 99} {
 			document := scheduleSummary("401931660", "4002", "usa.usl.1", "2026-10-30T23:00Z", "9729", "22164")
 			nativeCompetition(document)["status"] = map[string]any{"displayClock": "120'", "period": period, "type": map[string]any{"name": name}}
 			expected := scheduleIdentity{id: "401931660", competition: "4002", home: "9729", away: "22164", kickoff: time.Date(2026, 10, 30, 23, 0, 0, 0, time.UTC), season: 2026}
 			match, err := decodeScheduleSummary(nativeBytes(t, document), expected)
-			if match.Ref.ID != "" {
-				t.Fatalf("ambiguous final escaped: %+v", match)
+			stage := football.FinalStageExtraTime
+			if name == "STATUS_FINAL_PEN" {
+				stage = football.FinalStagePenalties
 			}
-			requireScheduleFailure(t, err, "summary", ScheduleInventory)
+			if err != nil || match.Ref.ID != expected.id || match.FinalStage != stage || match.Clock.Period != football.PeriodUnknown {
+				t.Fatalf("explicit final stage lost without a reliable period: %+v, %v", match, err)
+			}
 		}
 	}
 }

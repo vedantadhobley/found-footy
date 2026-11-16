@@ -132,6 +132,15 @@ Recovery migration tests retain existing snapshot/cursors and prevent lost-resul
 reconnects before SQL-owned Retry-After or after access refusal. None uses a live
 source or changes production; see the [owner ledger](./orchestration/football-feed.md).
 
+Native fixture lifecycle regressions add explicit final stage independent of
+period, generic-break resumption, nullable facts and guarded regressions. Real
+PostgreSQL tests cover ordered terminal/resumption episodes, migration suffix
+preservation, grace/debt gates, atomic completion/audit and final-fence rollback.
+Removed-return tests distinguish a new search cutoff from ordinary gap recovery.
+Publication tests cover initial/full invalidation, status-only pauses/clocks,
+quiet reads, in-flight state reversal, uncertain-send recovery and terminal drain.
+These are local runtime/component tests, not native health or live acceptance.
+
 The full integration gate sets an explicit twenty-minute per-package ceiling.
 The growing disposable-Postgres suite approaches Go's implicit ten-minute
 default; this changes the upper failure bound, not scheduling or polling delay.

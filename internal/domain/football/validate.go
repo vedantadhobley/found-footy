@@ -41,6 +41,15 @@ func validateMatch(m Match) error {
 	default:
 		return errors.New("unknown phase enum")
 	}
+	switch m.FinalStage {
+	case FinalStageUnknown:
+	case FinalStageRegulation, FinalStageExtraTime, FinalStagePenalties:
+		if m.Phase != PhaseFinished {
+			return errors.New("final stage outside finished phase")
+		}
+	default:
+		return errors.New("unknown final stage enum")
+	}
 	if err := validateClock(m.Clock); err != nil {
 		return err
 	}

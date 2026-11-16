@@ -161,6 +161,7 @@ func (r *FootballSourceRepo) PersistSourceDelivery(ctx context.Context, fence fo
 	if err := advanceNativeEvidenceTx(ctx, tx, fence, current, delivery, current.Observation, evidenceAt); err != nil {
 		return out, err
 	}
+	terminalSince := sourceTerminalSince(current.TerminalSince, delivery.State, current.Observation, evidenceAt)
 	failureReason, retryMicros := football.SourceFailureNone, int64(0)
 	if delivery.Failure != nil {
 		failureReason = delivery.Failure.Reason
@@ -178,11 +179,12 @@ func (r *FootballSourceRepo) PersistSourceDelivery(ctx context.Context, fence fo
 		retry_not_before=CASE WHEN $16::bigint>0 THEN GREATEST(retry_not_before,clock_timestamp()+($16::bigint*interval '1 microsecond'))
 			WHEN $4='ready' THEN NULL ELSE retry_not_before END,
 		access_refused=access_refused OR $15='access_denied',
-		last_failure=CASE WHEN $15<>'' THEN $15 WHEN $4='ready' THEN '' ELSE last_failure END
+		last_failure=CASE WHEN $15<>'' THEN $15 WHEN $4='ready' THEN '' ELSE last_failure END,
+		terminal_since=$17
 		WHERE fixture_id=$1 AND lease_until>clock_timestamp()`,
 		fence.Authority.FixtureID, delivery.Continuity, delivery.Ordinal, delivery.State, delivery.WireMID,
 		delivery.CheckpointMID, delivery.Baseline, delivery.ReceivedAt, delivery.WireReceivedAt,
-		snapshot, hash[:], revision, lease.Microseconds(), delivery.DestructiveAllowed, failureReason, retryMicros)
+		snapshot, hash[:], revision, lease.Microseconds(), delivery.DestructiveAllowed, failureReason, retryMicros, terminalSince)
 	if err != nil {
 		return out, err
 	}
@@ -197,6 +199,25 @@ func (r *FootballSourceRepo) PersistSourceDelivery(ctx context.Context, fence fo
 		return out, football.ErrSourceFence
 	}
 	return out, tx.Commit(ctx)
+}
+
+// sourceTerminalSince folds every ready phase, including changes hidden between
+// owner reads. Unknown facts and unavailable acquisition cannot prove resumption.
+func sourceTerminalSince(previous *time.Time, state football.AcquisitionState, observation *football.Observation, at time.Time) *time.Time {
+	if state != football.AcquisitionReady || observation == nil {
+		return previous
+	}
+	switch observation.Match.Phase {
+	case football.PhaseFinished, football.PhaseCancelled, football.PhaseAbandoned, football.PhaseAwarded:
+		if previous == nil {
+			return &at
+		}
+		return previous
+	case football.PhaseUnknown:
+		return previous
+	default:
+		return nil
+	}
 }
 
 // ReleaseSourceSession removes eligibility and heavy state without touching a successor's claim.

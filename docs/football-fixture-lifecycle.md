@@ -1,0 +1,93 @@
+# Native fixture status, results and retirement
+
+**State:** implemented locally on `feat/espn-primary-provider`, November 16,
+2026. Not deployed. The default-off [feed owner](./orchestration/football-feed.md)
+uses this path; API-Football still owns production. Destructive permission,
+including retirement, remains false in the worker composition until native
+semantic-health integration is reviewed.
+
+## Status and result projection
+
+`fixture.RefreshFootballMatch` projects an already-active canonical fixture.
+The repository first verifies the source home/away/competition references against
+its canonical parents. Names cannot change orientation or identity. Known source
+metadata, score and shootout totals use the existing canonical fixture fields;
+missing values preserve known facts. Ordinary leaders derive from the score,
+shootout winners from explicit shootout totals, and exceptional results from
+explicit winner evidence. A live source winner flag is not a final result.
+
+Normalized `Match.FinalStage` records explicit regulation, extra-time or penalty
+final meaning independently of the optional clock period. ESPN's named final
+status supplies it. Neither a minute nor `completed=true` invents it. A missing
+period stays unknown; a conflicting period is cleared with a decoder diagnostic.
+Unknown final meaning holds the existing fixture projection but does not suppress
+valid incident reconciliation. Identity and invalid-input errors still fail.
+
+Without trusted destructive permission, score decreases and known progress/clock
+regressions are held. This is a conservative write boundary, not a complete
+native health classifier. Unknown breaks do not establish extra-time progress.
+Fresh historical terminal imports retain their direct-complete path.
+
+## Ordered terminal evidence and grace
+
+`fixture_source_state.terminal_since` records the first **database receipt** of
+the current ready terminal episode. Every ordered delivery folds this evidence
+before workflow hints can coalesce:
+
+- Ready terminal observations preserve the existing episode or start one.
+- Ready known nonterminal observations clear it.
+- Unknown phases, acquisition gaps, release and replacement claims preserve it.
+- A new authority resets it. Retries neither advance it nor renew eligibility.
+
+Thus terminal → playing → terminal cannot disappear between owner reads. Gaps
+do not extend the grace artificially, but completion still requires a current
+ready, live, fenced reader. Migration adds a nullable column without inventing
+old episode times. This marker is not part of delivery hashes or public DTOs.
+
+`Fixture.TerminalObservedAt` remains the accepted final-whistle display timestamp.
+If the canonical fixture remains terminal while an untrusted raw regression is
+held, a new raw terminal episode must not replace that display timestamp. Later
+retirement therefore cannot bump an already-finished fixture in the frontend.
+
+Native retirement uses the existing one-hour default grace configuration. It
+requires known current terminal meaning, elapsed source-episode grace, current
+and stored destructive permission, no pending downstream workflows and no
+unresolved event obligations. A named untriggered event blocks even after a gap
+cleared its qualifying timer. Pending provisional plays, semantic corrections,
+withdrawals and complete omissions remain obligations independently of
+`NativeReconcileResult.Pending`. Initial unidentified placeholders do not block.
+Partial omission alone is not disappearance evidence.
+
+There is no fixture completion vote counter. Score/event parity and shootout
+decisiveness remain completion audit diagnostics, not permanent retirement gates.
+Fixture projection, final incident transitions, completion and audit commit in
+one transaction with a final database-time authority/session/ordinal/revision
+fence. Expired grace with blocked work does not create a hot deadline loop.
+
+## Existing public notifications
+
+The owner compares current canonical structural inputs and status with its last
+acknowledged publication:
+
+- Initial state, group/score/event/metadata/recency changes: `fixture.update`.
+- Clock or status changes within the same group: `fixture.status`.
+- No canonical change: no publication.
+
+The structural digest is a private equality check, not a public ordering token.
+No new NATS subject or frontend contract is introduced. Async media/phase updates
+still use `event.update`. The owner recovers canonical membership during source
+gaps, acknowledges only the exact in-flight projection, repairs newer desired
+state after that acknowledgement and retries uncertain publication as a full
+dirty-ID update. Terminal shutdown drains the final notification.
+
+## Remaining gates
+
+This is not permission to enable production readers or destructive writes.
+Remaining work includes source/authority-scoped semantic health, direct legacy
+writer and health isolation, reviewed route/authority onboarding, replacement
+scheduled ingestion, nullability consumer acceptance and bounded live/restart
+acceptance. Scheduled/postponed carryover exit and later re-entry still belong to
+the replacement ingest/watchdog design; an active clock projection does not
+invent those processing-state transitions. The [issue register](./todo.md#aud-provider-espn--migrate-the-primary-football-provider)
+tracks those gates. No production migration, provider transfer or credential
+removal occurred in this slice.

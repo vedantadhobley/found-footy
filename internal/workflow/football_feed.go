@@ -28,8 +28,9 @@ type FootballFeedWorkflowInput struct {
 	League    string
 }
 
-// FootballFeedWorkflowOutput distinguishes normal tracking exit from a source
-// refusal. Neither outcome moves a fixture to completed or changes its status.
+// FootballFeedWorkflowOutput reports tracking exit or source refusal. Canonical
+// status and completion changes belong to the fenced reconciliation transaction,
+// never to returning this workflow result.
 type FootballFeedWorkflowOutput struct {
 	Stopped       bool
 	AccessRefused bool

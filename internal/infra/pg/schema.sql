@@ -847,6 +847,8 @@ CREATE TABLE fixture_source_state (
     retry_not_before TIMESTAMPTZ,
     access_refused BOOLEAN NOT NULL DEFAULT FALSE,
     last_failure TEXT NOT NULL DEFAULT '',
+    -- Ordered source terminal evidence is separate from canonical display recency.
+    terminal_since TIMESTAMPTZ,
     baseline BOOLEAN NOT NULL DEFAULT TRUE,
     normalized_observation JSONB,
     received_at TIMESTAMPTZ,
@@ -883,6 +885,9 @@ CREATE TABLE fixture_source_state (
     ),
     CONSTRAINT fixture_source_state_hash_check CHECK (
         delivery_hash IS NULL OR octet_length(delivery_hash) = 32
+    ),
+    CONSTRAINT fixture_source_state_terminal_check CHECK (
+        terminal_since IS NULL OR (session_generation > 0 AND isfinite(terminal_since))
     ),
     CONSTRAINT fixture_source_state_recovery_check CHECK (
         last_failure IN ('', 'transport', 'http', 'rate_limited', 'access_denied',

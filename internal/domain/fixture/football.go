@@ -22,7 +22,7 @@ func FromFootballMatch(id int64, match football.Match, homeID, awayID, competiti
 		homeID > math.MaxInt32 || awayID > math.MaxInt32 || competitionID > math.MaxInt32 {
 		return nil, fmt.Errorf("%w: incomplete native fixture import", football.ErrSourceConflict)
 	}
-	status, err := footballStatus(match.Phase, match.Clock.Period)
+	status, err := footballStatus(match)
 	if err != nil {
 		return nil, err
 	}
@@ -62,12 +62,12 @@ func FromFootballMatch(id int64, match football.Match, homeID, awayID, competiti
 
 // footballStatus maps known football meaning, never elapsed thresholds, to the
 // compatibility display vocabulary. Unknown source phases are not scheduled.
-func footballStatus(phase football.Phase, period football.Period) (APIStatus, error) {
-	switch phase {
+func footballStatus(match football.Match) (APIStatus, error) {
+	switch match.Phase {
 	case football.PhaseScheduled:
 		return APIStatus{Short: apifootball.StatusNotStarted, Long: "Not Started"}, nil
 	case football.PhasePlaying:
-		switch period {
+		switch match.Clock.Period {
 		case football.PeriodFirstHalf:
 			return APIStatus{Short: apifootball.StatusFirstHalf, Long: "First Half"}, nil
 		case football.PeriodSecondHalf:
@@ -78,19 +78,19 @@ func footballStatus(phase football.Phase, period football.Period) (APIStatus, er
 			return APIStatus{Short: apifootball.StatusLive, Long: "In Play"}, nil
 		}
 	case football.PhaseInterval:
-		if period == football.PeriodFirstHalf {
+		if match.Clock.Period == football.PeriodFirstHalf {
 			return APIStatus{Short: apifootball.StatusHalftime, Long: "Half Time"}, nil
 		}
 		return APIStatus{Short: apifootball.StatusBreakTime, Long: "Break Time"}, nil
 	case football.PhaseShootout:
 		return APIStatus{Short: apifootball.StatusPenaltyPlay, Long: "Penalty Shootout"}, nil
 	case football.PhaseFinished:
-		switch period {
-		case football.PeriodShootout:
+		switch match.FinalStage {
+		case football.FinalStagePenalties:
 			return APIStatus{Short: apifootball.StatusPenaltyDone, Long: "After Penalties"}, nil
-		case football.PeriodExtraFirst, football.PeriodExtraSecond:
+		case football.FinalStageExtraTime:
 			return APIStatus{Short: apifootball.StatusAfterExtra, Long: "After Extra Time"}, nil
-		default:
+		case football.FinalStageRegulation:
 			return APIStatus{Short: apifootball.StatusFullTime, Long: "Full Time"}, nil
 		}
 	case football.PhasePostponed:

@@ -53,6 +53,10 @@ competition priority and consumer DTOs remain their existing separate boundary.
   or missed penalty. Actor team association is optional and independent.
 - Match score and shootout score are separate. A reported winner is evidence,
   not permission to finalize the fixture or a derived live leader.
+- Optional `final_stage` records explicit regulation/extra-time/penalty final
+  meaning independently of the clock period. It is omitted when unknown, which
+  preserves old persisted delivery-hash retries. Named final status is evidence;
+  elapsed time and `completed=true` are not.
 - Optional incident `source_order` records the original key-event array index;
   it is not identity or proof of chronology. Outside-list lifecycle markers have
   no index. Optional `score_after` preserves source-reported context, not a

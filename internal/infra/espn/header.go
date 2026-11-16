@@ -139,6 +139,7 @@ func (d *decoder) decodeMatch() (football.Match, error) {
 		return m, err
 	}
 	m.Phase = decodePhase(name)
+	m.FinalStage = decodeFinalStage(name)
 	if m.Phase == football.PhaseUnknown {
 		d.add(ReasonPhase, "")
 	}
@@ -164,8 +165,44 @@ func (d *decoder) decodeMatch() (football.Match, error) {
 			d.add(ReasonClock, "")
 		}
 	}
+	if period != football.PeriodUnknown && !finalPeriodConsistent(m.FinalStage, period) {
+		// Final status remains explicit even when optional clock metadata
+		// conflicts. Discard the contradicted period, never invent a new one.
+		period = football.PeriodUnknown
+		d.add(ReasonClock, "")
+	}
 	m.Clock = d.clock(status["displayClock"], period, "")
 	return m, nil
+}
+
+// decodeFinalStage accepts only explicit result names, not period, clock,
+// completed flags, score equality or the presence of shootout totals.
+func decodeFinalStage(name string) football.FinalStage {
+	switch name {
+	case "STATUS_FULL_TIME":
+		return football.FinalStageRegulation
+	case "STATUS_FINAL_AET":
+		return football.FinalStageExtraTime
+	case "STATUS_FINAL_PEN":
+		return football.FinalStagePenalties
+	default:
+		return football.FinalStageUnknown
+	}
+}
+
+// finalPeriodConsistent detects contradictory clock evidence without requiring
+// a clock period to establish the separately reported final-result stage.
+func finalPeriodConsistent(stage football.FinalStage, period football.Period) bool {
+	switch stage {
+	case football.FinalStageRegulation:
+		return period == football.PeriodSecondHalf
+	case football.FinalStageExtraTime:
+		return period == football.PeriodExtraFirst || period == football.PeriodExtraSecond
+	case football.FinalStagePenalties:
+		return period == football.PeriodShootout
+	default:
+		return true
+	}
 }
 
 // matchingCompetition never treats the first array element as match identity.

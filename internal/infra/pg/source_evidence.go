@@ -121,6 +121,11 @@ func resetNativeEvidenceTx(ctx context.Context, tx pgx.Tx, binding football.Fixt
 			continue
 		}
 		evidence := *row.evidence
+		// Pre-fix negative envelopes still carry their retired candidate's
+		// cutoff. A claim/release/gap must not turn it into positive history.
+		if evidence.State == football.EvidenceOmitted || evidence.State == football.EvidenceWithdrawn || evidence.State == football.EvidenceReclassified {
+			evidence.FirstSeenAt = nil
+		}
 		evidence.State, evidence.Since, evidence.UpdatedAt = football.EvidenceUncertain, nil, at.UTC()
 		evidence.DestructiveSince = nil
 		raw, err := encodeIncidentEvidence(evidence)

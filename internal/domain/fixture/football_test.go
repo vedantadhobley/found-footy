@@ -46,6 +46,8 @@ func TestFromFootballMatchLifecycle(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			m := nativeFixtureMatch()
 			m.Phase, m.Clock.Period = tc.phase, tc.period
+			m.FinalStage = map[string]football.FinalStage{"FT": football.FinalStageRegulation,
+				"AET": football.FinalStageExtraTime, "PEN": football.FinalStagePenalties}[tc.status]
 			at := m.Kickoff.Add(tc.offset)
 			f, err := FromFootballMatch(1700000, m, 100, 101, 200, 45, at, 5*time.Minute)
 			if err != nil {
@@ -68,6 +70,7 @@ func TestFromFootballMatchLifecycle(t *testing.T) {
 func TestFromFootballMatchResult(t *testing.T) {
 	m := nativeFixtureMatch()
 	m.Phase, m.Clock.Period = football.PhaseFinished, football.PeriodShootout
+	m.FinalStage = football.FinalStagePenalties
 	home, away, hp, ap := 1, 1, 3, 4
 	m.Score = football.Score{Home: &home, Away: &away}
 	m.Shootout = football.Score{Home: &hp, Away: &ap}

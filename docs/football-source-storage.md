@@ -122,6 +122,13 @@ ready recovery clears expired retry state, not refusal. An explicit reviewed
 new authority can reset those controls; no automatic unblock operation ships.
 See the owner ledger above for recovery and live-acceptance boundaries.
 
+The local [fixture lifecycle](./football-fixture-lifecycle.md) also folds every
+ready phase into `terminal_since`, one database-owned timestamp per current
+terminal episode. Known nonterminal facts clear it; unknown phases, gaps and
+replacement claims preserve it. Authority change resets it. It is retirement
+evidence, separate from canonical final-whistle display recency, and is not part
+of immutable delivery hashes. The additive migration invents no historical time.
+
 ## Native event schema and compatibility
 
 Existing event UUIDs, legacy natural keys, fixture IDs, shares and asset paths

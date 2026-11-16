@@ -31,7 +31,7 @@ found-footy/
 │   ├── contract/eventpresentation/       ✓ FF-100 provider-independent event state, kind, label, side, and provisional timeline scores with local ambiguity guards
 │   ├── contract/fixturepresentation/     ✓ FF-077/FF-100 REST/NATS status projection plus normalized competition round/order metadata
 │   ├── contract/twittersearch/           ✓ FF-061: one browser/HTTP/activity wire contract for classified search states, evidence, and video refs
-│   ├── contract/footballfeed/            ✓ local native owner/reader queue identity and compact wake hints
+│   ├── contract/footballfeed/            ✓ local native queue identity, compact wakes and acknowledged publication projection
 │   ├── domain/                          active domain logic only
 │   │   ├── football/                    ✓ normalized observations + typed source identities + pure continuous incident evidence/planning; no production caller
 │   │   ├── fixture/                     ✓ D1: model + State + Repo + tests
@@ -79,7 +79,7 @@ found-footy/
 │   │   ├── telemetry.go                 ✓ FF-050: typed replay-aware EventWorkflow lifecycle/search/candidate/publication timing envelope
 │   │   └── video.go                     ✓ #165: pre-FF-022 VideoWorkflow child retained for Temporal replay; shared download/hash activity contracts
 │   ├── activity/                        activity packages + shared heartbeat helper
-│   │   ├── footballfeed/                ✓ local reader/PG bridge, compact reconciliation and fresh source-fenced discovery dispatch
+│   │   ├── footballfeed/                ✓ local reader/PG bridge, compact lifecycle/publication and fresh source-fenced discovery dispatch
 │   │   ├── ingest/                      ✓ config, roster, guarded monotonic fixture fetch/store, and canonical-team placeholder activities
 │   │   │   ├── activities.go
 │   │   │   ├── tracked_teams.go / fetch.go / categorize.go / aliases.go

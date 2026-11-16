@@ -15,6 +15,7 @@ import (
 	feedactivity "github.com/vedantadhobley/found-footy/internal/activity/footballfeed"
 	livefeedactivity "github.com/vedantadhobley/found-footy/internal/activity/livefeed"
 	videoactivity "github.com/vedantadhobley/found-footy/internal/activity/video"
+	feedcontract "github.com/vedantadhobley/found-footy/internal/contract/footballfeed"
 	"github.com/vedantadhobley/found-footy/internal/domain/football"
 )
 
@@ -31,6 +32,13 @@ type footballFeedCleanup struct {
 	fleet bool
 }
 
+// footballFeedPublication retains the exact target acknowledged by one request,
+// never the latest desired state that might arrive while that request is running.
+type footballFeedPublication struct {
+	footballFeedActivity
+	target *feedcontract.Publication
+}
+
 // footballFeedEffects is a small typed in-memory coordinator, not another
 // durable command ledger. Canonical reads recover unfinished work after CAN.
 type footballFeedEffects struct {
@@ -41,8 +49,10 @@ type footballFeedEffects struct {
 	cleaning         map[uuid.UUID]footballFeedCleanup
 	cleanupRequired  map[uuid.UUID]bool
 	cleanupDone      map[uuid.UUID]bool
-	publication      *footballFeedActivity
+	publication      *footballFeedPublication
 	publicationDirty bool
+	publicationAck   *feedcontract.Publication
+	publicationWant  *feedcontract.Publication
 	closed           bool
 }
 
@@ -55,14 +65,15 @@ func newFootballFeedEffects(ctx workflow.Context, authority football.SourceAutho
 }
 
 // Accept schedules independent current work without awaiting any activity.
-// Every successful reconcile requests a dirty publication, including gaps and
-// terminal states; an earlier lost commit response must not lose invalidation.
+// Current projections compare against acknowledged publication, including at
+// terminal states. Older activity results retain full-dirty compatibility.
 func (e *footballFeedEffects) Accept(state feedactivity.ReconcileFootballFeedOutput, sessionID uuid.UUID) {
 	if e.closed {
 		return
 	}
+	e.publicationWant = copyFootballFeedPublication(state.Publication)
+	e.publicationDirty = state.Publication == nil
 	e.Poll()
-	e.publicationDirty = true
 	e.startPublication()
 	for _, id := range state.CleanupEventIDs {
 		if e.cleanupDone[id] {
@@ -139,15 +150,18 @@ func (e *footballFeedEffects) Poll() {
 		}
 	}
 	if e.publication != nil && e.publication.future.IsReady() {
+		target := e.publication.target
 		err := e.publication.future.Get(e.ctx, nil)
 		e.publication.cancel()
 		e.publication = nil
 		if err != nil {
+			e.publicationAck = nil
 			e.publicationDirty = true
 			if !temporal.IsCanceledError(err) {
 				workflow.GetLogger(e.ctx).Warn("football fixture update failed; owner will retry", "error", err)
 			}
 		} else {
+			e.publicationAck = target
 			e.startPublication()
 		}
 	}
@@ -206,7 +220,7 @@ func (e *footballFeedEffects) AddToSelector(selector workflow.Selector) {
 // Settled requires successful cleanup and publication acknowledgements. Failed
 // publication or teardown cannot make a terminal owner look finished.
 func (e *footballFeedEffects) Settled() bool {
-	return len(e.warming) == 0 && len(e.discovering) == 0 && len(e.cleaning) == 0 && len(e.cleanupRequired) == 0 && e.publication == nil && !e.publicationDirty
+	return len(e.warming) == 0 && len(e.discovering) == 0 && len(e.cleaning) == 0 && len(e.cleanupRequired) == 0 && e.publication == nil && !e.publicationPending()
 }
 
 // Close cancels owned effect contexts on exit/CAN; durable canonical work, not
@@ -238,12 +252,48 @@ func (e *footballFeedEffects) cancelPendingSetup() {
 // startPublication coalesces accepts while one request is in flight. A failed
 // attempt waits for the next Accept, avoiding an unbounded hot retry loop.
 func (e *footballFeedEffects) startPublication() {
-	if e.closed || e.publication != nil || !e.publicationDirty {
+	if e.closed || e.publication != nil || !e.publicationPending() {
 		return
+	}
+	input := livefeedactivity.FixtureBatchInput{UpdateIDs: []int64{e.authority.FixtureID}}
+	if !e.publicationDirty && e.publicationAck != nil && e.publicationWant != nil && e.publicationAck.StructuralHash == e.publicationWant.StructuralHash {
+		input = livefeedactivity.FixtureBatchInput{Statuses: []livefeedactivity.FixtureStatusEntry{{FixtureID: e.authority.FixtureID, Projection: e.publicationWant.Presentation}}}
 	}
 	ctx, cancel := workflow.WithCancel(e.ctx)
 	e.publicationDirty = false
-	e.publication = &footballFeedActivity{future: workflow.ExecuteActivity(ctx, "PublishFixtureBatch", livefeedactivity.FixtureBatchInput{UpdateIDs: []int64{e.authority.FixtureID}}), cancel: cancel}
+	e.publication = &footballFeedPublication{footballFeedActivity: footballFeedActivity{future: workflow.ExecuteActivity(ctx, "PublishFixtureBatch", input), cancel: cancel},
+		target: copyFootballFeedPublication(e.publicationWant)}
+}
+
+// publicationPending compares the latest desired projection with the last
+// successful captured target. Failed sends make acknowledgement uncertain.
+func (e *footballFeedEffects) publicationPending() bool {
+	if e.publicationDirty {
+		return true
+	}
+	if e.publicationWant == nil {
+		return false
+	}
+	return e.publicationAck == nil || e.publicationAck.StructuralHash != e.publicationWant.StructuralHash ||
+		!e.publicationAck.Presentation.Equal(e.publicationWant.Presentation)
+}
+
+// copyFootballFeedPublication detaches nullable clock fields so later desired
+// state cannot mutate the target of an in-flight status publication.
+func copyFootballFeedPublication(value *feedcontract.Publication) *feedcontract.Publication {
+	if value == nil {
+		return nil
+	}
+	copy := *value
+	if value.Presentation.Clock.Minute != nil {
+		minute := *value.Presentation.Clock.Minute
+		copy.Presentation.Clock.Minute = &minute
+	}
+	if value.Presentation.Clock.Extra != nil {
+		extra := *value.Presentation.Clock.Extra
+		copy.Presentation.Clock.Extra = &extra
+	}
+	return &copy
 }
 
 // startCleanup runs one event's ordered teardown without serializing unrelated

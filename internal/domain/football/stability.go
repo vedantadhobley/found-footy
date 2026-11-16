@@ -30,7 +30,8 @@ type IncidentEvidence struct {
 	Incident *Incident             `json:"incident"`
 	State    IncidentEvidenceState `json:"state"`
 	// FirstSeenAt is local receipt of the current positive/search-context
-	// candidate, not its provider clock or its later confirmation time.
+	// candidate, not its provider clock or its later confirmation time. Trusted
+	// negative evidence ends that candidate while retaining diagnostic Incident.
 	FirstSeenAt *time.Time `json:"first_seen_at"`
 	Since       *time.Time `json:"since"`
 	// DestructiveSince qualifies a positive candidate for replacing a live
@@ -96,6 +97,11 @@ func AdvanceIncidentEvidence(previous IncidentEvidence, ref OccurrenceRef, in In
 	at := in.At.UTC()
 	next := IncidentEvidence{Ref: ref, Incident: cloneStabilityIncident(previous.Incident), State: EvidenceUncertain,
 		FirstSeenAt: cloneStabilityTime(previous.FirstSeenAt), UpdatedAt: at}
+	// Older negative envelopes retained a cutoff. Do not carry that retired
+	// candidate into an uncertainty gap before the same play returns.
+	if previous.State == EvidenceOmitted || previous.State == EvidenceWithdrawn || previous.State == EvidenceReclassified {
+		next.FirstSeenAt = nil
+	}
 	if !in.Ready {
 		// A catching-up checkpoint can establish the first local sighting of
 		// typed positive facts, but it cannot earn confirmation time or create
@@ -109,6 +115,7 @@ func AdvanceIncidentEvidence(previous IncidentEvidence, ref OccurrenceRef, in In
 	if in.Incident == nil {
 		if in.Inventory == InventoryComplete && in.DestructiveAllowed && in.OmissionAllowed {
 			next.State = EvidenceOmitted
+			next.FirstSeenAt = nil
 			next.Since = evidenceEpisodeSince(previous, next.State, in.ContinuityChanged, at)
 		}
 		return next, nil
@@ -117,6 +124,7 @@ func AdvanceIncidentEvidence(previous IncidentEvidence, ref OccurrenceRef, in In
 	if i.State == IncidentWithdrawn {
 		if in.DestructiveAllowed {
 			next.State = EvidenceWithdrawn
+			next.FirstSeenAt = nil
 			next.Since = evidenceEpisodeSince(previous, next.State, in.ContinuityChanged, at)
 		}
 		return next, nil
@@ -131,6 +139,7 @@ func AdvanceIncidentEvidence(previous IncidentEvidence, ref OccurrenceRef, in In
 	if confidentlyUntracked(i) {
 		if in.DestructiveAllowed {
 			next.State = EvidenceReclassified
+			next.FirstSeenAt = nil
 			next.Since = evidenceEpisodeSince(previous, next.State, in.ContinuityChanged, at)
 		}
 		return next, nil
@@ -174,7 +183,7 @@ func (e IncidentEvidence) Validate() error {
 		(e.FirstSeenAt != nil && e.Since != nil && e.Since.Before(*e.FirstSeenAt)) ||
 		(e.DestructiveSince != nil && (e.State != EvidencePresent || e.Since == nil || e.DestructiveSince.IsZero() ||
 			e.DestructiveSince.After(e.UpdatedAt) || e.DestructiveSince.Before(*e.Since))) ||
-		((e.Incident != nil) != (e.FirstSeenAt != nil)) {
+		(e.FirstSeenAt != nil && e.Incident == nil) {
 		return ErrInvalidStability
 	}
 	if e.Incident != nil {
@@ -185,7 +194,7 @@ func (e IncidentEvidence) Validate() error {
 	}
 	switch e.State {
 	case EvidencePresent:
-		if e.Incident == nil || e.Incident.State != IncidentConfirmed || ((e.Since != nil) != e.Incident.HasSearchInputs()) {
+		if e.Incident == nil || e.FirstSeenAt == nil || e.Incident.State != IncidentConfirmed || ((e.Since != nil) != e.Incident.HasSearchInputs()) {
 			return ErrInvalidStability
 		}
 	case EvidenceWithdrawn, EvidenceOmitted, EvidenceReclassified:
@@ -230,7 +239,7 @@ func validStabilityIncident(i *Incident, ref OccurrenceRef) bool {
 func setStabilityCandidate(previous IncidentEvidence, next *IncidentEvidence, incoming *Incident, at time.Time) {
 	next.Incident = cloneStabilityIncident(incoming)
 	retainActorIdentity(previous.Incident, next.Incident)
-	newCandidate := previous.Incident == nil || previous.State == EvidenceWithdrawn || previous.State == EvidenceOmitted ||
+	newCandidate := previous.Incident == nil || previous.FirstSeenAt == nil || previous.State == EvidenceWithdrawn || previous.State == EvidenceOmitted ||
 		previous.State == EvidenceReclassified || stabilitySemanticChanged(*previous.Incident, *next.Incident)
 	if newCandidate {
 		next.FirstSeenAt = &at

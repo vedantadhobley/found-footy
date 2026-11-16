@@ -1,6 +1,6 @@
 # ESPN-native runtime and cutover
 
-**Date:** November 6, 2026; updated November 15. **Status:** partially implemented
+**Date:** November 6, 2026; updated November 16. **Status:** partially implemented
 runtime plan, not a shipped runtime or production authorization. Focused ledgers
 and decisions below define the accepted schema and timing increments.
 Provider selection is settled by the [ESPN decision](../../decisions/2026-11-05-espn-becomes-primary-football-provider.md).
@@ -19,8 +19,9 @@ The [reconciliation extension](../../football-reconciliation.md) now implements
 ordered evidence, continuous minute windows and atomic canonical event
 transitions. The [owner extension](../../orchestration/football-feed.md) now adds
 the local default-off reader lane, durable acquisition controls and independent
-existing effect dispatch. Fixture projection/health/completion, onboarding and
-production cutover below remain proposals.
+existing effect dispatch. The [fixture lifecycle](../../football-fixture-lifecycle.md)
+now adds status/results, ordered terminal episodes and guarded grace completion.
+Native semantic health, onboarding and production cutover below remain proposals.
 
 ## Direction
 
@@ -348,8 +349,8 @@ Its retained captures remain parity evidence, not application-owned runtime
 acceptance. No replacement campaign is required merely to revisit provider
 selection, which is settled.
 
-**Next implementation slice:** native fixture/result projection, semantic policy,
-terminal completion and remaining old-writer fences, then reviewed onboarding,
+**Next implementation slice:** native semantic policy and remaining old-writer
+fences, then reviewed onboarding,
 replacement ingestion and consumer/live acceptance. The local owner now connects
 the reader to storage/reconciliation and protects native browser warm-up, with
 disposable runtime tests but no live ESPN or production acceptance. No source

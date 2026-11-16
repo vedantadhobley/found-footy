@@ -38,13 +38,12 @@ No retry loop, background cache or additional service ships here.
 Typed failures preserve HTTP status, cancellation and bounded Retry-After without
 raw bodies, credentials or arbitrary transport error text.
 
-`STATUS_FINAL_AET` and `STATUS_FINAL_PEN` now decode as finished. Unknown statuses
-remain unknown; `completed=true` and elapsed time do not establish a phase.
-Schedule hydration rejects those two finals without consistent explicit period
-evidence. The normalized match currently has no separate result-stage field;
-native runtime must resolve that representation gap before generic finished
-facts can safely finalize shootout results. It must not infer a period from
-display time or silently fall back to an ordinary score winner.
+Named `STATUS_FULL_TIME`, `STATUS_FINAL_AET` and `STATUS_FINAL_PEN` supply explicit
+normalized final stage independently of an optional period. Missing period no
+longer rejects a known final result. Conflicting period is cleared with a
+diagnostic; final stage never invents a clock period. Unknown statuses remain
+unknown; `completed=true` and elapsed time do not establish a phase. This is
+shared with the [active lifecycle projection](./football-fixture-lifecycle.md).
 Reported kickoffs are retained, including provisional source times. This does
 not add a new guarantee about TBD-time precision or resolve stale postponements.
 

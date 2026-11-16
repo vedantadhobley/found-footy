@@ -196,9 +196,6 @@ func decodeScheduleSummary(raw []byte, expected scheduleIdentity) (football.Matc
 	if match.Ref.ID != expected.id || match.Competition.ID != expected.competition || match.Home.ID != expected.home || match.Away.ID != expected.away || !match.Kickoff.Equal(expected.kickoff) || (match.Competition.Season != nil && *match.Competition.Season != expected.season) {
 		return football.Match{}, &ScheduleError{Reason: ScheduleConflict, Stage: "summary"}
 	}
-	if !scheduleFinalPeriodCoherent(root["header"], match) {
-		return football.Match{}, &ScheduleError{Reason: ScheduleInventory, Stage: "summary"}
-	}
 	if match.Competition.Season == nil {
 		season := expected.season
 		match.Competition.Season = &season
@@ -211,36 +208,4 @@ func decodeScheduleSummary(raw []byte, expected scheduleIdentity) (football.Matc
 		return football.Match{}, &ScheduleError{Reason: ScheduleDocument, Stage: "summary"}
 	}
 	return match, nil
-}
-
-// scheduleFinalPeriodCoherent refuses subtype loss until the normalized contract
-// can carry final stage independently from source clock-period availability.
-func scheduleFinalPeriodCoherent(raw json.RawMessage, match football.Match) bool {
-	var header struct {
-		Competitions []struct {
-			ID     string `json:"id"`
-			Status struct {
-				Type struct {
-					Name string `json:"name"`
-				} `json:"type"`
-			} `json:"status"`
-		} `json:"competitions"`
-	}
-	if json.Unmarshal(raw, &header) != nil {
-		return false
-	}
-	for _, competition := range header.Competitions {
-		if competition.ID != string(match.Ref.ID) {
-			continue
-		}
-		switch competition.Status.Type.Name {
-		case "STATUS_FINAL_AET":
-			return match.Clock.Period == football.PeriodExtraFirst || match.Clock.Period == football.PeriodExtraSecond
-		case "STATUS_FINAL_PEN":
-			return match.Clock.Period == football.PeriodShootout
-		default:
-			return true
-		}
-	}
-	return false
 }

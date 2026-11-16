@@ -64,6 +64,9 @@ decision supersedes an older target design).
 - [Native fixture feed ownership](./orchestration/football-feed.md) — default-off
   reader lane, durable acquisition recovery, precise timers and existing pipeline
   dispatch; no production onboarding or provider cutover.
+- [Native fixture lifecycle](./football-fixture-lifecycle.md) — active status and
+  results, ordered terminal evidence, guarded grace retirement and existing
+  public update classification; local/default-off, not production.
 - [Native fixture import](./football-fixture-import.md) — bounded ESPN membership/
   schedule discovery and atomic canonical fixture creation; locally tested,
   disconnected from production ingestion and reader ownership.

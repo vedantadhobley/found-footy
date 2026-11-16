@@ -14,6 +14,9 @@ its historical heading anchors valid.
 
 New decisions after the frozen archive:
 
+- [Native fixture retirement keeps display recency](./2026-11-16-native-fixture-retirement-keeps-display-recency.md)
+  — separates ordered terminal evidence from final-whistle recency, retains
+  guarded grace retirement and classifies acknowledged public updates.
 - [Native feed ownership reuses the video pipeline](./2026-11-15-native-feed-owner-reuses-video-pipeline.md)
   — isolates sockets in Temporal, retains durable source recovery controls and
   dispatches independent existing effects without delaying incident deadlines.

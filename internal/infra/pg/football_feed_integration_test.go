@@ -139,8 +139,9 @@ func TestFootballFeedIntegrationDispatchesOneNativeGeneration(t *testing.T) {
 	readerActs := &feedactivity.ReaderActivities{Reader: reader, Sources: sources,
 		Fixtures: pg.NewFixtureRepo(pool), Identities: identities, Notifier: c}
 	reconcileActs := &feedactivity.ReconcileActivities{Sources: sources, Fixtures: pg.NewFixtureRepo(pool),
+		Events:  pg.NewEventRepo(pool),
 		Spawner: monitor.NewTemporalSpawner(c, 5*time.Second, time.Minute),
-		Options: pg.NativeReconcileOptions{ConfirmationWindow: confirmation, RemovalWindow: confirmation}}
+		Options: pg.NativeReconcileOptions{ConfirmationWindow: confirmation, RemovalWindow: confirmation, LifecycleEnabled: true}}
 	var captured, ensured, published atomic.Int32
 	captures := make(chan discoverycontract.EventWorkflowInput, 4)
 	general := fftemporal.NewWorker(c, ins, worker.Options{MaxConcurrentActivityExecutionSize: 8, MaxConcurrentWorkflowTaskExecutionSize: 4})
@@ -199,7 +200,7 @@ func TestFootballFeedIntegrationDispatchesOneNativeGeneration(t *testing.T) {
 	require.NotEqual(t, command.EventID, input.EventID, "owner allocates its own canonical UUID, not a caller's proposed one")
 	require.Equal(t, initialFence.Authority.FixtureID, input.FixtureID)
 	require.Equal(t, "Named scorer", input.PlayerName)
-	require.Equal(t, "Liverpool", input.TeamName)
+	require.Equal(t, observation.Match.Home.Name, input.TeamName, "search uses the current canonical native fixture projection")
 	require.EqualValues(t, 40, input.TeamID)
 	require.Zero(t, input.Minute, "missing source clock uses the existing unverified video boundary")
 	require.Nil(t, input.Extra)

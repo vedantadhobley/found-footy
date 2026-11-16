@@ -345,6 +345,88 @@ func TestIncidentStabilityDistinctNegativeCausesAndRemoval(t *testing.T) {
 	}
 }
 
+// TestIncidentStabilityRemovedReturnAfterGapStartsFresh pins retired-cutoff loss across replay and old-envelope recovery.
+func TestIncidentStabilityRemovedReturnAfterGapStartsFresh(t *testing.T) {
+	for _, negative := range []IncidentEvidenceState{EvidenceWithdrawn, EvidenceOmitted, EvidenceReclassified} {
+		for _, legacy := range []bool{false, true} {
+			name := string(negative)
+			if legacy {
+				name += "/legacy_cutoff"
+			}
+			t.Run(name, func(t *testing.T) {
+				at := stabilityStart()
+				i := testIncident(testObservation().Match.Ref)
+				evidence := advanceStability(t, IncidentEvidence{}, stabilityInput(&i, at))
+				var changed *Incident
+				switch negative {
+				case EvidenceWithdrawn:
+					changed = &Incident{Ref: i.Ref, State: IncidentWithdrawn}
+				case EvidenceReclassified:
+					changed = cloneStabilityIncident(&i)
+					changed.Kind, changed.GoalType = KindOther, GoalUnspecified
+				}
+				evidence = advanceStability(t, evidence, stabilityInput(changed, at.Add(10*time.Second)))
+				if evidence.State != negative || evidence.FirstSeenAt != nil || evidence.Incident == nil {
+					t.Fatal("trusted negative did not retire the cutoff while retaining diagnostic facts")
+				}
+				current := &IncidentGeneration{Incident: &i, Triggered: true, Removed: true}
+				if legacy {
+					evidence.FirstSeenAt = &at // Persisted before retired cutoffs were cleared.
+				}
+				gap := stabilityInput(nil, at.Add(80*time.Second))
+				gap.Ready, gap.Inventory, gap.ContinuityChanged = false, InventoryUnavailable, true
+				evidence = advanceStability(t, evidence, gap)
+				if evidence.FirstSeenAt != nil || evidence.Incident == nil || evidence.State != EvidenceUncertain {
+					t.Fatal("gap revived the retired candidate cutoff or erased diagnostic facts")
+				}
+				in := stabilityInput(&i, at.Add(100*time.Second))
+				in.Ready = false
+				evidence = advanceStability(t, evidence, in)
+				requireStabilityInstant(t, evidence.FirstSeenAt, in.At)
+				if evidence.Since != nil || planStability(t, current, evidence, in.At).Action != IncidentNoop {
+					t.Fatal("catching-up return earned confirmation or revived a removed event")
+				}
+				in.Ready, in.At = true, at.Add(110*time.Second)
+				evidence = advanceStability(t, evidence, in)
+				requireStabilityInstant(t, evidence.FirstSeenAt, at.Add(100*time.Second))
+				requireStabilityInstant(t, evidence.Since, in.At)
+				if planStability(t, current, evidence, in.At).Action != IncidentCreate {
+					t.Fatal("ready return must request a new generation")
+				}
+				fresh := &IncidentGeneration{Incident: &i}
+				if plan := planStability(t, fresh, evidence, at.Add(169*time.Second)); plan.Action != IncidentNoop {
+					t.Fatal("return confirmed before a full current-ready minute")
+				}
+				if plan := planStability(t, fresh, evidence, at.Add(170*time.Second)); plan.Action != IncidentConfirm {
+					t.Fatal("fresh return failed to confirm after a full current-ready minute")
+				}
+			})
+		}
+	}
+}
+
+// TestIncidentStabilityDiagnosticFactsDoNotRequireCutoff keeps negative/uncertain retention distinct from a positive candidate.
+func TestIncidentStabilityDiagnosticFactsDoNotRequireCutoff(t *testing.T) {
+	at := stabilityStart()
+	i := testIncident(testObservation().Match.Ref)
+	base := advanceStability(t, IncidentEvidence{}, stabilityInput(&i, at))
+	for _, state := range []IncidentEvidenceState{EvidenceWithdrawn, EvidenceOmitted, EvidenceReclassified, EvidenceUncertain} {
+		evidence := base
+		evidence.State, evidence.FirstSeenAt, evidence.DestructiveSince = state, nil, nil
+		if state == EvidenceUncertain {
+			evidence.Since = nil
+		}
+		if err := evidence.Validate(); err != nil {
+			t.Fatalf("diagnostic %s facts required a candidate cutoff: %v", state, err)
+		}
+	}
+	bad := base
+	bad.Incident, bad.State, bad.Since, bad.DestructiveSince = nil, EvidenceUncertain, nil, nil
+	if bad.Validate() == nil {
+		t.Fatal("cutoff without an incident was accepted")
+	}
+}
+
 // TestIncidentStabilityCorrectionWaitsBeforeAtomicReplacement retains original public attribution while the new search context qualifies.
 func TestIncidentStabilityCorrectionWaitsBeforeAtomicReplacement(t *testing.T) {
 	for _, name := range []string{"different ID", "name-only change", "ID with conflicting name", "team", "kind"} {

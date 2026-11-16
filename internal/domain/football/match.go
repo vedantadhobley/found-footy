@@ -44,6 +44,17 @@ const (
 	PhaseAwarded     Phase = "awarded"
 )
 
+// FinalStage records explicit final-result meaning independently of an optional
+// clock period. A missing period cannot turn a penalty or extra-time final into FT.
+type FinalStage string
+
+const (
+	FinalStageUnknown    FinalStage = ""
+	FinalStageRegulation FinalStage = "regulation"
+	FinalStageExtraTime  FinalStage = "extra_time"
+	FinalStagePenalties  FinalStage = "penalties"
+)
+
 // Period names the source-supported period; an empty value means unknown, not first half.
 type Period string
 
@@ -97,9 +108,12 @@ type Match struct {
 	Away        Team        `json:"away"`
 	Competition Competition `json:"competition"`
 	Phase       Phase       `json:"phase"`
-	Clock       Clock       `json:"clock"`
-	Score       Score       `json:"score"`
-	Shootout    Score       `json:"shootout"`
+	// Omission preserves previously persisted delivery hashes when final-stage
+	// evidence was unavailable; clock periods never fill this field implicitly.
+	FinalStage FinalStage `json:"final_stage,omitempty"`
+	Clock      Clock      `json:"clock"`
+	Score      Score      `json:"score"`
+	Shootout   Score      `json:"shootout"`
 	// ReportedWinner is optional source evidence, not a derived live leader or
 	// authorization to finalize a fixture. Consumers must apply result policy.
 	ReportedWinner TeamID `json:"reported_winner"`

@@ -81,9 +81,10 @@ The result returns current events, eligible warm-up work, pending discovery
 work, removed generations needing cleanup, and the next qualified deadline.
 Retries recover work from committed state, not from a new transition-receipt
 table. Discovery/workflow IDs must remain deterministic. `PublicChanged` is an
-edge diagnostic, not a durable notification obligation; the future owner must
-republish current dirty identities after successful reconciliation so a lost
-commit response cannot lose an update.
+edge diagnostic, not a durable notification obligation. The owner compares
+current canonical structure/status with its last acknowledged publication and
+recovers canonical membership during gaps, so a lost commit response cannot
+lose an update. See the [fixture lifecycle](./football-fixture-lifecycle.md).
 
 `Pending` describes qualified transition work, not fixture health. In particular,
 an untrusted correction without timer credit is not a running deadline. It must
@@ -107,21 +108,17 @@ Still required before runtime enablement:
 - The owner/reader lane, claim bridge, durable acquisition holds and independent
   effects now exist locally. Reviewed onboarding and bounded live runtime
   acceptance are still required; there is no production launcher.
-- Native fixture status/final-result projection, semantic-health policy and
-  ownership fences on remaining coordinator paths.
-- Completion/grace checks that understand pending native transitions and source
-  health. Native named warm-up now has counter-independent browser ownership;
-  final lifecycle integration remains.
+- Native status/final-result projection and guarded grace/completion now exist
+  locally. Semantic-health policy and ownership fences on remaining coordinator
+  paths still gate enablement. Native named warm-up has counter-independent
+  browser ownership; retirement also checks obligations without timer credit.
 - Explicit treatment of later clock/name edits in immutable downstream workflow
   inputs; updating a database row does not update an already running search.
-- First-seen recovery after a removed play returns through a reader restart.
-  A negative episode currently retains its old cutoff, and a readiness reset
-  erases that negative marker. The returned play gets a fresh UUID and full
-  minute, but can inherit its pre-removal tweet cutoff. Before destructive
-  enablement, separate ended positive-candidate cutoff from retained diagnostic
-  facts: preserve nil cutoff through gaps and start it on the next positive
-  candidate. Add removal/reclaim/return regressions; no extra history table is
-  needed. The current default-false destructive runtime cannot create this case.
+- Removed-return cutoff recovery is fixed locally: trusted negatives clear the
+  ended positive-candidate cutoff, gaps preserve that nil state, and the next
+  positive candidate starts a fresh cutoff. Diagnostic incident facts remain.
+  Ordinary positive/provisional recovery keeps its cutoff. Real PostgreSQL
+  regressions cover removal/reclaim/return and a fresh generation/full minute.
 - Reviewed identity onboarding, retirement of raw vendor-ID creation, consumer
   nullability acceptance and separately approved migration/deployment.
 

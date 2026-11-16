@@ -35,11 +35,12 @@ func newFootballFeedWorker(deps *bootstrap.Deps, client *temporal.Client, instru
 	fixtures := pg.NewFixtureRepo(pool)
 	general.RegisterWorkflow(ffwf.FootballFeedWorkflow)
 	general.RegisterActivity(&feedactivity.ReconcileActivities{
-		Sources: sources, Fixtures: fixtures, Spawner: spawner,
+		Sources: sources, Fixtures: fixtures, Events: pg.NewEventRepo(pool), Spawner: spawner,
 		FleetEnabled: deps.Cfg.FirefoxFleet.Enabled,
 		// Native semantic-health integration is a separate cutover gate.
 		// Do not infer destructive permission from source transport readiness.
-		Options: pg.NativeReconcileOptions{DestructiveAllowed: false},
+		Options: pg.NativeReconcileOptions{DestructiveAllowed: false, LifecycleEnabled: true,
+			TerminalGracePeriod: deps.Cfg.Workflows.TerminalGracePeriod},
 	})
 	w := temporal.NewWorkerForQueue(client, instruments, feedcontract.ReaderTaskQueue(client.TaskQueue()),
 		footballReaderWorkerOptions(deps.Cfg.ESPN.ReaderConcurrency))

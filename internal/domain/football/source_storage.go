@@ -100,6 +100,10 @@ type SourceState struct {
 	SourceDelivery
 	Revision   int64
 	LeaseUntil *time.Time
+	// TerminalSince anchors the current ordered terminal episode to database
+	// receipt time. Gaps preserve it; a ready known nonterminal sample clears it.
+	// This is retirement evidence, not the canonical display-recency timestamp.
+	TerminalSince *time.Time
 	// Recovery controls outlive a reader claim and release. RetryNotBefore uses
 	// database receipt time; access refusal requires explicit authority change.
 	RetryNotBefore *time.Time

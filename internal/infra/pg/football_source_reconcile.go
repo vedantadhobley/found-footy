@@ -24,6 +24,10 @@ type NativeReconcileOptions struct {
 	// ExpectedSessionID fences a particular runtime reader. Nil retains the
 	// explicit current-state inspection behavior used by storage callers.
 	ExpectedSessionID uuid.UUID
+	// LifecycleEnabled extends the transaction to active fixture projection and
+	// retirement. Storage-only callers retain their existing event-only behavior.
+	LifecycleEnabled    bool
+	TerminalGracePeriod time.Duration
 }
 
 // NativeReconcileResult returns current recoverable work rather than ephemeral
@@ -40,6 +44,10 @@ type NativeReconcileResult struct {
 	NextDeadline     *time.Time
 	PublicChanged    bool
 	Pending          bool
+	Fixture          *fixture.Fixture
+	Completed        bool
+	Completion       fixture.CompletionAssessment
+	ProjectionKnown  bool
 }
 
 // ReconcileSourceFixture reads and reconciles only the current durable source
@@ -55,7 +63,10 @@ func (r *FootballSourceRepo) ReconcileSourceFixture(ctx context.Context, authori
 	if options.RemovalWindow == 0 {
 		options.RemovalWindow = time.Minute
 	}
-	if authority.Match.Source != football.SourceESPN || options.ConfirmationWindow <= 0 || options.RemovalWindow <= 0 {
+	if options.LifecycleEnabled && options.TerminalGracePeriod == 0 {
+		options.TerminalGracePeriod = time.Hour
+	}
+	if authority.Match.Source != football.SourceESPN || options.ConfirmationWindow <= 0 || options.RemovalWindow <= 0 || (options.LifecycleEnabled && options.TerminalGracePeriod <= 0) {
 		return result, football.ErrSourceConflict
 	}
 	tx, err := r.pool.Begin(ctx)
@@ -92,6 +103,14 @@ func (r *FootballSourceRepo) ReconcileSourceFixture(ctx context.Context, authori
 		return result, err
 	}
 	options.DestructiveAllowed = options.DestructiveAllowed && storedDestructive
+	if options.LifecycleEnabled {
+		projected, known, changed, err := projectNativeFixtureTx(ctx, tx, f, state, now, options.DestructiveAllowed)
+		if err != nil {
+			return NativeReconcileResult{}, err
+		}
+		f, result.Fixture, result.ProjectionKnown = projected, projected, known
+		result.PublicChanged = changed
+	}
 	occurrences, err := lockNativeOccurrences(ctx, tx, authority)
 	if err != nil {
 		return result, err
@@ -113,6 +132,17 @@ func (r *FootballSourceRepo) ReconcileSourceFixture(ctx context.Context, authori
 		result.Pending = result.Pending || pending
 		if deadline != nil && (result.NextDeadline == nil || deadline.Before(*result.NextDeadline)) {
 			result.NextDeadline = deadline
+		}
+	}
+	if options.LifecycleEnabled {
+		// Canonical transitions above can replace pointers and accepted facts.
+		// Completion must assess the final transaction state, not the old slice.
+		occurrences, err = lockNativeOccurrences(ctx, tx, authority)
+		if err != nil {
+			return NativeReconcileResult{}, err
+		}
+		if err := completeNativeFixtureTx(ctx, tx, state, occurrences, now, options, &result); err != nil {
+			return NativeReconcileResult{}, err
 		}
 	}
 	if err := loadNativeOwedWork(ctx, tx, authority, occurrences, &result); err != nil {

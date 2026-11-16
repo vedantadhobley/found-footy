@@ -201,6 +201,7 @@ func TestFootballFixtureImportLifecycleAndPlayedGuards(t *testing.T) {
 		in.Match.Kickoff = in.ObservedAt.Add(time.Minute)
 		if test.phase == football.PhaseFinished {
 			in.Match.Kickoff = in.ObservedAt.Add(-48 * time.Hour)
+			in.Match.FinalStage = football.FinalStageRegulation
 		}
 		created, err := repo.ImportFixture(ctx, in)
 		require.NoError(t, err)
@@ -213,6 +214,7 @@ func TestFootballFixtureImportLifecycleAndPlayedGuards(t *testing.T) {
 		}
 		in.ObservedAt = in.ObservedAt.Add(time.Hour)
 		in.Match.Phase, in.Match.Kickoff = football.PhaseScheduled, in.ObservedAt.Add(72*time.Hour)
+		in.Match.FinalStage = football.FinalStageUnknown
 		result, err := repo.ImportFixture(ctx, in)
 		require.NoError(t, err)
 		require.Equal(t, football.ImportNoop, result.Outcome)

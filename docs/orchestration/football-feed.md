@@ -3,8 +3,9 @@
 **State:** implemented locally on `feat/espn-primary-provider`; not enabled or
 deployed. `ESPN_RUNTIME_ENABLED=false` is the default. API-Football ingestion,
 poll schedules and production ownership remain unchanged. This implements the
-reader/owner part of the [runtime plan](../design/proposals/espn-native-runtime.md),
-not the remaining fixture projection, health or cutover work.
+reader/owner part of the [runtime plan](../design/proposals/espn-native-runtime.md)
+and local [fixture lifecycle](../football-fixture-lifecycle.md), not native
+semantic-health enforcement or production cutover.
 
 ## Ownership and admission
 
@@ -107,12 +108,23 @@ and authority transfer. Their historical authority binding remains sufficient
 for safe idempotent teardown. Cancellation is followed by share/object teardown
 and browser release; failed work cannot silently settle terminal shutdown.
 
-Publication uses immutable fixture dirty IDs, never a stale inline source
-projection. Successful reconciliation requests publication even when its
-transaction-local `PublicChanged` is false, including recovery during gaps.
-In-flight publication coalesces newer requests. Final owner exit requires its
-publication acknowledgement. Async video/phase processing still uses the
-existing `event.update` contract.
+Publication compares canonical structural inputs and status with the last
+acknowledged projection, not the transaction-local `PublicChanged` edge. Initial
+state and changed structure use `fixture.update` dirty IDs. Clock and same-group
+pause changes use `fixture.status`; unchanged reads are quiet. No raw source
+projection is published. Gap recovery rereads canonical event membership, so a
+lost commit response cannot lose an update. In-flight publication captures its
+own target and coalesces newer desired state; failures invalidate acknowledgement
+certainty and retry through a full dirty-ID update. Final owner exit requires
+the final publication acknowledgement. Async video/phase processing still uses
+the existing `event.update` contract.
+
+The local lifecycle transaction projects native status/results and assesses
+terminal grace after incident transitions. Its precise future deadline joins
+incident deadlines; expired-but-blocked grace does not hot loop. A successful
+completion stops the reader and drains effects. The worker still supplies false
+destructive permission, so native retirement cannot activate before semantic
+policy is integrated.
 
 ## Remaining release gates
 
@@ -120,9 +132,9 @@ This runtime is executable only when explicitly enabled and started against a
 reviewed active authority. There is no production launcher or automatic fixture
 onboarding in this slice. Enabling the flag is not a provider cutover.
 
-Native fixture status/results, final grace and completion, remaining legacy
-writer fences, source/authority semantic-health evidence, replacement scheduled
-ingestion and consumer acceptance remain separate work. Destructive permission
+Remaining legacy writer fences, source/authority semantic-health evidence,
+replacement scheduled ingestion and consumer acceptance remain separate work.
+Native status/results and guarded grace/completion now exist locally. Destructive permission
 stays false in both reader deliveries and reconciliation composition until that
 policy exists. Do not use this positive path in production and assume source
 withdrawals/corrections are enforced.

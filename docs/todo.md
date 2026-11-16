@@ -57,7 +57,8 @@ the current branch.
   bounded reader implemented/tested offline November 6; source-storage foundation
   added locally November 7; atomic native incident reconciliation added locally
   November 15. The local opt-in owner now connects acquisition, confirmation
-  and existing pipeline effects. Fixture lifecycle/health and cutover remain.
+  and existing pipeline effects. Native status/results and guarded terminal
+  lifecycle added locally November 16; semantic health and cutover remain.
 - **Decision:** [ESPN becomes the primary provider](./decisions/2026-11-05-espn-becomes-primary-football-provider.md).
   Remove API-Football after a controlled cutover, not a permanent dual-provider
   platform. The known Turkish assist and Turkish Cup coverage loss is accepted.
@@ -104,29 +105,38 @@ the current branch.
   minute windows, and atomically confirms/refines/retires/replaces native
   generations with audit and checklist state. Retrying owners can recover work
   from committed state. This now has a local opt-in workflow and native browser
-  warm-up protection; semantic health and fixture projection/completion remain.
+  warm-up protection. Guarded fixture lifecycle is now connected locally;
+  semantic health still gates destructive enablement.
 - **Owner slice:** [Native fixture ownership](./orchestration/football-feed.md)
   supplies a capped reader lane, durable source retry/refusal controls,
   ordinal-aware recovery, precise timers and independent existing effects.
   Real disposable Temporal/Postgres acceptance confirms one native generation
   and actual downstream dispatch, not live ESPN or production readiness.
-- **Remaining native edges:** Fixture import rejects AET/PEN finals without
-  coherent explicit period evidence; native final-result stage needs a distinct
-  representation before reconciliation can handle that ambiguity. Owner
-  onboarding must also pin/reacquire verified competition routing rather than
+- **Lifecycle slice:** [Native fixture lifecycle](./football-fixture-lifecycle.md)
+  projects canonical status/results, independently represents explicit final
+  stage, records ordered terminal episodes and assesses grace/debt atomically.
+  It preserves final-whistle recency and existing status-versus-dirty messages.
+  Retirement remains permission-gated and false in worker composition.
+- **Remaining native edges:** Owner
+  onboarding must pin/reacquire verified competition routing rather than
   reconstructing a slug from canonical identity. See the import ledger above.
-- **Removal recovery gate:** A removed play returning after a reader claim can
-  inherit its earlier tweet cutoff because uncertainty erases the negative
-  episode marker while retaining FirstSeenAt. Identity and the full confirmation
-  minute remain correct. Before destructive enablement, clear only the ended
-  positive-candidate cutoff, retain diagnostic facts, and test removal/reclaim/
-  return. See the [reconciliation release gates](./football-reconciliation.md#ownership-and-release-gates).
-- **Next:** Native fixture projection/results and semantic health, terminal
-  grace/completion, remaining old-writer fences, reviewed onboarding/replacement
+- **Removal recovery:** Trusted negatives now clear the ended candidate cutoff,
+  preserving diagnostic facts; removal/reclaim/return tests prove fresh cutoff,
+  UUID and full minute. Ordinary gaps preserve live candidate cutoffs.
+- **Next:** Source/authority semantic health and remaining old-writer fences,
+  reviewed onboarding/replacement
   ingestion and consumer/live acceptance. Add a reviewed operator route for
   clearing a resolved same-authority access refusal before enablement. Test safe
   cutover, not identical coverage or provider selection. Do not use timer Pending
   alone as a health gate.
+- **Writer-isolation review:** The guarded provider mutation repository already
+  rejects native origin/current ESPN authority. Direct `FixtureRepo` ingest,
+  refresh and audited transition methods still need that same ownership fence.
+  Legacy event insert/vote/removal paths must reject legacy-shaped mutations
+  inside native-owned fixtures, while provider-neutral downstream completion
+  remains allowed. Legacy selectors/`ProviderHealthRepo.Observe` must not write
+  native facts into API-Football's singleton health baseline. Binding alone is
+  not ownership; expired leases do not restore legacy write authority.
 - **Boundary:** No production migration, provider-authority change, credential
   removal, historical repair or new recording campaign is authorized here.
 

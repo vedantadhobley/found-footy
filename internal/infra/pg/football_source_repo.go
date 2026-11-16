@@ -117,7 +117,7 @@ func (r *FootballSourceRepo) AssignAuthority(ctx context.Context, binding footba
 		session_generation=0,session_id=NULL,lease_until=NULL,readiness='unavailable',destructive_allowed=false,
 		continuity=0,delivery_ordinal=0,wire_mid=0,checkpoint_mid=0,revision=0,
 		baseline=true,normalized_observation=NULL,received_at=NULL,wire_received_at=NULL,delivery_hash=NULL,
-		retry_not_before=NULL,access_refused=false,last_failure=''`, binding.FixtureID, out.Epoch)
+		retry_not_before=NULL,access_refused=false,last_failure='',terminal_since=NULL`, binding.FixtureID, out.Epoch)
 	if err != nil {
 		return out, err
 	}
