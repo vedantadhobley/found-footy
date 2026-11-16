@@ -45,10 +45,16 @@ func (r *FootballSourceRepo) ClaimSourceSession(ctx context.Context, authority f
 		if !live || current.Fence.Generation != expectedGeneration+1 {
 			return out, football.ErrSourceFence
 		}
-		return current, tx.Commit(ctx)
-	}
-	if current.Fence.Generation != expectedGeneration {
+	} else if current.Fence.Generation != expectedGeneration {
 		return out, football.ErrSourceFence
+	}
+	if held, err := sourceRecoveryHeld(ctx, tx, authority.FixtureID); err != nil {
+		return out, err
+	} else if held {
+		return current, football.ErrSourceRecoveryHeld
+	}
+	if current.Fence.SessionID == sessionID {
+		return current, tx.Commit(ctx)
 	}
 	_, err = tx.Exec(ctx, `UPDATE fixture_source_state SET session_generation=session_generation+1,
 		session_id=$2,lease_until=clock_timestamp()+($3*interval '1 microsecond'),
@@ -108,6 +114,13 @@ func (r *FootballSourceRepo) PersistSourceDelivery(ctx context.Context, fence fo
 	if delivery.Ordinal == current.Ordinal && bytes.Equal(hash[:], previousHash) {
 		return current, tx.Commit(ctx)
 	}
+	if delivery.State != football.AcquisitionUnavailable {
+		if held, err := sourceRecoveryHeld(ctx, tx, fence.Authority.FixtureID); err != nil {
+			return out, err
+		} else if held {
+			return current, football.ErrSourceRecoveryHeld
+		}
+	}
 	if delivery.Ordinal != current.Ordinal+1 || delivery.Continuity < current.Continuity {
 		return out, football.ErrSourceFence
 	}
@@ -148,14 +161,28 @@ func (r *FootballSourceRepo) PersistSourceDelivery(ctx context.Context, fence fo
 	if err := advanceNativeEvidenceTx(ctx, tx, fence, current, delivery, current.Observation, evidenceAt); err != nil {
 		return out, err
 	}
+	failureReason, retryMicros := football.SourceFailureNone, int64(0)
+	if delivery.Failure != nil {
+		failureReason = delivery.Failure.Reason
+		retryMicros = delivery.Failure.RetryAfter.Microseconds()
+		// PostgreSQL timestamps have microsecond precision. Round a positive
+		// fractional hint up rather than reconnecting before the source permits.
+		if delivery.Failure.RetryAfter%time.Microsecond != 0 {
+			retryMicros++
+		}
+	}
 	tag, err := tx.Exec(ctx, `UPDATE fixture_source_state SET continuity=$2,delivery_ordinal=$3,
 		readiness=$4,wire_mid=$5,checkpoint_mid=$6,baseline=$7,received_at=$8,wire_received_at=$9,
 		normalized_observation=$10,delivery_hash=$11,revision=$12,
-		lease_until=clock_timestamp()+($13*interval '1 microsecond'),destructive_allowed=$14
+		lease_until=clock_timestamp()+($13*interval '1 microsecond'),destructive_allowed=$14,
+		retry_not_before=CASE WHEN $16::bigint>0 THEN GREATEST(retry_not_before,clock_timestamp()+($16::bigint*interval '1 microsecond'))
+			WHEN $4='ready' THEN NULL ELSE retry_not_before END,
+		access_refused=access_refused OR $15='access_denied',
+		last_failure=CASE WHEN $15<>'' THEN $15 WHEN $4='ready' THEN '' ELSE last_failure END
 		WHERE fixture_id=$1 AND lease_until>clock_timestamp()`,
 		fence.Authority.FixtureID, delivery.Continuity, delivery.Ordinal, delivery.State, delivery.WireMID,
 		delivery.CheckpointMID, delivery.Baseline, delivery.ReceivedAt, delivery.WireReceivedAt,
-		snapshot, hash[:], revision, lease.Microseconds(), delivery.DestructiveAllowed)
+		snapshot, hash[:], revision, lease.Microseconds(), delivery.DestructiveAllowed, failureReason, retryMicros)
 	if err != nil {
 		return out, err
 	}
@@ -210,5 +237,17 @@ func validSourceDelivery(d football.SourceDelivery) bool {
 	if d.Ordinal < 1 || d.Continuity < 1 || d.ReceivedAt.IsZero() || d.WireMID < 0 || d.CheckpointMID < 0 || d.CheckpointMID > d.WireMID || d.WireMID > 999999999999 {
 		return false
 	}
+	if d.Failure != nil && (d.State != football.AcquisitionUnavailable || !d.Failure.Valid()) {
+		return false
+	}
 	return d.State == football.AcquisitionCatchingUp || d.State == football.AcquisitionReady || d.State == football.AcquisitionUnavailable
+}
+
+// sourceRecoveryHeld evaluates controls under the shared fixture lock using
+// database time. Neither worker clock skew nor a fresh token bypasses a hold.
+func sourceRecoveryHeld(ctx context.Context, tx sourceQuerier, fixtureID int64) (bool, error) {
+	var held bool
+	err := tx.QueryRow(ctx, `SELECT access_refused OR COALESCE(retry_not_before>clock_timestamp(),false)
+		FROM fixture_source_state WHERE fixture_id=$1`, fixtureID).Scan(&held)
+	return held, err
 }

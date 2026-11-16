@@ -1,0 +1,134 @@
+# Native fixture feed ownership
+
+**State:** implemented locally on `feat/espn-primary-provider`; not enabled or
+deployed. `ESPN_RUNTIME_ENABLED=false` is the default. API-Football ingestion,
+poll schedules and production ownership remain unchanged. This implements the
+reader/owner part of the [runtime plan](../design/proposals/espn-native-runtime.md),
+not the remaining fixture projection, health or cutover work.
+
+## Ownership and admission
+
+`FootballFeedWorkflow` owns one canonical fixture and source authority epoch,
+under `football-feed-<fixture_id>-<epoch>`. Its input also pins a reviewed ESPN
+competition route. Changing a slug does not change canonical identity. The
+workflow rejects an unexpected workflow ID; it never binds or transfers a
+fixture itself.
+
+Each enabled worker adds an activity-only `<base>-espn-reader` lane. Its
+`ESPN_READER_CONCURRENCY` defaults to sixteen per process, with allowed bounds
+one through sixty-four. Excess work waits in Temporal before execution starts;
+there is no host service, separate container, fixed request-rate sleep or new
+cron. Existing worker memory caps are unchanged. Peak coverage, queued-reader
+age and heap use still require bounded live acceptance before enablement.
+
+The reader activity has a six-hour execution ceiling, thirty-second heartbeat
+timeout and no automatic activity retry. Each logical restart gets a new
+recorded UUID. Worker shutdown/cancellation closes the socket and releases only
+that claim. Reusing a token after it already delivered data is rejected, not
+treated as permission to restart a local cursor.
+
+## Source delivery and recovery
+
+`ReaderActivities.ReadFootballFeed` claims only after execution admission. It
+validates each new participant/competition identity against reviewed canonical
+references, including home/away orientation, before persisting its snapshot.
+Names never create a crosswalk. Invalid ownership, routing or parent identity
+is terminal; transient storage errors stop the reader and allow owner recovery.
+
+Every real source update is persisted serially under a three-minute DB lease
+and ten-second storage-call bound. Source inactivity/catch-up limits remain
+ninety/sixty seconds. Temporal keepalives prove process liveness only; they do
+not renew source readiness. Claim/release and source gaps reset unfinished
+[incident evidence](../football-reconciliation.md).
+
+The bridge yields on a classified source failure before the adapter's internal
+reconnect wait. Retry deadlines use the maximum of the source hint and bounded
+exponential owner recovery, with a deterministic per-fixture stagger. A healthy
+ready minute resets local fallback backoff. Long waits use a Temporal timer,
+not a reader slot or extended source lease.
+
+`fixture_source_state` now retains:
+
+- `retry_not_before`: database receipt time plus a source/recovery delay.
+- `access_refused`: sticky acquisition refusal.
+- `last_failure`: a bounded reason enum, not upstream prose or a raw response.
+
+The failure delivery and these controls commit atomically. Identical retry
+receipts extend neither deadline nor lease; a later shorter hint cannot shorten
+an existing hold. Release and a new token preserve controls. A claim cannot
+bypass a current hold. Readiness can clear expired retry state, but access
+refusal remains blocked until a separately reviewed authority change. No
+same-authority operator-unblock command ships here.
+
+These controls close the crash after unavailable persistence but before activity
+completion: a successor still honors the refusal or future deadline. They are
+transport controls, not native semantic-health enforcement.
+
+## Wakes, deadlines and bounded history
+
+After persisted revision/readiness changes, the reader sends
+`football-feed.changed` with only session UUID and delivery ordinal to the exact
+owner run. Heartbeats do not send a signal for every packet. Hints can coalesce
+or fail: the owner also rereads the database every thirty seconds. This safety
+timer performs no ESPN request.
+
+The owner schedules the exact next incident deadline independently of browser,
+discovery, media cleanup and publication work. A sixty-one-second deadline is
+not rounded to a thirty-second tick. Old-session hints cannot replay facts or
+wake stale work into a new session. Canonical reconciliation checks the expected
+session again inside its locked transaction.
+
+History normally rotates after a settled soft cycle limit. An unconditional
+hard cycle/history ceiling also applies during prolonged pending state or
+storage failures. Rotation cancels and drains the old reader before a fresh
+claim. It deliberately resets unfinished qualification credit; committed events,
+discovery checklists, removed generations and source recovery controls survive.
+
+## Existing pipeline, independent effects
+
+The owner reuses `ProvisionFirefox`, `DestroyEvent`, `ReleaseFirefox`, the
+existing Temporal event spawner and `PublishFixtureBatch`. Independent work
+does not await a slow unrelated warm-up or cleanup before starting discovery.
+Only one operation of each kind for an event is in flight in one owner.
+
+`EnsureFootballEventDiscovery` reloads the current native generation, exact
+source/session, active fixture, trigger latch and pending primary checklist
+before spawning `event-<uuid>`. It does not reuse a captured scorer/clock payload.
+Name-only native actors are searchable; legacy actors retain their prior
+eligibility rule. Missing or incompatible explicit native clock targets use the
+existing zero/unverified boundary without changing canonical nullable clocks.
+
+Pre-search browser ownership now includes a named current native generation at
+counter zero. In-progress discovery retains the existing checklist-based lease.
+No fabricated presence vote is needed to prevent the reaper killing warm-up.
+
+Removed UUIDs remain cleanup work during source outages, inactive fixture state
+and authority transfer. Their historical authority binding remains sufficient
+for safe idempotent teardown. Cancellation is followed by share/object teardown
+and browser release; failed work cannot silently settle terminal shutdown.
+
+Publication uses immutable fixture dirty IDs, never a stale inline source
+projection. Successful reconciliation requests publication even when its
+transaction-local `PublicChanged` is false, including recovery during gaps.
+In-flight publication coalesces newer requests. Final owner exit requires its
+publication acknowledgement. Async video/phase processing still uses the
+existing `event.update` contract.
+
+## Remaining release gates
+
+This runtime is executable only when explicitly enabled and started against a
+reviewed active authority. There is no production launcher or automatic fixture
+onboarding in this slice. Enabling the flag is not a provider cutover.
+
+Native fixture status/results, final grace and completion, remaining legacy
+writer fences, source/authority semantic-health evidence, replacement scheduled
+ingestion and consumer acceptance remain separate work. Destructive permission
+stays false in both reader deliveries and reconciliation composition until that
+policy exists. Do not use this positive path in production and assume source
+withdrawals/corrections are enforced.
+
+The new migration is additive and separately gated for production. Disposable
+Postgres/Temporal tests cover real claim/delivery/confirmation/spawn/cancellation;
+virtual-clock tests cover precise deadlines, lost/stale hints, waits and owner
+history. No live ESPN subscription or production mutation is acceptance evidence
+for this implementation.

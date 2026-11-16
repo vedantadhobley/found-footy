@@ -123,8 +123,9 @@ func (r *EventRepo) Get(ctx context.Context, id uuid.UUID) (*event.Event, error)
 // owns warmup, including the trigger-to-checklist crash/retry handoff. Afterwards,
 // an unfinished downstream row owns the browser regardless of fixture state.
 // Completed discovery alone cannot retain a failed-release browser until full time.
-// Removed events never own browsers; anonymous zero-counter placeholders do not
-// own warmup. Pending rows remain conservative ownership, not a Temporal liveness test.
+// Current named native generations own pre-trigger warmup without a fabricated
+// counter. Removed events never own browsers; anonymous placeholders do not own
+// warmup. Pending rows remain conservative ownership, not a Temporal liveness test.
 func (r *EventRepo) ListLiveFleetEventIDs(ctx context.Context) ([]uuid.UUID, error) {
 	rows, err := r.pool.Query(ctx, `
 		SELECT e.id
@@ -132,7 +133,14 @@ func (r *EventRepo) ListLiveFleetEventIDs(ctx context.Context) ([]uuid.UUID, err
 		JOIN fixtures f ON f.id = e.fixture_id
 		WHERE e.removed = false
 		  AND (
-		      (f.state = 'active' AND e.debounce_count > 0
+		      (f.state = 'active' AND (
+		          (e.source_occurrence_id IS NULL AND e.debounce_count > 0)
+		          OR (e.source_occurrence_id IS NOT NULL AND NOT e.downstream_triggered
+		              AND NULLIF(BTRIM(e.player_name),'') IS NOT NULL
+		              AND EXISTS(SELECT 1 FROM source_occurrences o
+		                  WHERE o.id=e.source_occurrence_id AND o.current_event_id=e.id
+		                  AND o.current_generation=e.source_generation))
+		       )
 		       AND NOT EXISTS (
 		           SELECT 1 FROM event_downstream_workflows edw
 		           WHERE edw.event_id = e.id AND edw.workflow_type = 'discovery'

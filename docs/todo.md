@@ -56,7 +56,8 @@ the current branch.
 - **Status:** `confirmed` — ESPN selected; pure observations, native decoder and
   bounded reader implemented/tested offline November 6; source-storage foundation
   added locally November 7; atomic native incident reconciliation added locally
-  November 15. Runtime integration and cutover remain.
+  November 15. The local opt-in owner now connects acquisition, confirmation
+  and existing pipeline effects. Fixture lifecycle/health and cutover remain.
 - **Decision:** [ESPN becomes the primary provider](./decisions/2026-11-05-espn-becomes-primary-football-provider.md).
   Remove API-Football after a controlled cutover, not a permanent dual-provider
   platform. The known Turkish assist and Turkish Cup coverage loss is accepted.
@@ -87,13 +88,13 @@ the current branch.
   live-source/canonical acceptance. Production and the campaign are unchanged.
 - **Storage slice:** [Match/play identity and reader fences](./football-source-storage.md)
   preserve canonical identities, add native-generation constraints and latest-only
-  normalized evidence under durable CAS/lease/ordinal checks. This has no runtime
-  caller. The legacy mutation repository now rejects native-origin or ESPN-owned
+  normalized evidence under durable CAS/lease/ordinal checks. The default-off
+  owner now calls this boundary. The legacy mutation repository rejects native-origin or ESPN-owned
   fixtures before writes/cached effects; direct writers and health need review.
 - **Canonical slice:** [Entity identity and native event storage](./football-canonical-storage.md)
   now supplies local mappings/allocation, native nullable reads and fenced
   generation creation. The new public nullability has a coordinated consumer
-  handoff; no runtime caller is enabled.
+  handoff; only the local default-off owner calls the native path.
 - **Fixture slice:** [Native fixture import](./football-fixture-import.md) adds
   bounded membership/date discovery, guarded canonical creation and immutable
   origin locally. Reviewed mappings retain IDs; raw-ID creation still blocks
@@ -102,17 +103,30 @@ the current branch.
   now preserves ordered contradictions before owner reads, starts qualified
   minute windows, and atomically confirms/refines/retires/replaces native
   generations with audit and checklist state. Retrying owners can recover work
-  from committed state. No workflow, semantic-health classifier, fixture
-  projection/completion or browser lease integration is enabled.
+  from committed state. This now has a local opt-in workflow and native browser
+  warm-up protection; semantic health and fixture projection/completion remain.
+- **Owner slice:** [Native fixture ownership](./orchestration/football-feed.md)
+  supplies a capped reader lane, durable source retry/refusal controls,
+  ordinal-aware recovery, precise timers and independent existing effects.
+  Real disposable Temporal/Postgres acceptance confirms one native generation
+  and actual downstream dispatch, not live ESPN or production readiness.
 - **Remaining native edges:** Fixture import rejects AET/PEN finals without
   coherent explicit period evidence; native final-result stage needs a distinct
   representation before reconciliation can handle that ambiguity. Owner
   onboarding must also pin/reacquire verified competition routing rather than
   reconstructing a slug from canonical identity. See the import ledger above.
-- **Next:** Integrate the per-fixture feed owner and reader lane, then native
-  fixture projection/health, completion and browser lease protection, replacement
-  ingestion and consumer acceptance. Test safe cutover, not identical coverage
-  or provider selection. Do not use timer Pending alone as a health gate.
+- **Removal recovery gate:** A removed play returning after a reader claim can
+  inherit its earlier tweet cutoff because uncertainty erases the negative
+  episode marker while retaining FirstSeenAt. Identity and the full confirmation
+  minute remain correct. Before destructive enablement, clear only the ended
+  positive-candidate cutoff, retain diagnostic facts, and test removal/reclaim/
+  return. See the [reconciliation release gates](./football-reconciliation.md#ownership-and-release-gates).
+- **Next:** Native fixture projection/results and semantic health, terminal
+  grace/completion, remaining old-writer fences, reviewed onboarding/replacement
+  ingestion and consumer/live acceptance. Add a reviewed operator route for
+  clearing a resolved same-authority access refusal before enablement. Test safe
+  cutover, not identical coverage or provider selection. Do not use timer Pending
+  alone as a health gate.
 - **Boundary:** No production migration, provider-authority change, credential
   removal, historical repair or new recording campaign is authorized here.
 

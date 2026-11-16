@@ -19,6 +19,12 @@ var readerLeaguePattern = regexp.MustCompile(`^[a-z][a-z0-9_]{1,15}(?:\.[a-z0-9_
 var readerMatchPattern = regexp.MustCompile(`^[1-9][0-9]{0,11}$`)
 var readerHostPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,120}\.fastcast\.semfs\.engsvc\.go\.com$`)
 
+// Validate checks the fixed topic-routing contract before an owner claims a durable reader session.
+func (topic ReaderTopic) Validate() error {
+	_, err := readerTopicName(topic)
+	return err
+}
+
 // readerTopicName validates source routing identifiers without permitting URL/path injection.
 func readerTopicName(topic ReaderTopic) (string, error) {
 	if len(topic.League) > 64 || !readerLeaguePattern.MatchString(topic.League) || !readerMatchPattern.MatchString(string(topic.MatchID)) {

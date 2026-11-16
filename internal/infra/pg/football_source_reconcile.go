@@ -21,6 +21,9 @@ type NativeReconcileOptions struct {
 	ConfirmationWindow time.Duration
 	RemovalWindow      time.Duration
 	DestructiveAllowed bool
+	// ExpectedSessionID fences a particular runtime reader. Nil retains the
+	// explicit current-state inspection behavior used by storage callers.
+	ExpectedSessionID uuid.UUID
 }
 
 // NativeReconcileResult returns current recoverable work rather than ephemeral
@@ -71,6 +74,9 @@ func (r *FootballSourceRepo) ReconcileSourceFixture(ctx context.Context, authori
 		return result, err
 	}
 	if !live || state.Fence.Authority != authority || state.State != football.AcquisitionReady || state.Observation == nil {
+		return result, football.ErrSourceFence
+	}
+	if options.ExpectedSessionID != uuid.Nil && state.Fence.SessionID != options.ExpectedSessionID {
 		return result, football.ErrSourceFence
 	}
 	f, err := lockedFixture(ctx, tx, authority.FixtureID)

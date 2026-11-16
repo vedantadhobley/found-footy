@@ -1,10 +1,13 @@
 # Football source identity and reader storage
 
 **State:** implemented locally on `feat/espn-primary-provider`, November 7,
-2026; not migrated to production or wired into a worker. This is the storage
+2026; not migrated to production. Later worker integration remains default-off.
+This is the storage
 foundation for the [ESPN migration](./design/proposals/espn-primary-provider.md),
 not a completed provider cutover. API-Football still owns application ingestion
-and reconciliation. The [native reader](./espn.md) has no persistence caller yet.
+and reconciliation in production. The local default-off
+[fixture owner](./orchestration/football-feed.md) now supplies a persistence
+caller, with no production authority change.
 
 ## Scope and identity
 
@@ -13,10 +16,12 @@ reviewed source mappings, compare-and-swap ownership and latest-only normalized
 evidence. Those methods never create fixtures/events, start discovery or publish
 NATS. The later [canonical extension](./football-canonical-storage.md) adds fenced
 native generation creation. The [fixture import extension](./football-fixture-import.md)
-adds guarded native fixture creation/staging refresh. Neither has a runtime
-caller. The [reconciliation extension](./football-reconciliation.md) now folds
+adds guarded native fixture creation/staging refresh. The reconciliation owner
+is opt-in; scheduled fixture import remains disconnected. The
+[reconciliation extension](./football-reconciliation.md) now folds
 ordered deliveries into bounded occurrence episodes and applies the accepted
-continuous-minute policy, still without a runtime caller.
+continuous-minute policy. Its local opt-in owner reuses those APIs; production
+remains disconnected.
 
 | Storage | Invariant |
 |---|---|
@@ -108,6 +113,14 @@ Transport-ready partial inventories remain partial. None of these operations
 turns a heartbeat, replay or elapsed lease time into a confirmation vote or an
 absence-safe inventory. Semantic health and its future source/authority namespace
 remain separate from this acquisition record.
+
+The owner integration adds bounded `last_failure`, database-owned
+`retry_not_before` and sticky `access_refused` controls. They commit with a
+failure delivery, survive release/replacement and gate claims. A repeated
+receipt extends neither hold nor lease. A shorter hint cannot shorten a hold;
+ready recovery clears expired retry state, not refusal. An explicit reviewed
+new authority can reset those controls; no automatic unblock operation ships.
+See the owner ledger above for recovery and live-acceptance boundaries.
 
 ## Native event schema and compatibility
 

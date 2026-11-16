@@ -1,0 +1,291 @@
+// Native feed effects run independently so browser/media latency cannot stall source reconciliation deadlines.
+package workflow
+
+import (
+	"errors"
+	"sort"
+	"time"
+
+	"github.com/google/uuid"
+	"go.temporal.io/api/serviceerror"
+	"go.temporal.io/sdk/temporal"
+	"go.temporal.io/sdk/workflow"
+
+	fleetactivity "github.com/vedantadhobley/found-footy/internal/activity/fleet"
+	feedactivity "github.com/vedantadhobley/found-footy/internal/activity/footballfeed"
+	livefeedactivity "github.com/vedantadhobley/found-footy/internal/activity/livefeed"
+	videoactivity "github.com/vedantadhobley/found-footy/internal/activity/video"
+	"github.com/vedantadhobley/found-footy/internal/domain/football"
+)
+
+// footballFeedActivity tracks one independently cancellable activity attempt.
+type footballFeedActivity struct {
+	future workflow.Future
+	cancel workflow.CancelFunc
+}
+
+// footballFeedCleanup tracks a teardown sequence and whether it includes the
+// fleet release required by the most recently accepted configuration.
+type footballFeedCleanup struct {
+	footballFeedActivity
+	fleet bool
+}
+
+// footballFeedEffects is a small typed in-memory coordinator, not another
+// durable command ledger. Canonical reads recover unfinished work after CAN.
+type footballFeedEffects struct {
+	ctx              workflow.Context
+	authority        football.SourceAuthority
+	warming          map[uuid.UUID]footballFeedActivity
+	discovering      map[uuid.UUID]footballFeedActivity
+	cleaning         map[uuid.UUID]footballFeedCleanup
+	cleanupRequired  map[uuid.UUID]bool
+	cleanupDone      map[uuid.UUID]bool
+	publication      *footballFeedActivity
+	publicationDirty bool
+	closed           bool
+}
+
+// newFootballFeedEffects owns only effect contexts; the reader and owner timers
+// retain their independent cancellation and scheduling boundaries.
+func newFootballFeedEffects(ctx workflow.Context, authority football.SourceAuthority) *footballFeedEffects {
+	return &footballFeedEffects{ctx: ctx, authority: authority,
+		warming: make(map[uuid.UUID]footballFeedActivity), discovering: make(map[uuid.UUID]footballFeedActivity),
+		cleaning: make(map[uuid.UUID]footballFeedCleanup), cleanupRequired: make(map[uuid.UUID]bool), cleanupDone: make(map[uuid.UUID]bool)}
+}
+
+// Accept schedules independent current work without awaiting any activity.
+// Every successful reconcile requests a dirty publication, including gaps and
+// terminal states; an earlier lost commit response must not lose invalidation.
+func (e *footballFeedEffects) Accept(state feedactivity.ReconcileFootballFeedOutput, sessionID uuid.UUID) {
+	if e.closed {
+		return
+	}
+	e.Poll()
+	e.publicationDirty = true
+	e.startPublication()
+	for _, id := range state.CleanupEventIDs {
+		if e.cleanupDone[id] {
+			continue
+		}
+		e.cleanupRequired[id] = e.cleanupRequired[id] || state.FleetEnabled
+		if work, ok := e.warming[id]; ok {
+			work.cancel()
+		}
+		if work, ok := e.discovering[id]; ok {
+			work.cancel()
+		}
+	}
+	for _, id := range footballFeedEffectIDs(e.cleanupRequired) {
+		if _, ok := e.cleaning[id]; !ok {
+			e.startCleanup(id, e.cleanupRequired[id])
+		}
+	}
+	if state.Stop || state.AccessRefused {
+		e.cancelPendingSetup()
+		return
+	}
+	if !state.Ready {
+		return
+	}
+	if state.FleetEnabled {
+		for _, id := range state.WarmEventIDs {
+			if e.cleanupDone[id] {
+				continue
+			}
+			if _, cleanup := e.cleanupRequired[id]; cleanup {
+				continue
+			}
+			if _, running := e.warming[id]; !running {
+				ctx, cancel := workflow.WithCancel(e.ctx)
+				e.warming[id] = footballFeedActivity{future: workflow.ExecuteActivity(ctx, "ProvisionFirefox", fleetactivity.ProvisionFirefoxInput{EventID: id}), cancel: cancel}
+			}
+		}
+	}
+	for _, id := range state.DiscoverEventIDs {
+		if e.cleanupDone[id] {
+			continue
+		}
+		if _, cleanup := e.cleanupRequired[id]; cleanup {
+			continue
+		}
+		if _, running := e.discovering[id]; !running {
+			ctx, cancel := workflow.WithCancel(e.ctx)
+			e.discovering[id] = footballFeedActivity{future: workflow.ExecuteActivity(ctx, "EnsureFootballEventDiscovery", feedactivity.EnsureFootballEventDiscoveryInput{
+				Authority: e.authority, SessionID: sessionID, EventID: id}), cancel: cancel}
+		}
+	}
+}
+
+// Poll harvests completed work only. Failed cleanup remains required until the
+// next Accept retries it. Discovery is never marked permanently done: a pending
+// canonical checklist must keep receiving the existing spawner's recovery checks.
+func (e *footballFeedEffects) Poll() {
+	e.harvestSetup(e.warming, "warm")
+	e.harvestSetup(e.discovering, "discovery")
+	for _, id := range footballFeedEffectIDs(e.cleaning) {
+		work := e.cleaning[id]
+		if !work.future.IsReady() {
+			continue
+		}
+		err := work.future.Get(e.ctx, nil)
+		work.cancel()
+		delete(e.cleaning, id)
+		if err == nil && (!e.cleanupRequired[id] || work.fleet) {
+			e.cleanupDone[id] = true
+			delete(e.cleanupRequired, id)
+		} else if err != nil && !temporal.IsCanceledError(err) {
+			workflow.GetLogger(e.ctx).Warn("football event cleanup failed; owner will retry", "event_id", id, "error", err)
+		}
+	}
+	if e.publication != nil && e.publication.future.IsReady() {
+		err := e.publication.future.Get(e.ctx, nil)
+		e.publication.cancel()
+		e.publication = nil
+		if err != nil {
+			e.publicationDirty = true
+			if !temporal.IsCanceledError(err) {
+				workflow.GetLogger(e.ctx).Warn("football fixture update failed; owner will retry", "error", err)
+			}
+		} else {
+			e.startPublication()
+		}
+	}
+}
+
+// RetryPending retries only previously accepted cleanup/publication obligations.
+// Terminal safety ticks must not create fresh dirty intents that can outpace a
+// slow publisher forever, or restart optional warm/discovery setup.
+func (e *footballFeedEffects) RetryPending() {
+	if e.closed {
+		return
+	}
+	e.Poll()
+	e.startPublication()
+	for _, id := range footballFeedEffectIDs(e.cleanupRequired) {
+		if _, running := e.cleaning[id]; !running {
+			e.startCleanup(id, e.cleanupRequired[id])
+		}
+	}
+}
+
+// harvestSetup removes completed independent setup attempts without waiting or
+// treating a failed optional warmup as a terminal cleanup/publication obligation.
+func (e *footballFeedEffects) harvestSetup(work map[uuid.UUID]footballFeedActivity, phase string) {
+	for _, id := range footballFeedEffectIDs(work) {
+		attempt := work[id]
+		if !attempt.future.IsReady() {
+			continue
+		}
+		err := attempt.future.Get(e.ctx, nil)
+		attempt.cancel()
+		delete(work, id)
+		if err != nil && !temporal.IsCanceledError(err) {
+			workflow.GetLogger(e.ctx).Warn("football event setup failed; durable state will retry", "event_id", id, "phase", phase, "error", err)
+		}
+	}
+}
+
+// AddToSelector wakes the owner when independent effects finish. Callbacks only
+// harvest; they never change reconciliation flags or block another source wake.
+func (e *footballFeedEffects) AddToSelector(selector workflow.Selector) {
+	for _, id := range footballFeedEffectIDs(e.warming) {
+		selector.AddFuture(e.warming[id].future, func(workflow.Future) { e.Poll() })
+	}
+	for _, id := range footballFeedEffectIDs(e.discovering) {
+		selector.AddFuture(e.discovering[id].future, func(workflow.Future) { e.Poll() })
+	}
+	for _, id := range footballFeedEffectIDs(e.cleaning) {
+		selector.AddFuture(e.cleaning[id].future, func(workflow.Future) { e.Poll() })
+	}
+	if e.publication != nil {
+		selector.AddFuture(e.publication.future, func(workflow.Future) { e.Poll() })
+	}
+}
+
+// Settled requires successful cleanup and publication acknowledgements. Failed
+// publication or teardown cannot make a terminal owner look finished.
+func (e *footballFeedEffects) Settled() bool {
+	return len(e.warming) == 0 && len(e.discovering) == 0 && len(e.cleaning) == 0 && len(e.cleanupRequired) == 0 && e.publication == nil && !e.publicationDirty
+}
+
+// Close cancels owned effect contexts on exit/CAN; durable canonical work, not
+// these futures, is the next owner's source of recovery.
+func (e *footballFeedEffects) Close() {
+	if e.closed {
+		return
+	}
+	e.closed = true
+	e.cancelPendingSetup()
+	for _, id := range footballFeedEffectIDs(e.cleaning) {
+		e.cleaning[id].cancel()
+	}
+	if e.publication != nil {
+		e.publication.cancel()
+	}
+}
+
+// cancelPendingSetup prevents warming or newly starting old work after stop.
+func (e *footballFeedEffects) cancelPendingSetup() {
+	for _, id := range footballFeedEffectIDs(e.warming) {
+		e.warming[id].cancel()
+	}
+	for _, id := range footballFeedEffectIDs(e.discovering) {
+		e.discovering[id].cancel()
+	}
+}
+
+// startPublication coalesces accepts while one request is in flight. A failed
+// attempt waits for the next Accept, avoiding an unbounded hot retry loop.
+func (e *footballFeedEffects) startPublication() {
+	if e.closed || e.publication != nil || !e.publicationDirty {
+		return
+	}
+	ctx, cancel := workflow.WithCancel(e.ctx)
+	e.publicationDirty = false
+	e.publication = &footballFeedActivity{future: workflow.ExecuteActivity(ctx, "PublishFixtureBatch", livefeedactivity.FixtureBatchInput{UpdateIDs: []int64{e.authority.FixtureID}}), cancel: cancel}
+}
+
+// startCleanup runs one event's ordered teardown without serializing unrelated
+// events or the owner's evidence deadline. Release still runs after destroy
+// failure; cancellation failure remains an obligation unless the event is gone.
+func (e *footballFeedEffects) startCleanup(id uuid.UUID, fleet bool) {
+	ctx, cancel := workflow.WithCancel(e.ctx)
+	future, done := workflow.NewFuture(ctx)
+	e.cleaning[id] = footballFeedCleanup{footballFeedActivity: footballFeedActivity{future: future, cancel: cancel}, fleet: fleet}
+	workflow.Go(ctx, func(ctx workflow.Context) {
+		cancelErr := workflow.RequestCancelExternalWorkflow(ctx, "event-"+id.String(), "").Get(ctx, nil)
+		if footballFeedCancellationGone(cancelErr) {
+			cancelErr = nil
+		}
+		if ctx.Err() != nil {
+			done.Set(nil, ctx.Err())
+			return
+		}
+		destroyCtx := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{StartToCloseTimeout: 2 * time.Minute, RetryPolicy: workflow.GetActivityOptions(e.ctx).RetryPolicy})
+		destroyErr := workflow.ExecuteActivity(destroyCtx, "DestroyEvent", videoactivity.DestroyEventInput{EventID: id}).Get(ctx, nil)
+		var releaseErr error
+		if fleet && ctx.Err() == nil {
+			releaseErr = workflow.ExecuteActivity(ctx, "ReleaseFirefox", fleetactivity.ReleaseFirefoxInput{EventID: id}).Get(ctx, nil)
+		}
+		done.Set(nil, errors.Join(cancelErr, destroyErr, releaseErr))
+	})
+}
+
+// footballFeedCancellationGone recognizes the SDK's missing/completed execution
+// outcome without swallowing unrelated cancellation-service failures.
+func footballFeedCancellationGone(err error) bool {
+	var unknown *temporal.UnknownExternalWorkflowExecutionError
+	var notFound *serviceerror.NotFound
+	return errors.As(err, &unknown) || errors.As(err, &notFound)
+}
+
+// footballFeedEffectIDs gives map-backed future handling deterministic order.
+func footballFeedEffectIDs[T any](values map[uuid.UUID]T) []uuid.UUID {
+	ids := make([]uuid.UUID, 0, len(values))
+	for id := range values {
+		ids = append(ids, id)
+	}
+	sort.Slice(ids, func(i, j int) bool { return ids[i].String() < ids[j].String() })
+	return ids
+}

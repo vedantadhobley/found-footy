@@ -50,17 +50,20 @@ decision supersedes an older target design).
   match/incident validation/comparison and native ESPN rich-document decoding;
   implemented offline, not wired into live delivery or production reconciliation.
 - [ESPN acquisition adapter](./espn.md) — native reader, replay/catch-up readiness,
-  bounded recovery, typed failures and offline HTTP/WebSocket tests; not wired
-  into production or canonical persistence.
+  bounded recovery, typed failures and offline HTTP/WebSocket tests; connected
+  to the local opt-in owner, not production.
 - [Football source storage](./football-source-storage.md) — reviewed match/play
   bindings, durable reader claims, ordered bounded episodes and latest normalized
-  state; implemented locally, no runtime caller.
+  state; local opt-in owner caller, not production.
 - [Canonical football storage](./football-canonical-storage.md) — typed entity
   mappings/allocators, nullable native reads and fenced generation creation;
   no live provider caller.
 - [Native incident reconciliation](./football-reconciliation.md) — continuous
   confirmation/removal/correction, durable ordered evidence and atomic canonical
-  transitions; locally tested, not wired into workflows or production.
+  transitions; connected to the local opt-in owner, not production.
+- [Native fixture feed ownership](./orchestration/football-feed.md) — default-off
+  reader lane, durable acquisition recovery, precise timers and existing pipeline
+  dispatch; no production onboarding or provider cutover.
 - [Native fixture import](./football-fixture-import.md) — bounded ESPN membership/
   schedule discovery and atomic canonical fixture creation; locally tested,
   disconnected from production ingestion and reader ownership.

@@ -1,9 +1,11 @@
 # ESPN acquisition adapter
 
 **Implementation state:** native reader and offline protocol tests implemented
-on `feat/espn-primary-provider`, November 6, 2026. No production wiring,
-Temporal reader lane, reader-to-storage integration, identity backfill or
-confirmation-policy change is included. API-Football remains the application
+on `feat/espn-primary-provider`, November 6, 2026. No production enablement
+or authority transfer is included. The later local
+[fixture owner](./orchestration/football-feed.md) now connects the reader to
+storage, timers and the existing pipeline behind a default-off flag. Identity
+onboarding and provider cutover remain gated. API-Football remains the production
 source. Follow the [migration plan](./design/proposals/espn-primary-provider.md)
 and [native runtime design](./design/proposals/espn-native-runtime.md) for the
 remaining integration and cutover gates.
@@ -25,8 +27,8 @@ remaining integration and cutover gates.
 
 The reader does not persist, bind canonical IDs, claim database ownership,
 cast debounce votes, start searches or publish NATS. It is a usable library,
-not an installed production service. The running comparison campaign and its
-source/patch chain are unchanged.
+not an installed production service. The separate comparison campaign ended at
+its recorded deadline; its retained evidence is unchanged.
 
 ## Delivery and readiness
 
@@ -87,7 +89,7 @@ lease/liveness deadline.
 
 Cancellation closes active sockets and interrupts HTTP, handshake and reconnect
 waits. `Close` releases idle HTTP connections after callers stop Run contexts;
-the future worker must register this through the existing closer lifecycle.
+the opt-in worker now registers this through the existing closer lifecycle.
 
 ## Bounds and access handling
 
@@ -172,5 +174,6 @@ acceptance ran in this implementation slice. Offline tests are not live-source
 availability proof. A bounded live/shadow acceptance, durable fence integration,
 identity backfill and canonical reconciliation still precede production use.
 The separate [source storage foundation](./football-source-storage.md) now has
-durable claim/delivery APIs and disposable database tests; this reader is not
-yet connected to them.
+durable claim/delivery APIs and disposable database tests. The local opt-in owner
+above now connects them; its real Temporal/Postgres test is application-path
+evidence, not a live ESPN subscription or production acceptance.

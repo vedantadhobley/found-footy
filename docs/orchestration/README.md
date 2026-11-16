@@ -22,6 +22,8 @@ the same commit. Per the [2026-07-07 working rule](../decisions.md).
   deduplication, persistence, and completion.
 - [`twitter-maintenance.md`](./twitter-maintenance.md) — fixture-independent
   authentication persistence and live-search DOM canary.
+- [Native fixture ownership](./football-feed.md) — local opt-in ESPN reader,
+  durable source recovery and asynchronous existing pipeline dispatch.
 - [`testing.md`](./testing.md) — workflow test shape and related references.
 
 ## Workflow inventory
@@ -34,6 +36,7 @@ the same commit. Per the [2026-07-07 working rule](../decisions.md).
 | TwitterMaintenanceWorkflow | ✓ scheduled | Temporal Schedule `twitter-maintenance-scheduled` (cron `17 */6 * * *` default) | `internal/workflow/twitter_maintenance.go` |
 | EventWorkflow | ✓ spawned | `ReconcileFixture` starts `event-{id}` when `downstream_triggered` flips. | `internal/workflow/event.go` + `event_pipeline*.go` |
 | VideoWorkflow | ✓ replay compatibility | EventWorkflow histories started before FF-022 retain their awaited child per candidate; new executions schedule the two activities directly around an exact-MD5 claim. | `internal/workflow/video.go` |
+| FootballFeedWorkflow | local opt-in, not deployed | Explicit start for a reviewed active source authority; no new schedule or automatic transfer. | `internal/workflow/football_feed.go` |
 | ~~VideoValidationWorkflow~~ / ~~AssetPersistenceWorkflow~~ | ⊘ superseded | Validation and persistence run as activities inside EventWorkflow's serialized queue. | — |
 
 **Note on the ActivePoll + StagingPoll split** (2026-07-11): plan §5 W2

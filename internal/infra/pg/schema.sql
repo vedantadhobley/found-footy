@@ -842,6 +842,11 @@ CREATE TABLE fixture_source_state (
     revision BIGINT NOT NULL DEFAULT 0,
     readiness TEXT NOT NULL DEFAULT 'unavailable',
     destructive_allowed BOOLEAN NOT NULL DEFAULT FALSE,
+    -- Recovery controls survive reader release/replacement; provider hints
+    -- never turn into a longer ready lease or worker-owned wall-clock claim.
+    retry_not_before TIMESTAMPTZ,
+    access_refused BOOLEAN NOT NULL DEFAULT FALSE,
+    last_failure TEXT NOT NULL DEFAULT '',
     baseline BOOLEAN NOT NULL DEFAULT TRUE,
     normalized_observation JSONB,
     received_at TIMESTAMPTZ,
@@ -878,6 +883,14 @@ CREATE TABLE fixture_source_state (
     ),
     CONSTRAINT fixture_source_state_hash_check CHECK (
         delivery_hash IS NULL OR octet_length(delivery_hash) = 32
+    ),
+    CONSTRAINT fixture_source_state_recovery_check CHECK (
+        last_failure IN ('', 'transport', 'http', 'rate_limited', 'access_denied',
+            'protocol', 'sequence_gap', 'payload', 'document', 'idle_timeout',
+            'catch_up_timeout', 'maintenance', 'canceled')
+        AND (retry_not_before IS NULL OR (isfinite(retry_not_before) AND last_failure <> ''))
+        AND (NOT access_refused OR (session_generation > 0 AND readiness = 'unavailable'))
+        AND (last_failure <> 'access_denied' OR access_refused)
     )
 );
 

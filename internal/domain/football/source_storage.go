@@ -87,6 +87,9 @@ type SourceDelivery struct {
 	// sample, not a source-provided field or permission to mutate canonical rows.
 	// False stays omitted from legacy delivery hashes for retry compatibility.
 	DestructiveAllowed bool `json:"destructive_allowed,omitempty"`
+	// Failure is valid only on unavailable delivery. Omission preserves legacy
+	// delivery hashes and never clears a previously recorded recovery hold.
+	Failure *SourceFailure `json:"failure,omitempty"`
 }
 
 // SourceState is the latest-only durable acquisition record. State is effective
@@ -97,6 +100,11 @@ type SourceState struct {
 	SourceDelivery
 	Revision   int64
 	LeaseUntil *time.Time
+	// Recovery controls outlive a reader claim and release. RetryNotBefore uses
+	// database receipt time; access refusal requires explicit authority change.
+	RetryNotBefore *time.Time
+	AccessRefused  bool
+	LastFailure    SourceFailureReason
 }
 
 // ValidBinding checks identity shape without claiming a match crosswalk is correct.

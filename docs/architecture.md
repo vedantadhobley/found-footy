@@ -31,6 +31,7 @@ found-footy/
 │   ├── contract/eventpresentation/       ✓ FF-100 provider-independent event state, kind, label, side, and provisional timeline scores with local ambiguity guards
 │   ├── contract/fixturepresentation/     ✓ FF-077/FF-100 REST/NATS status projection plus normalized competition round/order metadata
 │   ├── contract/twittersearch/           ✓ FF-061: one browser/HTTP/activity wire contract for classified search states, evidence, and video refs
+│   ├── contract/footballfeed/            ✓ local native owner/reader queue identity and compact wake hints
 │   ├── domain/                          active domain logic only
 │   │   ├── football/                    ✓ normalized observations + typed source identities + pure continuous incident evidence/planning; no production caller
 │   │   ├── fixture/                     ✓ D1: model + State + Repo + tests
@@ -47,7 +48,7 @@ found-footy/
 │   │   └── vision/                      ✓ D5 (2026-07-28): clock.go + evaluate.go + schema.go + tests — clip-clock validation, wired into EventWorkflow consumer
 │   ├── infra/                           live infrastructure adapters
 │   │   ├── pg/                          ✓ S2 + FF-013/FF-066/FF-070/FF-071/FF-075/FF-084/FF-101: pool + instruments + ordered gates + guarded operator replay + provider health/atomic mutation repos + event-serialized candidate/removal and placement/audit + relational identity constraints
-│   │   │                                ✓ local-only FootballSourceRepo: source fences, ordered bounded evidence and atomic native generation/confirmation/correction; no runtime caller
+│   │   │                                ✓ local-only FootballSourceRepo: source fences, ordered evidence, durable acquisition holds and atomic native transitions; default-off owner caller
 │   │   │                                ✓ local-only FootballIdentityRepo + fenced native creation; typed entity refs/allocation and nullable native event reads, no provider coordinator
 │   │   │                                ✓ local-only native fixture import: source-aware allocation/origin, guarded staging refresh and explicit competition priority
 │   │   ├── nats/                        ✓ S3: client + instruments
@@ -55,7 +56,7 @@ found-footy/
 │   │   ├── llm/                         ✓ S6: OpenAI-compatible client + typed errors + Chat
 │   │   ├── temporal/                    ✓ S5: Client (with workerShutdownTimeout) + Worker
 │   │   ├── apifootball/                 ✓ S7 + O1a + FF-075: /status + typed /fixtures contract, exact by-ID coverage, and missing/null/empty event distinction
-│   │   ├── espn/                        ✓ native decoder, bounded schedule membership/discovery and Fastcast reader/readiness/recovery + offline tests; no worker wiring
+│   │   ├── espn/                        ✓ native decoder, bounded schedule discovery and Fastcast reader; opt-in worker bridge, not production
 │   │   ├── twitter/                     ✓ classified HTTP Search + forced-Verify client for the Go Twitter service + mock-backed tests
 │   │   ├── syndication/                 ✓ S7 + T/f: FetchJSON + ResolveVideo/Download (cookieless mp4) + typed taxonomy + tests
 │   │   ├── event/                       ✓ N1+N5+FF-077/FF-085 NatsPublisher — 3-subject live-feed (fixture.status/update, event.update) + Envelope + source config + golden tests
@@ -66,6 +67,7 @@ found-footy/
 │   │   ├── active_poll.go               ✓ O2: ActivePollWorkflow (30s IntervalSpec)
 │   │   ├── staging_poll.go              ✓ O2: StagingPollWorkflow (*/15 cron)
 │   │   ├── twitter_maintenance.go       ✓ FF-058: six-hour static-session persistence + search-DOM canary
+│   │   ├── football_feed*.go            ✓ local opt-in fixture owner: precise deadlines, durable acquisition recovery and independent existing effects
 │   │   ├── event.go                     ✓ #164c + FF-022 + FF-034 + FF-061: per-goal producer, classified usable/outage budgets, immediate candidate launch, durable recovery
 │   │   ├── event_pipeline.go            ✓ shared Selector state, deterministic contexts, live-asset/canonical-exact restoration, and construction
 │   │   ├── event_pipeline_intake.go     ✓ candidate launch, event-scoped exact-media ownership, hash claimant failover, and consumer loop
@@ -77,6 +79,7 @@ found-footy/
 │   │   ├── telemetry.go                 ✓ FF-050: typed replay-aware EventWorkflow lifecycle/search/candidate/publication timing envelope
 │   │   └── video.go                     ✓ #165: pre-FF-022 VideoWorkflow child retained for Temporal replay; shared download/hash activity contracts
 │   ├── activity/                        activity packages + shared heartbeat helper
+│   │   ├── footballfeed/                ✓ local reader/PG bridge, compact reconciliation and fresh source-fenced discovery dispatch
 │   │   ├── ingest/                      ✓ config, roster, guarded monotonic fixture fetch/store, and canonical-team placeholder activities
 │   │   │   ├── activities.go
 │   │   │   ├── tracked_teams.go / fetch.go / categorize.go / aliases.go

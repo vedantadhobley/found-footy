@@ -50,7 +50,7 @@ func TestMigrateNativeIncidentEvidencePreservesHistory(t *testing.T) {
 		ALTER TABLE source_occurrences DROP COLUMN evidence;
 		ALTER TABLE source_occurrences DROP COLUMN accepted_incident;
 		ALTER TABLE fixture_source_state DROP COLUMN destructive_allowed;
-		DELETE FROM schema_migrations WHERE version='20261115_01_add_native_incident_evidence';
+		DELETE FROM schema_migrations WHERE version>='20261115_01_add_native_incident_evidence';
 	`)
 	require.NoError(t, err)
 	require.Error(t, pool.VerifyMigrations(ctx, migrations.FS), "startup must reject an unapplied suffix")

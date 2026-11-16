@@ -13,6 +13,7 @@ import (
 	discoverycontract "github.com/vedantadhobley/found-footy/internal/contract/discovery"
 	"github.com/vedantadhobley/found-footy/internal/domain/event"
 	"github.com/vedantadhobley/found-footy/internal/domain/fixture"
+	"github.com/vedantadhobley/found-footy/internal/domain/football"
 	"github.com/vedantadhobley/found-footy/internal/infra/apifootball"
 )
 
@@ -134,13 +135,11 @@ func (a *Activities) registerAndSpawnEvent(ctx context.Context, existing *event.
 	if a.EventRepo == nil || a.Spawner == nil {
 		return nil
 	}
-	// Never spawn a search for an unknown player — there's no player token to
-	// build a Twitter query from (Player.Known() contract). Placeholders are
-	// pinned at debounce 0 so they never reach here via the trigger flip, but
-	// the recovery pass also calls this, so guard explicitly.
-	if !domainEv.Player.Known() {
+	in, eligible := EventDiscoveryInput(domainEv)
+	if !eligible {
 		return nil
 	}
+	in.EventID, in.FixtureID, in.FirstSeenAt = existing.ID, fixtureID, existing.FirstSeenAt
 	workflowID := fmt.Sprintf("event-%s", existing.ID)
 
 	// Row insert first — must exist before the spawn returns so the
@@ -150,27 +149,55 @@ func (a *Activities) registerAndSpawnEvent(ctx context.Context, existing *event.
 		// the error without failing reconciliation; next cycle re-attempts.
 		return fmt.Errorf("register downstream: %w", err)
 	}
-	minute := 0
-	if domainEv.Minute != nil {
-		minute = *domainEv.Minute
-	}
-
-	in := discoverycontract.EventWorkflowInput{
-		EventID:     existing.ID,
-		FixtureID:   fixtureID,
-		PlayerName:  playerName(domainEv.Player),
-		TeamName:    domainEv.Team.Name,
-		TeamID:      int64(domainEv.Team.ID),
-		Minute:      minute,
-		Extra:       domainEv.Extra,
-		FirstSeenAt: existing.FirstSeenAt,
-	}
 	if err := a.Spawner.SpawnEvent(ctx, workflowID, in); err != nil {
 		// The pending row exists. Surface the failure in Reconcile output;
 		// the next recovery pass retries without completing the checklist.
 		return fmt.Errorf("spawn downstream: %w", err)
 	}
 	return nil
+}
+
+// EventDiscoveryInput shares canonical workflow input construction with native
+// feed dispatch. Legacy matching still requires identified players; native
+// source attribution needs only a usable name. Unsupported native clock
+// targets use the established zero/unverified boundary, not an invented half.
+func EventDiscoveryInput(ev *event.Event) (discoverycontract.EventWorkflowInput, bool) {
+	var in discoverycontract.EventWorkflowInput
+	if ev == nil || (ev.Native == nil && !ev.Player.Known()) || (ev.Native != nil && !ev.Player.Searchable()) {
+		return in, false
+	}
+	in = discoverycontract.EventWorkflowInput{
+		EventID: ev.ID, FixtureID: ev.FixtureID, PlayerName: playerName(ev.Player),
+		TeamName: ev.Team.Name, TeamID: int64(ev.Team.ID), Extra: ev.Extra, FirstSeenAt: ev.FirstSeenAt,
+	}
+	if ev.Minute != nil {
+		in.Minute = *ev.Minute
+	}
+	if ev.Native != nil && !nativeDiscoveryClockCompatible(ev) {
+		in.Minute, in.Extra = 0, nil
+	}
+	return in, true
+}
+
+// nativeDiscoveryClockCompatible allows only targets whose explicit period
+// agrees with the existing vision evaluator's base-minute inference.
+func nativeDiscoveryClockCompatible(ev *event.Event) bool {
+	clock := football.Clock{Minute: ev.Minute, Extra: ev.Extra, Period: ev.Period}
+	if ev.Minute == nil || *ev.Minute <= 0 || clock.Validate() != nil {
+		return false
+	}
+	switch ev.Period {
+	case football.PeriodFirstHalf:
+		return *ev.Minute <= 45
+	case football.PeriodSecondHalf:
+		return *ev.Minute > 45 && *ev.Minute <= 90
+	case football.PeriodExtraFirst:
+		return *ev.Minute > 90 && *ev.Minute <= 105
+	case football.PeriodExtraSecond:
+		return *ev.Minute > 105 && *ev.Minute <= 120
+	default:
+		return false
+	}
 }
 
 // buildDomainEvent constructs an event.Event from the API payload

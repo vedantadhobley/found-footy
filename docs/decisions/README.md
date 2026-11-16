@@ -14,6 +14,9 @@ its historical heading anchors valid.
 
 New decisions after the frozen archive:
 
+- [Native feed ownership reuses the video pipeline](./2026-11-15-native-feed-owner-reuses-video-pipeline.md)
+  — isolates sockets in Temporal, retains durable source recovery controls and
+  dispatches independent existing effects without delaying incident deadlines.
 - [Native incidents use continuous evidence](./2026-11-15-native-incidents-use-continuous-evidence.md)
   — confirms/removes/corrects after qualified continuous minutes, preserves
   ordered contradictions and commits canonical transitions atomically.

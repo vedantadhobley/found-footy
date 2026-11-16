@@ -307,14 +307,23 @@ func Run(ctx context.Context, deps *bootstrap.Deps) error {
 	w.RegisterActivity(livefeedActs)
 	w.RegisterActivity(twitterMaintenanceActs)
 
-	if err := startWorkers(ctx, visionWorker, w); err != nil {
+	readerWorker, err := newFootballFeedWorker(deps, tempClient, tempIns, pool, w, spawner)
+	if err != nil {
+		return err
+	}
+	pollers := []temporalWorker{visionWorker}
+	if readerWorker != nil {
+		pollers = append(pollers, readerWorker)
+	}
+	pollers = append(pollers, w)
+	if err := startWorkers(ctx, pollers...); err != nil {
 		return err
 	}
 	// Worker shutdown MUST run before its downstream deps close so
 	// draining activities can still use pg/nats/s3. LIFO order
 	// (temporal-worker registered last → drained first) gives us this.
 	deps.RegisterCloser("temporal-worker", func(_ context.Context) error {
-		stopWorkers(w, visionWorker)
+		stopWorkers(pollers...)
 		return nil
 	})
 

@@ -45,7 +45,10 @@ case "$mode" in
 	build) exec go build -buildvcs=false $eligible ;;
 	vet) exec go vet $eligible ;;
 	lint) exec golangci-lint run --timeout 5m $eligible ;;
-	test) exec go test -buildvcs=false $eligible ;;
+	# The disposable-Postgres package alone takes about ten minutes. Bound it
+	# explicitly rather than failing near Go's implicit ten-minute default as
+	# migration/recovery coverage grows. This is a ceiling, not a polling delay.
+	test) exec go test -buildvcs=false -timeout 20m $eligible ;;
 	test-short) exec go test -buildvcs=false -short $eligible ;;
 	test-live) exec go test -buildvcs=false -tags live $eligible ;;
 	test-race) exec go test -buildvcs=false -race $eligible ;;

@@ -127,6 +127,15 @@ registration only for histories on the old routing contract. See the
 
 ## Registration flow (as-shipped in worker binary)
 
+The local [native feed owner](./orchestration/football-feed.md) is separately
+default-disabled through `ESPN_RUNTIME_ENABLED`. When enabled, general workers
+also register `FootballFeedWorkflow` and its compact reconcile/discovery
+activities; an activity-only `<base>-espn-reader` worker registers
+`ReadFootballFeed`, capped by `ESPN_READER_CONCURRENCY`. It shares the concurrent
+startup/drain lifecycle below. Reader closers run only after workers drain.
+No existing schedule starts native ownership, and enabling registration transfers
+no fixture authority or ingestion responsibility.
+
 `internal/app/worker/worker.go`:
 
 ```go

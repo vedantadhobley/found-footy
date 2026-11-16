@@ -1,7 +1,9 @@
 # Native football incident reconciliation
 
 **State:** implemented locally on `feat/espn-primary-provider`, November 15,
-2026. Not deployed or called by a workflow. API-Football remains the production
+2026. Not deployed. The later default-off
+[fixture owner](./orchestration/football-feed.md) now calls this path locally.
+API-Football remains the production
 provider. This extends [source storage](./football-source-storage.md) and
 [canonical storage](./football-canonical-storage.md); the
 [decision](./decisions/2026-11-15-native-incidents-use-continuous-evidence.md)
@@ -102,15 +104,24 @@ This guard does not cover every direct fixture or legacy health writer.
 
 Still required before runtime enablement:
 
-- Feed-owner workflow, separate reader activity lane, claim/recovery bridge,
-  ordinal-aware wake-up recovery and idempotent post-commit effects.
+- The owner/reader lane, claim bridge, durable acquisition holds and independent
+  effects now exist locally. Reviewed onboarding and bounded live runtime
+  acceptance are still required; there is no production launcher.
 - Native fixture status/final-result projection, semantic-health policy and
   ownership fences on remaining coordinator paths.
 - Completion/grace checks that understand pending native transitions and source
-  health, plus browser lease protection that does not require a positive legacy
-  debounce counter.
+  health. Native named warm-up now has counter-independent browser ownership;
+  final lifecycle integration remains.
 - Explicit treatment of later clock/name edits in immutable downstream workflow
   inputs; updating a database row does not update an already running search.
+- First-seen recovery after a removed play returns through a reader restart.
+  A negative episode currently retains its old cutoff, and a readiness reset
+  erases that negative marker. The returned play gets a fresh UUID and full
+  minute, but can inherit its pre-removal tweet cutoff. Before destructive
+  enablement, separate ended positive-candidate cutoff from retained diagnostic
+  facts: preserve nil cutoff through gaps and start it on the next positive
+  candidate. Add removal/reclaim/return regressions; no extra history table is
+  needed. The current default-false destructive runtime cannot create this case.
 - Reviewed identity onboarding, retirement of raw vendor-ID creation, consumer
   nullability acceptance and separately approved migration/deployment.
 

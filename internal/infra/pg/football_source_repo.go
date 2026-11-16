@@ -11,8 +11,8 @@ import (
 	"github.com/vedantadhobley/found-footy/internal/domain/football"
 )
 
-// FootballSourceRepo stores reviewed bindings and latest reader evidence. It
-// performs no canonical reconciliation, search launch or public notification.
+// FootballSourceRepo stores reviewed source bindings, ordered evidence and
+// fenced canonical transitions. Temporal and public effects stay outside SQL.
 type FootballSourceRepo struct{ pool *Pool }
 
 // NewFootballSourceRepo reuses the traced pool without installing an application caller.
@@ -116,7 +116,8 @@ func (r *FootballSourceRepo) AssignAuthority(ctx context.Context, binding footba
 		VALUES($1,$2) ON CONFLICT(fixture_id) DO UPDATE SET authority_epoch=EXCLUDED.authority_epoch,
 		session_generation=0,session_id=NULL,lease_until=NULL,readiness='unavailable',destructive_allowed=false,
 		continuity=0,delivery_ordinal=0,wire_mid=0,checkpoint_mid=0,revision=0,
-		baseline=true,normalized_observation=NULL,received_at=NULL,wire_received_at=NULL,delivery_hash=NULL`, binding.FixtureID, out.Epoch)
+		baseline=true,normalized_observation=NULL,received_at=NULL,wire_received_at=NULL,delivery_hash=NULL,
+		retry_not_before=NULL,access_refused=false,last_failure=''`, binding.FixtureID, out.Epoch)
 	if err != nil {
 		return out, err
 	}

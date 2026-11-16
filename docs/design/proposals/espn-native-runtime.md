@@ -17,8 +17,10 @@ allocation and native read/creation. The [fixture import extension](../../footba
 now implements isolated native discovery and guarded canonical fixture storage.
 The [reconciliation extension](../../football-reconciliation.md) now implements
 ordered evidence, continuous minute windows and atomic canonical event
-transitions. Owner workflow, fixture projection/health/completion, effect dispatch
-and production wiring below remain proposals.
+transitions. The [owner extension](../../orchestration/football-feed.md) now adds
+the local default-off reader lane, durable acquisition controls and independent
+existing effect dispatch. Fixture projection/health/completion, onboarding and
+production cutover below remain proposals.
 
 ## Direction
 
@@ -28,8 +30,7 @@ Keep the functioning video pipeline and canonical public identities.
 
 The operator proposed Monday, **November 9**, as the production cutover target,
 after the last API-Football weekend. This was a conditional target, now missed,
-not evidence
-that the remaining integration fits a fixed deadline. Roll out only after the
+not evidence that the remaining integration fits a fixed deadline. Roll out only after the
 source, database, reconciliation and recovery gates below pass.
 
 On November 6 the operator also reopened the old polling/confirmation mechanics:
@@ -347,10 +348,10 @@ Its retained captures remain parity evidence, not application-owned runtime
 acceptance. No replacement campaign is required merely to revisit provider
 selection, which is settled.
 
-**Next implementation slice:** integrate feed ownership and the separate reader
-activity lane with the now-implemented storage/reconciliation APIs. Then finish
-native fixture projection, semantic policy, completion and browser lease
-protection, replacement ingestion and consumer acceptance. The reader/readiness
-library has offline tests but no live runtime ownership acceptance. No source
+**Next implementation slice:** native fixture/result projection, semantic policy,
+terminal completion and remaining old-writer fences, then reviewed onboarding,
+replacement ingestion and consumer/live acceptance. The local owner now connects
+the reader to storage/reconciliation and protects native browser warm-up, with
+disposable runtime tests but no live ESPN or production acceptance. No source
 authority change, new production reader, migration, deployment, historical
 repair or credential removal is authorized by this proposal.

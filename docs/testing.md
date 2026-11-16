@@ -122,6 +122,21 @@ or native-origin fixtures before cached receipts. These are local component
 tests, not feed-owner, semantic-health or completion acceptance; see the
 [reconciliation ledger](./football-reconciliation.md).
 
+Native owner tests add virtual-clock exact deadlines, lost/stale hints, durable
+retry waits, cancellation, independent effects, acknowledged terminal publication
+and unconditional history bounds. A disposable Temporal/Postgres test composes
+the actual owner, reader bridge, canonical transaction and Temporal event
+spawner; a fake typed reader and downstream workflow replace provider/video I/O.
+It verifies one native generation/checklist, confirmation time and fenced release.
+Recovery migration tests retain existing snapshot/cursors and prevent lost-result
+reconnects before SQL-owned Retry-After or after access refusal. None uses a live
+source or changes production; see the [owner ledger](./orchestration/football-feed.md).
+
+The full integration gate sets an explicit twenty-minute per-package ceiling.
+The growing disposable-Postgres suite approaches Go's implicit ten-minute
+default; this changes the upper failure bound, not scheduling or polling delay.
+Short unit gates keep their existing timeout behavior.
+
 Event-presentation regressions preserve independent aggregate/event arrival,
 unknown aggregate scores, Málaga's October 18 scorer correction, late earlier
 goals, VAR removal, equal-clock ambiguity and unknown-team propagation. Read-API

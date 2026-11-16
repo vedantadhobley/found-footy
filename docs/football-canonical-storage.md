@@ -1,10 +1,12 @@
 # Canonical football identity and native events
 
 **State:** implemented locally on `feat/espn-primary-provider`, November 7,
-2026; not deployed or connected to a provider workflow. This extends
+2026; not deployed. The local default-off fixture owner now calls these APIs.
+This extends
 [source storage](./football-source-storage.md), not the production reconciler.
 The later [reconciliation extension](./football-reconciliation.md) implements
-continuous confirmation and canonical transitions locally, with no runtime caller.
+continuous confirmation and canonical transitions locally; the
+[fixture owner](./orchestration/football-feed.md) connects that positive path.
 
 ## Canonical entity identity
 
@@ -33,16 +35,16 @@ explicitly rather than being silently repaired.
 
 **A sequence does not solve mixed raw-ID ingestion.** A future vendor integer
 can collide with a locally allocated number. Explicit backfill rejects that
-conflict; it does not intercept the legacy runtime. Allocation has no application
-caller until all creation paths resolve source IDs or legacy creation retires.
+conflict; it does not intercept the legacy runtime. Allocation must stay disabled
+in production until all creation paths resolve source IDs or legacy creation retires.
 Do not enable it beside raw-ID ingest and claim seamless mixed-provider safety.
 
 Backfill is a reviewed pre-cutover operation. The later
 [native fixture importer](./football-fixture-import.md) now adds fixture-number
 allocation and immutable creation origin. Backfill excludes native-origin
 fixtures, and shared fixture reads load stored competition priority. Unregistered
-legacy fixtures retain their old ordering. Native creation still has no runtime
-caller; native membership must not enter the legacy-only alias/roster backfill
+legacy fixtures retain their old ordering. Native creation has a default-off
+owner caller; native membership must not enter the legacy-only alias/roster backfill
 inputs without their own source-aware migration.
 
 ## Event identity and clocks
