@@ -28,6 +28,7 @@ remains disconnected.
 | `fixture_source_refs` | One `(source, external_id)` belongs to one canonical fixture; at most one current reference per fixture/source. |
 | `fixture_source_authorities` | Immutable `(fixture_id, authority_epoch)` assigns a source match belonging to that same fixture. |
 | `fixture_source_state` | One current authority/session/state row per fixture; old documents are not archived per packet or epoch. |
+| `football_source_health` | One source-keyed semantic policy/generation; separate from legacy provider health. |
 | `source_occurrences` | One source match/play belongs to one fixture; actor and clock are not identity. |
 | Native columns on `events` | An occurrence plus positive application generation identifies one ordinary event UUID. |
 
@@ -63,6 +64,11 @@ It records immutable history and resets the current reader state atomically.
 A same-assignment retry does not reset an already-running reader. This is a
 storage primitive, **not** permission to transfer a played/draining fixture:
 the future coordinator must enforce the migration's lifecycle eligibility.
+
+The application uses `NewFootballSourceRepoWithHealth` to fold ordered native
+health before incident evidence and recheck it during reconciliation. The plain
+constructor remains an explicit component/storage boundary without health;
+it does not certify application readiness or supply a runtime policy bypass.
 
 `ClaimSourceSession` requires the expected session generation and a fresh
 caller-owned UUID. A retry with the same token returns its committed live claim
@@ -111,8 +117,8 @@ segments and authority changes do not inherit usable old readiness.
 
 Transport-ready partial inventories remain partial. None of these operations
 turns a heartbeat, replay or elapsed lease time into a confirmation vote or an
-absence-safe inventory. Semantic health and its future source/authority namespace
-remain separate from this acquisition record.
+absence-safe inventory. Native semantic health remains a separate source/authority
+assessment, never a consequence of acquisition readiness alone.
 
 The owner integration adds bounded `last_failure`, database-owned
 `retry_not_before` and sticky `access_refused` controls. They commit with a
@@ -121,6 +127,15 @@ receipt extends neither hold nor lease. A shorter hint cannot shorten a hold;
 ready recovery clears expired retry state, not refusal. An explicit reviewed
 new authority can reset those controls; no automatic unblock operation ships.
 See the owner ledger above for recovery and live-acceptance boundaries.
+
+`fixture_source_state.health_evidence` retains versioned, bounded authority
+causes, causal baselines, source-policy generation and the last ordered delivery
+time. Claims/releases preserve unresolved causes; a new authority resets its
+envelope. DB-only watchdog assessments advance health assessment time, not the
+ordered delivery timestamp used to prove fresh recovery. Source-level policy
+uses its separate table and never inherits API-Football history. Policy-generation
+changes revoke old destructive credit without resetting positive confirmation
+timers or tweet cutoffs. See [native health](./native-football-health.md).
 
 The local [fixture lifecycle](./football-fixture-lifecycle.md) also folds every
 ready phase into `terminal_since`, one database-owned timestamp per current
@@ -147,10 +162,10 @@ audit and downstream checklist changes in the same transaction.
 
 Shared scanners now support native identity and nullable clock, and the
 canonical extension adds typed entity references, allocation and legacy backfill.
-**Do not insert native rows into production yet:** the old provider coordinator
-still lacks source ownership integration, and consumer nullability needs its
-coordinated cutover. New runtime creation paths must be source-aware before local
-allocation is enabled; a sequence cannot predict future raw vendor IDs.
+**Do not insert native rows into production yet:** the local legacy-writer
+guards are not deployed, and consumer nullability needs its coordinated cutover.
+New runtime creation paths must be source-aware before local allocation is
+enabled; a sequence cannot predict future raw vendor IDs.
 
 ## Validation and release boundary
 
@@ -165,9 +180,11 @@ The new tables belong to post-migration schema verification, not the historical
 baseline gate; otherwise an old database could never reach the migration that
 creates them. No old migration is changed.
 
-The API-Football mutation repository now rejects native-origin or ESPN-owned
-fixtures before applying writes **or replaying cached receipt effects**. This
-is narrower than full coordinator integration: direct fixture writers and
-legacy health paths still require review. API-Football health history must not
-become an ESPN baseline. Feed ownership, completion, browser lease protection
-and post-commit effects remain mandatory cutover gates.
+The API-Football mutation repository, direct fixture/event writers and health
+paths now reject native-origin or ESPN-owned fixtures before applying writes
+**or replaying cached receipt effects**. Legacy selectors exclude native rows
+before source requests; generic public/history reads remain all-source.
+Provider-neutral downstream completion cannot overwrite native removal state.
+Reviewed onboarding, replacement ingestion, consumer acceptance and bounded
+live/restart acceptance still gate cutover. This local integration changes no
+production owner, schema or runtime flag.

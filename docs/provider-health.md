@@ -23,8 +23,8 @@ New `ActivePollWorkflow` histories use `provider-health-evidence-v1` and
    ID/run pair plus immutable cycle start time as logical observation identity.
 3. Read canonical fixture/history facts and reuse the reconciliation event
    sequence matcher. Do not create a second matching algorithm.
-4. Under the provider policy lock, verify that each usable comparison still
-   describes the canonical `last_polled_at` baseline. Commit typed progress
+4. Under the provider policy and sorted fixture locks, verify that each usable
+   comparison still describes the canonical `last_polled_at` baseline. Commit typed progress
    cursors, unresolved causes, provider correlation/recovery, and the finalized
    receipt in one evidence-only transaction. A changed baseline aborts the poll.
 5. Build one immutable reconciliation plan per returned fixture. Under the same
@@ -44,13 +44,25 @@ Empty active coverage does not fabricate a healthy observation. No extra
 provider request, background service, Temporal schedule, frontend field, or
 NATS subject is added.
 
-The local ESPN migration adds a separate unconditional ownership guard to
-`ProviderMutationRepo`: reject native-origin fixtures or a current ESPN authority
-before cached mutation receipts can return effects. A source mapping alone is
-not ownership, and reader expiry does not return ownership to API-Football.
-This guard is not deployed or a native health implementation; other direct
-fixture/health paths still need cutover fencing. See the
-[native reconciliation boundary](./football-reconciliation.md#ownership-and-release-gates).
+The local ESPN migration adds unconditional ownership guards to legacy mutation,
+direct fixture/event writes and health collection. `Observe` and
+`RecordFetchFailure` take the provider lock, then sorted fixture advisory locks,
+and reject native provenance/current native authority before fresh or cached
+receipt handling. A mixed-source poll fails as a whole; filtering would change
+its immutable coverage. Direct audited lifecycle retries also check ownership
+before a target-state no-op. Provider-neutral downstream completion remains
+allowed without changing native removal state.
+
+Legacy active/staging selectors exclude native fixtures before HTTP. Generic
+`ListByState` remains all-source; passive polling uses the explicit
+`ListLegacyStaging` selector instead. A reviewed source mapping alone is not
+ownership, and reader expiry does not return ownership to API-Football.
+
+These guards are local, not deployed. Native health uses a separate
+[source/authority namespace](./native-football-health.md), never this singleton
+or API-Football's accumulated baselines. The opt-in worker reuses the existing
+shadow/enforce configuration but still supplies a false destructive cap.
+Production remains on its existing API-Football shadow contract.
 
 ## Durable state
 

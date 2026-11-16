@@ -146,6 +146,12 @@ func (r *fakeFixtureRepo) RefreshStagingPoll(context.Context, *fixture.Fixture) 
 func (r *fakeFixtureRepo) ListByState(context.Context, fixture.State) ([]*fixture.Fixture, error) {
 	panic("fakeFixtureRepo.ListByState: not implemented (test scope drift)")
 }
+
+// ListLegacyStaging belongs to the passive monitor, not ingestion tests.
+func (r *fakeFixtureRepo) ListLegacyStaging(context.Context) ([]*fixture.Fixture, error) {
+	panic("fakeFixtureRepo.ListLegacyStaging: not implemented (test scope drift)")
+}
+
 func (r *fakeFixtureRepo) ListActiveIDs(context.Context) ([]int64, error) {
 	panic("fakeFixtureRepo.ListActiveIDs: not implemented (test scope drift)")
 }

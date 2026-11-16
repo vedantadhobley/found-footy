@@ -21,7 +21,9 @@ transitions. The [owner extension](../../orchestration/football-feed.md) now add
 the local default-off reader lane, durable acquisition controls and independent
 existing effect dispatch. The [fixture lifecycle](../../football-fixture-lifecycle.md)
 now adds status/results, ordered terminal episodes and guarded grace completion.
-Native semantic health, onboarding and production cutover below remain proposals.
+The [native health boundary](../../native-football-health.md) now records
+authority causes/source policy and isolates legacy writers locally. Reviewed
+onboarding and production cutover below remain proposals.
 
 ## Direction
 
@@ -349,9 +351,8 @@ Its retained captures remain parity evidence, not application-owned runtime
 acceptance. No replacement campaign is required merely to revisit provider
 selection, which is settled.
 
-**Next implementation slice:** native semantic policy and remaining old-writer
-fences, then reviewed onboarding,
-replacement ingestion and consumer/live acceptance. The local owner now connects
+**Next implementation slice:** reviewed onboarding, replacement ingestion and
+consumer/live acceptance. The local owner now connects
 the reader to storage/reconciliation and protects native browser warm-up, with
 disposable runtime tests but no live ESPN or production acceptance. No source
 authority change, new production reader, migration, deployment, historical

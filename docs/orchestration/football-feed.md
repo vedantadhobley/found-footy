@@ -4,8 +4,9 @@
 deployed. `ESPN_RUNTIME_ENABLED=false` is the default. API-Football ingestion,
 poll schedules and production ownership remain unchanged. This implements the
 reader/owner part of the [runtime plan](../design/proposals/espn-native-runtime.md)
-and local [fixture lifecycle](../football-fixture-lifecycle.md), not native
-semantic-health enforcement or production cutover.
+and local [fixture lifecycle](../football-fixture-lifecycle.md). It now also
+evaluates [native semantic health](../native-football-health.md), but does not
+enable production readers or destructive writes.
 
 ## Ownership and admission
 
@@ -65,6 +66,31 @@ These controls close the crash after unavailable persistence but before activity
 completion: a successor still honors the refusal or future deadline. They are
 transport controls, not native semantic-health enforcement.
 
+## Native health integration
+
+Worker composition uses `NewFootballSourceRepoWithHealth`, with the existing
+`PROVIDER_INTEGRITY_MODE` shadow/enforce setting. Source-level policy lives in
+`football_source_health`; authority-scoped causes and ordered delivery time live
+in `fixture_source_state.health_evidence`. API-Football's health singleton is not
+an ESPN baseline. Claims preserve unresolved causes while revoking acquisition
+continuity; explicit new authority starts a fresh fixture-health envelope.
+
+Health folds before incident evidence on ordered deliveries and is rechecked
+inside reconciliation. The owner's DB-only safety tick also calls
+`RefreshSourceHealth` during acquisition outages. Assessment time can advance
+without inventing a new accepted source delivery. Source rounds are at least
+thirty seconds apart; recovery requires three fresh whole-coverage rounds,
+not three packets from one busy fixture. Source recovery does not clear
+independent fixture causes. A source-policy generation change revokes old
+destructive credit without restarting a positive candidate's confirmation or
+tweet cutoff.
+
+The applied policy composes source and fixture recommendations under the chosen
+mode. Readiness/ownership checks remain unconditional. Both the reader delivery
+and reconciliation composition still cap destructive permission at false,
+independently of shadow/enforce; bounded live acceptance and reviewed cutover
+must precede changing those caps. No new schedule or public message is added.
+
 ## Wakes, deadlines and bounded history
 
 After persisted revision/readiness changes, the reader sends
@@ -123,8 +149,8 @@ The local lifecycle transaction projects native status/results and assesses
 terminal grace after incident transitions. Its precise future deadline joins
 incident deadlines; expired-but-blocked grace does not hot loop. A successful
 completion stops the reader and drains effects. The worker still supplies false
-destructive permission, so native retirement cannot activate before semantic
-policy is integrated.
+destructive permission, so local policy integration does not enable production
+retirement.
 
 ## Remaining release gates
 
@@ -132,12 +158,13 @@ This runtime is executable only when explicitly enabled and started against a
 reviewed active authority. There is no production launcher or automatic fixture
 onboarding in this slice. Enabling the flag is not a provider cutover.
 
-Remaining legacy writer fences, source/authority semantic-health evidence,
-replacement scheduled ingestion and consumer acceptance remain separate work.
-Native status/results and guarded grace/completion now exist locally. Destructive permission
-stays false in both reader deliveries and reconciliation composition until that
-policy exists. Do not use this positive path in production and assume source
-withdrawals/corrections are enforced.
+Legacy writer/health isolation and source/authority semantic evidence now exist
+locally. Reviewed onboarding, replacement scheduled ingestion, consumer
+nullability acceptance and bounded live/restart acceptance remain. Native
+status/results and guarded grace/completion are also local; destructive caps
+stay false in both reader deliveries and reconciliation composition until a
+separately reviewed enablement. Do not assume source withdrawals/corrections
+are enforced merely because the runtime flag or health mode is enabled.
 
 The new migration is additive and separately gated for production. Disposable
 Postgres/Temporal tests cover real claim/delivery/confirmation/spawn/cancellation;

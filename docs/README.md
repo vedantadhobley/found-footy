@@ -67,6 +67,9 @@ decision supersedes an older target design).
 - [Native fixture lifecycle](./football-fixture-lifecycle.md) — active status and
   results, ordered terminal evidence, guarded grace retirement and existing
   public update classification; local/default-off, not production.
+- [Native football health](./native-football-health.md) — source/authority health,
+  evidence-based recovery and legacy-writer isolation; local/default-off with
+  destructive runtime caps still false.
 - [Native fixture import](./football-fixture-import.md) — bounded ESPN membership/
   schedule discovery and atomic canonical fixture creation; locally tested,
   disconnected from production ingestion and reader ownership.

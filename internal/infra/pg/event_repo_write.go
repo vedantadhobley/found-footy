@@ -3,12 +3,14 @@ package pg
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/google/uuid"
 
 	"github.com/vedantadhobley/found-footy/internal/contract/auditlog"
 	"github.com/vedantadhobley/found-footy/internal/domain/event"
+	"github.com/vedantadhobley/found-footy/internal/domain/football"
 )
 
 // Insert creates a new event row. A natural-key collision is the concurrent
@@ -33,7 +35,7 @@ func (r *EventRepo) InsertWithAudit(
 
 func (r *EventRepo) insert(ctx context.Context, e *event.Event, workflowID string, record *auditlog.Record) error {
 	if e.Native != nil {
-		return fmt.Errorf("pg.EventRepo.Insert: native events require a fenced source writer")
+		return fmt.Errorf("pg.EventRepo.Insert: %w", event.ErrNativeMutation)
 	}
 	if err := e.ValidateInvariants(); err != nil {
 		return fmt.Errorf("pg.EventRepo.Insert: %w", err)
@@ -70,6 +72,9 @@ func (r *EventRepo) insert(ctx context.Context, e *event.Event, workflowID strin
 		return fmt.Errorf("pg.EventRepo.Insert: begin tx: %w", err)
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
+	if err := lockLegacyFixtureMutation(ctx, tx, e.FixtureID); err != nil {
+		return fmt.Errorf("pg.EventRepo.Insert: %w", err)
+	}
 
 	const insertEvent = `
 		INSERT INTO events (
@@ -153,9 +158,20 @@ func (r *EventRepo) insert(ctx context.Context, e *event.Event, workflowID strin
 // not a per-cycle write. See #199.
 func (r *EventRepo) UpdateMutableFields(ctx context.Context, id uuid.UUID, fresh *event.Event) error {
 	if fresh.Native != nil {
-		return fmt.Errorf("pg.EventRepo.UpdateMutableFields: native events require a fenced source writer")
+		return fmt.Errorf("pg.EventRepo.UpdateMutableFields: %w", event.ErrNativeMutation)
 	}
-	if _, err := r.pool.Exec(ctx, `
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("pg.EventRepo.UpdateMutableFields: begin: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if err := lockLegacyEventMutation(ctx, tx, id); err != nil {
+		if errors.Is(err, event.ErrNotFound) {
+			return nil
+		}
+		return fmt.Errorf("pg.EventRepo.UpdateMutableFields: %w", err)
+	}
+	if _, err := tx.Exec(ctx, `
 		UPDATE events SET
 			assist_id   = $2,
 			assist_name = $3,
@@ -167,7 +183,7 @@ func (r *EventRepo) UpdateMutableFields(ctx context.Context, id uuid.UUID, fresh
 	`, id, fresh.Assist.ID, fresh.Assist.Name, fresh.Minute, fresh.Extra, fresh.Detail); err != nil {
 		return fmt.Errorf("pg.EventRepo.UpdateMutableFields: %w", err)
 	}
-	return nil
+	return tx.Commit(ctx)
 }
 
 // DeleteUnknownEvent hard-deletes an unknown-scorer placeholder by UUID. It
@@ -186,7 +202,18 @@ func (r *EventRepo) UpdateMutableFields(ctx context.Context, id uuid.UUID, fresh
 // video_shares.event_id can't fire (placeholders never mint shares) and stands
 // as a fail-loud guard if one ever did. See decisions.md unknown-scorer entry.
 func (r *EventRepo) DeleteUnknownEvent(ctx context.Context, id uuid.UUID) error {
-	tag, err := r.pool.Exec(ctx,
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("pg.EventRepo.DeleteUnknownEvent: begin: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if err := lockLegacyEventMutation(ctx, tx, id); err != nil {
+		if errors.Is(err, event.ErrNativeMutation) {
+			return event.ErrNotFound
+		}
+		return err
+	}
+	tag, err := tx.Exec(ctx,
 		`DELETE FROM events WHERE id = $1 AND debounce_count = 0 AND source_occurrence_id IS NULL`, id)
 	if err != nil {
 		return fmt.Errorf("pg.EventRepo.DeleteUnknownEvent: %w", err)
@@ -194,11 +221,13 @@ func (r *EventRepo) DeleteUnknownEvent(ctx context.Context, id uuid.UUID) error 
 	if tag.RowsAffected() == 0 {
 		return event.ErrNotFound
 	}
-	return nil
+	return tx.Commit(ctx)
 }
 
 // Upsert updates an EXISTING event row's mutable state fields
-// (monitor_complete, download_complete, removed*, telemetry). Meant
+// (monitor_complete, download_complete, removed*, telemetry). Native or
+// native-owned rows accept only monotonic completion and telemetry here;
+// removal belongs to their source-fenced lifecycle. Meant
 // for state transitions after Insert has already placed the row. The
 // updated_at column is maintained by the trg_events_updated_at
 // trigger; caller doesn't set it.
@@ -220,24 +249,45 @@ func (r *EventRepo) Upsert(ctx context.Context, e *event.Event) error {
 		s := string(*e.RemovedReason)
 		removedReason = &s
 	}
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("pg.EventRepo.Upsert: begin: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	fixtureID, native, err := eventMutationFixture(ctx, tx, e.ID)
+	if errors.Is(err, event.ErrNotFound) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("pg.EventRepo.Upsert: parent: %w", err)
+	}
+	// Completion is provider-neutral. Keep the same authority lock even when
+	// source ownership rejects provider edits, then preserve removal atomically
+	// in the UPDATE rather than copying a potentially stale removal DTO.
+	if err := lockLegacyFixtureMutation(ctx, tx, fixtureID); err != nil {
+		if !errors.Is(err, football.ErrSourceFence) {
+			return fmt.Errorf("pg.EventRepo.Upsert: source: %w", err)
+		}
+		native = true
+	}
 
 	const query = `
 		UPDATE events SET
-			monitor_complete = $2,
-			download_complete = $3,
-			removed = $4,
-			removed_reason = $5,
-			removed_at = $6,
+			monitor_complete = CASE WHEN $8 THEN monitor_complete OR $2 ELSE $2 END,
+			download_complete = CASE WHEN $8 THEN download_complete OR $3 ELSE $3 END,
+			removed = CASE WHEN $8 THEN removed ELSE $4 END,
+			removed_reason = CASE WHEN $8 THEN removed_reason ELSE $5 END,
+			removed_at = CASE WHEN $8 THEN removed_at ELSE $6 END,
 			telemetry = $7
-		WHERE id = $1
+		WHERE id = $1 AND fixture_id = $9
 	`
-	if _, err := r.pool.Exec(ctx, query,
+	if _, err := tx.Exec(ctx, query,
 		e.ID,
 		e.MonitorComplete, e.DownloadComplete,
 		e.Removed, removedReason, e.RemovedAt,
-		telemetryBytes,
+		telemetryBytes, native, fixtureID,
 	); err != nil {
 		return fmt.Errorf("pg.EventRepo.Upsert: %w", err)
 	}
-	return nil
+	return tx.Commit(ctx)
 }

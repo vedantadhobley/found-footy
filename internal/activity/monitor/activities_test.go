@@ -141,6 +141,13 @@ func (r *fakeFixtureRepo) ListByState(_ context.Context, state fixture.State) ([
 	}
 	return out, nil
 }
+
+// ListLegacyStaging serves the existing legacy-only test fixtures. Explicit
+// source projections and authority races have separate caller/repository tests.
+func (r *fakeFixtureRepo) ListLegacyStaging(ctx context.Context) ([]*fixture.Fixture, error) {
+	return r.ListByState(ctx, fixture.StateStaging)
+}
+
 func (r *fakeFixtureRepo) ListActiveIDs(_ context.Context) ([]int64, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()

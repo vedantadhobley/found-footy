@@ -45,6 +45,15 @@ func (r *FootballSourceRepo) CreateSourceEvent(ctx context.Context, fence footba
 	if err := lockSourceAuthority(ctx, tx, fence.Authority); err != nil {
 		return result, err
 	}
+	// This isolated creation primitive cannot bypass runtime health or
+	// confirmation. Health-aware callers create through ReconcileSourceFixture.
+	var tracked bool
+	if err := tx.QueryRow(ctx, `SELECT health_evidence IS NOT NULL FROM fixture_source_state WHERE fixture_id=$1`, fence.Authority.FixtureID).Scan(&tracked); err != nil {
+		return result, err
+	}
+	if tracked || r.healthMode != "" {
+		return result, football.ErrSourceFence
+	}
 	state, live, _, err := loadSourceState(ctx, tx, fence.Authority.FixtureID)
 	if err != nil {
 		return result, err

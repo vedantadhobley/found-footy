@@ -106,13 +106,22 @@ func (r *FixtureRepo) Insert(ctx context.Context, f *fixture.Fixture) error {
 // conflict never changes state or lifecycle timestamps, and applies provider
 // fields only when the incoming observation is newer than last_polled_at.
 // Equality is an idempotent no-op and gives a simultaneous monitor poll
-// precedence over ingestion for an already-known fixture.
+// precedence over ingestion for an already-known fixture. The shared authority
+// lock rejects obsolete provider ownership before the upsert/no-op decision.
 func (r *FixtureRepo) StoreFromIngest(ctx context.Context, f *fixture.Fixture) (fixture.State, error) {
 	if f.OriginSource != "" && f.OriginSource != football.SourceAPIFootball {
 		return "", football.ErrSourceConflict
 	}
 	if err := f.ValidateInvariants(); err != nil {
 		return "", fmt.Errorf("pg.FixtureRepo.StoreFromIngest: %w", err)
+	}
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return "", fmt.Errorf("pg.FixtureRepo.StoreFromIngest: begin: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if err := lockLegacyFixtureMutation(ctx, tx, f.ID); err != nil {
+		return "", err
 	}
 	const query = `
 		WITH stored AS (
@@ -164,14 +173,18 @@ func (r *FixtureRepo) StoreFromIngest(ctx context.Context, f *fixture.Fixture) (
 		LIMIT 1
 	`
 	var state string
-	if err := r.pool.QueryRow(ctx, query, fixtureArgs(f)...).Scan(&state); err != nil {
+	if err := tx.QueryRow(ctx, query, fixtureArgs(f)...).Scan(&state); err != nil {
 		return "", fmt.Errorf("pg.FixtureRepo.StoreFromIngest: %w", err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return "", fmt.Errorf("pg.FixtureRepo.StoreFromIngest: commit: %w", err)
 	}
 	return fixture.State(state), nil
 }
 
-// RefreshActivePoll writes only the active monitor's provider snapshot. The
-// state guard makes a stale poll a no-op after a concurrent completion.
+// RefreshActivePoll writes only the legacy active monitor's provider snapshot.
+// Ownership is checked under the shared authority lock; the state guard makes
+// a stale poll a no-op after a concurrent completion.
 func (r *FixtureRepo) RefreshActivePoll(ctx context.Context, f *fixture.Fixture) (bool, error) {
 	if f.State != fixture.StateActive {
 		return false, fmt.Errorf("pg.FixtureRepo.RefreshActivePoll: fixture %d is %s", f.ID, f.State)
@@ -179,7 +192,15 @@ func (r *FixtureRepo) RefreshActivePoll(ctx context.Context, f *fixture.Fixture)
 	if err := f.ValidateInvariants(); err != nil {
 		return false, fmt.Errorf("pg.FixtureRepo.RefreshActivePoll: %w", err)
 	}
-	tag, err := r.pool.Exec(ctx, `
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return false, fmt.Errorf("pg.FixtureRepo.RefreshActivePoll: begin: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if err := lockLegacyFixtureMutation(ctx, tx, f.ID); err != nil {
+		return false, err
+	}
+	tag, err := tx.Exec(ctx, `
 		UPDATE fixtures SET
 			api_status_short = $2, api_status_long = $3,
 			api_elapsed = $4, api_extra = $5,
@@ -202,11 +223,15 @@ func (r *FixtureRepo) RefreshActivePoll(ctx context.Context, f *fixture.Fixture)
 	if err != nil {
 		return false, fmt.Errorf("pg.FixtureRepo.RefreshActivePoll: %w", err)
 	}
+	if err := tx.Commit(ctx); err != nil {
+		return false, fmt.Errorf("pg.FixtureRepo.RefreshActivePoll: commit: %w", err)
+	}
 	return tag.RowsAffected() == 1, nil
 }
 
-// RefreshStagingPoll writes only the passive staging monitor's fields. The
-// state guard prevents a delayed staging response from mutating an active row.
+// RefreshStagingPoll writes only the legacy passive staging monitor's fields.
+// Ownership is checked under the shared authority lock; the state guard
+// prevents a delayed staging response from mutating an active row.
 func (r *FixtureRepo) RefreshStagingPoll(ctx context.Context, f *fixture.Fixture) (bool, error) {
 	if f.State != fixture.StateStaging {
 		return false, fmt.Errorf("pg.FixtureRepo.RefreshStagingPoll: fixture %d is %s", f.ID, f.State)
@@ -214,7 +239,15 @@ func (r *FixtureRepo) RefreshStagingPoll(ctx context.Context, f *fixture.Fixture
 	if err := f.ValidateInvariants(); err != nil {
 		return false, fmt.Errorf("pg.FixtureRepo.RefreshStagingPoll: %w", err)
 	}
-	tag, err := r.pool.Exec(ctx, `
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return false, fmt.Errorf("pg.FixtureRepo.RefreshStagingPoll: begin: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if err := lockLegacyFixtureMutation(ctx, tx, f.ID); err != nil {
+		return false, err
+	}
+	tag, err := tx.Exec(ctx, `
 		UPDATE fixtures SET
 			api_status_short = $2, api_status_long = $3,
 			kickoff = $4,
@@ -232,12 +265,16 @@ func (r *FixtureRepo) RefreshStagingPoll(ctx context.Context, f *fixture.Fixture
 	if err != nil {
 		return false, fmt.Errorf("pg.FixtureRepo.RefreshStagingPoll: %w", err)
 	}
+	if err := tx.Commit(ctx); err != nil {
+		return false, fmt.Errorf("pg.FixtureRepo.RefreshStagingPoll: commit: %w", err)
+	}
 	return tag.RowsAffected() == 1, nil
 }
 
 // TransitionWithAudit commits a fixture lifecycle transition and its required
-// semantic audit row in one transaction. Each transition updates only the
-// lifecycle and provider fields that transition owns.
+// semantic audit row in one transaction for the legacy monitor. Each transition
+// updates only the fields it owns. Source fencing precedes even a target-state
+// no-op, so retries cannot authorize obsolete owner effects.
 func (r *FixtureRepo) TransitionWithAudit(ctx context.Context, f *fixture.Fixture, record auditlog.Record) (bool, error) {
 	if !record.Valid() {
 		return false, fmt.Errorf("pg.FixtureRepo.TransitionWithAudit: invalid audit record")
@@ -268,6 +305,9 @@ func (r *FixtureRepo) TransitionWithAudit(ctx context.Context, f *fixture.Fixtur
 		return false, fmt.Errorf("pg.FixtureRepo.TransitionWithAudit: begin: %w", err)
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
+	if err := lockLegacyFixtureMutation(ctx, tx, f.ID); err != nil {
+		return false, err
+	}
 
 	var (
 		current          string
@@ -381,6 +421,18 @@ func (r *FixtureRepo) ListByState(ctx context.Context, state fixture.State) ([]*
 		string(state))
 	if err != nil {
 		return nil, fmt.Errorf("pg.FixtureRepo.ListByState: %w", err)
+	}
+	defer rows.Close()
+	return collectFixtures(rows)
+}
+
+// ListLegacyStaging scopes the passive legacy HTTP batch before external I/O.
+// A reviewed mapping is still eligible; native provenance/current authority is
+// not. Generic ListByState intentionally remains the all-source read surface.
+func (r *FixtureRepo) ListLegacyStaging(ctx context.Context) ([]*fixture.Fixture, error) {
+	rows, err := r.pool.Query(ctx, "SELECT "+fixtureColumns+" FROM fixtures WHERE state='staging' AND "+legacyFixtureSourcePredicate+" ORDER BY updated_at DESC")
+	if err != nil {
+		return nil, fmt.Errorf("pg.FixtureRepo.ListLegacyStaging: %w", err)
 	}
 	defer rows.Close()
 	return collectFixtures(rows)
@@ -538,15 +590,15 @@ func escapeLike(s string) string {
 	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(s)
 }
 
-// ListActiveIDs returns only the fixture IDs currently in state=active.
+// ListActiveIDs returns API-Football-owned fixture IDs in state=active.
 // ActivePollWorkflow calls this at active cadence to build its batched
 // /fixtures?ids= API call, and needs just the ID column — hitting the
 // full row set (ListByState) would waste pgx unmarshaling on ~2KB
-// of fields we throw away. The index on (state) makes this a cheap
-// index-only scan.
+// of fields we throw away. The state index bounds the selector; source checks
+// exclude native provenance/current authority independently of reader leases.
 func (r *FixtureRepo) ListActiveIDs(ctx context.Context) ([]int64, error) {
 	rows, err := r.pool.Query(ctx,
-		"SELECT id FROM fixtures WHERE state = 'active' ORDER BY id")
+		"SELECT id FROM fixtures WHERE state = 'active' AND "+legacyFixtureSourcePredicate+" ORDER BY id")
 	if err != nil {
 		return nil, fmt.Errorf("pg.FixtureRepo.ListActiveIDs: %w", err)
 	}
@@ -565,12 +617,12 @@ func (r *FixtureRepo) ListActiveIDs(ctx context.Context) ([]int64, error) {
 	return ids, nil
 }
 
-// ListStagingBeforeKickoff returns staging fixtures whose kickoff is
+// ListStagingBeforeKickoff returns API-Football-owned staging fixtures whose kickoff is
 // at or before threshold. ActivePollWorkflow's ActivateUpcoming step calls
 // this with threshold = now + activation window (5 minutes by default).
 func (r *FixtureRepo) ListStagingBeforeKickoff(ctx context.Context, threshold time.Time) ([]*fixture.Fixture, error) {
 	rows, err := r.pool.Query(ctx,
-		"SELECT "+fixtureColumns+" FROM fixtures WHERE state = 'staging' AND kickoff <= $1 ORDER BY kickoff",
+		"SELECT "+fixtureColumns+" FROM fixtures WHERE state = 'staging' AND kickoff <= $1 AND "+legacyFixtureSourcePredicate+" ORDER BY kickoff",
 		threshold.UTC())
 	if err != nil {
 		return nil, fmt.Errorf("pg.FixtureRepo.ListStagingBeforeKickoff: %w", err)

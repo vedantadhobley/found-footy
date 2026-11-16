@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strconv"
 	"time"
 
@@ -23,6 +24,7 @@ func NewProviderHealthRepo(pool *Pool) *ProviderHealthRepo { return &ProviderHea
 
 // RecordFetchFailure retains each failed attempt under its logical poll. A
 // repeated write of the same attempt is a no-op; final receipts are immutable.
+// Current source ownership is checked before either write or receipt no-op.
 func (r *ProviderHealthRepo) RecordFetchFailure(ctx context.Context, failure providerintegrity.FetchFailureEvidence) error {
 	poll := providerintegrity.HealthPoll{ID: failure.PollID, At: failure.ObservedAt, Observations: failure.Failures}
 	if err := poll.Validate(); err != nil {
@@ -40,16 +42,31 @@ func (r *ProviderHealthRepo) RecordFetchFailure(ctx context.Context, failure pro
 	if err != nil {
 		return err
 	}
-	_, err = r.pool.Exec(ctx, `INSERT INTO provider_health_polls (poll_id, observed_at, failed_attempts)
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if _, err := lockProviderHealth(ctx, tx); err != nil {
+		return err
+	}
+	if err := lockLegacyHealthFixtures(ctx, tx, failure.Failures); err != nil {
+		return err
+	}
+	_, err = tx.Exec(ctx, `INSERT INTO provider_health_polls (poll_id, observed_at, failed_attempts)
 		VALUES ($1,$2,$3) ON CONFLICT (poll_id) DO UPDATE
 		SET failed_attempts = provider_health_polls.failed_attempts || EXCLUDED.failed_attempts
 		WHERE provider_health_polls.result IS NULL AND provider_health_polls.observed_at = EXCLUDED.observed_at
 		AND NOT (provider_health_polls.failed_attempts ? $4)`, failure.PollID, failure.ObservedAt, data, strconv.Itoa(failure.Attempt))
-	return err
+	if err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
 }
 
 // Observe records exactly one finalized assessment per logical poll. Delayed
 // cycles cannot replace current evidence; retries return the committed result.
+// Source ownership is unconditional and precedes returning cached evidence.
 func (r *ProviderHealthRepo) Observe(ctx context.Context, poll providerintegrity.HealthPoll) (providerintegrity.HealthResult, error) {
 	var out providerintegrity.HealthResult
 	poll.At = poll.At.UTC().Truncate(time.Microsecond)
@@ -63,6 +80,12 @@ func (r *ProviderHealthRepo) Observe(ctx context.Context, poll providerintegrity
 	defer func() { _ = tx.Rollback(ctx) }()
 	state, err := lockProviderHealth(ctx, tx)
 	if err != nil {
+		return out, err
+	}
+	// Recheck every covered canonical fixture before receipt handling. A
+	// delayed retry must not contribute or return old-provider health after
+	// ownership transfer, even if its receipt already exists.
+	if err := lockLegacyHealthFixtures(ctx, tx, poll.Observations); err != nil {
 		return out, err
 	}
 	_, err = tx.Exec(ctx, `INSERT INTO provider_health_polls (poll_id,observed_at) VALUES ($1,$2) ON CONFLICT DO NOTHING`, poll.ID, poll.At)
@@ -142,9 +165,26 @@ func (r *ProviderHealthRepo) Observe(ctx context.Context, poll providerintegrity
 	return out, nil
 }
 
-// verifyHealthBaselines closes the collector's read/commit race. Every
-// provider-derived writer takes the provider policy lock, so last_polled_at
-// cannot change after this check until the evidence transaction commits.
+// lockLegacyHealthFixtures follows the provider→sorted-fixture lock order shared
+// with provider mutations and authority assignment. Reject the entire mixed poll
+// rather than rewriting immutable coverage or partially contaminating health.
+func lockLegacyHealthFixtures(ctx context.Context, tx pgx.Tx, observations []providerintegrity.HealthObservation) error {
+	ids := make([]int64, 0, len(observations))
+	for _, observation := range observations {
+		ids = append(ids, observation.FixtureID)
+	}
+	slices.Sort(ids)
+	for _, id := range ids {
+		if err := lockLegacyFixtureMutation(ctx, tx, id); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// verifyHealthBaselines closes the collector's read/commit race. The collector
+// holds provider and fixture locks shared with canonical writers, so
+// last_polled_at cannot change after this check until evidence commits.
 func verifyHealthBaselines(ctx context.Context, tx pgx.Tx, poll providerintegrity.HealthPoll) error {
 	for _, observation := range poll.Observations {
 		if observation.Availability != providerintegrity.AvailabilityUsable {

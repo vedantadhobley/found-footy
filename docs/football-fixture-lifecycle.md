@@ -3,8 +3,9 @@
 **State:** implemented locally on `feat/espn-primary-provider`, November 16,
 2026. Not deployed. The default-off [feed owner](./orchestration/football-feed.md)
 uses this path; API-Football still owns production. Destructive permission,
-including retirement, remains false in the worker composition until native
-semantic-health integration is reviewed.
+including retirement, remains false in the worker composition pending bounded
+live acceptance and reviewed cutover. Native semantic health is now integrated
+locally through the separate [health boundary](./native-football-health.md).
 
 ## Status and result projection
 
@@ -24,8 +25,9 @@ Unknown final meaning holds the existing fixture projection but does not suppres
 valid incident reconciliation. Identity and invalid-input errors still fail.
 
 Without trusted destructive permission, score decreases and known progress/clock
-regressions are held. This is a conservative write boundary, not a complete
-native health classifier. Unknown breaks do not establish extra-time progress.
+regressions are held. This pure projection consumes the applied native health
+policy; it is not itself the health classifier. Unknown breaks do not establish
+extra-time progress.
 Fresh historical terminal imports retain their direct-complete path.
 
 ## Ordered terminal evidence and grace
@@ -51,8 +53,9 @@ retirement therefore cannot bump an already-finished fixture in the frontend.
 
 Native retirement uses the existing one-hour default grace configuration. It
 requires known current terminal meaning, elapsed source-episode grace, current
-and stored destructive permission, no pending downstream workflows and no
-unresolved event obligations. A named untriggered event blocks even after a gap
+and stored destructive permission, trusted applied health policy, no pending
+downstream workflows and no unresolved event obligations. A named untriggered
+event blocks even after a gap
 cleared its qualifying timer. Pending provisional plays, semantic corrections,
 withdrawals and complete omissions remain obligations independently of
 `NativeReconcileResult.Pending`. Initial unidentified placeholders do not block.
@@ -83,11 +86,12 @@ dirty-ID update. Terminal shutdown drains the final notification.
 ## Remaining gates
 
 This is not permission to enable production readers or destructive writes.
-Remaining work includes source/authority-scoped semantic health, direct legacy
-writer and health isolation, reviewed route/authority onboarding, replacement
+Source/authority-scoped health and legacy writer/health isolation now exist
+locally. Remaining work includes reviewed route/authority onboarding, replacement
 scheduled ingestion, nullability consumer acceptance and bounded live/restart
-acceptance. Scheduled/postponed carryover exit and later re-entry still belong to
-the replacement ingest/watchdog design; an active clock projection does not
+acceptance before destructive enablement. Scheduled/postponed carryover exit and
+later re-entry still belong to the replacement ingest/watchdog design; an active
+clock projection does not
 invent those processing-state transitions. The [issue register](./todo.md#aud-provider-espn--migrate-the-primary-football-provider)
 tracks those gates. No production migration, provider transfer or credential
 removal occurred in this slice.

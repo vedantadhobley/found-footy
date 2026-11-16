@@ -34,6 +34,7 @@ found-footy/
 │   ├── contract/footballfeed/            ✓ local native queue identity, compact wakes and acknowledged publication projection
 │   ├── domain/                          active domain logic only
 │   │   ├── football/                    ✓ normalized observations + typed source identities + pure continuous incident evidence/planning; no production caller
+│   │   ├── footballhealth/              ✓ local native fixture causes and time-spaced whole-source health/recovery; independent source/authority evidence, not production
 │   │   ├── fixture/                     ✓ D1: model + State + Repo + tests
 │   │   ├── event/                       ✓ D2: model + State + Repo + tests
 │   │   ├── video/                       ✓ D3 + V/2 + V/3a + FF-041 + FF-066: model + repos + atomic placement contract + read rank + versioned perceptual dHash + tiered Match + hard-filter + tests
@@ -48,7 +49,8 @@ found-footy/
 │   │   └── vision/                      ✓ D5 (2026-07-28): clock.go + evaluate.go + schema.go + tests — clip-clock validation, wired into EventWorkflow consumer
 │   ├── infra/                           live infrastructure adapters
 │   │   ├── pg/                          ✓ S2 + FF-013/FF-066/FF-070/FF-071/FF-075/FF-084/FF-101: pool + instruments + ordered gates + guarded operator replay + provider health/atomic mutation repos + event-serialized candidate/removal and placement/audit + relational identity constraints
-│   │   │                                ✓ local-only FootballSourceRepo: source fences, ordered evidence, durable acquisition holds and atomic native transitions; default-off owner caller
+│   │   │                                ✓ local-only FootballSourceRepo: source fences, ordered evidence, durable acquisition holds, source/authority health and atomic native transitions; default-off owner caller
+│   │   │                                ✓ local-only legacy writer/health source fences before mutation/cached effects; explicit source-scoped poll selectors, generic history unchanged
 │   │   │                                ✓ local-only FootballIdentityRepo + fenced native creation; typed entity refs/allocation and nullable native event reads, no provider coordinator
 │   │   │                                ✓ local-only native fixture import: source-aware allocation/origin, guarded staging refresh and explicit competition priority
 │   │   ├── nats/                        ✓ S3: client + instruments
@@ -79,7 +81,7 @@ found-footy/
 │   │   ├── telemetry.go                 ✓ FF-050: typed replay-aware EventWorkflow lifecycle/search/candidate/publication timing envelope
 │   │   └── video.go                     ✓ #165: pre-FF-022 VideoWorkflow child retained for Temporal replay; shared download/hash activity contracts
 │   ├── activity/                        activity packages + shared heartbeat helper
-│   │   ├── footballfeed/                ✓ local reader/PG bridge, compact lifecycle/publication and fresh source-fenced discovery dispatch
+│   │   ├── footballfeed/                ✓ local reader/PG bridge, compact lifecycle/health/publication and fresh source-fenced discovery dispatch
 │   │   ├── ingest/                      ✓ config, roster, guarded monotonic fixture fetch/store, and canonical-team placeholder activities
 │   │   │   ├── activities.go
 │   │   │   ├── tracked_teams.go / fetch.go / categorize.go / aliases.go

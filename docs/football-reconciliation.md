@@ -94,24 +94,37 @@ not be used alone as a completion predicate.
 
 Destructive evidence defaults to disallowed. An application-supplied delivery
 permission controls earned negative/replacement credit; reconciliation also
-requires current server permission AND the stored permission. This is not a
-native semantic-health classifier, and no source field supplies this permission.
-API-Football health history is not reused as an ESPN baseline.
+requires current server permission AND the stored permission AND trusted applied
+native health policy. No provider field supplies that permission. The worker
+uses the [native health boundary](./native-football-health.md); API-Football
+health history is not reused as an ESPN baseline. The plain repository
+constructor remains for explicit component callers, not application bypass.
+
+Health is folded before ordered incident evidence and rechecked under the same
+transaction at reconciliation. Partial inventories cannot prove omission but can
+carry explicit withdrawals. Source-policy generation changes revoke unfinished
+negative/replacement credit; positive confirmation and first-seen cutoffs survive
+a policy-only reset. Source gaps still reset qualification continuity.
 
 The legacy `ProviderMutationRepo` now rejects native-origin fixtures or current
 ESPN-owned fixtures before reading cached mutation receipts. A reviewed mapping
 alone does not transfer authority; an expired reader does not transfer it back.
-This guard does not cover every direct fixture or legacy health writer.
+Direct legacy fixture/event writers and health receipts now use the same
+ownership fence before mutations and retry/no-op handling. Passive staging
+selectors exclude native rows before HTTP, while public/history readers remain
+source-independent. Provider-neutral downstream completion preserves native
+removal state. These local guards are not deployed.
 
 Still required before runtime enablement:
 
 - The owner/reader lane, claim bridge, durable acquisition holds and independent
   effects now exist locally. Reviewed onboarding and bounded live runtime
   acceptance are still required; there is no production launcher.
-- Native status/final-result projection and guarded grace/completion now exist
-  locally. Semantic-health policy and ownership fences on remaining coordinator
-  paths still gate enablement. Native named warm-up has counter-independent
-  browser ownership; retirement also checks obligations without timer credit.
+- Native status/results, guarded grace/completion, semantic policy and legacy
+  ownership fences now exist locally. Destructive runtime caps remain false
+  pending live/restart acceptance and reviewed cutover. Named warm-up has
+  counter-independent browser ownership; retirement also checks obligations
+  without timer credit.
 - Explicit treatment of later clock/name edits in immutable downstream workflow
   inputs; updating a database row does not update an already running search.
 - Removed-return cutoff recovery is fixed locally: trusted negatives clear the

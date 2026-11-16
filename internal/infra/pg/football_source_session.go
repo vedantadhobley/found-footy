@@ -12,6 +12,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/vedantadhobley/found-footy/internal/domain/football"
+	"github.com/vedantadhobley/found-footy/internal/domain/providerintegrity"
 )
 
 const maximumSourceLease = 5 * time.Minute
@@ -34,7 +35,13 @@ func (r *FootballSourceRepo) ClaimSourceSession(ctx context.Context, authority f
 		return out, err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
+	if _, err := r.lockNativeHealthTx(ctx, tx); err != nil {
+		return out, err
+	}
 	if err := lockSourceAuthority(ctx, tx, authority); err != nil {
+		return out, err
+	}
+	if err := r.requireNativeHealthLane(ctx, tx, authority.FixtureID); err != nil {
 		return out, err
 	}
 	current, live, _, err := loadSourceState(ctx, tx, authority.FixtureID)
@@ -101,7 +108,14 @@ func (r *FootballSourceRepo) PersistSourceDelivery(ctx context.Context, fence fo
 		return out, err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
+	sourceHealth, err := r.lockNativeHealthTx(ctx, tx)
+	if err != nil {
+		return out, err
+	}
 	if err := lockSourceAuthority(ctx, tx, fence.Authority); err != nil {
+		return out, err
+	}
+	if err := r.requireNativeHealthLane(ctx, tx, fence.Authority.FixtureID); err != nil {
 		return out, err
 	}
 	current, live, previousHash, err := loadSourceState(ctx, tx, fence.Authority.FixtureID)
@@ -157,6 +171,13 @@ func (r *FootballSourceRepo) PersistSourceDelivery(ctx context.Context, fence fo
 	var evidenceAt time.Time
 	if err := tx.QueryRow(ctx, `SELECT clock_timestamp()`).Scan(&evidenceAt); err != nil {
 		return out, err
+	}
+	health, err := r.foldNativeHealthTx(ctx, tx, current, delivery, current.Observation, evidenceAt, sourceHealth, true)
+	if err != nil {
+		return out, err
+	}
+	if health != nil {
+		delivery.DestructiveAllowed = delivery.DestructiveAllowed && health.AppliedPolicy == providerintegrity.PolicyTrusted
 	}
 	if err := advanceNativeEvidenceTx(ctx, tx, fence, current, delivery, current.Observation, evidenceAt); err != nil {
 		return out, err
@@ -227,6 +248,9 @@ func (r *FootballSourceRepo) ReleaseSourceSession(ctx context.Context, fence foo
 		return err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
+	if _, err := r.lockNativeHealthTx(ctx, tx); err != nil {
+		return err
+	}
 	if err := lockSourceAuthority(ctx, tx, fence.Authority); err != nil {
 		return err
 	}

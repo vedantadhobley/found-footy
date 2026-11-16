@@ -11,6 +11,7 @@ import (
 	monitoractivity "github.com/vedantadhobley/found-footy/internal/activity/monitor"
 	"github.com/vedantadhobley/found-footy/internal/bootstrap"
 	feedcontract "github.com/vedantadhobley/found-footy/internal/contract/footballfeed"
+	"github.com/vedantadhobley/found-footy/internal/domain/providerintegrity"
 	"github.com/vedantadhobley/found-footy/internal/infra/espn"
 	"github.com/vedantadhobley/found-footy/internal/infra/pg"
 	"github.com/vedantadhobley/found-footy/internal/infra/temporal"
@@ -31,14 +32,17 @@ func newFootballFeedWorker(deps *bootstrap.Deps, client *temporal.Client, instru
 		return nil, err
 	}
 	deps.RegisterCloser("espn-reader", func(_ context.Context) error { reader.Close(); return nil })
-	sources := pg.NewFootballSourceRepo(pool)
+	sources, err := pg.NewFootballSourceRepoWithHealth(pool, providerintegrity.EnforcementMode(deps.Cfg.ProviderIntegrity.Mode))
+	if err != nil {
+		return nil, err
+	}
 	fixtures := pg.NewFixtureRepo(pool)
 	general.RegisterWorkflow(ffwf.FootballFeedWorkflow)
 	general.RegisterActivity(&feedactivity.ReconcileActivities{
-		Sources: sources, Fixtures: fixtures, Events: pg.NewEventRepo(pool), Spawner: spawner,
+		Sources: sources, Health: sources, Fixtures: fixtures, Events: pg.NewEventRepo(pool), Spawner: spawner,
 		FleetEnabled: deps.Cfg.FirefoxFleet.Enabled,
-		// Native semantic-health integration is a separate cutover gate.
-		// Do not infer destructive permission from source transport readiness.
+		// Native health is recorded/evaluated locally. Destructive runtime
+		// permission still awaits bounded live acceptance and reviewed cutover.
 		Options: pg.NativeReconcileOptions{DestructiveAllowed: false, LifecycleEnabled: true,
 			TerminalGracePeriod: deps.Cfg.Workflows.TerminalGracePeriod},
 	})

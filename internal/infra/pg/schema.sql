@@ -849,6 +849,8 @@ CREATE TABLE fixture_source_state (
     last_failure TEXT NOT NULL DEFAULT '',
     -- Ordered source terminal evidence is separate from canonical display recency.
     terminal_since TIMESTAMPTZ,
+    -- Semantic evidence belongs to this authority, not the API-Football singleton.
+    health_evidence JSONB,
     baseline BOOLEAN NOT NULL DEFAULT TRUE,
     normalized_observation JSONB,
     received_at TIMESTAMPTZ,
@@ -889,6 +891,14 @@ CREATE TABLE fixture_source_state (
     CONSTRAINT fixture_source_state_terminal_check CHECK (
         terminal_since IS NULL OR (session_generation > 0 AND isfinite(terminal_since))
     ),
+    CONSTRAINT fixture_source_state_health_check CHECK (
+        health_evidence IS NULL OR (
+            jsonb_typeof(health_evidence) = 'object'
+            AND health_evidence->'version' = '1'::jsonb
+            AND jsonb_typeof(health_evidence->'state') = 'object'
+            AND octet_length(health_evidence::text) <= 262144
+        ) IS TRUE
+    ),
     CONSTRAINT fixture_source_state_recovery_check CHECK (
         last_failure IN ('', 'transport', 'http', 'rate_limited', 'access_denied',
             'protocol', 'sequence_gap', 'payload', 'document', 'idle_timeout',
@@ -898,6 +908,23 @@ CREATE TABLE fixture_source_state (
         AND (last_failure <> 'access_denied' OR access_refused)
     )
 );
+
+-- Source semantic policy is namespaced separately from legacy health. Fixture
+-- causes live on their current authority row; no per-packet receipt is needed.
+CREATE TABLE football_source_health (
+    source TEXT PRIMARY KEY CHECK (source = 'espn'),
+    generation BIGINT NOT NULL DEFAULT 0 CHECK (generation >= 0),
+    policy TEXT NOT NULL DEFAULT 'trusted' CHECK (policy IN ('trusted','positive_only','rejected')),
+    last_assessed_at TIMESTAMPTZ CHECK (last_assessed_at IS NULL OR isfinite(last_assessed_at)),
+    evidence JSONB,
+    CONSTRAINT football_source_health_evidence_check CHECK (
+        (evidence IS NULL AND last_assessed_at IS NULL AND generation = 0 AND policy = 'trusted')
+        OR (last_assessed_at IS NOT NULL AND (
+            jsonb_typeof(evidence) = 'object' AND octet_length(evidence::text) <= 262144
+        ) IS TRUE)
+    )
+);
+INSERT INTO football_source_health(source) VALUES ('espn');
 
 -- Source occurrence identity is match/play identity, not actor/clock or array
 -- position. Application generations remain ordinary event UUIDs.

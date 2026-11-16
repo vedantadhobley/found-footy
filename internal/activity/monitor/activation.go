@@ -101,7 +101,7 @@ type PollStagingFixturesOutput struct {
 }
 
 // PollStagingFixtures fires a batched /fixtures?ids= call against
-// EVERY staging fixture (no bucket filter — StagingPollWorkflow's
+// EVERY legacy-owned staging fixture (no bucket filter — StagingPollWorkflow's
 // Temporal Schedule decides when to fire, not us), then reconciles
 // each response. Two activation paths:
 //
@@ -130,7 +130,7 @@ func (a *Activities) PollStagingFixtures(ctx context.Context, in PollStagingFixt
 		observedAt = now
 	}
 
-	candidates, err := a.FixtureRepo.ListByState(ctx, fixture.StateStaging)
+	candidates, err := a.FixtureRepo.ListLegacyStaging(ctx)
 	if err != nil {
 		return out, fmt.Errorf("monitor.PollStagingFixtures: list: %w", err)
 	}

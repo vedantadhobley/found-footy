@@ -14,6 +14,9 @@ its historical heading anchors valid.
 
 New decisions after the frozen archive:
 
+- [Native health keeps source and authority scope](./2026-11-16-native-health-keeps-source-and-authority-scope.md)
+  — isolates native causes and whole-source recovery, preserves evidence across
+  claims, and fences obsolete mutations and receipts.
 - [Native fixture retirement keeps display recency](./2026-11-16-native-fixture-retirement-keeps-display-recency.md)
   — separates ordered terminal evidence from final-whistle recency, retains
   guarded grace retirement and classifies acknowledged public updates.

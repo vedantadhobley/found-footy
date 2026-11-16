@@ -9,14 +9,27 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/vedantadhobley/found-footy/internal/domain/football"
+	"github.com/vedantadhobley/found-footy/internal/domain/providerintegrity"
 )
 
 // FootballSourceRepo stores reviewed source bindings, ordered evidence and
 // fenced canonical transitions. Temporal and public effects stay outside SQL.
-type FootballSourceRepo struct{ pool *Pool }
+type FootballSourceRepo struct {
+	pool       *Pool
+	healthMode providerintegrity.EnforcementMode
+}
 
 // NewFootballSourceRepo reuses the traced pool without installing an application caller.
 func NewFootballSourceRepo(pool *Pool) *FootballSourceRepo { return &FootballSourceRepo{pool: pool} }
+
+// NewFootballSourceRepoWithHealth enables application-owned native health. The
+// component-only constructor does not install policy or certify live readiness.
+func NewFootballSourceRepoWithHealth(pool *Pool, mode providerintegrity.EnforcementMode) (*FootballSourceRepo, error) {
+	if !mode.Valid() {
+		return nil, football.ErrSourceConflict
+	}
+	return &FootballSourceRepo{pool: pool, healthMode: mode}, nil
+}
 
 // BindFixture is retry-idempotent and never retargets an existing external ID.
 // Review of competition, participants, orientation and kickoff precedes this RPC.
@@ -117,7 +130,7 @@ func (r *FootballSourceRepo) AssignAuthority(ctx context.Context, binding footba
 		session_generation=0,session_id=NULL,lease_until=NULL,readiness='unavailable',destructive_allowed=false,
 		continuity=0,delivery_ordinal=0,wire_mid=0,checkpoint_mid=0,revision=0,
 		baseline=true,normalized_observation=NULL,received_at=NULL,wire_received_at=NULL,delivery_hash=NULL,
-		retry_not_before=NULL,access_refused=false,last_failure='',terminal_since=NULL`, binding.FixtureID, out.Epoch)
+		retry_not_before=NULL,access_refused=false,last_failure='',terminal_since=NULL,health_evidence=NULL`, binding.FixtureID, out.Epoch)
 	if err != nil {
 		return out, err
 	}

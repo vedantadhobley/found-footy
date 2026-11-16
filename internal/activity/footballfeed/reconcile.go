@@ -38,12 +38,19 @@ type nativeEventReader interface {
 	ListAllByFixture(context.Context, int64) ([]*event.Event, error)
 }
 
+// nativeHealthRefresher evaluates the complete current source coverage even
+// when this fixture has no ready reader or every upstream stream is unavailable.
+type nativeHealthRefresher interface {
+	RefreshSourceHealth(context.Context, football.SourceAuthority) (*pg.NativeHealthDecision, error)
+}
+
 // ReconcileActivities owns native canonical reconciliation and discovery starts,
 // not sockets, browser lifetime, Garage teardown or NATS publication.
 type ReconcileActivities struct {
 	Sources      nativeSourceReconciler
 	Fixtures     nativeFixtureReader
 	Events       nativeEventReader
+	Health       nativeHealthRefresher
 	Spawner      monitor.DownstreamSpawner
 	Options      pg.NativeReconcileOptions
 	FleetEnabled bool
@@ -73,6 +80,7 @@ type ReconcileFootballFeedOutput struct {
 	AccessRefused    bool
 	FleetEnabled     bool
 	Publication      *feedcontract.Publication
+	Health           *pg.NativeHealthDecision
 }
 
 // ReconcileFootballFeed checks authority/processing state even during source
@@ -111,6 +119,12 @@ func (a *ReconcileActivities) ReconcileFootballFeed(ctx context.Context, in Reco
 		out.Stop = true
 		return a.withNativeCleanup(ctx, in.Authority, out)
 	}
+	if a.Health != nil {
+		out.Health, err = a.Health.RefreshSourceHealth(ctx, in.Authority)
+		if err != nil {
+			return out, err
+		}
+	}
 	if state.State != football.AcquisitionReady || state.Fence.SessionID != in.SessionID || state.AccessRefused || state.Observation == nil {
 		return a.withNativeCleanup(ctx, in.Authority, out)
 	}
@@ -136,6 +150,9 @@ func (a *ReconcileActivities) ReconcileFootballFeed(ctx context.Context, in Reco
 	out.Ready, out.Fence, out.Ordinal = true, result.Fence, result.Ordinal
 	out.NextDeadline, out.Pending, out.PublicChanged = result.NextDeadline, result.Pending, result.PublicChanged
 	out.CleanupEventIDs = result.CleanupEventIDs
+	if result.Health != nil {
+		out.Health = result.Health
+	}
 	out.Stop = result.Completed
 	if a.Options.LifecycleEnabled {
 		if result.Fixture == nil {

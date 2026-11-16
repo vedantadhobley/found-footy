@@ -25,6 +25,7 @@ import (
 	discoverycontract "github.com/vedantadhobley/found-footy/internal/contract/discovery"
 	feedcontract "github.com/vedantadhobley/found-footy/internal/contract/footballfeed"
 	"github.com/vedantadhobley/found-footy/internal/domain/football"
+	"github.com/vedantadhobley/found-footy/internal/domain/providerintegrity"
 	"github.com/vedantadhobley/found-footy/internal/infra/espn"
 	"github.com/vedantadhobley/found-footy/internal/infra/pg"
 	fftemporal "github.com/vedantadhobley/found-footy/internal/infra/temporal"
@@ -104,7 +105,9 @@ func feedIntegrationEventWorkflow(ctx workflow.Context, in discoverycontract.Eve
 // and dedicated reader lane preserve the continuous-window and event identity
 // contract across source deliveries, duplicate dispatch and cancellation.
 func TestFootballFeedIntegrationDispatchesOneNativeGeneration(t *testing.T) {
-	ctx, pool, sources, initialFence, command := nativeEventSetup(t)
+	ctx, pool, _, initialFence, command := nativeEventSetup(t)
+	sources, err := pg.NewFootballSourceRepoWithHealth(pool, providerintegrity.EnforcementEnforce)
+	require.NoError(t, err)
 	identities := pg.NewFootballIdentityRepo(pool)
 	require.NoError(t, identities.BindCompetition(ctx, football.SourceESPN, "league", 39))
 	initial, err := sources.CurrentSourceState(ctx, initialFence.Authority.FixtureID)
@@ -138,7 +141,7 @@ func TestFootballFeedIntegrationDispatchesOneNativeGeneration(t *testing.T) {
 	reader := &feedIntegrationReader{observation: observation, pulses: make(chan chan error), stopped: make(chan struct{})}
 	readerActs := &feedactivity.ReaderActivities{Reader: reader, Sources: sources,
 		Fixtures: pg.NewFixtureRepo(pool), Identities: identities, Notifier: c}
-	reconcileActs := &feedactivity.ReconcileActivities{Sources: sources, Fixtures: pg.NewFixtureRepo(pool),
+	reconcileActs := &feedactivity.ReconcileActivities{Sources: sources, Health: sources, Fixtures: pg.NewFixtureRepo(pool),
 		Events:  pg.NewEventRepo(pool),
 		Spawner: monitor.NewTemporalSpawner(c, 5*time.Second, time.Minute),
 		Options: pg.NativeReconcileOptions{ConfirmationWindow: confirmation, RemovalWindow: confirmation, LifecycleEnabled: true}}

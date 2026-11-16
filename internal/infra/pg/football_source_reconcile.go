@@ -12,6 +12,7 @@ import (
 	"github.com/vedantadhobley/found-footy/internal/domain/event"
 	"github.com/vedantadhobley/found-footy/internal/domain/fixture"
 	"github.com/vedantadhobley/found-footy/internal/domain/football"
+	"github.com/vedantadhobley/found-footy/internal/domain/providerintegrity"
 )
 
 // NativeReconcileOptions supplies server policy, never caller-owned source
@@ -28,6 +29,7 @@ type NativeReconcileOptions struct {
 	// retirement. Storage-only callers retain their existing event-only behavior.
 	LifecycleEnabled    bool
 	TerminalGracePeriod time.Duration
+	positiveOnly        bool
 }
 
 // NativeReconcileResult returns current recoverable work rather than ephemeral
@@ -48,6 +50,7 @@ type NativeReconcileResult struct {
 	Completed        bool
 	Completion       fixture.CompletionAssessment
 	ProjectionKnown  bool
+	Health           *NativeHealthDecision
 }
 
 // ReconcileSourceFixture reads and reconciles only the current durable source
@@ -77,7 +80,14 @@ func (r *FootballSourceRepo) ReconcileSourceFixture(ctx context.Context, authori
 	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock($1)`, footballIdentityLock); err != nil {
 		return result, err
 	}
+	sourceHealth, err := r.lockNativeHealthTx(ctx, tx)
+	if err != nil {
+		return result, err
+	}
 	if err := lockSourceAuthority(ctx, tx, authority); err != nil {
+		return result, err
+	}
+	if err := r.requireNativeHealthLane(ctx, tx, authority.FixtureID); err != nil {
 		return result, err
 	}
 	state, live, _, err := loadSourceState(ctx, tx, authority.FixtureID)
@@ -103,6 +113,28 @@ func (r *FootballSourceRepo) ReconcileSourceFixture(ctx context.Context, authori
 		return result, err
 	}
 	options.DestructiveAllowed = options.DestructiveAllowed && storedDestructive
+	result.Fence, result.Ordinal, result.Fixture = state.Fence, state.Ordinal, f
+	result.Health, err = r.foldNativeHealthTx(ctx, tx, state, state.SourceDelivery, state.Observation, now, sourceHealth, false)
+	if err != nil {
+		return NativeReconcileResult{}, err
+	}
+	if result.Health != nil {
+		options.DestructiveAllowed = options.DestructiveAllowed && result.Health.AppliedPolicy == providerintegrity.PolicyTrusted
+		options.positiveOnly = result.Health.AppliedPolicy == providerintegrity.PolicyPositiveOnly
+		if result.Health.AppliedPolicy == providerintegrity.PolicyRejected {
+			occurrences, err := lockNativeOccurrences(ctx, tx, authority)
+			if err != nil {
+				return NativeReconcileResult{}, err
+			}
+			if err := loadNativeOwedWork(ctx, tx, authority, occurrences, &result); err != nil {
+				return NativeReconcileResult{}, err
+			}
+			if err := checkNativeReconcileFence(ctx, tx, state); err != nil {
+				return NativeReconcileResult{}, err
+			}
+			return result, tx.Commit(ctx)
+		}
+	}
 	if options.LifecycleEnabled {
 		projected, known, changed, err := projectNativeFixtureTx(ctx, tx, f, state, now, options.DestructiveAllowed)
 		if err != nil {
@@ -208,13 +240,21 @@ func reconcileNativeOccurrenceTx(ctx context.Context, tx pgx.Tx, f *fixture.Fixt
 		}
 		return true, next.Deadline != nil, next.Deadline, nil
 	case football.IncidentConfirm:
-		if _, err := refineNativeSourceEventTx(ctx, tx, f, current, *evidence.Incident); err != nil {
+		incoming := *evidence.Incident
+		if options.positiveOnly {
+			incoming = positiveNativeRefinement(*occurrence.AcceptedIncident, incoming)
+		}
+		if _, err := refineNativeSourceEventTx(ctx, tx, f, current, incoming); err != nil {
 			return false, false, nil, err
 		}
 		err := confirmNativeSourceEventTx(ctx, tx, current, evidence, now)
 		return err == nil, false, nil, err
 	case football.IncidentRefine:
-		changed, err := refineNativeSourceEventTx(ctx, tx, f, current, *evidence.Incident)
+		incoming := *evidence.Incident
+		if options.positiveOnly {
+			incoming = positiveNativeRefinement(*occurrence.AcceptedIncident, incoming)
+		}
+		changed, err := refineNativeSourceEventTx(ctx, tx, f, current, incoming)
 		return changed, plan.Deadline != nil, plan.Deadline, err
 	default:
 		return false, false, nil, football.ErrSourceConflict

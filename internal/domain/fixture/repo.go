@@ -35,17 +35,21 @@ type Repo interface {
 	// the provider snapshot only when last_polled_at is newer than the stored
 	// snapshot, without changing lifecycle state or transition timestamps. The
 	// returned state is the authoritative stored state after the write.
+	// This legacy-provider boundary rejects stored native origin/current native
+	// authority, including idempotent retries after an ownership transfer.
 	StoreFromIngest(ctx context.Context, f *Fixture) (State, error)
 
 	// RefreshActivePoll persists only the provider and terminal-observation
 	// fields owned by active reconciliation. It returns false when the row no
 	// longer exists in active state or the response is older than the stored
-	// provider snapshot.
+	// provider snapshot. Native origin/current authority returns a source-fence
+	// error rather than accepting obsolete legacy-provider fields.
 	RefreshActivePoll(ctx context.Context, f *Fixture) (bool, error)
 
 	// RefreshStagingPoll persists only the status, kickoff, and poll timestamp
 	// owned by passive staging reconciliation. It returns false when the row no
-	// longer exists in staging state.
+	// longer exists in staging state. Native origin/current authority returns a
+	// source-fence error independently of reader lease validity.
 	RefreshStagingPoll(ctx context.Context, f *Fixture) (bool, error)
 
 	// ListByState returns all fixtures currently in the given state,
@@ -53,17 +57,21 @@ type Repo interface {
 	// full Fixture rows (e.g. building a dashboard view).
 	ListByState(ctx context.Context, state State) ([]*Fixture, error)
 
-	// ListActiveIDs returns only the IDs of active fixtures. Called by
+	// ListLegacyStaging selects only fixtures eligible for the legacy provider's
+	// staging HTTP batch. Generic state/history reads remain source-independent.
+	ListLegacyStaging(ctx context.Context) ([]*Fixture, error)
+
+	// ListActiveIDs returns only the IDs of legacy-owned active fixtures. Called by
 	// ActivePollWorkflow at active cadence to build the batched
 	// `apifootball.ListFixturesByIDs` call. Distinct from ListByState
 	// because the monitor doesn't need the whole row — hitting the DB
 	// for just the ID column keeps the per-cycle overhead near-zero.
 	ListActiveIDs(ctx context.Context) ([]int64, error)
 
-	// ListStagingBeforeKickoff returns staging fixtures whose kickoff
+	// ListStagingBeforeKickoff returns legacy-owned staging fixtures whose kickoff
 	// is before threshold. ActivePollWorkflow's PreActivateUpcoming
 	// step pre-activates the returned fixtures within a lookahead
-	// window (default 30 min).
+	// window. Native activation belongs to the native tracking coordinator.
 	ListStagingBeforeKickoff(ctx context.Context, threshold time.Time) ([]*Fixture, error)
 
 	// AssessCompletion returns the current completion decision for id

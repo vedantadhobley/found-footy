@@ -139,7 +139,19 @@ preservation, grace/debt gates, atomic completion/audit and final-fence rollback
 Removed-return tests distinguish a new search cutoff from ordinary gap recovery.
 Publication tests cover initial/full invalidation, status-only pauses/clocks,
 quiet reads, in-flight state reversal, uncertain-send recovery and terminal drain.
-These are local runtime/component tests, not native health or live acceptance.
+These are local runtime/component tests, not live provider acceptance.
+
+Native-health tests use pure source-ID observations and disposable PostgreSQL.
+They cover preserved causal baselines, partial inventories versus explicit
+withdrawals, independent correction/score arrival, gaps/claims, fresh whole-peer
+recovery rounds, policy-only generation changes, DB watchdog assessments that
+cannot invent deliveries, shadow/enforce differences and migration/corruption
+boundaries. Legacy isolation tests cover provenance versus reviewed mappings,
+current/expired source authority, cached receipts/no-ops, mixed health rollback,
+concurrent assignment and staging selection before HTTP. Provider-neutral
+completion cannot overwrite native removal state. These tests do not enable
+runtime caps, transfer production ownership or replace bounded live/restart
+acceptance; see [native health](./native-football-health.md).
 
 The full integration gate sets an explicit twenty-minute per-package ceiling.
 The growing disposable-Postgres suite approaches Go's implicit ten-minute
