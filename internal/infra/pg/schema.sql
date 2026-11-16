@@ -841,6 +841,7 @@ CREATE TABLE fixture_source_state (
     checkpoint_mid BIGINT NOT NULL DEFAULT 0,
     revision BIGINT NOT NULL DEFAULT 0,
     readiness TEXT NOT NULL DEFAULT 'unavailable',
+    destructive_allowed BOOLEAN NOT NULL DEFAULT FALSE,
     baseline BOOLEAN NOT NULL DEFAULT TRUE,
     normalized_observation JSONB,
     received_at TIMESTAMPTZ,
@@ -891,6 +892,25 @@ CREATE TABLE source_occurrences (
     last_generation BIGINT NOT NULL DEFAULT 0 CHECK (last_generation >= 0),
     current_event_id UUID,
     current_generation BIGINT,
+    -- Bounded source episodes preserve contradictions between owner reads;
+    -- accepted facts belong to the current ordinary event generation.
+    evidence JSONB,
+    accepted_incident JSONB,
+    CONSTRAINT source_occurrences_evidence_check CHECK (
+        evidence IS NULL OR (
+            jsonb_typeof(evidence)='object' AND evidence->'version'='1'::jsonb
+            AND jsonb_typeof(evidence->'evidence')='object'
+            AND octet_length(evidence::text)<=16384
+        ) IS TRUE
+    ),
+    CONSTRAINT source_occurrences_accepted_incident_check CHECK (
+        accepted_incident IS NULL OR (
+            current_event_id IS NOT NULL AND jsonb_typeof(accepted_incident)='object'
+            AND accepted_incident->'version'='1'::jsonb
+            AND jsonb_typeof(accepted_incident->'incident')='object'
+            AND octet_length(accepted_incident::text)<=16384
+        ) IS TRUE
+    ),
     CONSTRAINT source_occurrences_source_unique UNIQUE (source, external_match_id, play_id),
     CONSTRAINT source_occurrences_identity_unique UNIQUE (id, fixture_id),
     CONSTRAINT source_occurrences_ref_fkey

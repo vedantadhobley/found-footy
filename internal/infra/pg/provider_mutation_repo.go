@@ -19,6 +19,7 @@ import (
 	"github.com/vedantadhobley/found-footy/internal/contract/fixturepresentation"
 	"github.com/vedantadhobley/found-footy/internal/domain/event"
 	"github.com/vedantadhobley/found-footy/internal/domain/fixture"
+	"github.com/vedantadhobley/found-footy/internal/domain/football"
 	"github.com/vedantadhobley/found-footy/internal/domain/providerintegrity"
 	"github.com/vedantadhobley/found-footy/internal/infra/apifootball"
 )
@@ -58,6 +59,9 @@ func (r *ProviderMutationRepo) ApplyActive(ctx context.Context, plan providerint
 		return out, err
 	}
 	if err := lockFixtureMutation(ctx, tx, plan.Fixture.ID); err != nil {
+		return out, err
+	}
+	if err := checkLegacyFixtureSource(ctx, tx, plan.Fixture); err != nil {
 		return out, err
 	}
 	if receipt, found, err := loadMutationReceipt(ctx, tx, plan.Guard, plan.Fixture.ID); err != nil {
@@ -194,6 +198,9 @@ func (r *ProviderMutationRepo) ApplyFixture(ctx context.Context, plan providerin
 	if err := lockFixtureMutation(ctx, tx, plan.Fixture.ID); err != nil {
 		return out, err
 	}
+	if err := checkLegacyFixtureSource(ctx, tx, plan.Fixture); err != nil {
+		return out, err
+	}
 	if receipt, found, err := loadMutationReceipt(ctx, tx, plan.Guard, plan.Fixture.ID); err != nil {
 		return out, err
 	} else if found {
@@ -275,6 +282,29 @@ func (r *ProviderMutationRepo) ApplyFixture(ctx context.Context, plan providerin
 	}
 	classifyMutationFixtureChanges(&out, current)
 	return r.commitMutationResult(ctx, tx, plan.Guard, plan.Fixture.ID, generation, out)
+}
+
+// checkLegacyFixtureSource rejects native creation or current native ownership
+// before cached effects can escape. The caller holds the fixture advisory lock,
+// shared with explicit authority assignment. A reviewed mapping alone is not
+// ownership; no reader lease or active session is required to retain authority.
+func checkLegacyFixtureSource(ctx context.Context, tx pgx.Tx, incoming *fixture.Fixture) error {
+	if incoming.OriginSource != "" && incoming.OriginSource != football.SourceAPIFootball {
+		return football.ErrSourceFence
+	}
+	var native bool
+	err := tx.QueryRow(ctx, `SELECT
+		EXISTS(SELECT 1 FROM fixtures WHERE id=$1 AND origin_source<>$2)
+		OR EXISTS(SELECT 1 FROM fixture_source_state s
+			JOIN fixture_source_authorities a USING(fixture_id,authority_epoch)
+			WHERE s.fixture_id=$1 AND a.source<>$2)`, incoming.ID, football.SourceAPIFootball).Scan(&native)
+	if err != nil {
+		return err
+	}
+	if native {
+		return football.ErrSourceFence
+	}
+	return nil
 }
 
 func validateActiveMutationPlan(plan providerintegrity.ActiveMutationPlan) error {

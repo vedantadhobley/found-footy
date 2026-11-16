@@ -33,6 +33,8 @@ type SourceOccurrence struct {
 	LastGeneration    int64
 	CurrentEventID    *uuid.UUID
 	CurrentGeneration *int64
+	Evidence          *IncidentEvidence
+	AcceptedIncident  *Incident
 }
 
 // SourceEventCreate is an explicit canonical creation command, not a timer or
@@ -81,6 +83,10 @@ type SourceDelivery struct {
 	ReceivedAt     time.Time
 	WireReceivedAt *time.Time
 	Observation    *Observation
+	// DestructiveAllowed records application semantic eligibility for this
+	// sample, not a source-provided field or permission to mutate canonical rows.
+	// False stays omitted from legacy delivery hashes for retry compatibility.
+	DestructiveAllowed bool `json:"destructive_allowed,omitempty"`
 }
 
 // SourceState is the latest-only durable acquisition record. State is effective

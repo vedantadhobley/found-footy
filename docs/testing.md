@@ -113,6 +113,15 @@ retained event/media identities and never rewind local fixture numbers. These
 tests do not wire ingestion or transfer production authority; see the
 [import ledger](./football-fixture-import.md).
 
+Native incident stability adds pure continuous-window and interruption tests,
+plus real-Postgres ordered evidence, hidden withdrawal/return, policy holds,
+atomic confirmation/correction/removal, concurrent retries and final lease
+checks after blocking event locks. The evidence migration preserves event/media
+references across a missing suffix. Legacy provider mutations reject ESPN-owned
+or native-origin fixtures before cached receipts. These are local component
+tests, not feed-owner, semantic-health or completion acceptance; see the
+[reconciliation ledger](./football-reconciliation.md).
+
 Event-presentation regressions preserve independent aggregate/event arrival,
 unknown aggregate scores, Málaga's October 18 scorer correction, late earlier
 goals, VAR removal, equal-clock ambiguity and unknown-team propagation. Read-API

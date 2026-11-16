@@ -2,8 +2,9 @@
 
 **State:** implemented locally on `feat/espn-primary-provider`, November 7,
 2026; not deployed or connected to a provider workflow. This extends
-[source storage](./football-source-storage.md), not the production reconciler
-or the pending confirmation policy.
+[source storage](./football-source-storage.md), not the production reconciler.
+The later [reconciliation extension](./football-reconciliation.md) implements
+continuous confirmation and canonical transitions locally, with no runtime caller.
 
 ## Canonical entity identity
 
@@ -77,8 +78,9 @@ silently changing votes. The independent operator UI also accepts null minute.
 `FootballSourceRepo.CreateSourceEvent` is storage, not a reconciler or scheduler.
 It requires a live current authority/session, exact normalized revision,
 processing-active fixture, same-fixture occurrence and confirmed trackable play
-in the pinned ready snapshot. Canonical team and any supplied actor IDs must
-already resolve. Caller-owned UUID and expected generation make retries explicit.
+in the pinned ready snapshot. Canonical team IDs must already resolve; supplied
+actor IDs now resolve or allocate inside the identity-locked transaction.
+Caller-owned UUID and expected generation make retries explicit.
 
 One transaction allocates generation, creates the ordinary event and its
 `event.detected` audit, and moves the current occurrence pointer. First-seen is
@@ -91,10 +93,12 @@ audit records that zero truthfully and retains null clock/source identity.
 Audit failure or lease loss rolls back event, allocator and pointer. A live
 generation cannot be overwritten. A removed historical UUID is never revived.
 
-Metadata refinement, semantic correction/removal, confirmation timers,
-health-policy integration and post-commit public/workflow effects remain native
-reconciliation work. No standalone generation reservation or automatic search
-policy is introduced.
+The reconciliation extension now reuses transaction-local creation, persists
+accepted source facts and implements metadata refinement, correction/removal and
+continuous confirmation. Its canonical creation preserves an earlier durable
+first-seen receipt; this standalone method still uses database creation time.
+Health-policy integration and post-commit public/workflow effects remain unwired.
+No standalone generation reservation is introduced.
 
 Native pending confirmation must also gate fixture completion independently of
 the legacy counter. The existing completion query's `debounce_count > 0` test

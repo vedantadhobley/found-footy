@@ -157,6 +157,7 @@ func verifyCurrentSchema(ctx context.Context, tx pgx.Tx) error {
 		{"fixture_source_state", "checkpoint_mid"},
 		{"fixture_source_state", "revision"},
 		{"fixture_source_state", "readiness"},
+		{"fixture_source_state", "destructive_allowed"},
 		{"fixture_source_state", "baseline"},
 		{"fixture_source_state", "normalized_observation"},
 		{"fixture_source_state", "received_at"},
@@ -169,6 +170,8 @@ func verifyCurrentSchema(ctx context.Context, tx pgx.Tx) error {
 		{"source_occurrences", "last_generation"},
 		{"source_occurrences", "current_event_id"},
 		{"source_occurrences", "current_generation"},
+		{"source_occurrences", "evidence"},
+		{"source_occurrences", "accepted_incident"},
 		{"events", "source_occurrence_id"},
 		{"events", "source_generation"},
 		{"provider_health", "last_observed_at"},
@@ -224,6 +227,7 @@ func verifyCurrentSchema(ctx context.Context, tx pgx.Tx) error {
 	}
 	for _, name := range append([]string{
 		"fixtures_origin_source_check",
+		"source_occurrences_evidence_check", "source_occurrences_accepted_incident_check",
 		"football_teams_pkey", "football_teams_id_check", "football_players_pkey", "football_players_id_check",
 		"football_competitions_pkey", "football_competitions_id_check", "football_competitions_priority_check",
 		"team_source_refs_pkey", "team_source_refs_source_check", "team_source_refs_external_id_check",

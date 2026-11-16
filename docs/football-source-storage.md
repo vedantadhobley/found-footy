@@ -14,7 +14,9 @@ evidence. Those methods never create fixtures/events, start discovery or publish
 NATS. The later [canonical extension](./football-canonical-storage.md) adds fenced
 native generation creation. The [fixture import extension](./football-fixture-import.md)
 adds guarded native fixture creation/staging refresh. Neither has a runtime
-caller or changes confirmation policy.
+caller. The [reconciliation extension](./football-reconciliation.md) now folds
+ordered deliveries into bounded occurrence episodes and applies the accepted
+continuous-minute policy, still without a runtime caller.
 
 | Storage | Invariant |
 |---|---|
@@ -77,6 +79,13 @@ fetching and external effects never run inside them. The final evidence UPDATE
 also checks database-time lease validity, so expiry during local processing
 cannot resurrect the writer.
 
+Ordered delivery persistence also advances each occurrence's bounded evidence
+inside that transaction, using database time. A hidden withdrawal/return cannot
+be erased by later snapshot replacement. Claims/releases revoke pending credit;
+checkpoint first-seen facts can survive without earning ready time. The stored
+application destructive permission defaults false and is independent of source
+transport readiness. See the reconciliation ledger above for the full rules.
+
 ## Bounded snapshots and leases
 
 The repository accepts explicitly supplied leases between one second and five
@@ -109,11 +118,12 @@ generation. The schema rejects partial or mixed bindings and duplicate native
 generations. The occurrence's optional current pointer must reference that
 same occurrence, fixture and generation; it is not a free event UUID.
 
-Generation transitions must eventually create/retire events, update the
+Generation transitions must create/retire events, update the
 allocator/current pointer and record their audit in one fixture transaction.
 No standalone generation reservation exists. The canonical extension now commits
-initial generation creation atomically; live correction timing and oscillation
-policy remain reconciliation work.
+initial generation creation atomically; the reconciliation extension adds
+confirmation, refinement, removal and successor generations with accepted facts,
+audit and downstream checklist changes in the same transaction.
 
 Shared scanners now support native identity and nullable clock, and the
 canonical extension adds typed entity references, allocation and legacy backfill.
@@ -135,8 +145,9 @@ The new tables belong to post-migration schema verification, not the historical
 baseline gate; otherwise an old database could never reach the migration that
 creates them. No old migration is changed.
 
-The existing API-Football mutation repository is **not fenced by this new
-storage yet**. Later integration must validate source/authority/session/version
-before applying canonical writes **and before replaying cached receipt effects**.
-API-Football health history must not become an ESPN baseline. These are mandatory
-cutover gates, not protection this unused adapter already provides.
+The API-Football mutation repository now rejects native-origin or ESPN-owned
+fixtures before applying writes **or replaying cached receipt effects**. This
+is narrower than full coordinator integration: direct fixture writers and
+legacy health paths still require review. API-Football health history must not
+become an ESPN baseline. Feed ownership, completion, browser lease protection
+and post-commit effects remain mandatory cutover gates.

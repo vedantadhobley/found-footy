@@ -55,7 +55,8 @@ the current branch.
 
 - **Status:** `confirmed` — ESPN selected; pure observations, native decoder and
   bounded reader implemented/tested offline November 6; source-storage foundation
-  added locally November 7. Runtime integration and cutover remain.
+  added locally November 7; atomic native incident reconciliation added locally
+  November 15. Runtime integration and cutover remain.
 - **Decision:** [ESPN becomes the primary provider](./decisions/2026-11-05-espn-becomes-primary-football-provider.md).
   Remove API-Football after a controlled cutover, not a permanent dual-provider
   platform. The known Turkish assist and Turkish Cup coverage loss is accepted.
@@ -66,14 +67,14 @@ the current branch.
 - **Runtime recommendation:** [Owned feed and cutover plan](./design/proposals/espn-native-runtime.md)
   records the November 6 HTTP findings, per-fixture reader/queue ownership,
   replay-end readiness, typed identity storage, stale receipt-effect fencing and
-  the conditional Monday, November 9 target. The operator reopened poll/count
-  mechanics while retaining deliberate roughly one-minute confirmation; local
-  timers and contradiction/recovery rules remain proposed, not implemented.
+  the missed Monday, November 9 target. The accepted
+  [continuous-evidence decision](./decisions/2026-11-15-native-incidents-use-continuous-evidence.md)
+  retains the deliberate minute without translating packets into votes.
 - **Evidence:** [Independent discovery](./design/audits/espn-independent-discovery-2026-11-05.md)
   supports tracked-team lookup across competitions and retains kickoff and
   national-team orientation disagreements for migration tests. The
-  [ongoing comparison](./history/espn-cdn-continuation-2026-11-04.md) keeps its
-  existing November 10 05:00 UTC deadline and resource bounds.
+  [bounded comparison](./history/espn-cdn-continuation-2026-11-04.md) ended at its
+  November 10 05:00 UTC deadline; it is not a running live trial.
 - **Implemented slice:** [Pure football observations](./football-observations.md)
   validate source ownership/availability and compare lifecycle, attribution and
   semantic changes. The pure native rich-document decoder preserves explicit
@@ -87,7 +88,8 @@ the current branch.
 - **Storage slice:** [Match/play identity and reader fences](./football-source-storage.md)
   preserve canonical identities, add native-generation constraints and latest-only
   normalized evidence under durable CAS/lease/ordinal checks. This has no runtime
-  caller and does not yet fence legacy canonical writers or cached effects.
+  caller. The legacy mutation repository now rejects native-origin or ESPN-owned
+  fixtures before writes/cached effects; direct writers and health need review.
 - **Canonical slice:** [Entity identity and native event storage](./football-canonical-storage.md)
   now supplies local mappings/allocation, native nullable reads and fenced
   generation creation. The new public nullability has a coordinated consumer
@@ -96,14 +98,21 @@ the current branch.
   bounded membership/date discovery, guarded canonical creation and immutable
   origin locally. Reviewed mappings retain IDs; raw-ID creation still blocks
   runtime enablement. No production migration or authority transfer occurred.
+- **Reconciliation slice:** [Continuous incident evidence](./football-reconciliation.md)
+  now preserves ordered contradictions before owner reads, starts qualified
+  minute windows, and atomically confirms/refines/retires/replaces native
+  generations with audit and checklist state. Retrying owners can recover work
+  from committed state. No workflow, semantic-health classifier, fixture
+  projection/completion or browser lease integration is enabled.
 - **Remaining native edges:** Fixture import rejects AET/PEN finals without
   coherent explicit period evidence; native final-result stage needs a distinct
   representation before reconciliation can handle that ambiguity. Owner
   onboarding must also pin/reacquire verified competition routing rather than
   reconstructing a slug from canonical identity. See the import ledger above.
-- **Next:** Settle native confirmation/correction/completion policy and integrate
-  guarded reconciliation, feed ownership and replacement ingestion. Test safe
-  cutover, not identical coverage or provider selection.
+- **Next:** Integrate the per-fixture feed owner and reader lane, then native
+  fixture projection/health, completion and browser lease protection, replacement
+  ingestion and consumer acceptance. Test safe cutover, not identical coverage
+  or provider selection. Do not use timer Pending alone as a health gate.
 - **Boundary:** No production migration, provider-authority change, credential
   removal, historical repair or new recording campaign is authorized here.
 

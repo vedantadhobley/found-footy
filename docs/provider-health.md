@@ -44,6 +44,14 @@ Empty active coverage does not fabricate a healthy observation. No extra
 provider request, background service, Temporal schedule, frontend field, or
 NATS subject is added.
 
+The local ESPN migration adds a separate unconditional ownership guard to
+`ProviderMutationRepo`: reject native-origin fixtures or a current ESPN authority
+before cached mutation receipts can return effects. A source mapping alone is
+not ownership, and reader expiry does not return ownership to API-Football.
+This guard is not deployed or a native health implementation; other direct
+fixture/health paths still need cutover fencing. See the
+[native reconciliation boundary](./football-reconciliation.md#ownership-and-release-gates).
+
 ## Durable state
 
 The two ordered migrations add four internal tables without rewriting existing

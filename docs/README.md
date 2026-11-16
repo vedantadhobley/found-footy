@@ -31,8 +31,8 @@ decision supersedes an older target design).
   Active provider work: [ESPN primary-provider proposal](./design/proposals/espn-primary-provider.md)
   — identity compatibility, discovery/transport gates and staged removal of
   API-Football; [native runtime follow-up](./design/proposals/espn-native-runtime.md)
-  covers the reader/storage recommendation, confirmation-policy review and
-  conditional November 9 cutover. Neither describes deployed behavior.
+  covers feed ownership, recovery and remaining cutover gates. The missed
+  November 9 target is historical; neither proposal describes deployed behavior.
 - **Retired Python source and docs — Git history.** The old `archive/` tree
   is preserved at revision `bfcbc42`; use the retrieval guide above. The frozen
   behavioral specification remains under `docs/design/`. Neither is a supported
@@ -53,11 +53,14 @@ decision supersedes an older target design).
   bounded recovery, typed failures and offline HTTP/WebSocket tests; not wired
   into production or canonical persistence.
 - [Football source storage](./football-source-storage.md) — reviewed match/play
-  bindings, durable reader claims, latest normalized state and native-generation
-  schema; implemented locally, not wired into canonical reconciliation.
+  bindings, durable reader claims, ordered bounded episodes and latest normalized
+  state; implemented locally, no runtime caller.
 - [Canonical football storage](./football-canonical-storage.md) — typed entity
   mappings/allocators, nullable native reads and fenced generation creation;
-  no live provider caller or confirmation-policy change.
+  no live provider caller.
+- [Native incident reconciliation](./football-reconciliation.md) — continuous
+  confirmation/removal/correction, durable ordered evidence and atomic canonical
+  transitions; locally tested, not wired into workflows or production.
 - [Native fixture import](./football-fixture-import.md) — bounded ESPN membership/
   schedule discovery and atomic canonical fixture creation; locally tested,
   disconnected from production ingestion and reader ownership.

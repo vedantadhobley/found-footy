@@ -44,14 +44,14 @@ func loadSourceState(ctx context.Context, q sourceQuerier, fixtureID int64) (foo
 	err := q.QueryRow(ctx, `SELECT a.authority_epoch,a.source,a.external_id,
 		s.session_generation,s.session_id,s.lease_until,s.readiness,s.continuity,s.delivery_ordinal,
 		s.wire_mid,s.checkpoint_mid,s.revision,s.baseline,s.received_at,s.wire_received_at,
-		s.normalized_observation,s.delivery_hash,COALESCE(s.lease_until>clock_timestamp(),false) AND r.is_current
+		s.normalized_observation,s.delivery_hash,COALESCE(s.lease_until>clock_timestamp(),false) AND r.is_current,s.destructive_allowed
 		FROM fixture_source_state s JOIN fixture_source_authorities a USING(fixture_id,authority_epoch)
 		JOIN fixture_source_refs r ON r.fixture_id=a.fixture_id AND r.source=a.source AND r.external_id=a.external_id
 		WHERE s.fixture_id=$1`, fixtureID).Scan(
 		&state.Fence.Authority.Epoch, &state.Fence.Authority.Match.Source, &state.Fence.Authority.Match.ID,
 		&state.Fence.Generation, &sessionID, &state.LeaseUntil, &state.State, &state.Continuity, &state.Ordinal,
 		&state.WireMID, &state.CheckpointMID, &state.Revision, &state.Baseline, &received, &state.WireReceivedAt,
-		&snapshot, &hash, &live)
+		&snapshot, &hash, &live, &state.DestructiveAllowed)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return state, false, nil, football.ErrSourceNotFound
 	}

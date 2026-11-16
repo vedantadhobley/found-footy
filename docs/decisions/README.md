@@ -14,6 +14,9 @@ its historical heading anchors valid.
 
 New decisions after the frozen archive:
 
+- [Native incidents use continuous evidence](./2026-11-15-native-incidents-use-continuous-evidence.md)
+  — confirms/removes/corrects after qualified continuous minutes, preserves
+  ordered contradictions and commits canonical transitions atomically.
 - [Native fixture import preserves creation origin](./2026-11-09-native-fixture-import-preserves-origin.md)
   — separates source discovery, canonical allocation and immutable provenance
   from live ownership and protected fixture reconciliation.

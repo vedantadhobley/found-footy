@@ -114,7 +114,7 @@ func (r *FootballSourceRepo) AssignAuthority(ctx context.Context, binding footba
 	}
 	_, err = tx.Exec(ctx, `INSERT INTO fixture_source_state(fixture_id,authority_epoch)
 		VALUES($1,$2) ON CONFLICT(fixture_id) DO UPDATE SET authority_epoch=EXCLUDED.authority_epoch,
-		session_generation=0,session_id=NULL,lease_until=NULL,readiness='unavailable',
+		session_generation=0,session_id=NULL,lease_until=NULL,readiness='unavailable',destructive_allowed=false,
 		continuity=0,delivery_ordinal=0,wire_mid=0,checkpoint_mid=0,revision=0,
 		baseline=true,normalized_observation=NULL,received_at=NULL,wire_received_at=NULL,delivery_hash=NULL`, binding.FixtureID, out.Epoch)
 	if err != nil {

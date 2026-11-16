@@ -26,7 +26,7 @@ func TestMigrateNativeFixtureImportAddsOriginAndSeedsLocalNumbers(t *testing.T) 
 		DROP FUNCTION guard_fixture_origin_source();
 		ALTER TABLE fixtures DROP COLUMN origin_source;
 		DROP SEQUENCE football_fixture_ids;
-		DELETE FROM schema_migrations WHERE version='20261109_01_import_native_fixtures'`)
+		DELETE FROM schema_migrations WHERE version>='20261109_01_import_native_fixtures'`)
 	require.NoError(t, err)
 	require.Error(t, pool.VerifyMigrations(ctx, migrations.FS))
 	require.NoError(t, pool.Migrate(ctx, migrations.FS))
@@ -47,7 +47,7 @@ func TestMigrateNativeFixtureImportAddsOriginAndSeedsLocalNumbers(t *testing.T) 
 	require.Greater(t, created.Binding.FixtureID, fixtureID)
 	// Replaying the transaction-safe suffix cannot rewind an already advanced sequence.
 	_, err = pool.Exec(ctx, `SELECT setval('football_fixture_ids',1000000,true);
-		DELETE FROM schema_migrations WHERE version='20261109_01_import_native_fixtures'`)
+		DELETE FROM schema_migrations WHERE version>='20261109_01_import_native_fixtures'`)
 	require.NoError(t, err)
 	require.NoError(t, pool.Migrate(ctx, migrations.FS))
 	require.NoError(t, pool.VerifyMigrations(ctx, migrations.FS))

@@ -28,7 +28,7 @@ type SourceEventResult struct {
 // CreateSourceEvent atomically allocates a generation, creates its ordinary
 // event/audit and selects the occurrence pointer. It accepts only a confirmed
 // tracked play in the pinned ready snapshot. Existing live generations require
-// a future explicit correction/removal transition, never a silent replacement.
+// the reconciler's explicit correction/removal transition, never a silent replacement.
 func (r *FootballSourceRepo) CreateSourceEvent(ctx context.Context, fence football.SourceFence, command football.SourceEventCreate) (SourceEventResult, error) {
 	var result SourceEventResult
 	if command.EventID == uuid.Nil || command.OccurrenceID == uuid.Nil || command.ExpectedGeneration < 0 || command.ExpectedGeneration == math.MaxInt64 || command.ExpectedRevision < 1 {
@@ -39,6 +39,9 @@ func (r *FootballSourceRepo) CreateSourceEvent(ctx context.Context, fence footba
 		return result, err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
+	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock($1)`, footballIdentityLock); err != nil {
+		return result, err
+	}
 	if err := lockSourceAuthority(ctx, tx, fence.Authority); err != nil {
 		return result, err
 	}
@@ -107,32 +110,7 @@ func (r *FootballSourceRepo) CreateSourceEvent(ctx context.Context, fence footba
 	if err != nil {
 		return result, err
 	}
-	_, err = tx.Exec(ctx, `INSERT INTO events(id,fixture_id,natural_key,source_occurrence_id,source_generation,
-		event_type,detail,team_id,team_name,player_id,player_name,assist_id,assist_name,
-		minute,extra,event_period,first_seen_at,created_at,updated_at,debounce_count)
-		VALUES($1,$2,NULL,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$16,$16,0)`,
-		created.ID, created.FixtureID, created.Native.OccurrenceID, created.Native.Generation,
-		created.Type, created.Detail, created.Team.ID, created.Team.Name, created.Player.ID, created.Player.Name,
-		created.Assist.ID, created.Assist.Name, created.Minute, created.Extra, created.Period, created.FirstSeenAt)
-	if err != nil {
-		return result, err
-	}
-	_, err = tx.Exec(ctx, `UPDATE source_occurrences SET last_generation=$2,current_event_id=$3,current_generation=$2 WHERE id=$1`,
-		command.OccurrenceID, created.Native.Generation, created.ID)
-	if err != nil {
-		return result, err
-	}
-	record, err := auditlog.New(auditlog.KindEventDetected, created.ID, f.ID, map[string]any{
-		"event_id": created.ID, "fixture_id": f.ID, "source": fence.Authority.Match.Source,
-		"source_occurrence_id": command.OccurrenceID, "generation": created.Native.Generation,
-		"event_type": created.Type, "detail": created.Detail, "minute": created.Minute,
-		"extra": created.Extra, "period": created.Period, "player_name": created.Player.Name,
-		"team_id": created.Team.ID, "team_name": created.Team.Name, "counter": 0,
-	})
-	if err != nil {
-		return result, err
-	}
-	if err := insertAuditLog(ctx, tx, record); err != nil {
+	if err := insertNativeSourceEventTx(ctx, tx, created, *incident); err != nil {
 		return result, err
 	}
 	result.Event, err = scanEvent(tx.QueryRow(ctx, `SELECT `+eventColumns+` FROM events WHERE id=$1`, created.ID))
@@ -144,6 +122,41 @@ func (r *FootballSourceRepo) CreateSourceEvent(ctx context.Context, fence footba
 	}
 	result.Created = true
 	return result, tx.Commit(ctx)
+}
+
+// insertNativeSourceEventTx commits a generation and its accepted source facts
+// inside the caller's identity/fixture/occurrence lock boundary. It casts no vote.
+func insertNativeSourceEventTx(ctx context.Context, tx pgx.Tx, created *event.Event, incident football.Incident) error {
+	accepted, err := encodeAcceptedIncident(incident)
+	if err != nil {
+		return err
+	}
+	_, err = tx.Exec(ctx, `INSERT INTO events(id,fixture_id,natural_key,source_occurrence_id,source_generation,
+		event_type,detail,team_id,team_name,player_id,player_name,assist_id,assist_name,
+		minute,extra,event_period,first_seen_at,created_at,updated_at,debounce_count)
+		VALUES($1,$2,NULL,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$17,0)`,
+		created.ID, created.FixtureID, created.Native.OccurrenceID, created.Native.Generation,
+		created.Type, created.Detail, created.Team.ID, created.Team.Name, created.Player.ID, created.Player.Name,
+		created.Assist.ID, created.Assist.Name, created.Minute, created.Extra, created.Period, created.FirstSeenAt, created.CreatedAt)
+	if err != nil {
+		return err
+	}
+	_, err = tx.Exec(ctx, `UPDATE source_occurrences SET last_generation=$2,current_event_id=$3,current_generation=$2,accepted_incident=$4 WHERE id=$1`,
+		created.Native.OccurrenceID, created.Native.Generation, created.ID, accepted)
+	if err != nil {
+		return err
+	}
+	record, err := auditlog.New(auditlog.KindEventDetected, created.ID, created.FixtureID, map[string]any{
+		"event_id": created.ID, "fixture_id": created.FixtureID, "source": incident.Ref.Match.Source,
+		"source_occurrence_id": created.Native.OccurrenceID, "generation": created.Native.Generation,
+		"event_type": created.Type, "detail": created.Detail, "minute": created.Minute,
+		"extra": created.Extra, "period": created.Period, "player_name": created.Player.Name,
+		"team_id": created.Team.ID, "team_name": created.Team.Name, "counter": 0,
+	})
+	if err != nil {
+		return err
+	}
+	return insertAuditLog(ctx, tx, record)
 }
 
 // checkNativeEventFence runs after any blocking work and before new or cached results leave the transaction.
@@ -198,14 +211,15 @@ func nativeEventFromIncident(ctx context.Context, tx pgx.Tx, f *fixture.Fixture,
 	return created, created.ValidateInvariants()
 }
 
-// nativeEventPlayer resolves a supplied source ID; absent IDs stay null rather than becoming invented canonical players.
+// nativeEventPlayer resolves or allocates a supplied source ID under the caller's
+// identity lock; absent IDs stay null rather than becoming invented players.
 func nativeEventPlayer(ctx context.Context, tx pgx.Tx, source football.Source, actor *football.Actor) (event.Player, error) {
 	var player event.Player
 	if actor == nil {
 		return player, nil
 	}
 	if actor.ID != "" {
-		id, err := resolveFootballIdentity(ctx, tx, source, string(actor.ID), "player_source_refs", "player_id")
+		id, err := createFootballIdentity(ctx, tx, source, string(actor.ID), "football_players", "player_source_refs", "player_id", 0)
 		if err != nil {
 			return player, err
 		}

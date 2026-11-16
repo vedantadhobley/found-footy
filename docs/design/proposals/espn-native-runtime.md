@@ -1,7 +1,8 @@
 # ESPN-native runtime and cutover
 
-**Date:** November 6, 2026. **Status:** implementation recommendation, not a
-shipped runtime, accepted DDL, timing-policy change or production authorization.
+**Date:** November 6, 2026; updated November 15. **Status:** partially implemented
+runtime plan, not a shipped runtime or production authorization. Focused ledgers
+and decisions below define the accepted schema and timing increments.
 Provider selection is settled by the [ESPN decision](../../decisions/2026-11-05-espn-becomes-primary-football-provider.md).
 The [migration overview](./espn-primary-provider.md) owns the overall scope;
 this document narrows delivery, identity storage and rollout work under
@@ -14,8 +15,10 @@ now implements match/play bindings and durable claims/latest state. The
 [canonical extension](../../football-canonical-storage.md) adds entity mappings/
 allocation and native read/creation. The [fixture import extension](../../football-fixture-import.md)
 now implements isolated native discovery and guarded canonical fixture storage.
-Owner workflow, reconciliation, timer policy and production wiring below remain
-proposals.
+The [reconciliation extension](../../football-reconciliation.md) now implements
+ordered evidence, continuous minute windows and atomic canonical event
+transitions. Owner workflow, fixture projection/health/completion, effect dispatch
+and production wiring below remain proposals.
 
 ## Direction
 
@@ -24,15 +27,18 @@ API-Football-shaped fetch/match loop or build a permanent dual-provider system.
 Keep the functioning video pipeline and canonical public identities.
 
 The operator proposed Monday, **November 9**, as the production cutover target,
-after the last API-Football weekend. This is a conditional target, not evidence
+after the last API-Football weekend. This was a conditional target, now missed,
+not evidence
 that the remaining integration fits a fixed deadline. Roll out only after the
 source, database, reconciliation and recovery gates below pass.
 
 On November 6 the operator also reopened the old polling/confirmation mechanics:
 the deliberate roughly one-minute confirmation delay still has value, but
 30-second REST polling and a three-vote counter are implementation choices, not
-requirements imposed on ESPN. The timer recommendation below needs an explicit
-policy decision before code replaces the current counter.
+requirements imposed on ESPN. The
+[November 15 decision](../../decisions/2026-11-15-native-incidents-use-continuous-evidence.md)
+accepts continuous windows for the new local native path. The production counter
+has not been replaced.
 
 The operator clarified the purpose: wait roughly one minute before searching so
 VAR-cancelled goals and reporting mistakes can disappear or be corrected. Keep
@@ -80,7 +86,7 @@ scheduled discovery / tracking watchdog
         → persist latest normalized state under a fenced source session
         → notify owner of changed state
     → owner reconciles changed facts and confirmation deadlines
-        → existing atomic fixture/event mutation and retry receipts
+        → atomic native event mutation and recoverable checklist state
         → existing post-commit discovery, cleanup and public notifications
 ```
 
@@ -90,12 +96,18 @@ worker can execute them. Never rely on a worker-local cache being present when
 Temporal dispatches the next activity to another replica. Notify with compact
 identity/revision data; do not put full Gamecast documents or every packet in
 workflow history. A missed notification must heal from durable state and the
-owner's scheduled work, not require the upstream to resend a goal.
+owner's scheduled work, not require the upstream to resend a goal. Wake identity
+must include the persisted delivery ordinal, not only normalized revision:
+readiness and semantic permission can change without a football revision.
+Notifications can coalesce because ordered incident episodes are persisted first.
 
 The owner serializes reconciliation and dispatches the existing post-commit
 effects. Do not let the reader create a second teardown/spawn implementation or
 run external effects inside the SQL transaction. Receipt retry and missed-effect
-recovery need characterization against the existing poll workflow.
+recovery need characterization against the existing poll workflow. Native event
+reconciliation returns current checklist/cleanup work rather than a new edge
+receipt. Do not dispatch only when `PublicChanged` is true: a lost commit response
+must not lose a notification or workflow start.
 
 Keep daily ingest and slow schedule discovery: sockets do not discover unknown
 fixtures or league membership. The active coordinator can become a cheap
@@ -142,6 +154,11 @@ A zombie activity must not overwrite a successor's state or publish usable
 observations after losing its fence. Durable readiness is unusable after its
 lease/liveness deadline even if a crashed process left a ready flag behind.
 
+A long source backoff must return its delay to the owner and release/reacquire a
+fresh session when needed. Do not renew ready evidence from an activity heartbeat
+while no source liveness has been established, or stretch the five-minute maximum
+database lease to cover an arbitrary `Retry-After` interval.
+
 ## Confirmation policy: preserve intent, review mechanics
 
 Today three 30-second presence observations imply roughly sixty seconds between
@@ -182,9 +199,12 @@ Before implementing that policy, pin the transition table and tests for:
   Do not fabricate a three-step count from a timer or silently break a consumer
   that displays it; coordinate that small contract change if needed.
 
-No duration, reset rule, removal rule or public confirmation field changes in
-this design pass. Terminal grace and downstream-settlement checks are separate;
-changing source cadence does not automatically remove either.
+The November 15 reconciliation increment now implements these transition rules;
+its as-built ledger above supersedes this section's earlier open recommendation.
+Production counters and public fields are unchanged. Terminal grace and
+downstream-settlement checks are separate; changing source cadence does not
+automatically remove either. Native completion must not infer pending work from
+the old counter, and timer Pending alone is not a health/coverage assertion.
 
 ## Identity storage recommendation
 
@@ -322,16 +342,15 @@ Before authorizing production:
    paid client/key/startup probes and old runtime matcher. Retain only the
    historical provenance/replay types actually required; no permanent fallback.
 
-The existing comparison campaign keeps its November 10 05:00 UTC deadline and
-caps. It makes no paid API calls. If Found Footy cuts over before it ends, mark
-that source-change boundary in analysis: later Found Footy-versus-ESPN captures
-are not an independent two-provider parity test. Do not extend or repurpose the
-campaign silently.
+The bounded comparison campaign ended at its November 10 05:00 UTC deadline.
+Its retained captures remain parity evidence, not application-owned runtime
+acceptance. No replacement campaign is required merely to revisit provider
+selection, which is settled.
 
-**Next implementation slice:** source-aware fixture import and the pending
-confirmation/correction/completion policy, followed by guarded native
-reconciliation. Durable claim/storage/native-event APIs have no reader/owner
-integration. The
-reader/readiness library has offline tests but no live or runtime ownership acceptance. No source
-authority change, new production reader, migration, deployment, historical repair
-or credential removal is authorized by this proposal.
+**Next implementation slice:** integrate feed ownership and the separate reader
+activity lane with the now-implemented storage/reconciliation APIs. Then finish
+native fixture projection, semantic policy, completion and browser lease
+protection, replacement ingestion and consumer acceptance. The reader/readiness
+library has offline tests but no live runtime ownership acceptance. No source
+authority change, new production reader, migration, deployment, historical
+repair or credential removal is authorized by this proposal.

@@ -68,11 +68,23 @@ func (r *FootballSourceRepo) ResolveSourceOccurrence(ctx context.Context, ref fo
 // resolveSourceOccurrence shares one correlated projection across pool and transaction reads.
 func resolveSourceOccurrence(ctx context.Context, q sourceQuerier, ref football.OccurrenceRef) (football.SourceOccurrence, error) {
 	out := football.SourceOccurrence{Ref: ref}
-	err := q.QueryRow(ctx, `SELECT id,fixture_id,last_generation,current_event_id,current_generation
+	var evidence, accepted []byte
+	err := q.QueryRow(ctx, `SELECT id,fixture_id,last_generation,current_event_id,current_generation,evidence,accepted_incident
 		FROM source_occurrences WHERE source=$1 AND external_match_id=$2 AND play_id=$3`,
-		ref.Match.Source, ref.Match.ID, ref.PlayID).Scan(&out.ID, &out.FixtureID, &out.LastGeneration, &out.CurrentEventID, &out.CurrentGeneration)
+		ref.Match.Source, ref.Match.ID, ref.PlayID).Scan(&out.ID, &out.FixtureID, &out.LastGeneration, &out.CurrentEventID, &out.CurrentGeneration, &evidence, &accepted)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return out, football.ErrSourceNotFound
 	}
-	return out, err
+	if err != nil {
+		return out, err
+	}
+	out.Evidence, err = decodeIncidentEvidence(evidence)
+	if err != nil || (out.Evidence != nil && out.Evidence.Ref != ref) {
+		return out, football.ErrInvalidObservation
+	}
+	out.AcceptedIncident, err = decodeAcceptedIncident(accepted)
+	if err != nil || (out.AcceptedIncident != nil && out.AcceptedIncident.Ref != ref) {
+		return out, football.ErrInvalidObservation
+	}
+	return out, nil
 }

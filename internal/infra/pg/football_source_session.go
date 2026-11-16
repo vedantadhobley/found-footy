@@ -52,15 +52,25 @@ func (r *FootballSourceRepo) ClaimSourceSession(ctx context.Context, authority f
 	}
 	_, err = tx.Exec(ctx, `UPDATE fixture_source_state SET session_generation=session_generation+1,
 		session_id=$2,lease_until=clock_timestamp()+($3*interval '1 microsecond'),
-		readiness='catching_up',continuity=0,delivery_ordinal=0,wire_mid=0,checkpoint_mid=0,
+		readiness='catching_up',destructive_allowed=false,continuity=0,delivery_ordinal=0,wire_mid=0,checkpoint_mid=0,
 		baseline=true,normalized_observation=NULL,received_at=NULL,wire_received_at=NULL,delivery_hash=NULL
 		WHERE fixture_id=$1`, authority.FixtureID, sessionID, lease.Microseconds())
 	if err != nil {
 		return out, err
 	}
-	out, _, _, err = loadSourceState(ctx, tx, authority.FixtureID)
+	var evidenceAt time.Time
+	if err := tx.QueryRow(ctx, `SELECT clock_timestamp()`).Scan(&evidenceAt); err != nil {
+		return out, err
+	}
+	if err := resetNativeEvidenceTx(ctx, tx, authority.FixtureBinding, evidenceAt); err != nil {
+		return out, err
+	}
+	out, live, _, err = loadSourceState(ctx, tx, authority.FixtureID)
 	if err != nil {
 		return out, err
+	}
+	if !live {
+		return out, football.ErrSourceFence
 	}
 	return out, tx.Commit(ctx)
 }
@@ -131,23 +141,33 @@ func (r *FootballSourceRepo) PersistSourceDelivery(ctx context.Context, fence fo
 	if delivery.State == football.AcquisitionReady && (current.State == football.AcquisitionUnavailable || current.Observation == nil || (delivery.Observation == nil && current.State != football.AcquisitionReady && delivery.WireMID <= current.WireMID)) {
 		return out, football.ErrSourceFence
 	}
+	var evidenceAt time.Time
+	if err := tx.QueryRow(ctx, `SELECT clock_timestamp()`).Scan(&evidenceAt); err != nil {
+		return out, err
+	}
+	if err := advanceNativeEvidenceTx(ctx, tx, fence, current, delivery, current.Observation, evidenceAt); err != nil {
+		return out, err
+	}
 	tag, err := tx.Exec(ctx, `UPDATE fixture_source_state SET continuity=$2,delivery_ordinal=$3,
 		readiness=$4,wire_mid=$5,checkpoint_mid=$6,baseline=$7,received_at=$8,wire_received_at=$9,
 		normalized_observation=$10,delivery_hash=$11,revision=$12,
-		lease_until=clock_timestamp()+($13*interval '1 microsecond')
+		lease_until=clock_timestamp()+($13*interval '1 microsecond'),destructive_allowed=$14
 		WHERE fixture_id=$1 AND lease_until>clock_timestamp()`,
 		fence.Authority.FixtureID, delivery.Continuity, delivery.Ordinal, delivery.State, delivery.WireMID,
 		delivery.CheckpointMID, delivery.Baseline, delivery.ReceivedAt, delivery.WireReceivedAt,
-		snapshot, hash[:], revision, lease.Microseconds())
+		snapshot, hash[:], revision, lease.Microseconds(), delivery.DestructiveAllowed)
 	if err != nil {
 		return out, err
 	}
 	if tag.RowsAffected() != 1 {
 		return out, football.ErrSourceFence
 	}
-	out, _, _, err = loadSourceState(ctx, tx, fence.Authority.FixtureID)
+	out, live, _, err = loadSourceState(ctx, tx, fence.Authority.FixtureID)
 	if err != nil {
 		return out, err
+	}
+	if !live {
+		return out, football.ErrSourceFence
 	}
 	return out, tx.Commit(ctx)
 }
@@ -169,10 +189,17 @@ func (r *FootballSourceRepo) ReleaseSourceSession(ctx context.Context, fence foo
 	if current.Fence != fence {
 		return football.ErrSourceFence
 	}
-	_, err = tx.Exec(ctx, `UPDATE fixture_source_state SET readiness='unavailable',
+	_, err = tx.Exec(ctx, `UPDATE fixture_source_state SET readiness='unavailable',destructive_allowed=false,
 		lease_until=LEAST(lease_until,clock_timestamp()),normalized_observation=NULL
 		WHERE fixture_id=$1`, fence.Authority.FixtureID)
 	if err != nil {
+		return err
+	}
+	var evidenceAt time.Time
+	if err := tx.QueryRow(ctx, `SELECT clock_timestamp()`).Scan(&evidenceAt); err != nil {
+		return err
+	}
+	if err := resetNativeEvidenceTx(ctx, tx, fence.Authority.FixtureBinding, evidenceAt); err != nil {
 		return err
 	}
 	return tx.Commit(ctx)

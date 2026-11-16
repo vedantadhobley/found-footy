@@ -67,3 +67,11 @@ container IDs, start times and restart counts. Production remains on `4a45e2a8`.
 Natural in-play CDN delivery and complete post-update match windows remain
 validation work. The preceding built-image smoke proved completed-match CDN
 replacement and subsequent versions without errors, not future match coverage.
+
+## November 15 closeout inspection
+
+The retained `campaign.json` reports `complete / deadline_reached` at
+November 10, 05:00:00 UTC, with eighty capture records. The campaign is no
+longer collecting; no continuation or production provider cutover occurred.
+Retained reports remain evidence for the native decoder and migration review,
+not acceptance of an application-owned reader, timer or recovery workflow.
