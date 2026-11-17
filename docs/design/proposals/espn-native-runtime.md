@@ -360,7 +360,7 @@ Its retained captures remain parity evidence, not application-owned runtime
 acceptance. No replacement campaign is required merely to revisit provider
 selection, which is settled.
 
-**Next:** consumer deployment/old-client acceptance, current mapping
+**Next:** consumer old-client acceptance, current mapping
 approval/application and destructive enablement review, then separately approved production migrations,
 coordinated source cutover and schedule enablement. Local
 [native ingestion](../../orchestration/football-ingest.md) now adds durable
@@ -377,5 +377,6 @@ repair or credential removal is authorized by this proposal.
 The [explicit-permission decision](../../decisions/2026-11-17-native-mutation-and-recovery-permissions-are-explicit.md)
 now replaces hardcoded mutation caps with one default-off, enforcement-only
 setting and adds exact-token same-authority access recovery. Neither is enabled
-in production. Consumer implementation is reported ready; its scoped deployment
-and old-browser handling remain required before nullable producer responses.
+in production. Scoped consumer frontend/BFF `0361595` are deployed and verified;
+explicit old-browser/installed-app handling remains required before nullable
+producer responses. Deploying assets does not replace code in open sessions.

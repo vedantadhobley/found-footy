@@ -158,17 +158,17 @@ the current branch.
   the raw counter is a deprecated diagnostic, not progress. Review of consumer
   source `1014a09` identifies numeric-only guards/types, null-unsafe subtitle/OG
   formatting and retained-target sorting. Consumer implementation/tests are
-  reported at `f6bc61e` with compatibility correction `d7643c9`; the scoped BFF
-  is deployed and verified at `0361595`. Frontend deployment and old-tab bundle
-  handling remain pending; no Found Footy source cutover occurred.
+  reported at `f6bc61e` with compatibility correction `d7643c9`; the scoped
+  frontend and BFF are deployed and verified at `0361595`. Old-tab/installed-app
+  bundle handling remains pending; no Found Footy source cutover occurred.
 - **Safety controls:** One default-off `ESPN_MUTATIONS_ENABLED` now feeds ready
   delivery and reconciliation; true requires health enforcement. Existing
   SQL/health/evidence/settlement gates remain. The exact-token, audited
   [access-recovery operator](./operations/football-source-cutover.md#reviewed-access-refusal-recovery)
   preserves Retry-After, health, terminal evidence and accepted history while
   revoking the old reader and unfinished qualification. The constraint/index
-  migration adds no table or column; no production state changed.
-- **Next:** Consumer frontend deployment/old-client acceptance, current mapping
+  migration adds no table or column; no Found Footy production state changed.
+- **Next:** Consumer old-client acceptance, current mapping
   approval/application, destructive-cap enablement and explicitly approved
   migration/release/schedule enablement. Remove retired paid composition and
   credentials after accepted cutover. Test safe

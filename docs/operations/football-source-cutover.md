@@ -99,9 +99,9 @@ mutation still needs its explicit per-action approval.
    [consumer compatibility handoff](../design/proposals/espn-consumer-nullability.md).
    Its nullable types and state-only confirmation contract are settled locally.
    The consumer reports implementation/tests at `f6bc61e`, plus compatibility
-   correction `d7643c9`; the isolated BFF is now deployed and verified at
-   `0361595`. Frontend deployment and old-client handling remain. Deploy the
-   compatible consumer before nullable producer responses reach users. The
+   correction `d7643c9`; the isolated frontend and BFF are deployed and verified
+   at `0361595`. Explicit old-client handling remains: open tabs/installed-app
+   sessions must load the new bundle before nullable responses reach them. The
    terminal-topic/graceful-reader test is not a production canary or
    destructive-transition acceptance. Native
    mutation permission remains default-off until a separately reviewed
@@ -203,8 +203,8 @@ passed a real ESPN subscription through disposable PostgreSQL/Temporal, the full
 confirmation minute, five discovery dispatches and graceful reader replacement.
 Every retained fixture in the thirty-row snapshot has one header-validated
 counterpart; no binding was applied. The source match had finished before the
-test, and downstream effects were faked. The consumer reports implementation and
-test acceptance; its frontend deployment/old-client acceptance, current mapping
+test, and downstream effects were faked. The scoped consumer is deployed and
+verified; old-client acceptance, current mapping
 approval/application, production migration and mutation-permission enablement,
 and the actual pause/drain/release remain. Any real access refusal needs its own
 reviewed recovery operation. This is not production enablement or a
