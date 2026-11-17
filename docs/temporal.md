@@ -127,22 +127,26 @@ registration only for histories on the old routing contract. See the
 
 ## Registration flow (as-shipped in worker binary)
 
-The local [native feed owner](./orchestration/football-feed.md) is separately
-default-disabled through `ESPN_RUNTIME_ENABLED`. When enabled, general workers
+The local [native feed owner](./orchestration/football-feed.md) is selected through
+`FOOTBALL_PROVIDER=espn`; the default remains `api-football`. General workers
 also register `FootballFeedWorkflow` and its compact reconcile/discovery
 activities; an activity-only `<base>-espn-reader` worker registers
 `ReadFootballFeed`, capped by `ESPN_READER_CONCURRENCY`. It shares the concurrent
 startup/drain lifecycle below. Reader closers run only after workers drain.
-No existing schedule starts native ownership, and enabling registration transfers
-no fixture authority or ingestion responsibility.
-The same default-off composition now registers `FootballIngestWorkflow`,
+Changing source transfers no existing fixture authority.
+The native composition registers `FootballIngestWorkflow`,
 `FootballFeedWatchdogWorkflow` and `FootballScheduleRefreshWorkflow` plus their
 native activities. Explicit seed/season configuration is required. These are
 separate workflow names/payloads, not branches in old ingest/poll histories;
-no native schedule is ensured yet. Detached owner assurance permits restart of
+native schedules initially install paused. Detached owner assurance permits restart of
 a closed owner and treats an already-running fixture/epoch ID as success.
-See [native ingestion](./orchestration/football-ingest.md) for the remaining
-source-selection and paused/drained legacy-schedule gate.
+Before any poller starts, database ownership/allocation and opposite-source
+schedule/workflow prerequisites must pass read-only inspection. Paused schedules
+with buffered actions still block. Latest-run descriptions follow continued/
+retried executions; visibility inspection includes manual workflows. All old
+replicas must stop/drain operationally: this is not distributed exclusion.
+See [source cutover](./operations/football-source-cutover.md) for paused installation,
+separate enablement and the remaining live/consumer/mapping gates.
 
 `internal/app/worker/worker.go`:
 
@@ -163,14 +167,10 @@ w := temporal.NewWorker(tempClient, tempIns, worker.Options{})
 //    struct's exported methods become
 //    individually-dispatchable activities). Construction of each *Activities
 //    with its real deps is in the orchestration ledger's wire-up.
-w.RegisterWorkflow(ffwf.IngestWorkflow)
-w.RegisterWorkflow(ffwf.ActivePollWorkflow)
-w.RegisterWorkflow(ffwf.StagingPollWorkflow)
+registerLegacyFootball(w, deps.Cfg, pool, afClient, spawner) // no registrations in ESPN mode
 w.RegisterWorkflow(ffwf.TwitterMaintenanceWorkflow)
 w.RegisterWorkflow(ffwf.EventWorkflow)
 w.RegisterWorkflow(ffwf.VideoWorkflow)
-w.RegisterActivity(ingestActs)     // *ingest.Activities   (8 methods)
-w.RegisterActivity(monitorActs)    // *monitor.Activities
 w.RegisterActivity(discoveryActs)  // *discovery.Activities
 w.RegisterActivity(videoActs)      // *video.Activities
 w.RegisterActivity(visionActs)     // legacy histories on the base queue
@@ -180,12 +180,22 @@ w.RegisterActivity(fleetActs)      // *fleet.Activities
 w.RegisterActivity(livefeedActs)   // *livefeed.Activities
 w.RegisterActivity(twitterMaintenanceActs) // *twittermaintenance.Activities
 
-// 4. Start.
-if err := startWorkers(ctx, visionWorker, w); err != nil { return err }
+// 4. Source-specific reader lane, then read-only cutover prerequisites and
+// selected schedules, all BEFORE polling. The database gate already passed
+// immediately after migration verification at the start of Run.
+readerWorker, err := newFootballFeedWorker(deps, tempClient, tempIns, pool, w, spawner)
+if err != nil { return err }
+if err := verifyFootballSourceCutover(ctx, tempClient, deps.Cfg.Football.EffectiveProvider()); err != nil { return err }
+if err := ensureSelectedFootballSchedules(ctx, tempClient, deps); err != nil { return err }
+if err := ensureTwitterMaintenanceSchedule(ctx, tempClient, deps); err != nil { return err }
+pollers := []temporalWorker{visionWorker}
+if readerWorker != nil { pollers = append(pollers, readerWorker) }
+pollers = append(pollers, w)
+if err := startWorkers(ctx, pollers...); err != nil { return err }
 
 // 5. Register closer LAST — LIFO drain runs it FIRST at shutdown.
 deps.RegisterCloser("temporal-worker", func(_ context.Context) error {
-    stopWorkers(w, visionWorker); return nil
+    stopWorkers(pollers...); return nil
 })
 ```
 
@@ -193,6 +203,9 @@ deps.RegisterCloser("temporal-worker", func(_ context.Context) error {
 
 - **Register before Start.** The SDK's reflection walk runs on
   `Start`; anything registered after is silently ignored.
+- **One source before polling.** The native worker registers neither legacy
+  source coordinators nor their writers. Database/Temporal cutover checks precede
+  every poller; initially paused native schedules require separate enablement.
 - **Worker closer registered LAST.** The bootstrap's Closer registry
   drains LIFO, so worker.Stop() runs before pg pool.Close() and
   before NATS drain — activities in flight can still use their

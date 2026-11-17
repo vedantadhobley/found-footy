@@ -58,6 +58,15 @@ browser. A malformed worker-only value therefore cannot stop the API, while
 the worker rejects impossible values such as a search attempt beyond the
 database range or an enabled fleet with no capacity.
 
+The local provider-migration branch adds worker-only `FOOTBALL_PROVIDER`, default
+`api-football`. Only the selected provider's settings are parsed; ESPN mode has
+no paid key/client/probe dependency. Before polling it checks database and
+opposite-source Temporal prerequisites, and installs new native schedules paused.
+The [source-cutover ledger](./operations/football-source-cutover.md) distinguishes
+those startup guards from the required coordinated stop/drain and separately
+approved source configuration, migration, mapping and schedule enablement.
+No production Compose or loaded environment was changed for this local slice.
+
 Production routes vision through `http://control-joi.luv` and pins the real
 model ID `gemma-4-12b`. The private `.env` owns the loaded endpoint; the
 checked `.env.example` records the intended value. The legacy `joi.luv` route

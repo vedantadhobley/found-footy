@@ -1,4 +1,4 @@
-// ESPN runtime configuration keeps native readers opt-in and bounds their process-local socket admission.
+// ESPN configuration bounds source-selected native ingestion and process-local socket admission.
 package config
 
 import (
@@ -11,11 +11,10 @@ import (
 	"github.com/vedantadhobley/found-footy/internal/domain/football"
 )
 
-// ESPNConfig registers native ownership only when explicitly enabled. It does
-// not transfer authority or replace the production ingestion schedules.
+// ESPNConfig is parsed only when FOOTBALL_PROVIDER selects espn. Selection does
+// not transfer existing fixture authority or bypass reviewed activation gates.
 type ESPNConfig struct {
-	Enabled           bool `env:"ESPN_RUNTIME_ENABLED" envDefault:"false"`
-	ReaderConcurrency int  `env:"ESPN_READER_CONCURRENCY" envDefault:"16"`
+	ReaderConcurrency int `env:"ESPN_READER_CONCURRENCY" envDefault:"16"`
 	// No guessed seasons or provider-ID priority table enters the native lane.
 	MembershipSeeds          string        `env:"ESPN_MEMBERSHIP_SEEDS" envDefault:""`
 	MembershipTTL            time.Duration `env:"ESPN_MEMBERSHIP_TTL" envDefault:"24h"`
@@ -37,13 +36,13 @@ func validateESPN(v *validator, cfg ESPNConfig) {
 	v.check(cfg.OtherCompetitionPriority > 0 && cfg.OtherCompetitionPriority <= math.MaxInt32,
 		"ESPN_OTHER_COMPETITION_PRIORITY must be a positive 32-bit integer")
 	seeds, err := cfg.Seeds()
-	v.check(err == nil && (!cfg.Enabled || len(seeds) > 0), "ESPN_MEMBERSHIP_SEEDS must contain explicit unique slug:season pairs when enabled")
+	v.check(err == nil && len(seeds) > 0, "ESPN_MEMBERSHIP_SEEDS must contain explicit unique slug:season pairs when espn is selected")
 	_, err = cfg.Priorities()
 	v.check(err == nil, "ESPN_COMPETITION_PRIORITIES must contain unique slug:positive-priority pairs")
 }
 
-// Seeds parses explicit reviewed league/season pairs. Empty is valid only for
-// the disabled lane; enabling never implicitly chooses the current season.
+// Seeds parses explicit reviewed league/season pairs. Selection validation
+// requires a nonempty result and never guesses the current season.
 func (c ESPNConfig) Seeds() ([]football.MembershipSeed, error) {
 	if c.MembershipSeeds == "" {
 		return nil, nil

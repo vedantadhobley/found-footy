@@ -26,7 +26,9 @@ func TestFootballReaderAdmissionAndInvalidCap(t *testing.T) {
 		require.Zero(t, options.TaskQueueActivitiesPerSecond)
 	}
 	for _, cap := range []int{0, 65} {
-		_, err := newFootballFeedWorker(&bootstrap.Deps{Cfg: &config.Config{ESPN: config.ESPNConfig{Enabled: true, ReaderConcurrency: cap}}}, nil, nil, nil, nil, nil)
+		_, err := newFootballFeedWorker(&bootstrap.Deps{Cfg: &config.Config{
+			Football: config.FootballConfig{Provider: config.FootballProviderESPN}, ESPN: config.ESPNConfig{ReaderConcurrency: cap},
+		}}, nil, nil, nil, nil, nil)
 		require.Error(t, err)
 	}
 }

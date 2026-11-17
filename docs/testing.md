@@ -123,6 +123,17 @@ import and owner assurance while replacing only provider/Temporal I/O. The
 additive migration preserves unknown historical route/play evidence. These tests
 do not create native schedules or prove production cutover readiness.
 
+Source-selection tests prove malformed unused provider settings are ignored,
+ESPN needs no paid key/client, and legacy executors are excluded. Read-only
+startup tests cover database allocation/ownership, raw schedule buffer state,
+latest-run chains, stale visibility, pagination, malformed/unavailable state and
+concurrent paused installation. A capped disposable Temporal test uses real
+schedule serialization, operator edits, manual workflow cancellation,
+continued-as-new and a paused-but-buffered action; the existing PostgreSQL harness
+verifies allocation/authority guards. Native slow-refresh tests also retain
+independent Firefox reaping through empty inventories, failures and cancellation.
+These tests do not contact ESPN, models or production and do not authorize rollout.
+
 Native incident stability adds pure continuous-window and interruption tests,
 plus real-Postgres ordered evidence, hidden withdrawal/return, policy holds,
 atomic confirmation/correction/removal, concurrent retries and final lease

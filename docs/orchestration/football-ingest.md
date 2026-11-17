@@ -1,7 +1,7 @@
 # Native fixture ingestion and tracking
 
-**State:** local/default-off on `feat/espn-primary-provider`. Registration is
-implemented; no native schedule is created and no production state changed.
+**State:** local/default-off on `feat/espn-primary-provider`. Source selection
+and paused native schedule installation are implemented; production is unchanged.
 API-Football still owns production ingestion. This connects the isolated
 [fixture importer](../football-fixture-import.md) to the existing
 [native owner](./football-feed.md), not a second video pipeline.
@@ -45,8 +45,10 @@ league. Existing competition policy is not rewritten by retries.
 Zero ingest input reads today only. A daily caller must explicitly set
 `FetchFuture=true` and `RunRetention=true`; a manual date read does not implicitly
 reclaim media. These native workflows replace the intended responsibilities of
-daily ingestion and the two global polling loops at cutover; registration does
-not add running jobs alongside them.
+daily ingestion and the two global polling loops at cutover; native installation
+does not add running jobs alongside them. The slow workflow starts and awaits
+the existing orphan-Firefox reaper independently of config/list/source failures
+or an empty fixture inventory, with its established bounded retries.
 
 Acquisition, canonical import, owner assurance and NATS publication have separate
 activity boundaries. Retries of a committed import return the same IDs even when
@@ -96,19 +98,19 @@ not clear acquisition holds, override health or enable destructive operations.
 
 ## Configuration and remaining cutover
 
-Native registration remains behind `ESPN_RUNTIME_ENABLED=false`. Enabled workers
-require explicit seeds. `ESPN_READER_CONCURRENCY` still controls the separate
+Native composition uses `FOOTBALL_PROVIDER=espn`; the default is `api-football`.
+The old local runtime flag is removed. ESPN workers require explicit seeds and
+never parse/construct the paid adapter. `ESPN_READER_CONCURRENCY` controls the separate
 socket activity lane. Native membership TTL, lookahead, unstarted grace and new
 competition priority are independently bounded settings; examples live in the
 [environment template](../../.env.example).
 
-No existing Temporal schedule changes here. Merely enabling registration is
-**not safe authorization to run allocation alongside raw-ID legacy ingestion**.
-The worker still constructs/requires the paid client. A follow-up must select
-the source at composition time, disable old writer execution, pause/drain old
-schedules before poller startup and establish native schedules deliberately.
-Reviewed production mappings, consumer-nullability acceptance and bounded live/
-restart acceptance remain required. Both destructive runtime caps remain false.
+The [source-cutover path](../operations/football-source-cutover.md) now checks
+database and opposite-source Temporal prerequisites before any poller starts,
+then installs distinct native schedules paused. It never pauses/deletes the old
+jobs or unpauses new ones automatically. Old replicas must stop/drain, and retained
+production mappings, consumer nullability and bounded live/restart acceptance
+remain required. Both destructive runtime caps remain false.
 
 Tests use injected HTTP, virtual Temporal workflows and disposable PostgreSQL.
 They are local acceptance, not proof of live coverage or production readiness.

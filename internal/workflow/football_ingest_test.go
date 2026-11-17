@@ -15,6 +15,7 @@ import (
 	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/testsuite"
 
+	fleetactivity "github.com/vedantadhobley/found-footy/internal/activity/fleet"
 	ingestactivity "github.com/vedantadhobley/found-footy/internal/activity/footballingest"
 	livefeedactivity "github.com/vedantadhobley/found-footy/internal/activity/livefeed"
 	retentionactivity "github.com/vedantadhobley/found-footy/internal/activity/retention"
@@ -33,6 +34,9 @@ func nativeIngestEnv(t *testing.T) (*testsuite.TestWorkflowEnvironment, ingestac
 	env.RegisterWorkflow(FootballFeedWatchdogWorkflow)
 	env.RegisterWorkflow(FootballScheduleRefreshWorkflow)
 	env.RegisterActivity(&ingestactivity.Activities{})
+	// The disabled fleet is a real safe no-op unless a reaper-focused test
+	// replaces it; unrelated controller tests need no extra mock expectations.
+	env.RegisterActivity(&fleetactivity.Activities{})
 	env.RegisterActivityWithOptions(func(context.Context, livefeedactivity.FixtureBatchInput) error { return nil }, activity.RegisterOptions{Name: "PublishFixtureBatch"})
 	env.RegisterActivityWithOptions(func(context.Context, retentionactivity.PlanMediaRetentionInput) (retentionactivity.PlanMediaRetentionOutput, error) {
 		return retentionactivity.PlanMediaRetentionOutput{}, nil

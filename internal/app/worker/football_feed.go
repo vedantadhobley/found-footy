@@ -19,10 +19,10 @@ import (
 	ffwf "github.com/vedantadhobley/found-footy/internal/workflow"
 )
 
-// newFootballFeedWorker registers no native caller when disabled. Enabling it
-// makes the reviewed owner executable, but creates no schedule or source owner.
+// newFootballFeedWorker registers native callers only when ESPN is selected.
+// Schedule installation belongs to the separate guarded startup path.
 func newFootballFeedWorker(deps *bootstrap.Deps, client *temporal.Client, instruments *temporal.Instruments, pool *pg.Pool, general *temporal.Worker, spawner monitoractivity.DownstreamSpawner) (*temporal.Worker, error) {
-	if !deps.Cfg.ESPN.Enabled {
+	if !deps.Cfg.Football.IsESPN() {
 		return nil, nil
 	}
 	if cap := deps.Cfg.ESPN.ReaderConcurrency; cap < 1 || cap > 64 {
@@ -61,9 +61,8 @@ func newFootballFeedWorker(deps *bootstrap.Deps, client *temporal.Client, instru
 		Options: pg.NativeReconcileOptions{DestructiveAllowed: false, LifecycleEnabled: true,
 			TerminalGracePeriod: deps.Cfg.Workflows.TerminalGracePeriod},
 	})
-	// Registration is not cutover: no native schedule is created and the paid
-	// ingestion/poll schedules remain unchanged. Allocation still requires their
-	// separately reviewed retirement and retained fixture crosswalks.
+	// The startup cutover gate precedes every poller; retained fixture crosswalks
+	// and explicit schedule enablement still belong to the reviewed rollout.
 	general.RegisterWorkflow(ffwf.FootballIngestWorkflow)
 	general.RegisterWorkflow(ffwf.FootballFeedWatchdogWorkflow)
 	general.RegisterWorkflow(ffwf.FootballScheduleRefreshWorkflow)

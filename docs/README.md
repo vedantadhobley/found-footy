@@ -75,7 +75,10 @@ decision supersedes an older target design).
   disconnected from production ingestion.
 - [Native ingestion and tracking](./orchestration/football-ingest.md) — default-off
   roster caching, smart lookahead, reviewed onboarding and fast/slow tracking;
-  native schedules and production source cutover remain gated.
+  guarded native schedule installation is local, not production.
+- [Football source cutover](./operations/football-source-cutover.md) — one worker
+  source, paid-client exclusion, pause/drain prerequisites and initially paused
+  native schedules; production enablement still requires reviewed rollout.
 - [`logging.md`](./logging.md) — Emit reference (how to add a Module/Action)
 - [`temporal.md`](./temporal.md) — Client/Worker adapter + registration flow
 - [`twitter-service.md`](./twitter-service.md) — Playwright search, raw-Firefox login, maintenance, and shared-cookie fleet contract

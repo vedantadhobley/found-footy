@@ -4,6 +4,10 @@ This is the operator runbook for the current Go system. It defines safe
 inspection, diagnosis, and recovery boundaries. It does not duplicate the
 service topology or workflow design.
 
+The local [football source-cutover ledger](./operations/football-source-cutover.md)
+records source selection, startup gates and the ordered ESPN rollout; it is not
+authorization to alter the current production source or schedules.
+
 ## Safety boundary
 
 Production is live. Read-only inspection relevant to the current task needs no

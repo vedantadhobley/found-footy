@@ -1,7 +1,7 @@
 # Native fixture feed ownership
 
 **State:** implemented locally on `feat/espn-primary-provider`; not enabled or
-deployed. `ESPN_RUNTIME_ENABLED=false` is the default. API-Football ingestion,
+deployed. `FOOTBALL_PROVIDER=api-football` is the default. API-Football ingestion,
 poll schedules and production ownership remain unchanged. This implements the
 reader/owner part of the [runtime plan](../design/proposals/espn-native-runtime.md)
 and local [fixture lifecycle](../football-fixture-lifecycle.md). It now also
@@ -163,11 +163,14 @@ retirement.
 This runtime is executable only when explicitly enabled and started against a
 reviewed active authority. Local native workflows now support guarded onboarding,
 ingestion and fast/slow tracking. They create no production launcher or native
-schedules. Enabling the flag is not a provider cutover.
+schedules in production. The [source-cutover path](../operations/football-source-cutover.md)
+can now install native jobs paused behind startup gates; changing the selector
+alone does not review mappings, transfer ownership or enable routine schedules.
 
 Legacy writer/health isolation and source/authority semantic evidence now exist
-locally. Source-selection/legacy-schedule drain, consumer
-nullability acceptance and bounded live/restart acceptance remain. Native
+locally. Source selection and pause/drain startup inspection now exist, while
+the actual coordinated legacy-schedule drain, consumer nullability acceptance
+and bounded live/restart acceptance remain. Native
 status/results and guarded grace/completion are also local; destructive caps
 stay false in both reader deliveries and reconciliation composition until a
 separately reviewed enablement. Do not assume source withdrawals/corrections

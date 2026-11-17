@@ -14,6 +14,9 @@ its historical heading anchors valid.
 
 New decisions after the frozen archive:
 
+- [Source cutover requires paused and drained work](./2026-11-16-source-cutover-requires-paused-and-drained-work.md)
+  — selects one worker runtime, excludes unused paid dependencies and installs
+  native schedules paused behind read-only lifecycle/Temporal prerequisites.
 - [Native ingestion owns tracking eligibility](./2026-11-16-native-ingestion-owns-tracking-eligibility.md)
   — caches explicit seed rosters, pins verified reader routes and returns
   never-started fixtures to slow checks after six hours without losing history.

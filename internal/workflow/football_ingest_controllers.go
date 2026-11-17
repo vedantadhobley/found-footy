@@ -8,6 +8,7 @@ import (
 	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/workflow"
 
+	fleetactivity "github.com/vedantadhobley/found-footy/internal/activity/fleet"
 	ingestactivity "github.com/vedantadhobley/found-footy/internal/activity/footballingest"
 	"github.com/vedantadhobley/found-footy/internal/domain/football"
 )
@@ -57,9 +58,26 @@ type FootballScheduleRefreshOutput struct {
 }
 
 // FootballScheduleRefreshWorkflow rereads retained staging identities with bounded fanout, then commits and emits independently.
-func FootballScheduleRefreshWorkflow(ctx workflow.Context, _ FootballScheduleRefreshInput) (FootballScheduleRefreshOutput, error) {
-	var out FootballScheduleRefreshOutput
+func FootballScheduleRefreshWorkflow(ctx workflow.Context, _ FootballScheduleRefreshInput) (out FootballScheduleRefreshOutput, err error) {
 	ctx = footballControlContext(ctx)
+	// Reaping belongs to this existing slow cadence, not the selected provider.
+	// Start before config/source work and await every return path so neither
+	// an empty inventory nor an ESPN failure silently disables orphan cleanup.
+	reapCtx := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{
+		StartToCloseTimeout: time.Minute, ScheduleToCloseTimeout: 3 * time.Minute,
+		RetryPolicy: &temporal.RetryPolicy{InitialInterval: time.Second, BackoffCoefficient: 2, MaximumInterval: 10 * time.Second, MaximumAttempts: 3},
+	})
+	reaping := workflow.ExecuteActivity(reapCtx, "ReapOrphanedFirefox", fleetactivity.ReapOrphanedFirefoxInput{MinAgeSecs: 120})
+	defer func() {
+		if reapErr := reaping.Get(ctx, nil); reapErr != nil {
+			out.Errors = append(out.Errors, "ReapOrphanedFirefox: "+reapErr.Error())
+		}
+		// Cancellation does not detach Docker cleanup from its workflow. If it
+		// interrupts the final wait, preserve it instead of reporting success.
+		if err == nil && ctx.Err() != nil {
+			err = ctx.Err()
+		}
+	}()
 	var cfg ingestactivity.Config
 	if err := workflow.ExecuteActivity(ctx, "GetFootballIngestConfig").Get(ctx, &cfg); err != nil {
 		return out, err

@@ -61,7 +61,8 @@ the current branch.
   lifecycle added locally November 16; native semantic health and legacy-writer
   isolation are now local as well. Default-off native ingestion, durable
   membership, reviewed onboarding and fast/slow tracking are implemented.
-  Production cutover remains.
+  Source-exclusive worker composition and paused/drained startup inspection
+  are implemented locally; production cutover remains.
 - **Decision:** [ESPN becomes the primary provider](./decisions/2026-11-05-espn-becomes-primary-football-provider.md).
   Remove API-Football after a controlled cutover, not a permanent dual-provider
   platform. The known Turkish assist and Turkish Cup coverage loss is accepted.
@@ -125,7 +126,8 @@ the current branch.
   now retains complete seed/season rosters, pins verified competition routes,
   assures owners after retried/no-op imports and bounds never-started tracking.
   Six-hour NS/PST deferral preserves identity/history and slow refresh; legacy
-  transfers require explicit per-fixture review. No native schedule is created.
+  transfers require explicit per-fixture review. Native schedule installation
+  now creates paused jobs only; no production jobs changed.
 - **Removal recovery:** Trusted negatives now clear the ended candidate cutoff,
   preserving diagnostic facts; removal/reclaim/return tests prove fresh cutoff,
   UUID and full minute. Ordinary gaps preserve live candidate cutoffs.
@@ -136,8 +138,16 @@ the current branch.
   stream or watchdog ticks. Shadow/enforce reuse the existing mode, while both
   application destructive caps remain false. Source-generation changes revoke
   old negative credit without resetting positive confirmation/tweet cutoffs.
-- **Next:** Explicit source selection, paid-client removal and paused/drained
-  legacy-schedule cutover, then consumer/live acceptance. Add a reviewed operator route for
+- **Cutover slice:** [Source selection and startup gates](./operations/football-source-cutover.md)
+  use one `FOOTBALL_PROVIDER`; native mode parses no paid settings and registers
+  neither legacy source workflows nor writers. Read-only DB/Temporal gates precede
+  every poller; opposite work must pause/drain, and new native schedules start
+  paused. Canonical allocation/authority history blocks an unsafe raw-ID rollback.
+  Old replicas still require a coordinated stop; visibility is not exclusion.
+- **Next:** Consumer nullability, bounded live/restart acceptance, current
+  fixture mapping/disposition review and explicitly approved migration/release/
+  schedule enablement. Remove retired paid composition/credentials after accepted
+  cutover. Add a reviewed operator route for
   clearing a resolved same-authority access refusal before enablement. Test safe
   cutover, not identical coverage or provider selection. Do not use timer Pending
   alone as a health gate.

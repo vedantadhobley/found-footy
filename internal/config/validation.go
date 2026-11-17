@@ -37,8 +37,13 @@ func (c *Config) ValidateFor(binary Binary) error {
 		validateS3(v, c.S3)
 		validateTemporal(v, c.Temporal)
 		validateLLM(v, c.LLM)
-		validateAPIFootball(v, c.APIFootball)
-		validateESPN(v, c.ESPN)
+		validateFootballSource(v, c.Football)
+		switch c.Football.EffectiveProvider() {
+		case FootballProviderAPIFootball:
+			validateAPIFootball(v, c.APIFootball)
+		case FootballProviderESPN:
+			validateESPN(v, c.ESPN)
+		}
 		v.check(c.ProviderIntegrity.Mode == "shadow" || c.ProviderIntegrity.Mode == "enforce", "PROVIDER_INTEGRITY_MODE must be shadow or enforce")
 		validateSyndication(v, c.Syndication)
 		validateTwitterClient(v, c.Twitter)

@@ -30,6 +30,12 @@ the same commit. Per the [2026-07-07 working rule](../decisions.md).
 
 ## Workflow inventory
 
+The legacy ingest/poll rows describe current production and legacy selection.
+Local ESPN selection registers its native coordinators instead; shared event/
+media/maintenance workflows stay available. See the
+[source-cutover ledger](../operations/football-source-cutover.md) for startup gates
+and separate schedule enablement.
+
 | Workflow | Status | Trigger | Location |
 |---|---|---|---|
 | IngestWorkflow | ✓ scheduled | Temporal Schedule `ingest-scheduled-daily` (`5 0 * * *`) | `internal/workflow/ingest.go` |
@@ -39,7 +45,7 @@ the same commit. Per the [2026-07-07 working rule](../decisions.md).
 | EventWorkflow | ✓ spawned | `ReconcileFixture` starts `event-{id}` when `downstream_triggered` flips. | `internal/workflow/event.go` + `event_pipeline*.go` |
 | VideoWorkflow | ✓ replay compatibility | EventWorkflow histories started before FF-022 retain their awaited child per candidate; new executions schedule the two activities directly around an exact-MD5 claim. | `internal/workflow/video.go` |
 | FootballFeedWorkflow | local opt-in, not deployed | Explicit start for a reviewed active source authority; no new schedule or automatic transfer. | `internal/workflow/football_feed.go` |
-| FootballIngestWorkflow / FootballFeedWatchdogWorkflow / FootballScheduleRefreshWorkflow | local opt-in, not deployed | Explicit starts only; no native schedule created. | `internal/workflow/football_ingest*.go` |
+| FootballIngestWorkflow / FootballFeedWatchdogWorkflow / FootballScheduleRefreshWorkflow | local opt-in, not deployed | ESPN mode installs distinct daily/fast/slow schedules paused; separate enablement required. | `internal/workflow/football_ingest*.go` |
 | ~~VideoValidationWorkflow~~ / ~~AssetPersistenceWorkflow~~ | ⊘ superseded | Validation and persistence run as activities inside EventWorkflow's serialized queue. | — |
 
 **Note on the ActivePoll + StagingPoll split** (2026-07-11): plan §5 W2

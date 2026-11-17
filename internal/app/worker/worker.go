@@ -17,7 +17,6 @@ import (
 
 	discoveryactivity "github.com/vedantadhobley/found-footy/internal/activity/discovery"
 	fleetactivity "github.com/vedantadhobley/found-footy/internal/activity/fleet"
-	ingestactivity "github.com/vedantadhobley/found-footy/internal/activity/ingest"
 	livefeedactivity "github.com/vedantadhobley/found-footy/internal/activity/livefeed"
 	monitoractivity "github.com/vedantadhobley/found-footy/internal/activity/monitor"
 	retentionactivity "github.com/vedantadhobley/found-footy/internal/activity/retention"
@@ -26,8 +25,6 @@ import (
 	visionactivity "github.com/vedantadhobley/found-footy/internal/activity/vision"
 	"github.com/vedantadhobley/found-footy/internal/bootstrap"
 	discoverycontract "github.com/vedantadhobley/found-footy/internal/contract/discovery"
-	"github.com/vedantadhobley/found-footy/internal/domain/providerintegrity"
-	"github.com/vedantadhobley/found-footy/internal/infra/apifootball"
 	eventinfra "github.com/vedantadhobley/found-footy/internal/infra/event"
 	"github.com/vedantadhobley/found-footy/internal/infra/ffmpeg"
 	"github.com/vedantadhobley/found-footy/internal/infra/firefoxfleet"
@@ -57,6 +54,9 @@ func Run(ctx context.Context, deps *bootstrap.Deps) error {
 	// The dedicated migrate command owns schema mutation. Worker startup is a
 	// read-only gate on the exact checksummed ledger and required objects.
 	if err := pool.VerifyMigrations(ctx, migrations.FS); err != nil {
+		return err
+	}
+	if err := verifyFootballDatabaseCutover(ctx, pool, deps.Cfg.Football.EffectiveProvider()); err != nil {
 		return err
 	}
 
@@ -90,8 +90,7 @@ func Run(ctx context.Context, deps *bootstrap.Deps) error {
 		return nil
 	})
 
-	afIns := apifootball.RegisterMetrics(deps.Metrics, deps.Log)
-	afClient, err := apifootball.NewClient(ctx, deps.Cfg.APIFootball, afIns)
+	afClient, err := newLegacyFootballClient(ctx, deps)
 	if err != nil {
 		return err
 	}
@@ -136,28 +135,10 @@ func Run(ctx context.Context, deps *bootstrap.Deps) error {
 	// Activities struct; workflow + activities registered under
 	// their default (short function name) identifiers.
 	fixtureRepo := pg.NewFixtureRepo(pool)
-	aliasRepo := pg.NewAliasRepo(pool)
 	eventRepo := pg.NewEventRepo(pool)
-	teamRepo := pg.NewTeamRepo(pool)
 	assetRepo := pg.NewAssetRepo(pool)
 	shareRepo := pg.NewShareRepo(pool)
 	placementRepo := pg.NewPlacementRepo(pool)
-	providerMutations := pg.NewProviderMutationRepo(pool, providerintegrity.EnforcementMode(deps.Cfg.ProviderIntegrity.Mode))
-
-	ingestActs := &ingestactivity.Activities{
-		APIFootball:           afClient,
-		FixtureRepo:           fixtureRepo,
-		ProviderMutations:     providerMutations,
-		AliasRepo:             aliasRepo,
-		TeamRepo:              teamRepo,
-		TrackedLeagueIDs:      deps.Cfg.APIFootball.TrackedLeagueIDs,
-		TopFlightCacheHours:   deps.Cfg.APIFootball.TopFlightCacheHours,
-		FetchWindowFutureDays: deps.Cfg.APIFootball.FetchWindowFutureDays,
-		ActivationWindow:      deps.Cfg.Workflows.ActivationWindow,
-		CompletedFixtureDates: deps.Cfg.History.CompletedFixtureDates,
-	}
-	w.RegisterWorkflow(ffwf.IngestWorkflow)
-	w.RegisterActivity(ingestActs)
 	w.RegisterActivity(&retentionactivity.Activities{Fixtures: fixtureRepo, Assets: assetRepo})
 
 	// The spawner starts EventWorkflow and registers its downstream
@@ -248,22 +229,6 @@ func Run(ctx context.Context, deps *bootstrap.Deps) error {
 		AssetsPrefix: deps.Cfg.Video.AssetsPrefix,
 	}
 
-	// The two poll workflows share one activities struct.
-	// Shares fixtureRepo + eventRepo with the rest of the worker.
-	// Now clock left nil → real wall clock in prod (per the
-	// injectable-clock discipline for scenario testing).
-	monitorActs := &monitoractivity.Activities{
-		APIFootball:         afClient,
-		FixtureRepo:         fixtureRepo,
-		EventRepo:           eventRepo,
-		Spawner:             spawner,
-		ProviderHealth:      pg.NewProviderHealthRepo(pool),
-		ProviderMutations:   providerMutations,
-		ActivationWindow:    deps.Cfg.Workflows.ActivationWindow,
-		TerminalGracePeriod: deps.Cfg.Workflows.TerminalGracePeriod,
-		FleetEnabled:        deps.Cfg.FirefoxFleet.Enabled,
-	}
-
 	// #160 — per-event Firefox fleet. Constructed only when enabled;
 	// disabled → nil Fleet → Provision/ReleaseFirefox no-op and the
 	// workflows' FleetEnabled guards keep the path dark. Requires the
@@ -278,7 +243,7 @@ func Run(ctx context.Context, deps *bootstrap.Deps) error {
 			return firefoxFleet.Close()
 		})
 	}
-	// LiveEvents backs ReapOrphanedFirefox — the StagingPoll periodic sweep
+	// LiveEvents backs ReapOrphanedFirefox — either source's slow periodic sweep
 	// diffs the labeled containers against this live-event set. eventRepo is
 	// non-nil regardless of FleetEnabled; the activity's own nil-Fleet guard
 	// keeps the reaper dark when the fleet is off.
@@ -293,12 +258,10 @@ func Run(ctx context.Context, deps *bootstrap.Deps) error {
 	livefeedActs := &livefeedactivity.Activities{Pub: natsPub}
 	twitterMaintenanceActs := &twittermaintenanceactivity.Activities{Twitter: twitterClient}
 
-	w.RegisterWorkflow(ffwf.ActivePollWorkflow)
-	w.RegisterWorkflow(ffwf.StagingPollWorkflow)
+	registerLegacyFootball(w, deps.Cfg, pool, afClient, spawner)
 	w.RegisterWorkflow(ffwf.TwitterMaintenanceWorkflow)
 	w.RegisterWorkflow(ffwf.EventWorkflow)
 	w.RegisterWorkflow(ffwf.VideoWorkflow)
-	w.RegisterActivity(monitorActs)
 	w.RegisterActivity(discoveryActs)
 	w.RegisterActivity(videoActs)
 	w.RegisterActivity(visionActs) // pre-FF-037 histories still target the base queue
@@ -309,6 +272,18 @@ func Run(ctx context.Context, deps *bootstrap.Deps) error {
 
 	readerWorker, err := newFootballFeedWorker(deps, tempClient, tempIns, pool, w, spawner)
 	if err != nil {
+		return err
+	}
+	// Read-only cutover inspection must pass before any queue is polled. The
+	// release procedure also stops all old replicas: this is not a distributed
+	// fence against an uncoordinated old process or a manual workflow start.
+	if err := verifyFootballSourceCutover(ctx, tempClient, deps.Cfg.Football.EffectiveProvider()); err != nil {
+		return err
+	}
+	if err := ensureSelectedFootballSchedules(ctx, tempClient, deps); err != nil {
+		return err
+	}
+	if err := ensureTwitterMaintenanceSchedule(ctx, tempClient, deps); err != nil {
 		return err
 	}
 	pollers := []temporalWorker{visionWorker}
@@ -327,30 +302,23 @@ func Run(ctx context.Context, deps *bootstrap.Deps) error {
 		return nil
 	})
 
-	// Register the daily IngestWorkflow schedule.
-	// Idempotent: subsequent worker restarts hit ErrScheduleAlreadyRunning
-	// and treat it as success. Manual updates via `temporal schedule
-	// update` are safe; this code will not overwrite them.
+	<-ctx.Done()
+	return nil
+}
+
+// ensureSelectedFootballSchedules installs only the selected source's actions.
+// Opposite schedules are never paused, deleted, rewritten or adopted implicitly.
+func ensureSelectedFootballSchedules(ctx context.Context, tempClient *temporal.Client, deps *bootstrap.Deps) error {
+	if deps.Cfg.Football.IsESPN() {
+		return ensureNativeFootballSchedules(ctx, tempClient.ScheduleClient(), tempClient.TaskQueue(), deps.Cfg.Workflows)
+	}
 	if err := ensureIngestSchedule(ctx, tempClient, deps); err != nil {
 		return err
 	}
-	if err := ensureTwitterMaintenanceSchedule(ctx, tempClient, deps); err != nil {
-		return err
-	}
-
-	// Register the two poll workflow schedules. Both are
-	// idempotent (ErrScheduleAlreadyRunning → success). Independent
-	// Temporal Schedules so ops can `temporal schedule update`
-	// either cadence at runtime without a redeploy.
 	if err := ensureActivePollSchedule(ctx, tempClient, deps); err != nil {
 		return err
 	}
-	if err := ensureStagingPollSchedule(ctx, tempClient, deps); err != nil {
-		return err
-	}
-
-	<-ctx.Done()
-	return nil
+	return ensureStagingPollSchedule(ctx, tempClient, deps)
 }
 
 // ensureTwitterMaintenanceSchedule registers the fixture-independent auth and

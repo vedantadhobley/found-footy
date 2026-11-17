@@ -34,7 +34,7 @@ const (
 var binarySections = map[Binary][]string{
 	BinaryWorker: {
 		"Observability", "Postgres", "NATS", "S3", "Temporal", "LLM",
-		"APIFootball", "ESPN", "ProviderIntegrity", "Syndication", "Twitter", "FirefoxFleet", "FFmpeg",
+		"Football", "APIFootball", "ESPN", "ProviderIntegrity", "Syndication", "Twitter", "FirefoxFleet", "FFmpeg",
 		"Workflows", "History", "Discovery", "Dedup", "Video", "Vision", "Event",
 	},
 	BinaryAPI:         {"Observability", "Postgres", "S3", "API", "History"},
@@ -56,6 +56,7 @@ type Config struct {
 	S3                S3Config
 	Temporal          TemporalConfig
 	LLM               LLMConfig
+	Football          FootballConfig
 	APIFootball       APIFootballConfig
 	ESPN              ESPNConfig
 	ProviderIntegrity ProviderIntegrityConfig
@@ -127,8 +128,30 @@ func LoadFor(binary Binary) (*Config, error) {
 	}
 
 	var cfg Config
-	if err := env.ParseWithOptions(&cfg, env.Options{Environment: environment}); err != nil {
-		return nil, fmt.Errorf("config: parse %s env: %w", binary, err)
+	options := env.Options{Environment: environment}
+	if binary == BinaryWorker {
+		if err := env.ParseWithOptions(&cfg.Football, options); err != nil {
+			return nil, fmt.Errorf("config: parse %s football selection: %w", binary, err)
+		}
+		v := &validator{}
+		validateFootballSource(v, cfg.Football)
+		if err := v.err(); err != nil {
+			return nil, fmt.Errorf("config: validate %s: %w", binary, err)
+		}
+	}
+	// Parse only owned sections. Defaults on an unused adapter must not cause
+	// it to be initialized, and malformed retained settings cannot block the
+	// selected provider. variablesFor remains the union of the worker contract.
+	value := reflect.ValueOf(&cfg).Elem()
+	for _, section := range binarySections[binary] {
+		if section == "Football" ||
+			(binary == BinaryWorker && ((section == "APIFootball" && cfg.Football.IsESPN()) ||
+				(section == "ESPN" && !cfg.Football.IsESPN()))) {
+			continue
+		}
+		if err := env.ParseWithOptions(value.FieldByName(section).Addr().Interface(), options); err != nil {
+			return nil, fmt.Errorf("config: parse %s %s env: %w", binary, section, err)
+		}
 	}
 	if err := cfg.ValidateFor(binary); err != nil {
 		return nil, fmt.Errorf("config: validate %s: %w", binary, err)
