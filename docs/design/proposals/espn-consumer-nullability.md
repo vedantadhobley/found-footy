@@ -117,6 +117,24 @@ consumer tests or a coordinated release.
 
 ## Deployment order
 
+An isolated November 17 release candidate applies the complete `f6bc61e`
+patch to the deployed frontend baseline `c0a3cc3`, followed by only the BFF
+router and router-test changes from `d7643c9`. Both code patches apply cleanly.
+The latter commit's documentation depends on unrelated development documentation;
+port the relevant contract text separately. Do not deploy the exploration HEAD
+or include viewport, rotation or shell changes merely to obtain this contract.
+
+The extracted candidate passed the Found Footy unit/route suite, type-check and
+production build using the deployed BFF image's dependencies. Its package and
+lockfile hashes match the candidate's baseline; development dependencies differ
+and are not the release validation authority. This is source/build acceptance,
+not a production image, deployment or live NATS/browser-delivery claim. The
+consumer owner still needs to record the scoped release commit and artifacts.
+The same candidate's built assets passed the existing nullability regression
+in Chromium and mobile WebKit with mocked football REST/SSE. Coverage includes
+snapshots, search, enrichment, reconnects, removed retained targets and modals;
+it does not substitute for public post-release verification.
+
 Consumer-reported Chromium/WebKit regressions, type-check and production build
 passed. Its compatibility correction temporarily forwards the producer's raw
 counter for older browser bundles while removing it from the clean model's
