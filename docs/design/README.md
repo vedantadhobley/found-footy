@@ -34,6 +34,9 @@ through the 2026-08-15 cutover audit. Audits preserve evidence; they are not
 backlogs. Surviving findings resolve through [`../todo.md`](../todo.md).
 The [Raphinha/Cancelo media inventory](./audits/event-media-identity-inventory-2026-09-23.md)
 records FF-102's event-scoped production evidence and early-reclamation boundary.
+The [native ESPN acceptance review](./audits/espn-native-acceptance-2026-11-17.md)
+records bounded reader/restart acceptance and retained-fixture mapping evidence,
+not production enablement.
 
 ## Proposal disposition
 

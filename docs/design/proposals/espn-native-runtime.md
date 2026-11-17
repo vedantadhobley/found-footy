@@ -1,6 +1,6 @@
 # ESPN-native runtime and cutover
 
-**Date:** November 6, 2026; updated November 16. **Status:** partially implemented
+**Date:** November 6, 2026; updated November 17. **Status:** partially implemented
 runtime plan, not a shipped runtime or production authorization. Focused ledgers
 and decisions below define the accepted schema and timing increments.
 Provider selection is settled by the [ESPN decision](../../decisions/2026-11-05-espn-becomes-primary-football-provider.md).
@@ -26,8 +26,10 @@ authority causes/source policy and isolates legacy writers locally. Default-off
 [native ingestion](../../orchestration/football-ingest.md) now implements reviewed
 onboarding, membership caching and bounded fast/slow tracking. Local
 [source selection and cutover guards](../../operations/football-source-cutover.md)
-now isolate runtimes and install native schedules paused. Actual coordinated
-production cutover and live acceptance below remain proposals.
+now isolate runtimes and install native schedules paused. The
+[bounded November 17 acceptance](../audits/espn-native-acceptance-2026-11-17.md)
+passed a real terminal-topic baseline and graceful reader replacement against
+disposable state. Actual coordinated production cutover remains unperformed.
 
 ## Direction
 
@@ -355,14 +357,16 @@ Its retained captures remain parity evidence, not application-owned runtime
 acceptance. No replacement campaign is required merely to revisit provider
 selection, which is settled.
 
-**Next:** consumer nullability and bounded live/restart acceptance, current
-mapping/disposition review, then separately approved production migrations,
+**Next:** consumer nullability/confirmation presentation, current mapping
+approval/application and destructive enablement review, then separately approved production migrations,
 coordinated source cutover and schedule enablement. Local
 [native ingestion](../../orchestration/football-ingest.md) now adds durable
 membership, reviewed onboarding, verified routes and six-hour never-started
 tracking with slow refresh; source-exclusive composition now installs native
 schedules paused behind database/Temporal inspection. The local owner connects
-the reader to storage/reconciliation and protects native browser warm-up, with
-disposable runtime tests but no live ESPN or production acceptance. No source
+the reader to storage/reconciliation and protects native browser warm-up. The
+bounded terminal-topic subscription verifies five full-minute confirmations and
+graceful reader recovery, not new-goal latency, crash failover, peak capacity or
+production video/publication effects. No source
 authority change, new production reader, migration, deployment, historical
 repair or credential removal is authorized by this proposal.

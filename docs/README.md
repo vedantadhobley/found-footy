@@ -96,6 +96,9 @@ decision supersedes an older target design).
 
 ## Historical evidence
 
+- [Native ESPN acceptance and retained mappings](./design/audits/espn-native-acceptance-2026-11-17.md)
+  — bounded application-owned reader/restart acceptance and current retained
+  fixture crosswalk review; no production cutover.
 - [ESPN independent discovery audit](./design/audits/espn-independent-discovery-2026-11-05.md)
   — tracked-team membership, independent fixture lookup, Turkish Cup gaps,
   kickoff disagreements and historical national-team orientation evidence.

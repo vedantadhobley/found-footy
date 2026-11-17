@@ -84,9 +84,11 @@ an extra running polling layer.
 This is a checklist, not production authorization. Every actual production
 mutation still needs its explicit per-action approval.
 
-1. Finish isolated application-owned live/restart acceptance and consumer
-   nullability handling. Native destructive permission remains capped false until
-   a separately reviewed enablement.
+1. Review the bounded application-owned acceptance below and finish consumer
+   nullability/confirmation handling. The terminal-topic/graceful-reader test is
+   not a production canary or destructive-transition acceptance. Native
+   destructive permission remains capped false until a separately reviewed
+   enablement.
 2. Review current retained fixture mappings, participant orientation and exact
    source competition routes, including future staged fixtures and any completed
    fixture inside the intended native import window. This prevents duplicate
@@ -121,3 +123,14 @@ execution inspection, stale visibility, failures and concurrent schedule creatio
 Existing capped disposable PostgreSQL/Temporal helpers exercise actual SQL,
 schedule serialization, continued-as-new, buffers and manual-workflow draining.
 No provider, inference node or production resource is used by those tests.
+
+The separate November 17
+[bounded acceptance and mapping review](../design/audits/espn-native-acceptance-2026-11-17.md)
+passed a real ESPN subscription through disposable PostgreSQL/Temporal, the full
+confirmation minute, five discovery dispatches and graceful reader replacement.
+Every retained fixture in the thirty-row snapshot has one header-validated
+counterpart; no binding was applied. The source match had finished before the
+test, and downstream effects were faked. Consumer nullability/confirmation,
+current mapping approval/application, destructive-cap enablement, refusal
+resolution and the actual pause/drain/release still require work. This is not
+production enablement or a new-goal-latency measurement.

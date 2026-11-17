@@ -169,11 +169,17 @@ secret-free logs. The reader remains under root Go 1.25.11; it does not import
 the diagnostic tool's separate Go module or depend on private evidence at build.
 
 Protocol semantics were ported from the hash-verified export and reviewed repairs,
-not from the original broken CDN path. No public subscription or production
-acceptance ran in this implementation slice. Offline tests are not live-source
-availability proof. A bounded live/shadow acceptance, durable fence integration,
-identity backfill and canonical reconciliation still precede production use.
+not from the original broken CDN path. Offline tests are not live-source
+availability proof. The November 17
+[bounded application-owned acceptance](./design/audits/espn-native-acceptance-2026-11-17.md)
+now connects the real reader to disposable PostgreSQL/Temporal: all five eligible
+Canada–Guatemala goals confirmed after the full minute, and graceful reader
+replacement preserved UUIDs, generations and discovery runs. This finished-match
+baseline does not measure new-goal latency, crash failover, reader capacity or
+the real downstream video pipeline. Identity backfill, consumer handling and
+reviewed enablement still precede production use.
 The separate [source storage foundation](./football-source-storage.md) now has
 durable claim/delivery APIs and disposable database tests. The local opt-in owner
-above now connects them; its real Temporal/Postgres test is application-path
-evidence, not a live ESPN subscription or production acceptance.
+above now connects them. Its ordinary Temporal/Postgres tests use fake source
+delivery; the explicit opt-in acceptance is the bounded public subscription.
+Neither changes production ownership or enables destructive writes.

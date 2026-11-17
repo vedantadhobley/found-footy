@@ -144,10 +144,19 @@ the current branch.
   every poller; opposite work must pause/drain, and new native schedules start
   paused. Canonical allocation/authority history blocks an unsafe raw-ID rollback.
   Old replicas still require a coordinated stop; visibility is not exclusion.
-- **Next:** Consumer nullability, bounded live/restart acceptance, current
-  fixture mapping/disposition review and explicitly approved migration/release/
-  schedule enablement. Remove retired paid composition/credentials after accepted
-  cutover. Add a reviewed operator route for
+- **Live acceptance:** The November 17
+  [real-reader and mapping review](./design/audits/espn-native-acceptance-2026-11-17.md)
+  passed all five eligible goals through the full minute and disposable
+  PostgreSQL/Temporal dispatch. Graceful reader replacement retained canonical
+  UUIDs/generations and discovery runs. It used a terminal historical baseline
+  with fake downstream effects, not new-goal latency or abrupt-crash failover.
+  All thirty scoped retained fixtures have unique header-validated counterparts;
+  sixty team/four competition/thirty fixture assignments remain proposals.
+  No stale active NS/PST carryovers remained at the snapshot.
+- **Next:** Consumer nullability/confirmation presentation, current mapping
+  approval/application, destructive-cap enablement and explicitly approved
+  migration/release/schedule enablement. Remove retired paid composition and
+  credentials after accepted cutover. Add a reviewed operator route for
   clearing a resolved same-authority access refusal before enablement. Test safe
   cutover, not identical coverage or provider selection. Do not use timer Pending
   alone as a health gate.

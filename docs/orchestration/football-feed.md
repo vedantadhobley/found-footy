@@ -169,8 +169,13 @@ alone does not review mappings, transfer ownership or enable routine schedules.
 
 Legacy writer/health isolation and source/authority semantic evidence now exist
 locally. Source selection and pause/drain startup inspection now exist, while
-the actual coordinated legacy-schedule drain, consumer nullability acceptance
-and bounded live/restart acceptance remain. Native
+the actual coordinated legacy-schedule drain and consumer nullability/
+confirmation presentation remain. The November 17
+[bounded real-reader acceptance](../design/audits/espn-native-acceptance-2026-11-17.md)
+passed all five eligible goals from a terminal match through the full minute,
+canonical dispatch, graceful reader replacement and claim drain. It does not
+prove new-goal latency, abrupt-crash failover, peak reader admission or the real
+video/publication effects. Native
 status/results and guarded grace/completion are also local; destructive caps
 stay false in both reader deliveries and reconciliation composition until a
 separately reviewed enablement. Do not assume source withdrawals/corrections
@@ -179,5 +184,5 @@ are enforced merely because the runtime flag or health mode is enabled.
 The new migration is additive and separately gated for production. Disposable
 Postgres/Temporal tests cover real claim/delivery/confirmation/spawn/cancellation;
 virtual-clock tests cover precise deadlines, lost/stale hints, waits and owner
-history. No live ESPN subscription or production mutation is acceptance evidence
-for this implementation.
+history. The explicit live test uses disposable stores and fake downstream
+effects; production remains unchanged.

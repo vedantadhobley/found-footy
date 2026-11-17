@@ -74,8 +74,9 @@ unknown periods, partial/unavailable inventory, reference ambiguity and bounded
 malformed input. Fixtures are minimized hand-authored JSON, not copied private
 exports. Synthetic extra-time/shootout tests are not claims of native coverage.
 An opt-in `ESPN_RETAINED_ROOT` test reads campaign reports from a read-only mount;
-normal gates skip it and require no private data. No test fetches ESPN or mutates
-production. See the [decoder ledger](./football-observations.md#native-espn-decoder).
+normal gates skip it and require no private data. These decoder tests do not
+fetch ESPN or mutate production. See the
+[decoder ledger](./football-observations.md#native-espn-decoder).
 
 Native reader tests use actual localhost HTTP/WebSocket peers, not public
 subscriptions: C/S ordering/SID correlation, H/R/P/I continuity, replay-end versus
@@ -152,6 +153,35 @@ It verifies one native generation/checklist, confirmation time and fenced releas
 Recovery migration tests retain existing snapshot/cursors and prevent lost-result
 reconnects before SQL-owned Retry-After or after access refusal. None uses a live
 source or changes production; see the [owner ledger](./orchestration/football-feed.md).
+
+`TestFootballLiveAcceptance` in `internal/app/worker` is a separate, explicit
+public-source acceptance. Ordinary tests skip it, including every `-short`
+invocation. To opt in, supply `ESPN_ACCEPTANCE_MATCH_ID` for one reviewed source
+match and `ESPN_ACCEPTANCE_REPORT` for a fresh private file. Run only this test
+with `go test -buildvcs=false -count=1 -timeout 6m -v -run
+'^TestFootballLiveAcceptance$' ./internal/app/worker` inside the pinned Go
+container, with the Docker socket/host network and a private report-directory
+mount. Do not load production dotenv or mount production state.
+
+It refreshes the real header and runs the actual reader, owner, source storage,
+canonical reconciliation and Temporal spawner against capped disposable
+PostgreSQL/Temporal. Browser operations, publication and the downstream event
+workflow are fakes: no Twitter, inference, Garage or production NATS is used.
+The five-minute attempt keeps the default uninterrupted sixty-second window
+and requires every initially eligible decoded play to dispatch. A changed or
+missing baseline fails as inconclusive; one dispatched play cannot stand in for
+the whole inventory. The report records inventory completeness and exclusions,
+not an independent proof of upstream incident completeness.
+
+Graceful reader-lane replacement must obtain a new claim/session while preserving
+authority, occurrence-to-event UUIDs, generations and discovery run IDs. After
+another owner safety interval, cancellation must drain the claim. This is not
+abrupt-crash failover, peak reader-capacity or new-goal-latency coverage. A terminal
+topic is enrolled as active only inside the disposable database and labeled a
+historical baseline; it does not change direct-complete historical ingestion
+policy. The report path is reserved without overwrite before source requests,
+and failures are retained. See the
+[bounded acceptance evidence](./design/audits/espn-native-acceptance-2026-11-17.md).
 
 Native fixture lifecycle regressions add explicit final stage independent of
 period, generic-break resumption, nullable facts and guarded regressions. Real
