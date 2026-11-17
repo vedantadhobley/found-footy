@@ -14,6 +14,9 @@ its historical heading anchors valid.
 
 New decisions after the frozen archive:
 
+- [Confirmation is a public state, not progress](./2026-11-17-confirmation-is-a-public-state-not-progress.md)
+  — uses the existing lifecycle state, deprecates public use of the raw counter
+  and preserves nullable clocks/name-only actors without new fields or timers.
 - [Source cutover requires paused and drained work](./2026-11-16-source-cutover-requires-paused-and-drained-work.md)
   — selects one worker runtime, excludes unused paid dependencies and installs
   native schedules paused behind read-only lifecycle/Temporal prerequisites.

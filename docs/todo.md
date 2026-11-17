@@ -153,7 +153,13 @@ the current branch.
   All thirty scoped retained fixtures have unique header-validated counterparts;
   sixty team/four competition/thirty fixture assignments remain proposals.
   No stale active NS/PST carryovers remained at the snapshot.
-- **Next:** Consumer nullability/confirmation presentation, current mapping
+- **Consumer contract:** [Nullable event and state-only confirmation handoff](./design/proposals/espn-consumer-nullability.md)
+  is settled and endpoint-tested locally. Existing presentation state is enough;
+  the raw counter is a deprecated diagnostic, not progress. Review of consumer
+  source `1014a09` identifies numeric-only guards/types, null-unsafe subtitle/OG
+  formatting and retained-target sorting. No consumer code or production changed;
+  implementation and browser acceptance remain with its owner.
+- **Next:** Consumer implementation/acceptance, current mapping
   approval/application, destructive-cap enablement and explicitly approved
   migration/release/schedule enablement. Remove retired paid composition and
   credentials after accepted cutover. Add a reviewed operator route for

@@ -207,7 +207,10 @@ Before implementing that policy, pin the transition table and tests for:
   receive a new generation/UUID, not revive revoked shares or an old workflow.
 - Frontend confirmation display: the API currently exposes `debounce_count`.
   Do not fabricate a three-step count from a timer or silently break a consumer
-  that displays it; coordinate that small contract change if needed.
+  that displays it. The November 17
+  [state-only confirmation decision](../../decisions/2026-11-17-confirmation-is-a-public-state-not-progress.md)
+  settles this: keep the existing generic state and ignore the raw diagnostic;
+  no new progress fields or timer publications.
 
 The November 15 reconciliation increment now implements these transition rules;
 its as-built ledger above supersedes this section's earlier open recommendation.
@@ -357,7 +360,7 @@ Its retained captures remain parity evidence, not application-owned runtime
 acceptance. No replacement campaign is required merely to revisit provider
 selection, which is settled.
 
-**Next:** consumer nullability/confirmation presentation, current mapping
+**Next:** consumer compatibility implementation/acceptance, current mapping
 approval/application and destructive enablement review, then separately approved production migrations,
 coordinated source cutover and schedule enablement. Local
 [native ingestion](../../orchestration/football-ingest.md) now adds durable

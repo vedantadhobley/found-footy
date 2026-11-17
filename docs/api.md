@@ -196,16 +196,27 @@ Event `minute` is nullable. `period` is empty (unknown), `first_half`,
 `second_half`, `extra_first`, `extra_second` or `shootout`. Do not infer it from
 the minute or render an unknown minute as zero. These local native-contract
 changes need the [coordinated consumer cutover](./design/proposals/espn-consumer-nullability.md)
-before real native rows are enabled; legacy numeric values remain numbers.
+before nullable responses reach users, not merely before native writers are
+enabled. Legacy numeric values remain numbers.
 
 `presentation_state` is the complete
 consumer lifecycle: `unidentified`, `confirming`, `searching`, `complete`, or
 `removed`. An unidentified event lacks the searchable player identity required
-to enter confirmation; confirming means a known-player event is still passing
-the event debounce. Clip presence is independent: clips may arrive while
+to enter confirmation; a usable name is sufficient even without a player ID.
+Confirming means that usable attribution is still being confirmed before
+discovery starts; it does not expose the provider's evidence mechanism.
+Clip presence is independent: clips may arrive while
 searching, and a complete search may have no clips. The older `phase` field
 remains additive-cutover compatibility; consumers do not combine it with
 player nullability to reconstruct presentation state.
+
+`debounce_count` is a deprecated numeric legacy diagnostic, retained unchanged
+for wire compatibility. It is not public progress: a native confirming event
+can have zero votes. Render `confirming` without an `N/3`, percentage or browser
+countdown, and do not infer search/completion from the counter or clip count.
+Source interruptions can restart the unfinished continuous minute. No new
+confirmation field or stream message is required; see the
+[confirmation-state decision](./decisions/2026-11-17-confirmation-is-a-public-state-not-progress.md).
 
 `kind` is the provider-independent event class: `goal`, `red_card`, or
 `missed_penalty` for the public tracked set. `presentation.label` supplies the

@@ -14,7 +14,8 @@ work.
   identity-storage and timing-policy recommendations and conditional November 9
   release gates; no live integration is shipped.
   [Consumer nullability](./espn-consumer-nullability.md) records the local native
-  event minute/player-ID contract and coordinated BFF/browser cutover.
+  event minute/player-ID contract, state-only confirmation and verified
+  BFF/browser compatibility gaps; consumer implementation remains pending.
 - [Shared Twitter request admission](./twitter-shared-admission.md) — FF-038
   existing-pattern research, verified Temporal 1.24 Signal/receipt and Firefox
   seams, partial-scan defects, and proposed first-release policy;

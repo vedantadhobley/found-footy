@@ -53,6 +53,7 @@ type teamRefDTO struct {
 	Name string `json:"name"`
 }
 
+// playerDTO preserves a usable name independently of numeric identity.
 type playerDTO struct {
 	ID   *int   `json:"id"`
 	Name string `json:"name"`
@@ -81,7 +82,7 @@ type eventDTO struct {
 	Extra     *int            `json:"extra"`
 	Period    football.Period `json:"period"`
 	Team      teamRefDTO      `json:"team"`
-	Player    *playerDTO      `json:"player"` // null for an unknown scorer
+	Player    *playerDTO      `json:"player"` // null for an unknown actor
 	Assist    *playerDTO      `json:"assist"` // the assisting player; null when none
 	// Kind and Presentation are provider-independent semantic display inputs.
 	// Type/detail remain during the additive cutover for older consumers.
@@ -95,7 +96,9 @@ type eventDTO struct {
 	// No layer-1 fields (edw.completed_at, outcome_class, the legacy
 	// monitor/download flags) cross this boundary.
 	Phase string `json:"phase"`
-	// DebounceCount (0–3) — raw, for "confirming N/3" during presentation_state=confirming.
+	// DebounceCount retains the legacy raw counter for wire compatibility.
+	// Deprecated: render PresentationState; native confirmation has no poll votes
+	// or public progress fraction, and this value is not a countdown.
 	DebounceCount int        `json:"debounce_count"`
 	Videos        []videoDTO `json:"videos"`
 }

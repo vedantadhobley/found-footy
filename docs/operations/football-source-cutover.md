@@ -84,9 +84,13 @@ an extra running polling layer.
 This is a checklist, not production authorization. Every actual production
 mutation still needs its explicit per-action approval.
 
-1. Review the bounded application-owned acceptance below and finish consumer
-   nullability/confirmation handling. The terminal-topic/graceful-reader test is
-   not a production canary or destructive-transition acceptance. Native
+1. Review the bounded application-owned acceptance below and finish the
+   [consumer compatibility handoff](../design/proposals/espn-consumer-nullability.md).
+   Its nullable types and state-only confirmation contract are settled locally;
+   the BFF/browser implementation, deployment and acceptance remain. Deploy the
+   compatible consumer before nullable producer responses reach users. The
+   terminal-topic/graceful-reader test is not a production canary or
+   destructive-transition acceptance. Native
    destructive permission remains capped false until a separately reviewed
    enablement.
 2. Review current retained fixture mappings, participant orientation and exact
@@ -130,7 +134,7 @@ passed a real ESPN subscription through disposable PostgreSQL/Temporal, the full
 confirmation minute, five discovery dispatches and graceful reader replacement.
 Every retained fixture in the thirty-row snapshot has one header-validated
 counterpart; no binding was applied. The source match had finished before the
-test, and downstream effects were faked. Consumer nullability/confirmation,
+test, and downstream effects were faked. Consumer implementation/acceptance,
 current mapping approval/application, destructive-cap enablement, refusal
 resolution and the actual pause/drain/release still require work. This is not
 production enablement or a new-goal-latency measurement.

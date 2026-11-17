@@ -105,6 +105,16 @@ Public/independent operator-UI tests retain null minute, while legacy matching
 and counter votes reject native rows. See the
 [canonical storage ledger](./football-canonical-storage.md).
 
+Public native-event contract tests reuse the in-memory API read ports across
+window snapshots, targeted fixtures, search and targeted events. They assert
+explicit null minute/actor IDs, preserved names and period, unchanged legacy
+JSON numbers, generic confirmation at zero votes and lifecycle independent of
+clip count. Unknown event chronology never borrows the fixture scoreboard;
+removed targets retain nullable historical context without public membership.
+These fast regressions need no database, ESPN, inference or production access;
+the [consumer handoff](./design/proposals/espn-consumer-nullability.md) separately
+requires BFF/browser validation.
+
 Native fixture-import tests add bounded membership/date/summary HTTP fixtures,
 international UTC boundaries and failure-before-write application commands.
 Disposable PostgreSQL tests cover concurrent allocation, reviewed old numbers,

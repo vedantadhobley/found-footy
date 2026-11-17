@@ -1,8 +1,11 @@
-# ESPN consumer nullability handoff
+# Native event consumer handoff
 
-**State:** producer implemented locally; no coordinated consumer deployment yet.
+**State:** producer contract implemented and endpoint-tested locally; consumer
+changes and coordinated deployment remain pending. No frontend source, schema,
+production data or service changed in this slice.
 The [canonical storage ledger](../../football-canonical-storage.md) owns backend
-behavior. This changes nullability, not who interprets football semantics.
+behavior; the [confirmation-state decision](../../decisions/2026-11-17-confirmation-is-a-public-state-not-progress.md)
+settles display policy. No new DTO field, endpoint or NATS subject is needed.
 
 ## DTO delta
 
@@ -11,6 +14,7 @@ can now be represented without losing a known name:
 
 ```json
 {
+  "presentation_state": "confirming",
   "minute": null,
   "extra": null,
   "period": "",
@@ -21,26 +25,101 @@ can now be represented without losing a known name:
 
 `minute` is `number | null`. Player/assist remain nullable objects, but an
 object's ID can be `number | null`. Do not discard a name-only object or invent
-an ID. Period is `""`, `first_half`, `second_half`, `extra_first`, `extra_second`
-or `shootout`; empty means unknown, not first half. Do not infer period from
-minute or display unknown minute as `0′`.
+an ID. Event UUID, fixture ID and team ID remain required; nullable player IDs
+must not weaken team validation. Period is `""`, `first_half`, `second_half`,
+`extra_first`, `extra_second` or `shootout`; empty means unknown, not first half.
+Do not infer period from minute or display unknown minute as `0′`.
 
 Backend labels, presentation state, team side and historical scores remain
 authoritative. Null score context never falls back to final fixture score.
 Render an unknown clock without dropping the event or its known name.
+
+`presentation_state` remains `unidentified`, `confirming`, `searching`,
+`complete`, or `removed`. A name-only player can be `confirming`, `searching`
+or `complete`; a null player ID is not an unidentified actor. Render the state
+directly. State and clip presence remain independent.
+
+Show confirmation without a poll fraction, percentage or browser countdown.
+`debounce_count` stays numeric on the producer wire as a deprecated legacy
+diagnostic; it can be zero throughout native processing. The clean BFF/browser
+type should ignore it, not require it for accepting an event. The underlying
+sixty-second window can restart after source interruptions; state is not an ETA.
 
 The same shape serves targeted events, fixture event arrays and search. Existing
 legacy non-null values remain numbers. `fixture.status`, `fixture.update` and
 `event.update` keep their subjects/responsibilities. Missing-parent recovery
 still fetches the authoritative fixture.
 
-## Cutover
+## Verified consumer gaps
+
+Read-only source review against Vedanta Systems `1014a09` found these concrete
+changes. This is source evidence, not a claim of browser acceptance:
+
+- `src/types/found-footy.ts`: `Player.id` and `FootyEvent.minute` are numeric-only;
+  events also lack `period`. `FootyEvent.team` currently reuses `Player`, so split
+  the required team reference from the nullable-ID actor type.
+- `src/server/routes/found-footy.ts`: `GoEvent` repeats the numeric-only types,
+  and `reshapeEvent` drops `period`. Preserve nullable actor/clock values and
+  explicit period through ordinary reads, search and retained targets. The old
+  producer omits `period`; the ingress adapter may normalize that absence to
+  the contract's unknown empty string without inferring a period.
+- `src/lib/found-footy-live.ts`: `isFootyEvent` rejects null minutes and its
+  shared `isPlayer` rejects null actor IDs. These guards protect snapshots,
+  targeted updates and recovery; leaving them unchanged rejects valid native
+  data. Separate team/actor validation and stop requiring `debounce_count`.
+- `src/lib/found-footy-display.ts` and `src/server/og-card.ts`: subtitle
+  interpolation currently prints `null'`. Omit the unknown clock token or use a
+  neutral unknown-clock treatment. Never substitute zero or the current match
+  clock. Keep a genuine numeric zero distinct from null.
+- `resolveRetainedTarget` in the BFF sorts with `a.minute - b.minute`, which
+  treats null as zero. Preserve the ordinary authoritative event order; replace
+  an existing target in place. When merging an absent historical target, retain
+  the siblings' relative order, keep unknown clocks distinct and do not claim
+  an unknowable chronological position. Do not reconstruct scores or introduce
+  a sort token to repair this.
+
+The browser already derives confirmation/search indicators from
+`presentation_state` and has **no three-step progress widget**. Keep that generic
+state-driven behavior. Do not add provider detection, progress simulation or
+new timing logic; visible confirmation wording may say "Confirming".
+
+## Consumer acceptance
 
 Adapt/test BFF and browser nullability before enabling real native rows. Cover
-unknown clocks, name-only scorer/assist, numeric legacy rows, targeted updates
-and removed history. No sort token, provider parser or client score calculation
-is required.
+the complete path, not only TypeScript declarations:
 
-Native confirmation display is a separate pending policy/contract choice. Do
-not fabricate a three-step progress bar from a native creation's zero counter:
-creation has passed no confirmation vote or timer.
+- Window snapshots, fixture refetches, search/highlights, event updates and parent
+  recovery all accept unknown clocks and name-only scorers/assists.
+- Reload/reconnect and retained shared links preserve that same projection.
+  An unclocked removed target remains explicit historical context, not restored
+  public fixture membership.
+- Generic confirmation works with the diagnostic counter absent from the clean
+  model; searching/complete work with no clips, and clips do not imply completion.
+- A null actor remains distinct from a named actor with null ID. Team/fixture
+  IDs remain numeric and malformed scalar types are still rejected.
+- Later clock/actor-ID enrichment replaces the same event UUID; neither a
+  missing player ID nor a missing minute becomes a client-side row identity.
+- Numeric legacy events remain unchanged. Old producers without `period` remain
+  readable while new explicit periods pass through without inference.
+- Browser subtitles, video-modal text, download naming and crawler/OG metadata
+  never expose `null`, `undefined`, a fabricated `0'` or a final-score fallback.
+  Goal rows retain their existing unknown-score layout when context is null.
+- A missing event/parent during `event.update` still recovers the authoritative
+  parent; no partial append, guessed removal or frontend chronology rebuilding.
+
+Producer regressions reuse the existing in-memory read ports across window,
+targeted fixture, search and targeted event routes. They assert explicit JSON
+nulls, preserved names/period, legacy numeric values, counter/clip-independent
+state, unknown score context and removed-target access. They do not replace
+consumer tests or a coordinated release.
+
+## Deployment order
+
+The consumer change must remain backward-compatible with the old numeric
+producer. Verify both shapes, then deploy the consumer before nullable producer
+responses can reach users; do not assume only native rows can contain a
+name-only actor. Use the separately approved
+[cutover process](../../operations/football-source-cutover.md) for producer and
+migration deployment, then enable native writers only after both sides pass
+acceptance. Do not use
+this handoff as permission to deploy, bind identities or change source ownership.

@@ -115,6 +115,12 @@ nullable minute and player/assist IDs plus explicit period. Window, targeted and
 search responses share this shape. NATS dirty identities and subjects stay the
 same; there is no second event DTO in the stream.
 
+The existing `presentation_state` also covers native confirmation without a
+fabricated poll count. `debounce_count` remains a deprecated numeric diagnostic,
+not public progress; the [confirmation-state decision](./decisions/2026-11-17-confirmation-is-a-public-state-not-progress.md)
+requires no new state, timer field or publication. Endpoint regressions pin null
+clock/actor values and lifecycle independently of that diagnostic and clip count.
+
 Disposable PostgreSQL tests cover typed mappings, backfill, concurrent allocation,
 native read/replay, unknown clocks, name-only actors, fenced retries and atomic
 rollback. Migration tests cover old durable suffixes and fresh installation
