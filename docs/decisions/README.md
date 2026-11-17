@@ -14,6 +14,9 @@ its historical heading anchors valid.
 
 New decisions after the frozen archive:
 
+- [Native mutation and access-recovery permissions are explicit](./2026-11-17-native-mutation-and-recovery-permissions-are-explicit.md)
+  — adds one default-off enforcement-only runtime cap and an exact-token,
+  audited same-authority refusal recovery without automatic retries or transfer.
 - [Confirmation is a public state, not progress](./2026-11-17-confirmation-is-a-public-state-not-progress.md)
   — uses the existing lifecycle state, deprecates public use of the raw counter
   and preserves nullable clocks/name-only actors without new fields or timers.

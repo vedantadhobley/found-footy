@@ -1,8 +1,9 @@
 # Native event consumer handoff
 
-**State:** producer contract implemented and endpoint-tested locally; consumer
-changes and coordinated deployment remain pending. No frontend source, schema,
-production data or service changed in this slice.
+**State:** producer contract implemented and endpoint-tested locally. The
+consumer reports implementation/tests in `f6bc61e` and compatibility correction
+`d7643c9`; deployment remains pending. No frontend source or production service
+was changed from this repository.
 The [canonical storage ledger](../../football-canonical-storage.md) owns backend
 behavior; the [confirmation-state decision](../../decisions/2026-11-17-confirmation-is-a-public-state-not-progress.md)
 settles display policy. No new DTO field, endpoint or NATS subject is needed.
@@ -50,10 +51,11 @@ legacy non-null values remain numbers. `fixture.status`, `fixture.update` and
 `event.update` keep their subjects/responsibilities. Missing-parent recovery
 still fetches the authoritative fixture.
 
-## Verified consumer gaps
+## Reviewed consumer baseline
 
 Read-only source review against Vedanta Systems `1014a09` found these concrete
-changes. This is source evidence, not a claim of browser acceptance:
+gaps, subsequently addressed by the reported consumer commits above. This
+preserves the review baseline, not a claim of current deployment:
 
 - `src/types/found-footy.ts`: `Player.id` and `FootyEvent.minute` are numeric-only;
   events also lack `period`. `FootyEvent.team` currently reuses `Player`, so split
@@ -114,6 +116,17 @@ state, unknown score context and removed-target access. They do not replace
 consumer tests or a coordinated release.
 
 ## Deployment order
+
+Consumer-reported Chromium/WebKit regressions, type-check and production build
+passed. Its compatibility correction temporarily forwards the producer's raw
+counter for older browser bundles while removing it from the clean model's
+requirements. Scope the release to these changes: unrelated video-rotation or
+shell work is not a prerequisite.
+
+Deploy the scoped BFF first, then the new frontend. Already-open old tabs must
+load that bundle before nullable producer responses are enabled; deploying new
+assets alone does not update them. Consumer deployment and old-client handling
+remain hard gates until the owning agent confirms them.
 
 The consumer change must remain backward-compatible with the old numeric
 producer. Verify both shapes, then deploy the consumer before nullable producer

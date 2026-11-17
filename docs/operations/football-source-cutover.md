@@ -20,6 +20,17 @@ no API-Football key and does not instantiate or probe that client. API, migratio
 and replay binaries do not consume the worker selector. Changing it does not
 rewrite fixture creation provenance, source references, authority epochs or IDs.
 
+Native mutation permission is a separate default-off `ESPN_MUTATIONS_ENABLED`.
+When true it requires `PROVIDER_INTEGRITY_MODE=enforce`; startup rejects an
+observe-only configuration. Both ready delivery and reconciliation receive the
+same resolved permission. This permits the existing guarded correction/removal,
+fixture-regression and retirement paths; it bypasses none of their SQL evidence,
+health, identity, lease, timer or downstream-settlement checks. Source selection
+alone does not enable mutations. Production flags and schedules are unchanged.
+With permission off, removals/corrections and tracked terminal retirement remain
+held even after their time windows; that is bounded acceptance mode, not a
+finished routine-production cutover.
+
 Shared event discovery, video/OCR/selection, legacy VideoWorkflow compatibility,
 retention, NATS publication, Firefox ownership and Twitter maintenance remain
 available. Native schedule refresh retains the existing orphan reaper independent
@@ -86,13 +97,14 @@ mutation still needs its explicit per-action approval.
 
 1. Review the bounded application-owned acceptance below and finish the
    [consumer compatibility handoff](../design/proposals/espn-consumer-nullability.md).
-   Its nullable types and state-only confirmation contract are settled locally;
-   the BFF/browser implementation, deployment and acceptance remain. Deploy the
+   Its nullable types and state-only confirmation contract are settled locally.
+   The consumer reports implementation/tests at `f6bc61e`, plus compatibility
+   correction `d7643c9`; deployment and old-client handling remain. Deploy the
    compatible consumer before nullable producer responses reach users. The
    terminal-topic/graceful-reader test is not a production canary or
    destructive-transition acceptance. Native
-   destructive permission remains capped false until a separately reviewed
-   enablement.
+   mutation permission remains default-off until a separately reviewed
+   enforcement-mode enablement.
 2. Review current retained fixture mappings, participant orientation and exact
    source competition routes, including future staged fixtures and any completed
    fixture inside the intended native import window. This prevents duplicate
@@ -119,6 +131,53 @@ There is no automatic flip-back. Raw-ID creation is unsafe after local identity
 allocation, including parent rows that outlive a fixture. Recovery needs the exact
 schema, identity and Temporal state, not merely an older image or selector.
 
+## Reviewed access-refusal recovery
+
+The local `recover-football-access` operator subcommand resolves one reviewed
+acquisition refusal, not a semantic health restriction. It consumes PostgreSQL
+configuration only, verifies the migration ledger and uses a thirty-second
+operation bound. It creates no browser, HTTP probe, Temporal call, workflow or
+NATS message. Production apply still requires approval for that exact operation.
+
+First run the read-only plan against the exact fixture:
+
+```sh
+/found-footy-ops recover-football-access --fixture-id '<fixture-id>'
+```
+
+Inspect `eligible`, the current authority/session, verified route, last failure,
+Retry-After and `expected_token`. Confirm that the access problem has been
+reviewed before approving apply; the command cannot prove access is restored.
+Re-use that exact token and one stable operation UUID:
+
+```sh
+/found-footy-ops recover-football-access --fixture-id '<fixture-id>' \
+  --expected-token '<reviewed-sha256>' --operation '<stable-operation-uuid>' \
+  --access-reviewed --apply
+```
+
+Apply rejects changed observations instead of silently generating a new plan.
+Its transaction locks in the existing health-before-fixture order, clears the
+one refusal, revokes the old reader generation/readiness/lease and resets
+unfinished confirmation. It preserves source authority, route, revision, accepted
+events, tweet cutoffs, health causes, terminal evidence and any Retry-After.
+It commits `fixture.source_access_recovered` in the same transaction. Failure
+to write that audit rolls back recovery.
+
+The existing event-log receipt and unique operation UUID make a lost response
+retry-safe. Repeat the same request, not a new operation ID: the result reports
+`already_applied` and the **current** state without clearing a newer refusal.
+An active Retry-After can still make `current.blocked` true after successful
+clearance. Old owners drain normally; the existing watchdog assures a successor
+when acquisition becomes eligible. No same-authority recovery can mark health
+trusted or claim that a ready baseline already exists.
+
+Migration `20261117_01_recover_source_access` separates historical
+`last_failure='access_denied'` from the active `access_refused` ban while retaining
+the reader-history and other recovery checks. It adds one partial unique audit
+index, no columns or tables. The migration and operation are local/unapplied;
+neither is authorization to mutate production.
+
 ## Validation
 
 Offline tests cover selective config parsing, paid-client exclusion, legacy
@@ -128,13 +187,24 @@ Existing capped disposable PostgreSQL/Temporal helpers exercise actual SQL,
 schedule serialization, continued-as-new, buffers and manual-workflow draining.
 No provider, inference node or production resource is used by those tests.
 
+The local runtime safety scenario composes the real owner, canonical transaction,
+Temporal discovery/checklist and media-cleanup repositories. Scripted source
+updates exercise withdrawal, canceled discovery, failed deletion/retry, fresh
+return and scorer-correction generations, discovery-debt retirement holds and
+acknowledged terminal publication. It uses shortened test-only windows and fake
+provider/object/fleet/publication I/O. Recovery tests cover stale tokens,
+concurrent retries, preserved holds, atomic audit rollback and the actual
+constraint/index migration. Neither test suite enables production permission.
+
 The separate November 17
 [bounded acceptance and mapping review](../design/audits/espn-native-acceptance-2026-11-17.md)
 passed a real ESPN subscription through disposable PostgreSQL/Temporal, the full
 confirmation minute, five discovery dispatches and graceful reader replacement.
 Every retained fixture in the thirty-row snapshot has one header-validated
 counterpart; no binding was applied. The source match had finished before the
-test, and downstream effects were faked. Consumer implementation/acceptance,
-current mapping approval/application, destructive-cap enablement, refusal
-resolution and the actual pause/drain/release still require work. This is not
-production enablement or a new-goal-latency measurement.
+test, and downstream effects were faked. The consumer reports implementation and
+test acceptance; its deployment/old-client acceptance, current mapping
+approval/application, production migration and mutation-permission enablement,
+and the actual pause/drain/release remain. Any real access refusal needs its own
+reviewed recovery operation. This is not production enablement or a
+new-goal-latency measurement.

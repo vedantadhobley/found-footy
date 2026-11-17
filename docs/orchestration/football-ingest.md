@@ -110,7 +110,8 @@ database and opposite-source Temporal prerequisites before any poller starts,
 then installs distinct native schedules paused. It never pauses/deletes the old
 jobs or unpauses new ones automatically. Old replicas must stop/drain, and retained
 production mappings, consumer nullability and bounded live/restart acceptance
-remain required. Both destructive runtime caps remain false.
+remain required. Native mutation permission defaults off and can only be
+enabled with enforced health; it does not enable schedules or transfer authority.
 
 Tests use injected HTTP, virtual Temporal workflows and disposable PostgreSQL.
 They are local acceptance, not proof of live coverage or production readiness.

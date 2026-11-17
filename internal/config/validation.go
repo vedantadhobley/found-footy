@@ -43,6 +43,9 @@ func (c *Config) ValidateFor(binary Binary) error {
 			validateAPIFootball(v, c.APIFootball)
 		case FootballProviderESPN:
 			validateESPN(v, c.ESPN)
+			if _, err := c.ESPN.MutationPermission(c.ProviderIntegrity.Mode); err != nil {
+				v.errs = append(v.errs, err)
+			}
 		}
 		v.check(c.ProviderIntegrity.Mode == "shadow" || c.ProviderIntegrity.Mode == "enforce", "PROVIDER_INTEGRITY_MODE must be shadow or enforce")
 		validateSyndication(v, c.Syndication)
@@ -77,6 +80,8 @@ func (c *Config) ValidateFor(binary Binary) error {
 		validatePostgres(v, c.Postgres)
 		validateTemporal(v, c.Temporal)
 		validateFirefoxFleet(v, c.FirefoxFleet)
+	case BinaryOpsDB:
+		validatePostgres(v, c.Postgres)
 	default:
 		return fmt.Errorf("unknown binary %q", binary)
 	}

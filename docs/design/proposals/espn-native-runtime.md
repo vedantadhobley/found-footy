@@ -360,7 +360,7 @@ Its retained captures remain parity evidence, not application-owned runtime
 acceptance. No replacement campaign is required merely to revisit provider
 selection, which is settled.
 
-**Next:** consumer compatibility implementation/acceptance, current mapping
+**Next:** consumer deployment/old-client acceptance, current mapping
 approval/application and destructive enablement review, then separately approved production migrations,
 coordinated source cutover and schedule enablement. Local
 [native ingestion](../../orchestration/football-ingest.md) now adds durable
@@ -373,3 +373,9 @@ graceful reader recovery, not new-goal latency, crash failover, peak capacity or
 production video/publication effects. No source
 authority change, new production reader, migration, deployment, historical
 repair or credential removal is authorized by this proposal.
+
+The [explicit-permission decision](../../decisions/2026-11-17-native-mutation-and-recovery-permissions-are-explicit.md)
+now replaces hardcoded mutation caps with one default-off, enforcement-only
+setting and adds exact-token same-authority access recovery. Neither is enabled
+in production. Consumer implementation is reported ready; its scoped deployment
+and old-browser handling remain required before nullable producer responses.

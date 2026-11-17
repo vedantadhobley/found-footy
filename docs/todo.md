@@ -135,8 +135,8 @@ the current branch.
   records source-keyed policy/generation and authority-scoped causal evidence,
   independently of API-Football. Ordered delivery time remains distinct from
   DB-only assessment time; whole-source recovery cannot be accelerated by one
-  stream or watchdog ticks. Shadow/enforce reuse the existing mode, while both
-  application destructive caps remain false. Source-generation changes revoke
+  stream or watchdog ticks. Shadow remains observe-only; configured native
+  mutations now require enforce and still default off. Source-generation changes revoke
   old negative credit without resetting positive confirmation/tweet cutoffs.
 - **Cutover slice:** [Source selection and startup gates](./operations/football-source-cutover.md)
   use one `FOOTBALL_PROVIDER`; native mode parses no paid settings and registers
@@ -157,13 +157,20 @@ the current branch.
   is settled and endpoint-tested locally. Existing presentation state is enough;
   the raw counter is a deprecated diagnostic, not progress. Review of consumer
   source `1014a09` identifies numeric-only guards/types, null-unsafe subtitle/OG
-  formatting and retained-target sorting. No consumer code or production changed;
-  implementation and browser acceptance remain with its owner.
-- **Next:** Consumer implementation/acceptance, current mapping
+  formatting and retained-target sorting. Consumer implementation/tests are
+  reported at `f6bc61e` with compatibility correction `d7643c9`; scoped BFF then
+  frontend deployment and old-tab bundle handling remain unconfirmed.
+- **Safety controls:** One default-off `ESPN_MUTATIONS_ENABLED` now feeds ready
+  delivery and reconciliation; true requires health enforcement. Existing
+  SQL/health/evidence/settlement gates remain. The exact-token, audited
+  [access-recovery operator](./operations/football-source-cutover.md#reviewed-access-refusal-recovery)
+  preserves Retry-After, health, terminal evidence and accepted history while
+  revoking the old reader and unfinished qualification. The constraint/index
+  migration adds no table or column; no production state changed.
+- **Next:** Consumer deployment/old-client acceptance, current mapping
   approval/application, destructive-cap enablement and explicitly approved
   migration/release/schedule enablement. Remove retired paid composition and
-  credentials after accepted cutover. Add a reviewed operator route for
-  clearing a resolved same-authority access refusal before enablement. Test safe
+  credentials after accepted cutover. Test safe
   cutover, not identical coverage or provider selection. Do not use timer Pending
   alone as a health gate.
 - **Writer-isolation slice:** Guarded legacy mutations, direct fixture/event

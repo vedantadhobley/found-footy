@@ -64,9 +64,13 @@ not a reader slot or extended source lease.
 The failure delivery and these controls commit atomically. Identical retry
 receipts extend neither deadline nor lease; a later shorter hint cannot shorten
 an existing hold. Release and a new token preserve controls. A claim cannot
-bypass a current hold. Readiness can clear expired retry state, but access
-refusal remains blocked until a separately reviewed authority change. No
-same-authority operator-unblock command ships here.
+bypass a current hold. Readiness can clear expired retry state, but never
+refusal. An explicit reviewed same-authority
+[operator recovery](../operations/football-source-cutover.md#reviewed-access-refusal-recovery)
+can clear that ban without changing fixture authority or resetting health.
+It preserves Retry-After and revokes the old reader. Existing owners finish
+draining before watchdog assurance can start a replacement; no forced workflow
+restart or upstream probe is added.
 
 These controls close the crash after unavailable persistence but before activity
 completion: a successor still honors the refusal or future deadline. They are
@@ -92,10 +96,12 @@ destructive credit without restarting a positive candidate's confirmation or
 tweet cutoff.
 
 The applied policy composes source and fixture recommendations under the chosen
-mode. Readiness/ownership checks remain unconditional. Both the reader delivery
-and reconciliation composition still cap destructive permission at false,
-independently of shadow/enforce; bounded live acceptance and reviewed cutover
-must precede changing those caps. No new schedule or public message is added.
+mode. Readiness/ownership checks remain unconditional. The default-off
+`ESPN_MUTATIONS_ENABLED` supplies the same permission to ready reader delivery
+and reconciliation. Enabling it with shadow mode fails startup: native mutations
+require enforced health, while SQL still checks trusted applied policy, current
+and stored permission, live fencing and qualified evidence. No new schedule or
+public message is added, and no production setting changed.
 
 ## Wakes, deadlines and bounded history
 
@@ -176,10 +182,10 @@ passed all five eligible goals from a terminal match through the full minute,
 canonical dispatch, graceful reader replacement and claim drain. It does not
 prove new-goal latency, abrupt-crash failover, peak reader admission or the real
 video/publication effects. Native
-status/results and guarded grace/completion are also local; destructive caps
-stay false in both reader deliveries and reconciliation composition until a
-separately reviewed enablement. Do not assume source withdrawals/corrections
-are enforced merely because the runtime flag or health mode is enabled.
+status/results and guarded grace/completion are also local; mutation permission
+defaults off until separately reviewed enablement. Do not assume source
+withdrawals/corrections are enforced merely because the source or health mode
+is selected.
 
 The new migration is additive and separately gated for production. Disposable
 Postgres/Temporal tests cover real claim/delivery/confirmation/spawn/cancellation;

@@ -15,6 +15,8 @@ import (
 // not transfer existing fixture authority or bypass reviewed activation gates.
 type ESPNConfig struct {
 	ReaderConcurrency int `env:"ESPN_READER_CONCURRENCY" envDefault:"16"`
+	// One default-off cap covers negative incident credit and fixture retirement.
+	MutationsEnabled bool `env:"ESPN_MUTATIONS_ENABLED" envDefault:"false"`
 	// No guessed seasons or provider-ID priority table enters the native lane.
 	MembershipSeeds          string        `env:"ESPN_MEMBERSHIP_SEEDS" envDefault:""`
 	MembershipTTL            time.Duration `env:"ESPN_MEMBERSHIP_TTL" envDefault:"24h"`
@@ -22,6 +24,15 @@ type ESPNConfig struct {
 	UnstartedGrace           time.Duration `env:"ESPN_UNSTARTED_GRACE" envDefault:"6h"`
 	CompetitionPriorities    string        `env:"ESPN_COMPETITION_PRIORITIES" envDefault:""`
 	OtherCompetitionPriority int           `env:"ESPN_OTHER_COMPETITION_PRIORITY" envDefault:"100"`
+}
+
+// MutationPermission refuses destructive runtime permission while health only
+// observes recommendations. The same result configures both delivery and reconcile.
+func (c ESPNConfig) MutationPermission(healthMode string) (bool, error) {
+	if c.MutationsEnabled && healthMode != "enforce" {
+		return false, fmt.Errorf("ESPN_MUTATIONS_ENABLED requires PROVIDER_INTEGRITY_MODE=enforce")
+	}
+	return c.MutationsEnabled, nil
 }
 
 // validateESPN caps the admitted readers inside each existing worker memory

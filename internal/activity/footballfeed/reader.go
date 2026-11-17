@@ -199,7 +199,8 @@ func (s *readerSession) persist(update espn.ReaderUpdate) error {
 	defer cancel()
 	delivery := football.SourceDelivery{Ordinal: s.state.Ordinal + 1, Continuity: int64(update.Continuity),
 		State: state, WireMID: update.WireMID, CheckpointMID: update.CheckpointMID,
-		Baseline: update.Baseline, ReceivedAt: update.ReceivedAt, DestructiveAllowed: false}
+		Baseline: update.Baseline, ReceivedAt: update.ReceivedAt,
+		DestructiveAllowed: s.activities.DestructiveAllowed && state == football.AcquisitionReady}
 	if !update.WireReceivedAt.IsZero() {
 		wire := update.WireReceivedAt
 		delivery.WireReceivedAt = &wire

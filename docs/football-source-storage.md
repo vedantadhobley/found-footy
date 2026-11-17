@@ -127,9 +127,13 @@ The owner integration adds bounded `last_failure`, database-owned
 `retry_not_before` and sticky `access_refused` controls. They commit with a
 failure delivery, survive release/replacement and gate claims. A repeated
 receipt extends neither hold nor lease. A shorter hint cannot shorten a hold;
-ready recovery clears expired retry state, not refusal. An explicit reviewed
-new authority can reset those controls; no automatic unblock operation ships.
-See the owner ledger above for recovery and live-acceptance boundaries.
+ready recovery clears expired retry state, not refusal. The explicit
+[access-recovery operation](./operations/football-source-cutover.md#reviewed-access-refusal-recovery)
+can clear one reviewed refusal under its exact observed token, without changing
+authority or erasing historical failure/Retry-After. It advances a nonlive reader
+fence, clears acquisition/unfinished credit and atomically records an idempotent
+fixture audit in the existing event log. No automatic unblock operation ships.
+The small constraint/index migration adds no table or column.
 
 `fixture_source_state.health_evidence` retains versioned, bounded authority
 causes, causal baselines, source-policy generation and the last ordered delivery

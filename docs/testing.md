@@ -214,6 +214,27 @@ completion cannot overwrite native removal state. These tests do not enable
 runtime caps, transfer production ownership or replace bounded live/restart
 acceptance; see [native health](./native-football-health.md).
 
+Native mutation-permission tests prove default-off configuration, rejected
+shadow-mode enablement, unused-source isolation, direct-composition validation
+and ready-only delivery credit. A separate offline PostgreSQL/Temporal scenario
+uses the real import/owner/spawner/checklist and media-cleanup repositories with
+scripted acquisition and fake object/fleet/publication I/O. It covers running
+discovery cancellation, failed deletion without a reclaim receipt, fresh return
+and scorer-correction generations, terminal grace blocked by discovery debt,
+final publication acknowledgement and reader/lease drain. Its explicit 100 ms
+qualification/200 ms grace are test policy only; they do not validate or change
+the default production minute/hour. The fake discovery workflow uses a
+cancellation-aware wait; a bare signal-channel receive would not prove cleanup.
+
+Access-recovery tests cover no-write planning, exact-token staleness, preserved
+Retry-After/health/terminal/history/cutoffs, revoked old writers, concurrent
+idempotency, old receipts after a new refusal and atomic audit rollback. The
+actual constraint/index migration is exercised from its old sticky-only prefix,
+including repeated application and missing-index startup refusal. CLI tests use
+the existing fake-store pattern to reject incomplete apply flags before any
+connection and forbid silent re-planning. These tests need no live provider,
+Twitter, inference, Garage or production access.
+
 The full integration gate sets an explicit twenty-minute per-package ceiling.
 The growing disposable-Postgres suite approaches Go's implicit ten-minute
 default; this changes the upper failure bound, not scheduling or polling delay.

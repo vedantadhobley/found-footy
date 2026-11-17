@@ -30,6 +30,7 @@ var requiredIndexes = []string{
 	"event_search_candidates_observed_asset",
 	"team_aliases_needs_refresh", "tracked_teams_cache_league_season",
 	"tracked_teams_cache_refreshed_at", "event_log_created", "event_log_event",
+	"event_log_source_access_recovery_operation",
 	"webhook_deliveries_created",
 }
 

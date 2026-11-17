@@ -9,6 +9,8 @@ const (
 	KindFixtureActivated Kind = "fixture.activated"
 	// KindFixtureCompleted records active to completed.
 	KindFixtureCompleted Kind = "fixture.completed"
+	// KindFixtureSourceAccessRecovered records one reviewed same-authority access recovery.
+	KindFixtureSourceAccessRecovered Kind = "fixture.source_access_recovered"
 	// KindEventDetected records initial detection: a legacy first named-player
 	// vote or native generation creation whose explicit counter may still be zero.
 	KindEventDetected Kind = "event.detected"
@@ -24,7 +26,7 @@ func (k Kind) String() string { return string(k) }
 // Valid reports whether k is a current durable transition kind.
 func (k Kind) Valid() bool {
 	switch k {
-	case KindFixtureActivated, KindFixtureCompleted,
+	case KindFixtureActivated, KindFixtureCompleted, KindFixtureSourceAccessRecovered,
 		KindEventDetected, KindEventStable, KindEventRemoved:
 		return true
 	default:

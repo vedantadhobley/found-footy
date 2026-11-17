@@ -303,11 +303,17 @@ measured diagnostic need and a concrete interface.
 
 The SQL audit plane is the `event_log` table. Typed records live in
 `internal/contract/auditlog`; the owning Postgres repository inserts each row
-inside the same transaction as its authoritative state transition. The five
-current kinds are `fixture.activated`, `fixture.completed`, `event.detected`,
+inside the same transaction as its authoritative state transition. The
+current kinds are `fixture.activated`, `fixture.completed`,
+`fixture.source_access_recovered` (local native recovery), `event.detected`,
 `event.stable`, and `event.removed`. A failed audit insert rolls back the state
 transition, so the Temporal activity retries the complete unit. Duplicate
 presence/absence workflow votes do not repeat transition rows.
+
+The local access-recovery audit doubles as the immutable operation receipt:
+request hash, exact expected state, revoked/new fence and database recovery
+time commit with the clearance. It retains no raw source packet and sends no
+public dirty signal itself; normal source-owner recovery drives public changes.
 
 `fixture.completed` records the bounded-retirement evidence: first terminal
 observation, completion time, configured grace seconds, current provider

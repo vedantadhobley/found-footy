@@ -137,6 +137,8 @@ func TestFootballSourceAccessRefusalIsSticky(t *testing.T) {
 func TestFootballSourceRecoveryRejectsInvalidControls(t *testing.T) {
 	ctx, pool, repo, binding := setupFootballSource(t)
 	authority := sourceAuthority(t, ctx, repo, binding)
+	_, err := pool.Exec(ctx, `UPDATE fixture_source_state SET last_failure='access_denied' WHERE fixture_id=$1`, binding.FixtureID)
+	require.Error(t, err, "historical access errors require an actual reader generation")
 	claim := claimRecoverySource(t, ctx, repo, authority)
 	for _, invalid := range []football.SourceDelivery{
 		{State: football.AcquisitionUnavailable, Failure: &football.SourceFailure{}},
@@ -151,7 +153,6 @@ func TestFootballSourceRecoveryRejectsInvalidControls(t *testing.T) {
 	for _, statement := range []string{
 		`UPDATE fixture_source_state SET last_failure='invented' WHERE fixture_id=$1`,
 		`UPDATE fixture_source_state SET retry_not_before='infinity',last_failure='http' WHERE fixture_id=$1`,
-		`UPDATE fixture_source_state SET last_failure='access_denied' WHERE fixture_id=$1`,
 		`UPDATE fixture_source_state SET access_refused=true WHERE fixture_id=$1`,
 	} {
 		_, err := pool.Exec(ctx, statement, binding.FixtureID)
@@ -162,6 +163,14 @@ func TestFootballSourceRecoveryRejectsInvalidControls(t *testing.T) {
 	require.EqualValues(t, 1, state.Ordinal)
 	require.Equal(t, football.SourceFailureNone, state.LastFailure)
 	require.Nil(t, state.RetryNotBefore)
+	// The last source failure remains historical after an explicitly reviewed
+	// recovery. Admission uses the sticky flag/deadline, not this diagnostic.
+	_, err = pool.Exec(ctx, `UPDATE fixture_source_state SET last_failure='access_denied' WHERE fixture_id=$1`, binding.FixtureID)
+	require.NoError(t, err)
+	state, err = repo.CurrentSourceState(ctx, binding.FixtureID)
+	require.NoError(t, err)
+	require.Equal(t, football.SourceFailureAccess, state.LastFailure)
+	require.False(t, state.AccessRefused)
 }
 
 // TestMigrateFootballSourceRecoveryPreservesExistingState upgrades the actual

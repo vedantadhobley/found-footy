@@ -673,6 +673,11 @@ CREATE TABLE event_log (
 CREATE INDEX event_log_created ON event_log (created_at DESC);
 CREATE INDEX event_log_event ON event_log (event_id) WHERE event_id IS NOT NULL;
 
+-- Explicit access recovery is retry-idempotent without another operation table.
+CREATE UNIQUE INDEX event_log_source_access_recovery_operation
+    ON event_log ((payload->>'operation_id'))
+    WHERE event_type='fixture.source_access_recovered';
+
 -- Retention: partition by day (pg_partman when it lands; manual DELETE on
 -- cron until then), drop partitions after 30 days. 30-day window is a hard
 -- cap on SSE-reconnect backfill; consumers offline longer must re-hydrate
@@ -953,8 +958,10 @@ CREATE TABLE fixture_source_state (
             'protocol', 'sequence_gap', 'payload', 'document', 'idle_timeout',
             'catch_up_timeout', 'maintenance', 'canceled')
         AND (retry_not_before IS NULL OR (isfinite(retry_not_before) AND last_failure <> ''))
+        -- Last failure is source history; only explicit audited recovery clears
+        -- the sticky access flag while retaining that error and Retry-After.
         AND (NOT access_refused OR (session_generation > 0 AND readiness = 'unavailable'))
-        AND (last_failure <> 'access_denied' OR access_refused)
+        AND (last_failure <> 'access_denied' OR session_generation > 0)
     )
 );
 

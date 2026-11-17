@@ -32,3 +32,15 @@ func TestFootballReaderAdmissionAndInvalidCap(t *testing.T) {
 		require.Error(t, err)
 	}
 }
+
+// TestFootballMutationPermissionFailsBeforeDependencies prevents direct composition from skipping config validation.
+func TestFootballMutationPermissionFailsBeforeDependencies(t *testing.T) {
+	for _, mode := range []string{"", "shadow", "unknown"} {
+		_, err := newFootballFeedWorker(&bootstrap.Deps{Cfg: &config.Config{
+			Football:          config.FootballConfig{Provider: config.FootballProviderESPN},
+			ESPN:              config.ESPNConfig{MutationsEnabled: true},
+			ProviderIntegrity: config.ProviderIntegrityConfig{Mode: mode},
+		}}, nil, nil, nil, nil, nil)
+		require.ErrorContains(t, err, "ESPN_MUTATIONS_ENABLED requires PROVIDER_INTEGRITY_MODE=enforce")
+	}
+}

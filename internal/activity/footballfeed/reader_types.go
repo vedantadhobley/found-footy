@@ -72,6 +72,9 @@ type ReaderActivities struct {
 	Identities ReaderIdentityStore
 	Notifier   ReaderNotifier
 	Management FeedManagement
+	// DestructiveAllowed is the application's default-off cap, not source trust.
+	// SQL intersects ready delivery credit with current enforced health.
+	DestructiveAllowed bool
 	// Now measures local continuously-ready time for backoff reset, not event confirmation or source leases.
 	Now func() time.Time
 }

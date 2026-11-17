@@ -25,6 +25,10 @@ func newFootballFeedWorker(deps *bootstrap.Deps, client *temporal.Client, instru
 	if !deps.Cfg.Football.IsESPN() {
 		return nil, nil
 	}
+	allowMutations, err := deps.Cfg.ESPN.MutationPermission(deps.Cfg.ProviderIntegrity.Mode)
+	if err != nil {
+		return nil, err
+	}
 	if cap := deps.Cfg.ESPN.ReaderConcurrency; cap < 1 || cap > 64 {
 		return nil, fmt.Errorf("invalid native reader admission cap")
 	}
@@ -56,9 +60,9 @@ func newFootballFeedWorker(deps *bootstrap.Deps, client *temporal.Client, instru
 	general.RegisterActivity(&feedactivity.ReconcileActivities{
 		Sources: sources, Health: sources, Management: sources, Fixtures: fixtures, Events: pg.NewEventRepo(pool), Spawner: spawner,
 		FleetEnabled: deps.Cfg.FirefoxFleet.Enabled,
-		// Native health is recorded/evaluated locally. Destructive runtime
-		// permission still awaits bounded live acceptance and reviewed cutover.
-		Options: pg.NativeReconcileOptions{DestructiveAllowed: false, LifecycleEnabled: true,
+		// Config permission is default-off and enforcement-only. SQL also requires
+		// stored permission, trusted current health and qualified source evidence.
+		Options: pg.NativeReconcileOptions{DestructiveAllowed: allowMutations, LifecycleEnabled: true,
 			TerminalGracePeriod: deps.Cfg.Workflows.TerminalGracePeriod},
 	})
 	// The startup cutover gate precedes every poller; retained fixture crosswalks
@@ -82,6 +86,7 @@ func newFootballFeedWorker(deps *bootstrap.Deps, client *temporal.Client, instru
 	w.RegisterActivity(&feedactivity.ReaderActivities{
 		Reader: reader, Sources: sources, Management: sources, Fixtures: fixtures,
 		Identities: pg.NewFootballIdentityRepo(pool), Notifier: client,
+		DestructiveAllowed: allowMutations,
 	})
 	return w, nil
 }

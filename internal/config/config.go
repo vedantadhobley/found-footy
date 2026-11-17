@@ -29,6 +29,7 @@ const (
 	BinaryTwitterAuth Binary = "twitter-auth"
 	BinaryMigrate     Binary = "migrate"
 	BinaryOps         Binary = "found-footy-ops"
+	BinaryOpsDB       Binary = "found-footy-ops-db"
 )
 
 var binarySections = map[Binary][]string{
@@ -42,6 +43,7 @@ var binarySections = map[Binary][]string{
 	BinaryTwitterAuth: {"TwitterAuth"},
 	BinaryMigrate:     {"Observability", "Postgres"},
 	BinaryOps:         {"Postgres", "Temporal", "FirefoxFleet"},
+	BinaryOpsDB:       {"Postgres"},
 }
 
 // Config is the top-level configuration composed from per-adapter

@@ -54,6 +54,7 @@ func TestFootballLegacyIgnoresUnselectedNativeSettings(t *testing.T) {
 		"ESPN_MEMBERSHIP_TTL":     "not a duration",
 		"ESPN_MEMBERSHIP_SEEDS":   "not a seed",
 		"ESPN_UNSTARTED_GRACE":    "not a duration",
+		"ESPN_MUTATIONS_ENABLED":  "not a bool",
 	} {
 		t.Setenv(name, value)
 	}
@@ -84,7 +85,7 @@ func TestFootballSelectionIsWorkerOnly(t *testing.T) {
 	t.Setenv("FOOTBALL_PROVIDER", "unknown")
 	t.Setenv("API_FOOTBALL_TIMEOUT", "not a duration")
 	t.Setenv("ESPN_READER_CONCURRENCY", "not an integer")
-	for _, binary := range []Binary{BinaryAPI, BinaryMigrate, BinaryOps} {
+	for _, binary := range []Binary{BinaryAPI, BinaryMigrate, BinaryOps, BinaryOpsDB} {
 		t.Run(string(binary), func(t *testing.T) {
 			cfg, err := LoadFor(binary)
 			require.NoError(t, err)
@@ -102,5 +103,6 @@ func TestFootballWorkerEnvironmentContractRemainsAUnion(t *testing.T) {
 	require.Contains(t, variables, "FOOTBALL_PROVIDER")
 	require.Contains(t, variables, "API_FOOTBALL_KEY")
 	require.Contains(t, variables, "ESPN_MEMBERSHIP_SEEDS")
+	require.Contains(t, variables, "ESPN_MUTATIONS_ENABLED")
 	require.NotContains(t, variables, "ESPN_RUNTIME_ENABLED")
 }

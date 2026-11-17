@@ -97,7 +97,11 @@ permission controls earned negative/replacement credit; reconciliation also
 requires current server permission AND the stored permission AND trusted applied
 native health policy. No provider field supplies that permission. The worker
 uses the [native health boundary](./native-football-health.md); API-Football
-health history is not reused as an ESPN baseline. The plain repository
+health history is not reused as an ESPN baseline. `ESPN_MUTATIONS_ENABLED`
+defaults off and requires health enforcement when enabled. Composition supplies
+the same cap to ready reader delivery and current reconciliation; the SQL gates
+still apply independently. The [permission decision](./decisions/2026-11-17-native-mutation-and-recovery-permissions-are-explicit.md)
+does not shorten or bypass the qualified minute. The plain repository
 constructor remains for explicit component callers, not application bypass.
 
 Health is folded before ordered incident evidence and rechecked under the same
@@ -121,8 +125,8 @@ Still required before runtime enablement:
   effects now exist locally. Reviewed onboarding and bounded live runtime
   acceptance are still required; there is no production launcher.
 - Native status/results, guarded grace/completion, semantic policy and legacy
-  ownership fences now exist locally. Destructive runtime caps remain false
-  pending live/restart acceptance and reviewed cutover. Named warm-up has
+  ownership fences now exist locally. Runtime mutation permission defaults off
+  pending reviewed production enablement. Named warm-up has
   counter-independent browser ownership; retirement also checks obligations
   without timer credit.
 - Explicit treatment of later clock/name edits in immutable downstream workflow

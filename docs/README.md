@@ -69,7 +69,7 @@ decision supersedes an older target design).
   public update classification; local/default-off, not production.
 - [Native football health](./native-football-health.md) — source/authority health,
   evidence-based recovery and legacy-writer isolation; local/default-off with
-  destructive runtime caps still false.
+  separately gated native mutations.
 - [Native fixture import](./football-fixture-import.md) — bounded ESPN membership/
   schedule discovery and atomic canonical fixture creation; locally tested,
   disconnected from production ingestion.

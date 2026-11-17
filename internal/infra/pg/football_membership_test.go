@@ -71,7 +71,7 @@ func TestMigrateNativeIngestionRetainsHistoryAndDoesNotInventRoutes(t *testing.T
 		DROP FUNCTION guard_football_feed_metadata();
 		ALTER TABLE fixture_source_refs DROP COLUMN reader_league,DROP COLUMN route_observed_at,DROP COLUMN play_observed_at;
 		DROP TABLE football_memberships;
-		DELETE FROM schema_migrations WHERE version='20261116_04_native_ingestion'`)
+		DELETE FROM schema_migrations WHERE version>='20261116_04_native_ingestion'`)
 	require.NoError(t, err)
 	require.NoError(t, pool.Migrate(ctx, migrations.FS))
 	require.NoError(t, pool.Migrate(ctx, migrations.FS))

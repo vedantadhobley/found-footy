@@ -45,6 +45,8 @@ func run(args []string) error {
 	switch args[0] {
 	case "replay-event":
 		return replayEvent(args[1:])
+	case "recover-football-access":
+		return recoverFootballAccess(args[1:])
 	case "version":
 		fmt.Printf("git_sha=%s built_at=%s\n", gitSHA, builtAt)
 		return nil
@@ -55,7 +57,7 @@ func run(args []string) error {
 
 // usageError returns the complete bounded command surface.
 func usageError() error {
-	return fmt.Errorf("use replay-event --event-id <uuid> --operation <slug> --mode <fresh-search|retry-transient|recover> [--apply], or version")
+	return fmt.Errorf("use replay-event --event-id <uuid> --operation <slug> --mode <fresh-search|retry-transient|recover> [--apply], recover-football-access --fixture-id <id> [--expected-token <sha256> --operation <uuid> --access-reviewed --apply], or version")
 }
 
 // replayEvent plans or applies one idempotent completed-event recovery.

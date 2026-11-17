@@ -3,8 +3,10 @@
 **State:** implemented locally on `feat/espn-primary-provider`, November 16,
 2026. Not deployed. The [default-off owner](./orchestration/football-feed.md)
 uses the health-aware repository. API-Football still owns production. Both
-native application destructive caps remain false pending live acceptance and
-reviewed cutover; trusted health cannot enable a false cap.
+native application mutation permission defaults off pending reviewed cutover;
+trusted health cannot enable a false cap. The
+[explicit-permission decision](./decisions/2026-11-17-native-mutation-and-recovery-permissions-are-explicit.md)
+requires enforced health before a configured cap can be enabled.
 
 ## Scope and permission
 
@@ -13,7 +15,11 @@ natural keys, player matching, vote counts or compatibility status ordering.
 Acquisition readiness, authority/session identity and live leases remain
 unconditional in every mode. Existing `PROVIDER_INTEGRITY_MODE` selects shadow
 or enforce: shadow records semantic recommendations; enforce applies them.
-Neither enables the separately disabled application destructive caps.
+Neither enables the separate default-off `ESPN_MUTATIONS_ENABLED` cap. Native
+worker configuration rejects that cap together with shadow mode, rather than
+treating advisory warnings as protection against destructive writes. Both
+delivery and reconciliation consume the same resolved permission; catching-up
+or unavailable delivery never earns destructive credit.
 
 `rejected` performs no fresh canonical mutation, but committed discovery,
 cleanup and publication remain recoverable. `positive_only` admits additions
@@ -97,8 +103,13 @@ Legacy selectors exclude native fixtures before HTTP; generic history remains
 all-source. Provider-neutral completion cannot change native removal or undo
 recorded completion.
 
-Remaining gates: reviewed routing/authority onboarding, replacement ingest/
-activation/carryover handling, consumer nullability and bounded live/restart
-acceptance. Same-authority refusal and otherwise unresolvable semantic causes
-still need reviewed operator resolution. No production migration, credentials,
-frontend contract or public NATS subject changed.
+Same-authority acquisition refusal now has an explicit audited
+[operator recovery path](./operations/football-source-cutover.md#reviewed-access-refusal-recovery).
+It resets acquisition eligibility and unfinished credit, not source/fixture
+health. Otherwise unresolvable semantic causes still require a reviewed
+resolution; access recovery is not a generic "trust this fixture" override.
+
+Remaining gates include reviewed production mappings/authority, consumer
+deployment and old-client handling, mutation permission approval and coordinated
+source release. No production migration, credentials, frontend contract or
+public NATS subject changed.

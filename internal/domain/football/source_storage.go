@@ -105,7 +105,8 @@ type SourceState struct {
 	// This is retirement evidence, not the canonical display-recency timestamp.
 	TerminalSince *time.Time
 	// Recovery controls outlive a reader claim and release. RetryNotBefore uses
-	// database receipt time; access refusal requires explicit authority change.
+	// database receipt time; access refusal needs reviewed authority change or
+	// exact-token operator recovery, never an automatic reader retry.
 	RetryNotBefore *time.Time
 	AccessRefused  bool
 	LastFailure    SourceFailureReason

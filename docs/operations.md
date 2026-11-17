@@ -8,6 +8,11 @@ The local [football source-cutover ledger](./operations/football-source-cutover.
 records source selection, startup gates and the ordered ESPN rollout; it is not
 authorization to alter the current production source or schedules.
 
+The [reviewed football access-recovery command](./operations/football-source-cutover.md#reviewed-access-refusal-recovery)
+is a local dry-run-first operator path for an exact ESPN refusal. It does not
+clear semantic health, bypass Retry-After or transfer a fixture; production
+apply and its constraint/index migration remain separately approved actions.
+
 ## Safety boundary
 
 Production is live. Read-only inspection relevant to the current task needs no

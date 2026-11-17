@@ -67,6 +67,13 @@ those startup guards from the required coordinated stop/drain and separately
 approved source configuration, migration, mapping and schedule enablement.
 No production Compose or loaded environment was changed for this local slice.
 
+Native mutations additionally require explicit `ESPN_MUTATIONS_ENABLED=true`
+with `PROVIDER_INTEGRITY_MODE=enforce`; default-off and shadow cannot authorize
+them. The database-only access-recovery subcommand parses the PostgreSQL config
+profile rather than requiring valid Temporal, Firefox or source credentials.
+The [cutover ledger](./operations/football-source-cutover.md) owns its dry-run,
+migration and exact-token apply boundaries.
+
 Production routes vision through `http://control-joi.luv` and pins the real
 model ID `gemma-4-12b`. The private `.env` owns the loaded endpoint; the
 checked `.env.example` records the intended value. The legacy `joi.luv` route

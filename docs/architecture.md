@@ -20,7 +20,7 @@ the SAME commit. Not the next commit. Same commit.
 found-footy/
 ├── cmd/                                 deployable binaries; each imports from internal/
 │   ├── api/main.go                      ✓ Chi read surface (SSE is vedanta-systems')
-│   ├── found-footy-ops/main.go          ✓ FF-101 dry-run-first event replay launcher using the normal EventWorkflow
+│   ├── found-footy-ops/                 ✓ FF-101 event replay; local exact-token, dry-run-first native access recovery (PostgreSQL only)
 │   ├── migrate/main.go                  ✓ FF-013 explicit ordered/checksummed Postgres migration command
 │   ├── twitter-auth/main.go             ✓ FF-059: raw-Firefox cookie-capture/status process
 │   ├── twitter/main.go                  ✓ T/a+T/b+T/c: real Playwright-Go service (ephemeral profile + idle-CPU prefs)
@@ -50,6 +50,7 @@ found-footy/
 │   ├── infra/                           live infrastructure adapters
 │   │   ├── pg/                          ✓ S2 + FF-013/FF-066/FF-070/FF-071/FF-075/FF-084/FF-101: pool + instruments + ordered gates + guarded operator replay + provider health/atomic mutation repos + event-serialized candidate/removal and placement/audit + relational identity constraints
 │   │   │                                ✓ local-only FootballSourceRepo: source fences, ordered evidence, durable acquisition holds, source/authority health and atomic native transitions; default-off owner caller
+│   │   │                                ✓ local-only audited access recovery revokes one exact reader refusal without changing authority/health; operation receipts reuse event_log
 │   │   │                                ✓ local-only legacy writer/health source fences before mutation/cached effects; explicit source-scoped poll selectors, generic history unchanged
 │   │   │                                ✓ local-only FootballIdentityRepo + fenced native creation; typed entity refs/allocation and nullable native event reads, no provider coordinator
 │   │   │                                ✓ local-only native fixture import: source-aware allocation/origin, guarded staging refresh and explicit competition priority
@@ -99,7 +100,7 @@ found-footy/
 │   │   ├── twittermaintenance/           ✓ FF-058: forced auth/cookie sync plus minimum-evidence live-search probe
 │   │   └── heartbeat/                    shared time-based activity heartbeat loop
 │   ├── api/                             ✓ Chi bounded/batched read API over Postgres + S3 with case/accent-insensitive public search; no NATS/Temporal dependency; SSE is vedanta-systems'
-│   ├── app/worker/                      ✓ composition + source-exclusive clients/workflows, read-only DB/Temporal cutover gates and paused native schedule installation; cmd/worker contains no wiring
+│   ├── app/worker/                      ✓ composition + source-exclusive clients/workflows, read-only DB/Temporal gates, paused native schedules and default-off enforcement-only mutation permission
 │   ├── bootstrap/                       ✓ S1 + FF-026 (NOT IN PLAN — see decisions.md 2026-07-07)
 │   │   └── bootstrap.go                 Deps + LIFO closer registry; fail-fast metrics/health listener; shared binary lifecycle
 │   ├── config/                          ✓ S1 + FF-035/FF-079: binary profiles, worker source selection/selected-adapter parsing, shared history policy, validation, and env/Compose contract tests
