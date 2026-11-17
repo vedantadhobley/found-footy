@@ -99,7 +99,8 @@ mutation still needs its explicit per-action approval.
    [consumer compatibility handoff](../design/proposals/espn-consumer-nullability.md).
    Its nullable types and state-only confirmation contract are settled locally.
    The consumer reports implementation/tests at `f6bc61e`, plus compatibility
-   correction `d7643c9`; deployment and old-client handling remain. Deploy the
+   correction `d7643c9`; the isolated BFF is now deployed and verified at
+   `0361595`. Frontend deployment and old-client handling remain. Deploy the
    compatible consumer before nullable producer responses reach users. The
    terminal-topic/graceful-reader test is not a production canary or
    destructive-transition acceptance. Native
@@ -203,7 +204,7 @@ confirmation minute, five discovery dispatches and graceful reader replacement.
 Every retained fixture in the thirty-row snapshot has one header-validated
 counterpart; no binding was applied. The source match had finished before the
 test, and downstream effects were faked. The consumer reports implementation and
-test acceptance; its deployment/old-client acceptance, current mapping
+test acceptance; its frontend deployment/old-client acceptance, current mapping
 approval/application, production migration and mutation-permission enablement,
 and the actual pause/drain/release remain. Any real access refusal needs its own
 reviewed recovery operation. This is not production enablement or a

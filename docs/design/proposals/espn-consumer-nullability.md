@@ -1,9 +1,10 @@
 # Native event consumer handoff
 
 **State:** producer contract implemented and endpoint-tested locally. The
-consumer reports implementation/tests in `f6bc61e` and compatibility correction
-`d7643c9`; deployment remains pending. No frontend source or production service
-was changed from this repository.
+consumer changes from `f6bc61e` and compatibility correction `d7643c9` were
+isolated as `0361595`; that scoped BFF is deployed and verified. Frontend
+deployment and old-client handling remain pending. Found Footy's production
+release, database, source selector and schedules are unchanged.
 The [canonical storage ledger](../../football-canonical-storage.md) owns backend
 behavior; the [confirmation-state decision](../../decisions/2026-11-17-confirmation-is-a-public-state-not-progress.md)
 settles display policy. No new DTO field, endpoint or NATS subject is needed.
@@ -129,7 +130,9 @@ production build using the deployed BFF image's dependencies. Its package and
 lockfile hashes match the candidate's baseline; development dependencies differ
 and are not the release validation authority. This is source/build acceptance,
 not a production image, deployment or live NATS/browser-delivery claim. The
-consumer owner still needs to record the scoped release commit and artifacts.
+consumer release is recorded as source `0361595` and deployment record
+`1c2e0da` on `release/2026-11-17-nullable-events`; the active development checkout
+was not changed. Only the BFF was deployed, not the candidate frontend.
 The same candidate's built assets passed the existing nullability regression
 in Chromium and mobile WebKit with mocked football REST/SSE. Coverage includes
 snapshots, search, enrichment, reconnects, removed retained targets and modals;
@@ -141,9 +144,17 @@ counter for older browser bundles while removing it from the clean model's
 requirements. Scope the release to these changes: unrelated video-rotation or
 shell work is not a prerequisite.
 
-Deploy the scoped BFF first, then the new frontend. Already-open old tabs must
+The scoped BFF was deployed first and passed public health, REST/search,
+SSE heartbeat/reconnection, btop recovery, retained-context/OG/media and
+Chromium/mobile-WebKit old-bundle acceptance. Environment hashes match the old
+BFF and unchanged-service identity checks passed. Its source is `0361595`;
+Found Footy remains on `4a45e2a` and the frontend remains on `c0a3cc3`.
+No natural `event.update` application or native nullable production row was
+claimed by these checks. The consumer repository owns detailed release evidence.
+
+Deploy the matching frontend next. Already-open old tabs must
 load that bundle before nullable producer responses are enabled; deploying new
-assets alone does not update them. Consumer deployment and old-client handling
+assets alone does not update them. Frontend deployment and old-client handling
 remain hard gates until the owning agent confirms them.
 
 The consumer change must remain backward-compatible with the old numeric
