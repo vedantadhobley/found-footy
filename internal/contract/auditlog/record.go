@@ -24,8 +24,11 @@ func New(kind Kind, eventID uuid.UUID, fixtureID int64, payload any) (Record, er
 	if !kind.Valid() {
 		return Record{}, fmt.Errorf("auditlog.New: unknown kind %q", kind)
 	}
-	if fixtureID == 0 {
+	if !kind.GlobalScoped() && fixtureID <= 0 {
 		return Record{}, fmt.Errorf("auditlog.New: fixture_id is required for %s", kind)
+	}
+	if kind.GlobalScoped() && fixtureID != 0 {
+		return Record{}, fmt.Errorf("auditlog.New: fixture_id must be empty for %s", kind)
 	}
 	if kind.EventScoped() && eventID == uuid.Nil {
 		return Record{}, fmt.Errorf("auditlog.New: event_id is required for %s", kind)
@@ -46,7 +49,7 @@ func (r Record) Kind() Kind { return r.kind }
 // EventID returns the referenced event UUID, or uuid.Nil for fixture records.
 func (r Record) EventID() uuid.UUID { return r.eventID }
 
-// FixtureID returns the referenced fixture ID.
+// FixtureID returns the referenced fixture ID, or zero for a global operation.
 func (r Record) FixtureID() int64 { return r.fixtureID }
 
 // Payload returns a copy of the encoded JSON payload.
@@ -56,7 +59,8 @@ func (r Record) Payload() json.RawMessage {
 
 // Valid reports whether the record could have been produced by New.
 func (r Record) Valid() bool {
-	if !r.kind.Valid() || r.fixtureID == 0 || !json.Valid(r.payload) {
+	if !r.kind.Valid() || !json.Valid(r.payload) ||
+		(r.kind.GlobalScoped() && r.fixtureID != 0) || (!r.kind.GlobalScoped() && r.fixtureID <= 0) {
 		return false
 	}
 	if r.kind.EventScoped() {

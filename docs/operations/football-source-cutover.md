@@ -112,7 +112,7 @@ mutation still needs its explicit per-action approval.
    canonical fixtures. Do not treat a successful startup gate as that review.
 3. Assign a reviewed disposition to legacy active carryovers. Played/draining
    fixtures must finish under their owner; never transfer them through a global
-   toggle. A never-played transfer uses the explicit per-fixture command.
+   toggle. A never-played transfer uses the explicit reviewed batch below.
 4. Pause the three legacy source schedules. Drain their executions, buffered
    actions and in-flight work. Stop/drain **all** old worker replicas; prevent new
    manual starts. Capture exact state and a compatible recovery plan.
@@ -131,6 +131,87 @@ mutation still needs its explicit per-action approval.
 There is no automatic flip-back. Raw-ID creation is unsafe after local identity
 allocation, including parent rows that outlive a fixture. Recovery needs the exact
 schema, identity and Temporal state, not merely an older image or selector.
+
+## Reviewed identity and never-played preparation
+
+`prepare-football-cutover` is implemented locally, not applied to production.
+It loads PostgreSQL configuration only and verifies the migration ledger. It
+makes no source, Temporal, NATS, Firefox or inference calls and changes no runtime
+selector or schedule. Migration `20261117_02_reviewed_football_cutover` adds one
+partial unique receipt index and one audit scope/operation constraint; it adds
+no table or column and grants no ownership by itself. The
+[batch decision](../decisions/2026-11-17-reviewed-cutover-is-one-atomic-batch.md)
+defines the transaction and review boundary.
+
+Prepare a strict JSON manifest using the
+[fictional input example](./football-cutover-manifest.example.json). The example
+is syntax, not an approved mapping. Replace its IDs, source headers, UTC window,
+observation times and evidence hashes with the current reviewed inventory.
+The evidence hash is SHA-256 of retained source evidence; it is an operator
+attestation, not something the command fetches or authenticates.
+
+- List all noncompleted retained fixtures, regardless of kickoff, and all
+  completed fixtures whose kickoff is in `[from, until)`. The interval must not
+  exceed fourteen days. Extra explicitly reviewed completed history is allowed.
+  The manifest is capped at 128 fixtures and 2 MiB. A larger/missing inventory
+  blocks apply; do not split it into partial applies to evade coverage.
+- Pin exact canonical home/away/competition IDs and source participant/competition
+  IDs, competition route and kickoff. Source IDs are not canonical numbers.
+  Existing parent registries must exist after the additive backfill; preparation
+  never allocates them or rewrites display names and competition priorities.
+- `bind_completed` requires a completed canonical fixture and a terminal source
+  header. It adds identities but changes no ownership, event, media or lifecycle.
+- `transfer_unplayed` requires legacy origin, NS/PST status, no play proof,
+  no event rows (including removed rows), no source occurrences and no live
+  reader lease. Its source header must also be NS/PST with no play proof and
+  have been observed no more than fifteen minutes ago, never in the future.
+  Every entry pins `expected_epoch`, zero only when no authority exists.
+- The activation and unstarted windows are explicit seconds, not inferred from
+  whichever worker config happens to load. Existing transfer preparation can
+  activate due staging rows or return overdue never-played active rows to
+  staging. It starts no reader and emits no public update. Review these effects
+  and keep source jobs paused until the separate runtime release.
+
+After separately approved migrations, inspect the consistent read-only preview:
+
+```sh
+/found-footy-ops prepare-football-cutover --manifest '<reviewed-manifest.json>'
+```
+
+It returns bounded per-fixture diagnostics, missing inventory and an
+`expected_token` only when eligible. Preview creates no bindings, allocations,
+leases, audits, time credit or source probes. The token hashes the normalized
+manifest and relevant canonical/reference/ownership facts, not heavy retained
+documents or changing database time.
+
+Before approving apply, pause/drain all competing schedules and executions,
+stop/drain old worker replicas, and exclude manual/reset/backfill writers.
+The command cannot establish that external condition. Run a fresh preview after
+draining; routine polls may have changed the earlier token. Then apply with that
+exact token and one retained operation UUID:
+
+```sh
+/found-footy-ops prepare-football-cutover --manifest '<reviewed-manifest.json>' \
+  --expected-token '<reviewed-sha256>' --operation '<stable-operation-uuid>' \
+  --mappings-reviewed --writers-drained --apply
+```
+
+One thirty-second operation commits all parent/fixture bindings, eligible
+transfers and a global `football.cutover_applied` receipt together, or rolls them
+all back. Apply takes the existing identity → health → sorted fixture locks and
+rechecks the preview. It never substitutes a fresh token after drift.
+
+Retain the manifest, token and operation UUID. A lost-response retry with that
+same request returns `already_applied`, the immutable receipt and a distinct
+current plan, even if the fixture has since started or disappeared. Current
+ineligibility is not evidence that the original commit failed. A new operation
+cannot reprepare an already ESPN-owned transfer or use a changed request under
+the old UUID. Neither a receipt nor ownership grants a live reader lease.
+
+Production apply, worker release, source selection, mutation permission and
+schedule enablement remain separate approvals. Preserve the exact schema,
+identity and Temporal state for recovery; do not assume an old raw-ID worker
+can safely take over after preparation.
 
 ## Reviewed access-refusal recovery
 

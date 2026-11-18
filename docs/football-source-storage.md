@@ -135,6 +135,14 @@ fence, clears acquisition/unfinished credit and atomically records an idempotent
 fixture audit in the existing event log. No automatic unblock operation ships.
 The small constraint/index migration adds no table or column.
 
+The local [reviewed cutover operator](./operations/football-source-cutover.md#reviewed-identity-and-never-played-preparation)
+now composes parent/fixture bindings and eligible never-played transfers in one
+atomic transaction. Its read-only preview pins the complete bounded retained
+inventory; exact-token apply reuses the existing lock order and transfer policy,
+starts no reader and commits one global retry receipt. Completed history receives
+bindings only. Existing source recovery/health controls are not an operator reset.
+No production mapping, migration, authority or schedule has changed.
+
 `fixture_source_state.health_evidence` retains versioned, bounded authority
 causes, causal baselines, source-policy generation and the last ordered delivery
 time. Claims/releases preserve unresolved causes; a new authority resets its

@@ -31,6 +31,7 @@ var requiredIndexes = []string{
 	"team_aliases_needs_refresh", "tracked_teams_cache_league_season",
 	"tracked_teams_cache_refreshed_at", "event_log_created", "event_log_event",
 	"event_log_source_access_recovery_operation",
+	"event_log_football_cutover_operation",
 	"webhook_deliveries_created",
 }
 
@@ -42,6 +43,7 @@ var requiredTriggers = []string{
 }
 
 var requiredConstraints = []string{
+	"event_log_football_cutover_receipt",
 	"fixtures_terminal_observation_state",
 	"events_identity_unique", "events_removed_state",
 	"video_assets_identity_event_unique", "video_assets_identity_event_fixture_unique",

@@ -667,7 +667,16 @@ CREATE TABLE event_log (
     event_id UUID,
     video_share_id TEXT,
     payload JSONB NOT NULL,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT event_log_football_cutover_receipt CHECK (
+        event_type <> 'football.cutover_applied' OR ((
+            fixture_id IS NULL AND event_id IS NULL AND video_share_id IS NULL
+            AND jsonb_typeof(payload)='object'
+            AND jsonb_typeof(payload->'operation_id')='string'
+            AND payload->>'operation_id' ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+            AND payload->>'operation_id' <> '00000000-0000-0000-0000-000000000000'
+        ) IS TRUE)
+    )
 );
 
 CREATE INDEX event_log_created ON event_log (created_at DESC);
@@ -677,6 +686,11 @@ CREATE INDEX event_log_event ON event_log (event_id) WHERE event_id IS NOT NULL;
 CREATE UNIQUE INDEX event_log_source_access_recovery_operation
     ON event_log ((payload->>'operation_id'))
     WHERE event_type='fixture.source_access_recovered';
+
+-- Reviewed cross-fixture cutover retries reuse one global immutable receipt.
+CREATE UNIQUE INDEX event_log_football_cutover_operation
+    ON event_log ((payload->>'operation_id'))
+    WHERE event_type='football.cutover_applied';
 
 -- Retention: partition by day (pg_partman when it lands; manual DELETE on
 -- cron until then), drop partitions after 30 days. 30-day window is a hard

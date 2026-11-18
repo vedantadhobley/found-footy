@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "from": "2026-11-17T00:00:00Z",
+  "until": "2026-11-20T00:00:00Z",
+  "activation_window_seconds": 300,
+  "unstarted_grace_seconds": 21600,
+  "fixtures": [
+    {
+      "fixture_id": 99101,
+      "home_team_id": 40,
+      "away_team_id": 42,
+      "competition_id": 39,
+      "expected_epoch": 0,
+      "action": "bind_completed",
+      "observed_at": "2026-11-17T18:00:00Z",
+      "evidence_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "match": {
+        "ref": {"source": "espn", "id": "401999101"},
+        "kickoff": "2026-11-17T15:00:00Z",
+        "home": {"id": "660", "name": "Example home"},
+        "away": {"id": "206", "name": "Example away"},
+        "competition": {"id": "700", "slug": "eng.1", "name": "Example league", "season": 2026, "round": ""},
+        "phase": "finished",
+        "final_stage": "regulation",
+        "clock": {"minute": 90, "extra": null, "period": "second_half"},
+        "score": {"home": 2, "away": 1},
+        "shootout": {"home": null, "away": null},
+        "reported_winner": ""
+      }
+    },
+    {
+      "fixture_id": 99102,
+      "home_team_id": 40,
+      "away_team_id": 42,
+      "competition_id": 39,
+      "expected_epoch": 0,
+      "action": "transfer_unplayed",
+      "observed_at": "2026-11-17T18:00:00Z",
+      "evidence_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "match": {
+        "ref": {"source": "espn", "id": "401999102"},
+        "kickoff": "2026-11-17T20:00:00Z",
+        "home": {"id": "660", "name": "Example home"},
+        "away": {"id": "206", "name": "Example away"},
+        "competition": {"id": "700", "slug": "eng.1", "name": "Example league", "season": 2026, "round": ""},
+        "phase": "scheduled",
+        "clock": {"minute": null, "extra": null, "period": ""},
+        "score": {"home": 0, "away": 0},
+        "shootout": {"home": null, "away": null},
+        "reported_winner": ""
+      }
+    }
+  ]
+}

@@ -105,6 +105,17 @@ func (r *FootballIdentityRepo) bind(ctx context.Context, source football.Source,
 	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock($1)`, footballIdentityLock); err != nil {
 		return err
 	}
+	if err := bindFootballIdentityTx(ctx, tx, source, externalID, canonicalID, table, column); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}
+
+// bindFootballIdentityTx lets a reviewed batch share one atomic commit rather
+// than leaving immutable parent mappings behind after a later fixture fails.
+// The caller validates the typed identity and holds footballIdentityLock; table
+// and column come only from package-owned typed paths, never manifest strings.
+func bindFootballIdentityTx(ctx context.Context, tx pgx.Tx, source football.Source, externalID string, canonicalID int, table, column string) error {
 	query := fmt.Sprintf(`INSERT INTO %s(source,external_id,%s) VALUES($1,$2,$3) ON CONFLICT DO NOTHING`, pgx.Identifier{table}.Sanitize(), pgx.Identifier{column}.Sanitize())
 	if _, err := tx.Exec(ctx, query, source, externalID, canonicalID); err != nil {
 		return err
@@ -116,7 +127,7 @@ func (r *FootballIdentityRepo) bind(ctx context.Context, source football.Source,
 	if err != nil {
 		return err
 	}
-	return tx.Commit(ctx)
+	return nil
 }
 
 // create commits parent and source reference atomically; retries cannot orphan parents or allocate twice.

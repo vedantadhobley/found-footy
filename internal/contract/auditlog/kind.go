@@ -11,6 +11,8 @@ const (
 	KindFixtureCompleted Kind = "fixture.completed"
 	// KindFixtureSourceAccessRecovered records one reviewed same-authority access recovery.
 	KindFixtureSourceAccessRecovered Kind = "fixture.source_access_recovered"
+	// KindFootballCutoverApplied records one reviewed cross-fixture identity/ownership batch.
+	KindFootballCutoverApplied Kind = "football.cutover_applied"
 	// KindEventDetected records initial detection: a legacy first named-player
 	// vote or native generation creation whose explicit counter may still be zero.
 	KindEventDetected Kind = "event.detected"
@@ -26,13 +28,16 @@ func (k Kind) String() string { return string(k) }
 // Valid reports whether k is a current durable transition kind.
 func (k Kind) Valid() bool {
 	switch k {
-	case KindFixtureActivated, KindFixtureCompleted, KindFixtureSourceAccessRecovered,
+	case KindFixtureActivated, KindFixtureCompleted, KindFixtureSourceAccessRecovered, KindFootballCutoverApplied,
 		KindEventDetected, KindEventStable, KindEventRemoved:
 		return true
 	default:
 		return false
 	}
 }
+
+// GlobalScoped reports the only current operation whose receipt spans fixtures.
+func (k Kind) GlobalScoped() bool { return k == KindFootballCutoverApplied }
 
 // EventScoped reports whether the record must reference an event.
 func (k Kind) EventScoped() bool {

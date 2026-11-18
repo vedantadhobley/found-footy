@@ -168,6 +168,12 @@ the current branch.
   preserves Retry-After, health, terminal evidence and accepted history while
   revoking the old reader and unfinished qualification. The constraint/index
   migration adds no table or column; no Found Footy production state changed.
+- **Reviewed preparation:** The local
+  [atomic cutover operator](./operations/football-source-cutover.md#reviewed-identity-and-never-played-preparation)
+  previews the complete bounded retained inventory and binds reviewed parents/
+  completed fixtures plus eligible never-played transfers under one exact token
+  and operation UUID. It starts no readers, allocates no IDs and changes no
+  production state. Its receipt index/scope constraint add no table or column.
 - **Next:** Consumer old-client acceptance, current mapping
   approval/application, destructive-cap enablement and explicitly approved
   migration/release/schedule enablement. Remove retired paid composition and

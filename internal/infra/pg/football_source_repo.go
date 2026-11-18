@@ -45,9 +45,19 @@ func (r *FootballSourceRepo) BindFixture(ctx context.Context, binding football.F
 	if err := lockFixtureMutation(ctx, tx, binding.FixtureID); err != nil {
 		return err
 	}
+	if err := bindFootballFixtureTx(ctx, tx, binding); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}
+
+// bindFootballFixtureTx preserves the immutable binding checks while allowing
+// parent mappings, fixture orientation review and ownership to commit together.
+// The caller validates binding and holds its shared fixture mutation lock.
+func bindFootballFixtureTx(ctx context.Context, tx pgx.Tx, binding football.FixtureBinding) error {
 	// ON CONFLICT does not rewrite history. Inspect the existing row after
 	// conflict, including conflicts with another fixture's concurrent binder.
-	_, err = tx.Exec(ctx, `INSERT INTO fixture_source_refs (fixture_id,source,external_id,is_current)
+	_, err := tx.Exec(ctx, `INSERT INTO fixture_source_refs (fixture_id,source,external_id,is_current)
 		VALUES ($1,$2,$3,true) ON CONFLICT DO NOTHING`, binding.FixtureID, binding.Match.Source, binding.Match.ID)
 	if err != nil {
 		return err
@@ -62,7 +72,7 @@ func (r *FootballSourceRepo) BindFixture(ctx context.Context, binding football.F
 	if err != nil {
 		return err
 	}
-	return tx.Commit(ctx)
+	return nil
 }
 
 // ResolveFixture reads a source identity without name matching or copying external numbers into canonical IDs.

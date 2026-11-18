@@ -14,6 +14,9 @@ its historical heading anchors valid.
 
 New decisions after the frozen archive:
 
+- [Reviewed source cutover is one atomic batch](./2026-11-17-reviewed-cutover-is-one-atomic-batch.md)
+  — binds the complete reviewed inventory and eligible never-played transfers
+  under an exact preview token, with one global retry receipt and no source enablement.
 - [Native mutation and access-recovery permissions are explicit](./2026-11-17-native-mutation-and-recovery-permissions-are-explicit.md)
   — adds one default-off enforcement-only runtime cap and an exact-token,
   audited same-authority refusal recovery without automatic retries or transfer.

@@ -74,6 +74,21 @@ profile rather than requiring valid Temporal, Firefox or source credentials.
 The [cutover ledger](./operations/football-source-cutover.md) owns its dry-run,
 migration and exact-token apply boundaries.
 
+The local `found-footy-ops prepare-football-cutover --manifest <file>` also loads
+only PostgreSQL configuration and verifies migrations, with one connection and a
+thirty-second bound. Its default dry run uses a consistent read-only MVCC
+snapshot. Before configuration/DB access it validates one strict JSON document
+in a regular file: at most 2 MiB, 128 fixtures and a fourteen-day import window.
+Apply requires the reviewed lowercase SHA-256 `--expected-token`, stable
+`--operation` UUID, `--mappings-reviewed`, `--writers-drained` and `--apply`; it never pauses writers
+or enables the runtime for the operator. The
+[reviewed preparation runbook](./operations/football-source-cutover.md#reviewed-identity-and-never-played-preparation)
+defines mapping/evidence review, external writer exclusion and atomic apply.
+Migration `20261117_02_reviewed_football_cutover` adds only the global receipt's
+unique operation index and scope CHECK, no columns or tables. It is local and
+unapplied; preparation implementation changed no production data, source flags,
+schedules, Compose files or loaded environment.
+
 Production routes vision through `http://control-joi.luv` and pins the real
 model ID `gemma-4-12b`. The private `.env` owns the loaded endpoint; the
 checked `.env.example` records the intended value. The legacy `joi.luv` route

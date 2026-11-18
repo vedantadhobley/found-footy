@@ -235,6 +235,18 @@ the existing fake-store pattern to reject incomplete apply flags before any
 connection and forbid silent re-planning. These tests need no live provider,
 Twitter, inference, Garage or production access.
 
+The local [reviewed cutover operator](./operations/football-source-cutover.md#reviewed-identity-and-never-played-preparation)
+adds fake-store tests for default dry-run purity, exact-token apply without
+replanning, every approval flag, and invalid/unknown/trailing/oversize JSON
+rejection before configuration or database access. Disposable PostgreSQL coverage
+checks complete inventory review, canonical orientation/epoch
+changes, whole-batch rollback, immutable mappings, concurrent/lost-response
+retries, and the receipt index/scope migration. Due activation and overdue NS/PST
+demotion retain the existing transfer policy without starting readers or
+workflows. Focused PostgreSQL tests and the full `make test` gate pass.
+These local tests do not migrate production, change its data or authorize
+source enablement.
+
 The full integration gate sets an explicit twenty-minute per-package ceiling.
 The growing disposable-Postgres suite approaches Go's implicit ten-minute
 default; this changes the upper failure bound, not scheduling or polling delay.

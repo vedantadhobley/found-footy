@@ -305,7 +305,8 @@ The SQL audit plane is the `event_log` table. Typed records live in
 `internal/contract/auditlog`; the owning Postgres repository inserts each row
 inside the same transaction as its authoritative state transition. The
 current kinds are `fixture.activated`, `fixture.completed`,
-`fixture.source_access_recovered` (local native recovery), `event.detected`,
+`fixture.source_access_recovered` (local native recovery),
+`football.cutover_applied` (local reviewed batch), `event.detected`,
 `event.stable`, and `event.removed`. A failed audit insert rolls back the state
 transition, so the Temporal activity retries the complete unit. Duplicate
 presence/absence workflow votes do not repeat transition rows.
@@ -314,6 +315,18 @@ The local access-recovery audit doubles as the immutable operation receipt:
 request hash, exact expected state, revoked/new fence and database recovery
 time commit with the clearance. It retains no raw source packet and sends no
 public dirty signal itself; normal source-owner recovery drives public changes.
+
+The local [cutover receipt](./operations/football-source-cutover.md#reviewed-identity-and-never-played-preparation)
+is global: `football.cutover_applied` has null fixture, event and video-share
+references. Its request/manifest hashes, exact token, stable operation UUID,
+database time and committed bindings/authorities share the batch transaction.
+Migration `20261117_02` adds an operation-unique index and receipt-scope CHECK to
+the existing `event_log`, not a new table or column. Retrying the same request
+returns the historical receipt and a separate current plan; it never repeats a
+transfer or resets later state. Planning emits `FOOTBALL_CUTOVER_PLAN` and a dry-run
+marker; apply emits `FOOTBALL_CUTOVER_RESULT`. No NATS message is sent. The
+implementation and migration remain local/unapplied; no production audit was
+written by this work.
 
 `fixture.completed` records the bounded-retirement evidence: first terminal
 observation, completion time, configured grace seconds, current provider

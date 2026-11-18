@@ -17,14 +17,17 @@ func insertAuditLog(ctx context.Context, tx pgx.Tx, record auditlog.Record) erro
 	if !record.Valid() {
 		return fmt.Errorf("pg.insertAuditLog: invalid audit record")
 	}
-	var eventID any
+	var eventID, fixtureID any
 	if record.EventID() != uuid.Nil {
 		eventID = record.EventID()
+	}
+	if !record.Kind().GlobalScoped() {
+		fixtureID = record.FixtureID()
 	}
 	if _, err := tx.Exec(ctx, `
 		INSERT INTO event_log (event_type, event_id, fixture_id, payload)
 		VALUES ($1, $2, $3, $4)
-	`, record.Kind().String(), eventID, record.FixtureID(), record.Payload()); err != nil {
+	`, record.Kind().String(), eventID, fixtureID, record.Payload()); err != nil {
 		return fmt.Errorf("pg.insertAuditLog: insert %s: %w", record.Kind(), err)
 	}
 	return nil

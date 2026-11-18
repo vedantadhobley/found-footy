@@ -20,7 +20,7 @@ the SAME commit. Not the next commit. Same commit.
 found-footy/
 ├── cmd/                                 deployable binaries; each imports from internal/
 │   ├── api/main.go                      ✓ Chi read surface (SSE is vedanta-systems')
-│   ├── found-footy-ops/                 ✓ FF-101 event replay; local exact-token, dry-run-first native access recovery (PostgreSQL only)
+│   ├── found-footy-ops/                 ✓ FF-101 event replay; local dry-run-first native access recovery and reviewed cutover preparation (PostgreSQL only)
 │   ├── migrate/main.go                  ✓ FF-013 explicit ordered/checksummed Postgres migration command
 │   ├── twitter-auth/main.go             ✓ FF-059: raw-Firefox cookie-capture/status process
 │   ├── twitter/main.go                  ✓ T/a+T/b+T/c: real Playwright-Go service (ephemeral profile + idle-CPU prefs)
@@ -51,6 +51,7 @@ found-footy/
 │   │   ├── pg/                          ✓ S2 + FF-013/FF-066/FF-070/FF-071/FF-075/FF-084/FF-101: pool + instruments + ordered gates + guarded operator replay + provider health/atomic mutation repos + event-serialized candidate/removal and placement/audit + relational identity constraints
 │   │   │                                ✓ local-only FootballSourceRepo: source fences, ordered evidence, durable acquisition holds, source/authority health and atomic native transitions; default-off owner caller
 │   │   │                                ✓ local-only audited access recovery revokes one exact reader refusal without changing authority/health; operation receipts reuse event_log
+│   │   │                                ✓ local-only reviewed cutover: consistent read-only plans and atomic parent/fixture binding + never-played transfers; one global event_log receipt
 │   │   │                                ✓ local-only legacy writer/health source fences before mutation/cached effects; explicit source-scoped poll selectors, generic history unchanged
 │   │   │                                ✓ local-only FootballIdentityRepo + fenced native creation; typed entity refs/allocation and nullable native event reads, no provider coordinator
 │   │   │                                ✓ local-only native fixture import: source-aware allocation/origin, guarded staging refresh and explicit competition priority
@@ -150,6 +151,17 @@ Legend:
 - `✓` — shipped, with tests where the boundary permits deterministic coverage
 - `⊘` — explicit stub or unused extension point
 - No marker — not part of the rebuild (Python-era or config)
+
+The local [reviewed cutover operator](./operations/football-source-cutover.md#reviewed-identity-and-never-played-preparation)
+covers all noncompleted fixtures plus completed fixtures in an explicit import
+window of at most fourteen days. The manifest pins canonical home/away/competition
+IDs, source identity/evidence and expected authority epochs. One transaction
+binds existing parents and completed fixtures without changing completed ownership,
+and transfers only reviewed never-played legacy fixtures. It allocates no canonical
+IDs and rewrites no names, priorities, public IDs, events or media. Existing transfer
+policy can activate due staging fixtures or demote overdue NS/PST fixtures; it starts no
+reader or workflow. This implementation and migration remain local/unapplied;
+no production data was changed.
 
 ## Domain packages — as-shipped shape
 

@@ -77,8 +77,9 @@ decision supersedes an older target design).
   roster caching, smart lookahead, reviewed onboarding and fast/slow tracking;
   guarded native schedule installation is local, not production.
 - [Football source cutover](./operations/football-source-cutover.md) — one worker
-  source, paid-client exclusion, pause/drain prerequisites and initially paused
-  native schedules; production enablement still requires reviewed rollout.
+  source, paid-client exclusion, atomic reviewed identity/never-played preparation,
+  pause/drain prerequisites and initially paused native schedules; production
+  enablement still requires reviewed rollout.
 - [`logging.md`](./logging.md) — Emit reference (how to add a Module/Action)
 - [`temporal.md`](./temporal.md) — Client/Worker adapter + registration flow
 - [`twitter-service.md`](./twitter-service.md) — Playwright search, raw-Firefox login, maintenance, and shared-cookie fleet contract

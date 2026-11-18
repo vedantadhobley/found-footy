@@ -117,6 +117,18 @@ func (r *FootballSourceRepo) ReviewFixtureTransfer(ctx context.Context, review f
 	if err := lockFixtureMutation(ctx, tx, review.Binding.FixtureID); err != nil {
 		return nil, err
 	}
+	target, err := reviewFixtureTransferTx(ctx, tx, review, policy)
+	if err != nil {
+		return nil, err
+	}
+	return target, tx.Commit(ctx)
+}
+
+// reviewFixtureTransferTx keeps the existing never-played and epoch checks
+// inside a reviewed batch's transaction instead of committing ownership before
+// its other immutable mappings have been validated. The caller validates review
+// and policy and holds native-health followed by this fixture's mutation lock.
+func reviewFixtureTransferTx(ctx context.Context, tx pgx.Tx, review football.FixtureTransfer, policy football.FeedPolicy) (*football.FeedTarget, error) {
 	f, _, played, authority, err := loadFixtureFeedTx(ctx, tx, review.Binding)
 	if err != nil {
 		return nil, err
@@ -134,7 +146,7 @@ func (r *FootballSourceRepo) ReviewFixtureTransfer(ctx context.Context, review f
 		if err != nil {
 			return nil, err
 		}
-		return target, tx.Commit(ctx)
+		return target, nil
 	}
 	var history bool
 	if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM events WHERE fixture_id=$1)
@@ -156,7 +168,7 @@ func (r *FootballSourceRepo) ReviewFixtureTransfer(ctx context.Context, review f
 	if err != nil {
 		return nil, err
 	}
-	return target, tx.Commit(ctx)
+	return target, nil
 }
 
 // CurrentFixtureFeed checks owner eligibility immediately before an external effect.
