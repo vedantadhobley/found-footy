@@ -290,3 +290,10 @@ approval/application, production migration and mutation-permission enablement,
 and the actual pause/drain/release remain. Any real access refusal needs its own
 reviewed recovery operation. This is not production enablement or a
 new-goal-latency measurement.
+
+The November 18 [cutover inventory refresh](../design/audits/espn-cutover-review-2026-11-18.md)
+adds fresh header/offline validation and a successful real operator apply/retry
+on an isolated fixture projection. It is not a full production restore or
+production apply. Normal legacy polls changed timestamps during review;
+refresh transfer headers and the actual preview after the approved pause/drain.
+The proposed manifest and rehearsal token are not production authorization.

@@ -37,6 +37,9 @@ records FF-102's event-scoped production evidence and early-reclamation boundary
 The [native ESPN acceptance review](./audits/espn-native-acceptance-2026-11-17.md)
 records bounded reader/restart acceptance and retained-fixture mapping evidence,
 not production enablement.
+The [November 18 cutover review](./audits/espn-cutover-review-2026-11-18.md)
+refreshes the retained inventory and rehearses the atomic operator against an
+isolated fixture projection; it does not apply production mappings or select ESPN.
 
 ## Proposal disposition
 

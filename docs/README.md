@@ -97,6 +97,9 @@ decision supersedes an older target design).
 
 ## Historical evidence
 
+- [ESPN cutover inventory and operator rehearsal](./design/audits/espn-cutover-review-2026-11-18.md)
+  — refreshed retained-fixture crosswalk, fresh header/offline validation and
+  isolated atomic-apply/retry evidence; no production change.
 - [Native ESPN acceptance and retained mappings](./design/audits/espn-native-acceptance-2026-11-17.md)
   — bounded application-owned reader/restart acceptance and current retained
   fixture crosswalk review; no production cutover.

@@ -180,6 +180,13 @@ the current branch.
   credentials after accepted cutover. Test safe
   cutover, not identical coverage or provider selection. Do not use timer Pending
   alone as a health gate.
+- **Refreshed review:** The November 18
+  [cutover inventory and isolated rehearsal](./design/audits/espn-cutover-review-2026-11-18.md)
+  corroborated the expanded retained inventory through fresh headers and offline
+  replay. The real operator's preview/apply/retry passed on copied fixture
+  projections without allocating IDs or starting readers. Production remained
+  unchanged; legacy poll timestamps changed during review, so pause/drain,
+  fresh transfer evidence and the actual production token still gate apply.
 - **Writer-isolation slice:** Guarded legacy mutations, direct fixture/event
   writes and health receipts now reject native provenance/current authority
   before mutations, cached receipts and transition no-ops. Mixed health polls
