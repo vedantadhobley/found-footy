@@ -88,6 +88,12 @@ The extension is not implemented by this preparation step. No duplicate parent
 was allocated in production; API-Football still owns it. A source change for this
 fix requires a new candidate revision/build before deployment.
 
+**Follow-up:** the [version-2 parent-catalog extension](../decisions/2026-11-19-cutover-binds-independent-parent-catalogs.md)
+is now implemented locally with the outside-window import regression. The image
+identities and version-1 rehearsal in this record remain historical evidence;
+they do not contain that extension. Complete catalog evidence review and a new
+candidate build are still required. No production parent binding has been applied.
+
 ## Evidence
 
 Private manifests, build output, image/binary identities, smokes, the inert

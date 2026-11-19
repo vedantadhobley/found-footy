@@ -22,7 +22,6 @@ type cutoverSnapshot struct {
 	Fixture    json.RawMessage
 	Source     json.RawMessage
 	References json.RawMessage
-	Parents    json.RawMessage
 	Authority  *football.SourceAuthority
 	History    bool
 	LeaseUntil *time.Time
@@ -51,7 +50,7 @@ func (r *FootballSourceRepo) PlanFootballCutover(ctx context.Context, manifest F
 
 // loadFootballCutoverPlan also runs under apply's ordered locks; database time affects eligibility, not the token.
 func loadFootballCutoverPlan(ctx context.Context, tx pgx.Tx, manifest FootballCutoverManifest) (FootballCutoverPlan, error) {
-	plan := FootballCutoverPlan{Version: 1, Items: []FootballCutoverItem{}, Blocked: []FootballCutoverBlock{}, UnlistedFixtureIDs: []int64{}}
+	plan := FootballCutoverPlan{Version: FootballCutoverVersion, Items: []FootballCutoverItem{}, Blocked: []FootballCutoverBlock{}, UnlistedFixtureIDs: []int64{}}
 	var err error
 	plan.ManifestHash, err = cutoverDigest(manifest)
 	if err != nil {
@@ -61,6 +60,15 @@ func loadFootballCutoverPlan(ctx context.Context, tx pgx.Tx, manifest FootballCu
 	var health json.RawMessage
 	if err := tx.QueryRow(ctx, `SELECT clock_timestamp(),jsonb_build_object('generation',generation,'policy',policy,'last_assessed_at',last_assessed_at)
 		FROM football_source_health WHERE source='espn'`).Scan(&now, &health); err != nil {
+		return plan, err
+	}
+	var teams, competitions []cutoverParentSnapshot
+	plan.Teams, teams, err = loadFootballCutoverParents(ctx, tx, manifest.cutoverTeams(), now)
+	if err != nil {
+		return plan, err
+	}
+	plan.Competitions, competitions, err = loadFootballCutoverParents(ctx, tx, manifest.cutoverCompetitions(), now)
+	if err != nil {
 		return plan, err
 	}
 	ids := make([]int64, 0, len(manifest.Fixtures))
@@ -108,13 +116,22 @@ func loadFootballCutoverPlan(ctx context.Context, tx pgx.Tx, manifest FootballCu
 			plan.Eligible = false
 		}
 	}
+	for _, parents := range [][]FootballCutoverParentItem{plan.Teams, plan.Competitions} {
+		for _, item := range parents {
+			if len(item.Blocked) > 0 {
+				plan.Eligible = false
+			}
+		}
+	}
 	if plan.Eligible {
 		plan.ExpectedToken, err = cutoverDigest(struct {
-			Manifest  string
-			Health    json.RawMessage
-			Inventory []int64
-			Fixtures  []cutoverSnapshot
-		}{plan.ManifestHash, health, inventory, snapshots})
+			Manifest     string
+			Health       json.RawMessage
+			Inventory    []int64
+			Teams        []cutoverParentSnapshot
+			Competitions []cutoverParentSnapshot
+			Fixtures     []cutoverSnapshot
+		}{plan.ManifestHash, health, inventory, teams, competitions, snapshots})
 	}
 	return plan, err
 }
@@ -146,12 +163,10 @@ func loadFootballCutoverItem(ctx context.Context, tx pgx.Tx, input FootballCutov
 		item.Authority = &football.SourceAuthority{FixtureBinding: football.FixtureBinding{FixtureID: input.FixtureID, Match: football.MatchRef{Source: source, ID: external}}, Epoch: epoch}
 		snapshot.Authority = item.Authority
 	}
-	var conflict, parentsMissing bool
-	err = tx.QueryRow(ctx, cutoverSnapshotSQL, input.FixtureID, input.Match.Ref.ID,
-		input.HomeTeamID, input.AwayTeamID, input.CompetitionID,
-		input.Match.Home.ID, input.Match.Away.ID, input.Match.Competition.ID).Scan(
-		&snapshot.Fixture, &snapshot.Source, &snapshot.References, &snapshot.Parents,
-		&snapshot.History, &snapshot.LeaseUntil, &snapshot.Played, &item.BindingExists, &conflict, &parentsMissing)
+	var conflict bool
+	err = tx.QueryRow(ctx, cutoverSnapshotSQL, input.FixtureID, input.Match.Ref.ID).Scan(
+		&snapshot.Fixture, &snapshot.Source, &snapshot.References,
+		&snapshot.History, &snapshot.LeaseUntil, &snapshot.Played, &item.BindingExists, &conflict)
 	if err != nil {
 		return item, snapshot, err
 	}
@@ -166,9 +181,6 @@ func loadFootballCutoverItem(ctx context.Context, tx pgx.Tx, input FootballCutov
 	}
 	if conflict {
 		item.Blocked = append(item.Blocked, CutoverReferenceConflict)
-	}
-	if parentsMissing {
-		item.Blocked = append(item.Blocked, CutoverMissingParent)
 	}
 	liveLease := snapshot.LeaseUntil != nil && snapshot.LeaseUntil.After(now)
 	if input.Action == CutoverBindCompleted {
@@ -198,7 +210,7 @@ func loadFootballCutoverItem(ctx context.Context, tx pgx.Tx, input FootballCutov
 	return item, snapshot, nil
 }
 
-// cutoverSnapshotSQL reads narrow reader fields and at most two one-to-one parent refs per identity.
+// cutoverSnapshotSQL reads narrow fixture/reader facts; declared parents are independently snapshotted once.
 // It neither transfers source JSON bodies nor copies raw event/media histories into the review token.
 const cutoverSnapshotSQL = `SELECT to_jsonb(f),
 	(SELECT jsonb_build_object('epoch',s.authority_epoch,'generation',s.session_generation,'session',s.session_id,
@@ -209,26 +221,12 @@ const cutoverSnapshotSQL = `SELECT to_jsonb(f),
 	 FROM fixture_source_state s WHERE s.fixture_id=f.id),
 	(SELECT COALESCE(jsonb_agg(to_jsonb(r) ORDER BY r.source,r.external_id),'[]') FROM fixture_source_refs r
 	 WHERE (r.fixture_id=f.id AND r.is_current) OR (r.source='espn' AND r.external_id=$2)),
-	jsonb_build_object(
-		'teams',(SELECT COALESCE(jsonb_agg(to_jsonb(t) ORDER BY t.id),'[]') FROM football_teams t WHERE t.id IN ($3,$4)),
-		'competition',(SELECT to_jsonb(c) FROM football_competitions c WHERE c.id=$5),
-		'team_refs',(SELECT COALESCE(jsonb_agg(to_jsonb(r) ORDER BY r.external_id),'[]') FROM team_source_refs r
-			WHERE r.source='espn' AND (r.external_id IN ($6,$7) OR r.team_id IN ($3,$4))),
-		'competition_refs',(SELECT COALESCE(jsonb_agg(to_jsonb(r) ORDER BY r.external_id),'[]') FROM competition_source_refs r
-			WHERE r.source='espn' AND (r.external_id=$8 OR r.competition_id=$5))),
 	EXISTS(SELECT 1 FROM events WHERE fixture_id=f.id) OR EXISTS(SELECT 1 FROM source_occurrences WHERE fixture_id=f.id),
 	(SELECT lease_until FROM fixture_source_state WHERE fixture_id=f.id),
 	EXISTS(SELECT 1 FROM fixture_source_refs WHERE fixture_id=f.id AND play_observed_at IS NOT NULL),
 	EXISTS(SELECT 1 FROM fixture_source_refs WHERE fixture_id=f.id AND source='espn' AND external_id=$2 AND is_current),
 	EXISTS(SELECT 1 FROM fixture_source_refs WHERE source='espn' AND
 		((external_id=$2 AND (fixture_id<>f.id OR NOT is_current)) OR (fixture_id=f.id AND is_current AND external_id<>$2)))
-	OR EXISTS(SELECT 1 FROM team_source_refs WHERE source='espn' AND
-		((external_id=$6 AND team_id<>$3) OR (external_id=$7 AND team_id<>$4)
-		OR (team_id=$3 AND external_id<>$6) OR (team_id=$4 AND external_id<>$7)))
-	OR EXISTS(SELECT 1 FROM competition_source_refs WHERE source='espn' AND
-		((external_id=$8 AND competition_id<>$5) OR (competition_id=$5 AND external_id<>$8))),
-	NOT EXISTS(SELECT 1 FROM football_teams WHERE id=$3) OR NOT EXISTS(SELECT 1 FROM football_teams WHERE id=$4)
-	OR NOT EXISTS(SELECT 1 FROM football_competitions WHERE id=$5)
 	FROM fixtures f WHERE f.id=$1`
 
 // cutoverDigest hashes typed normalized input and bounded SQL facts, not map iteration order or wall-clock time.

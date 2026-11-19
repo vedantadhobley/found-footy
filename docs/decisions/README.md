@@ -14,6 +14,9 @@ its historical heading anchors valid.
 
 New decisions after the frozen archive:
 
+- [Cutover binds independent parent catalogs](./2026-11-19-cutover-binds-independent-parent-catalogs.md)
+  — requires explicit version-2 parent evidence outside fixture membership,
+  with exact-token review and the same atomic batch; no additional migration.
 - [Reviewed source cutover is one atomic batch](./2026-11-17-reviewed-cutover-is-one-atomic-batch.md)
   — binds the complete reviewed inventory and eligible never-played transfers
   under an exact preview token, with one global retry receipt and no source enablement.

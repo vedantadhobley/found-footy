@@ -53,8 +53,13 @@ crosswalk covers only its participating parents. Missing ESPN references for
 otherwise known legacy entities still take the normal allocation path. Review
 and bind the complete available known parent catalog before native ingestion;
 neither competition priority nor the negative-mutation permission cap prevents
-that positive allocation. An independent reviewed-parent operator extension is
-proposed, not implemented; production remains on the legacy provider.
+that positive allocation. The locally implemented
+[version-2 cutover operation](./operations/football-source-cutover.md#reviewed-identity-and-never-played-preparation)
+now accepts independent team/competition catalogs, pins their complete registry/
+reference state in the review token and commits their bindings with the fixture
+batch and receipt. A later-import regression verifies canonical parent reuse
+outside the initial fixture window without parent allocation. Catalog review,
+new images and approved apply remain pending; production uses the legacy provider.
 
 ## Event identity and clocks
 

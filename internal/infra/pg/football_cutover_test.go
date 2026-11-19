@@ -35,8 +35,16 @@ func footballCutoverManifest(at time.Time) pg.FootballCutoverManifest {
 			Kickoff: at.Add(2 * time.Hour), Home: football.Team{ID: "688", Name: "Source future home"}, Away: football.Team{ID: "207", Name: "Source future away"},
 			Competition: football.Competition{ID: "700", Slug: "eng.1", Name: "Source competition", Season: &season},
 			Phase:       football.PhaseScheduled, Score: football.Score{Home: &zero, Away: &zero}}}
-	return pg.FootballCutoverManifest{Version: 1, From: at.Add(-24 * time.Hour), Until: at.Add(3 * 24 * time.Hour),
-		ActivationWindowSeconds: 300, UnstartedGraceSeconds: 21600, Fixtures: []pg.FootballCutoverFixture{completed, future}}
+	return pg.FootballCutoverManifest{Version: pg.FootballCutoverVersion, From: at.Add(-24 * time.Hour), Until: at.Add(3 * 24 * time.Hour),
+		ActivationWindowSeconds: 300, UnstartedGraceSeconds: 21600, Fixtures: []pg.FootballCutoverFixture{completed, future},
+		Teams: []pg.FootballCutoverTeam{
+			{TeamID: 40, SourceTeamID: "660", ObservedAt: at, EvidenceSHA256: completed.EvidenceSHA256},
+			{TeamID: 41, SourceTeamID: "688", ObservedAt: at, EvidenceSHA256: future.EvidenceSHA256},
+			{TeamID: 42, SourceTeamID: "206", ObservedAt: at, EvidenceSHA256: completed.EvidenceSHA256},
+			{TeamID: 43, SourceTeamID: "207", ObservedAt: at, EvidenceSHA256: future.EvidenceSHA256},
+		}, Competitions: []pg.FootballCutoverCompetition{
+			{CompetitionID: 39, SourceCompetitionID: "700", ObservedAt: at, EvidenceSHA256: completed.EvidenceSHA256},
+		}}
 }
 
 // footballCutoverFixtureSet registers retained parents through the existing
@@ -110,6 +118,8 @@ func TestFootballCutoverBindsAndTransfersOneAtomicManifest(t *testing.T) {
 	require.True(t, result.Applied)
 	require.False(t, result.AlreadyApplied)
 	require.Len(t, result.Receipt.Committed, 2)
+	require.Len(t, result.Receipt.CommittedTeams, 4)
+	require.Len(t, result.Receipt.CommittedCompetitions, 1)
 	identities := pg.NewFootballIdentityRepo(pool)
 	for _, f := range manifest.Fixtures {
 		home, err := identities.ResolveTeam(ctx, football.SourceESPN, f.Match.Home.ID)
@@ -255,6 +265,7 @@ func TestFootballCutoverPlanRejectsUnsafeInventory(t *testing.T) {
 			switch tc.name {
 			case "orientation":
 				manifest.Fixtures[1].HomeTeamID, manifest.Fixtures[1].AwayTeamID = 43, 41
+				manifest.Fixtures[1].Match.Home, manifest.Fixtures[1].Match.Away = manifest.Fixtures[1].Match.Away, manifest.Fixtures[1].Match.Home
 			case "epoch":
 				manifest.Fixtures[1].ExpectedEpoch = 1
 			case "canonical played":
@@ -308,6 +319,9 @@ func TestFootballCutoverPlanRejectsUnsafeInventory(t *testing.T) {
 			require.False(t, plan.Eligible, "%+v", plan)
 			blocks := append([]pg.FootballCutoverBlock{}, plan.Blocked...)
 			for _, item := range plan.Items {
+				blocks = append(blocks, item.Blocked...)
+			}
+			for _, item := range append(plan.Teams, plan.Competitions...) {
 				blocks = append(blocks, item.Blocked...)
 			}
 			require.Contains(t, blocks, tc.block)

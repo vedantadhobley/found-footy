@@ -199,10 +199,13 @@ the current branch.
   88 available team pairs, including 84 tracked teams, and six known competition
   parents. Native import would allocate new canonical parents for missing ESPN
   references instead of reusing their existing IDs. No production duplicate was
-  created. Add explicit reviewed parent entries independent of fixture membership
-  to the guarded operation, inventory/review their evidence and pin an
-  outside-window import regression before source enablement. Do not substitute
-  priority settings, fuzzy matching or unrelated historical fixture entries.
+  created. Version-2 explicit parent catalogs are now implemented locally in the
+  guarded operation, with token-bound registry/reference review, atomic receipts
+  and an outside-window import regression. They allocate no parent IDs and do
+  not weaken fixture inventory coverage. The complete evidence inventory/review,
+  new candidate build and separately approved apply remain before enablement.
+  Do not substitute priority settings, fuzzy matching or unrelated historical
+  fixture entries. Old version-1 rehearsal inputs are historical, not apply-ready.
 - **Writer-isolation slice:** Guarded legacy mutations, direct fixture/event
   writes and health receipts now reject native provenance/current authority
   before mutations, cached receipts and transition no-ops. Mixed health polls

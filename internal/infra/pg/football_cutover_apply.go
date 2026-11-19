@@ -60,6 +60,9 @@ func (r *FootballSourceRepo) ApplyFootballCutover(ctx context.Context, request F
 			return result, err
 		}
 	}
+	if err := lockFootballCutoverParents(bounded, tx, manifest); err != nil {
+		return result, err
+	}
 	result.Current, err = loadFootballCutoverPlan(bounded, tx, manifest)
 	if err != nil {
 		return result, err
@@ -71,9 +74,10 @@ func (r *FootballSourceRepo) ApplyFootballCutover(ctx context.Context, request F
 		WHERE event_type=$1 AND payload->>'operation_id'=$2`, auditlog.KindFootballCutoverApplied.String(), request.OperationID.String()).Scan(&fixtureID, &eventID, &raw)
 	if err == nil {
 		if len(raw) > MaximumFootballCutoverBytes || json.Unmarshal(raw, &result.Receipt) != nil || fixtureID != nil || eventID != nil ||
-			result.Receipt.Version != 1 || result.Receipt.OperationID != request.OperationID || result.Receipt.RequestHash != requestHash ||
+			result.Receipt.Version != FootballCutoverVersion || result.Receipt.OperationID != request.OperationID || result.Receipt.RequestHash != requestHash ||
 			result.Receipt.ManifestHash != result.Current.ManifestHash || result.Receipt.ExpectedToken != request.ExpectedToken ||
-			result.Receipt.AppliedAt.IsZero() || len(result.Receipt.Committed) != len(manifest.Fixtures) {
+			result.Receipt.AppliedAt.IsZero() || len(result.Receipt.Committed) != len(manifest.Fixtures) ||
+			len(result.Receipt.CommittedTeams) != len(manifest.Teams) || len(result.Receipt.CommittedCompetitions) != len(manifest.Competitions) {
 			return FootballCutoverResult{}, football.ErrSourceConflict
 		}
 		result.AlreadyApplied = true
@@ -91,8 +95,11 @@ func (r *FootballSourceRepo) ApplyFootballCutover(ctx context.Context, request F
 	}
 	policy := football.FeedPolicy{At: appliedAt.UTC(), ActivationWindow: time.Duration(manifest.ActivationWindowSeconds) * time.Second,
 		UnstartedGrace: time.Duration(manifest.UnstartedGraceSeconds) * time.Second}
+	if err := bindFootballCutoverParentsTx(bounded, tx, manifest); err != nil {
+		return result, err
+	}
 	for _, input := range manifest.Fixtures {
-		if err := bindFootballCutoverTx(bounded, tx, input); err != nil {
+		if err := bindFootballFixtureTx(bounded, tx, football.FixtureBinding{FixtureID: input.FixtureID, Match: input.Match.Ref}); err != nil {
 			return result, err
 		}
 		if input.Action == CutoverTransferUnplayed {
@@ -113,9 +120,10 @@ func (r *FootballSourceRepo) ApplyFootballCutover(ctx context.Context, request F
 	if len(result.Current.Blocked) > 0 {
 		return result, football.ErrSourceFence
 	}
-	result.Receipt = FootballCutoverReceipt{Version: 1, OperationID: request.OperationID, RequestHash: requestHash,
+	result.Receipt = FootballCutoverReceipt{Version: FootballCutoverVersion, OperationID: request.OperationID, RequestHash: requestHash,
 		ManifestHash: result.Current.ManifestHash, ExpectedToken: request.ExpectedToken,
-		AppliedAt: appliedAt.UTC(), Committed: result.Current.Items}
+		AppliedAt: appliedAt.UTC(), Committed: result.Current.Items,
+		CommittedTeams: result.Current.Teams, CommittedCompetitions: result.Current.Competitions}
 	audit, err := auditlog.New(auditlog.KindFootballCutoverApplied, uuid.Nil, 0, result.Receipt)
 	if err != nil {
 		return result, err
@@ -128,22 +136,4 @@ func (r *FootballSourceRepo) ApplyFootballCutover(ctx context.Context, request F
 	}
 	result.Applied = true
 	return result, nil
-}
-
-// bindFootballCutoverTx preserves canonical IDs, names, priorities, event/media history and all existing source refs.
-func bindFootballCutoverTx(ctx context.Context, tx pgx.Tx, input FootballCutoverFixture) error {
-	for _, parent := range []struct {
-		external      string
-		id            int
-		table, column string
-	}{
-		{string(input.Match.Home.ID), input.HomeTeamID, "team_source_refs", "team_id"},
-		{string(input.Match.Away.ID), input.AwayTeamID, "team_source_refs", "team_id"},
-		{string(input.Match.Competition.ID), input.CompetitionID, "competition_source_refs", "competition_id"},
-	} {
-		if err := bindFootballIdentityTx(ctx, tx, football.SourceESPN, parent.external, parent.id, parent.table, parent.column); err != nil {
-			return err
-		}
-	}
-	return bindFootballFixtureTx(ctx, tx, football.FixtureBinding{FixtureID: input.FixtureID, Match: input.Match.Ref})
 }

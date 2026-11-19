@@ -243,7 +243,13 @@ checks complete inventory review, canonical orientation/epoch
 changes, whole-batch rollback, immutable mappings, concurrent/lost-response
 retries, and the receipt index/scope migration. Due activation and overdue NS/PST
 demotion retain the existing transfer policy without starting readers or
-workflows. Focused PostgreSQL tests and the full `make test` gate pass.
+workflows. The original batch passed focused PostgreSQL tests and the full
+`make test` gate. Version-2 regressions additionally cover explicit independent
+parent catalogs, old-format rejection, catalog bounds/duplicates, future
+evidence, registry/reference/priority drift, parent-only inventory enforcement,
+atomic rollback and immutable parent receipts. A later unseen native fixture
+must reuse known teams/competition outside the initial fixture window without
+allocating new parent IDs or changing stored priority.
 These local tests do not migrate production, change its data or authorize
 source enablement.
 

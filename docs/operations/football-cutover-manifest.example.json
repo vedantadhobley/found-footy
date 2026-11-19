@@ -1,9 +1,43 @@
 {
-  "version": 1,
+  "version": 2,
   "from": "2026-11-17T00:00:00Z",
   "until": "2026-11-20T00:00:00Z",
   "activation_window_seconds": 300,
   "unstarted_grace_seconds": 21600,
+  "teams": [
+    {
+      "team_id": 40,
+      "source_team_id": "660",
+      "observed_at": "2026-11-17T18:00:00Z",
+      "evidence_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    {
+      "team_id": 42,
+      "source_team_id": "206",
+      "observed_at": "2026-11-17T18:00:00Z",
+      "evidence_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    {
+      "team_id": 43,
+      "source_team_id": "207",
+      "observed_at": "2026-11-17T18:00:00Z",
+      "evidence_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+    }
+  ],
+  "competitions": [
+    {
+      "competition_id": 39,
+      "source_competition_id": "700",
+      "observed_at": "2026-11-17T18:00:00Z",
+      "evidence_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    {
+      "competition_id": 61,
+      "source_competition_id": "710",
+      "observed_at": "2026-11-17T18:00:00Z",
+      "evidence_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+    }
+  ],
   "fixtures": [
     {
       "fixture_id": 99101,

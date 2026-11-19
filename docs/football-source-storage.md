@@ -140,8 +140,12 @@ now composes parent/fixture bindings and eligible never-played transfers in one
 atomic transaction. Its read-only preview pins the complete bounded retained
 inventory; exact-token apply reuses the existing lock order and transfer policy,
 starts no reader and commits one global retry receipt. Completed history receives
-bindings only. Existing source recovery/health controls are not an operator reset.
-No production mapping, migration, authority or schedule has changed.
+bindings only. Version 2 requires explicit independent team/competition catalogs,
+including known parents outside fixture membership; their registry metadata and
+both reference directions are token-bound and included in the atomic receipt.
+No new migration is needed for this extension. Existing source recovery/health
+controls are not an operator reset. No production mapping, migration or authority
+changed; the separately approved legacy source schedule pauses remain in effect.
 
 `fixture_source_state.health_evidence` retains versioned, bounded authority
 causes, causal baselines, source-policy generation and the last ordered delivery

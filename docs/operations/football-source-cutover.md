@@ -39,8 +39,9 @@ deploying them. It found a pre-enable gap: the fixture manifest does not bind
 all available known team/competition parents. Complete that reviewed crosswalk
 independently of fixture membership before native ingestion can allocate new
 parents. Mutation permission off is not an allocation hold. The images are
-prepared, not cleared for the source switch; the recommended operator extension
-and outside-window regression remain to implement and rebuild.
+prepared, not cleared for the source switch. The version-2 operator extension
+and outside-window regression are now implemented locally; the complete parent
+catalog still needs evidence review, a new candidate build and approved apply.
 
 ## One selected runtime
 
@@ -184,13 +185,26 @@ Prepare a strict JSON manifest using the
 is syntax, not an approved mapping. Replace its IDs, source headers, UTC window,
 observation times and evidence hashes with the current reviewed inventory.
 The evidence hash is SHA-256 of retained source evidence; it is an operator
-attestation, not something the command fetches or authenticates.
+attestation, not something the command fetches or authenticates. Use manifest
+`version: 2`; version-1 fixture-only inputs are rejected before database access.
+The [parent-catalog decision](../decisions/2026-11-19-cutover-binds-independent-parent-catalogs.md)
+defines this extension. It needs no additional schema migration.
 
 - List all noncompleted retained fixtures, regardless of kickoff, and all
   completed fixtures whose kickoff is in `[from, until)`. The interval must not
   exceed fourteen days. Extra explicitly reviewed completed history is allowed.
   The manifest is capped at 128 fixtures and 2 MiB. A larger/missing inventory
   blocks apply; do not split it into partial applies to evade coverage.
+- Declare independent `teams` and `competitions` arrays, up to 512 teams and
+  128 competitions. Each entry pins its canonical ID, ESPN source ID,
+  `observed_at` and `evidence_sha256`. Include the complete reviewed available
+  known-parent crosswalk, not only the fixtures' participants. Fixture entries
+  must match these explicit declarations exactly; nothing is inferred from
+  names or fixture membership. Duplicate canonical or source IDs are rejected
+  even when the repeated pair is identical. A parent-only manifest is allowed
+  only when no fixture requires review under the unchanged inventory rule.
+  Parent identity evidence may be historical but cannot be future-dated; the
+  fifteen-minute freshness rule applies to never-played fixture transfers.
 - Pin exact canonical home/away/competition IDs and source participant/competition
   IDs, competition route and kickoff. Source IDs are not canonical numbers.
   Existing parent registries must exist after the additive backfill; preparation
@@ -214,11 +228,13 @@ After separately approved migrations, inspect the consistent read-only preview:
 /found-footy-ops prepare-football-cutover --manifest '<reviewed-manifest.json>'
 ```
 
-It returns bounded per-fixture diagnostics, missing inventory and an
-`expected_token` only when eligible. Preview creates no bindings, allocations,
+It returns bounded per-team, per-competition and per-fixture diagnostics, missing
+inventory and an `expected_token` only when eligible. Preview creates no bindings, allocations,
 leases, audits, time credit or source probes. The token hashes the normalized
-manifest and relevant canonical/reference/ownership facts, not heavy retained
-documents or changing database time.
+manifest and relevant canonical/reference/ownership facts, including catalog
+metadata and both reference directions for every declared parent. A priority or
+binding change outside the fixture window still invalidates approval. The token
+does not hash heavy retained documents or changing database time.
 
 Before approving apply, pause/drain all competing schedules and executions,
 stop/drain old worker replicas, and exclude manual/reset/backfill writers.
@@ -234,8 +250,11 @@ exact token and one retained operation UUID:
 
 One thirty-second operation commits all parent/fixture bindings, eligible
 transfers and a global `football.cutover_applied` receipt together, or rolls them
-all back. Apply takes the existing identity → health → sorted fixture locks and
-rechecks the preview. It never substitutes a fresh token after drift.
+all back. Apply takes the existing identity → health → sorted fixture locks,
+then sorted team/competition catalog row locks and rechecks the preview. It
+binds each parent once, not once per fixture. It never substitutes a fresh token
+after drift. The version-2 receipt includes `committed_teams`,
+`committed_competitions` and the existing `committed` fixture list.
 
 Retain the manifest, token and operation UUID. A lost-response retry with that
 same request returns `already_applied`, the immutable receipt and a distinct

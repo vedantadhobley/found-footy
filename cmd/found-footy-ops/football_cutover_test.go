@@ -43,8 +43,15 @@ func (f *footballCutoverStoreFake) ApplyFootballCutover(_ context.Context, reque
 func footballCutoverTestManifest() pg.FootballCutoverManifest {
 	from := time.Date(2026, time.November, 17, 0, 0, 0, 0, time.UTC)
 	return pg.FootballCutoverManifest{
-		Version: 1, From: from, Until: from.Add(14 * 24 * time.Hour),
+		Version: pg.FootballCutoverVersion, From: from, Until: from.Add(14 * 24 * time.Hour),
 		ActivationWindowSeconds: 900, UnstartedGraceSeconds: 6 * 60 * 60,
+		Teams: []pg.FootballCutoverTeam{
+			{TeamID: 10, SourceTeamID: "1", ObservedAt: from, EvidenceSHA256: strings.Repeat("a", 64)},
+			{TeamID: 20, SourceTeamID: "2", ObservedAt: from, EvidenceSHA256: strings.Repeat("a", 64)},
+		},
+		Competitions: []pg.FootballCutoverCompetition{
+			{CompetitionID: 30, SourceCompetitionID: "23", ObservedAt: from, EvidenceSHA256: strings.Repeat("a", 64)},
+		},
 		Fixtures: []pg.FootballCutoverFixture{{
 			FixtureID: 123, HomeTeamID: 10, AwayTeamID: 20, CompetitionID: 30,
 			ExpectedEpoch: 0, Action: pg.CutoverTransferUnplayed,
@@ -174,12 +181,15 @@ func TestFootballCutoverManifestFailsBeforeConfiguration(t *testing.T) {
 	}{
 		{name: "empty", body: nil, want: "decode cutover manifest"},
 		{name: "malformed", body: []byte(`{"version":`), want: "decode cutover manifest"},
-		{name: "unknown", body: []byte(strings.Replace(string(raw), `"version":1`, `"version":1,"typo":true`, 1)), want: `unknown field "typo"`},
+		{name: "unknown", body: []byte(strings.Replace(string(raw), `"version":2`, `"version":2,"typo":true`, 1)), want: `unknown field "typo"`},
 		{name: "nested_unknown", body: []byte(strings.Replace(string(raw), `"fixture_id":123`, `"fixture_id":123,"typo":true`, 1)), want: `unknown field "typo"`},
+		{name: "team_unknown", body: []byte(strings.Replace(string(raw), `"team_id":10`, `"team_id":10,"typo":true`, 1)), want: `unknown field "typo"`},
+		{name: "competition_unknown", body: []byte(strings.Replace(string(raw), `"source_competition_id":"23"`, `"source_competition_id":"23","typo":true`, 1)), want: `unknown field "typo"`},
+		{name: "legacy_fixture_only_version", body: []byte(strings.Replace(string(raw), `"version":2`, `"version":1`, 1)), want: "validate cutover manifest"},
 		{name: "trailing_document", body: append(append([]byte{}, raw...), []byte(` {}`)...), want: "exactly one JSON document"},
 		{name: "trailing_junk", body: append(append([]byte{}, raw...), []byte(` invalid`)...), want: "exactly one JSON document"},
 		{name: "oversize", body: []byte(strings.Repeat(" ", pg.MaximumFootballCutoverBytes+1)), want: "exceeds"},
-		{name: "invalid_contract", body: []byte(`{"version":1}`), want: "validate cutover manifest"},
+		{name: "invalid_contract", body: []byte(`{"version":2}`), want: "validate cutover manifest"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			path := writeFootballCutoverTestFile(t, tc.body)
@@ -189,6 +199,37 @@ func TestFootballCutoverManifestFailsBeforeConfiguration(t *testing.T) {
 	}
 	require.ErrorContains(t, prepareFootballCutover([]string{"--manifest", t.TempDir()}), "regular file")
 	require.ErrorContains(t, prepareFootballCutover([]string{"--manifest", filepath.Join(t.TempDir(), "missing.json")}), "stat cutover manifest")
+}
+
+// TestFootballCutoverParentCatalogFailsBeforeConfiguration prevents fixture-derived or oversized implicit catalog changes.
+func TestFootballCutoverParentCatalogFailsBeforeConfiguration(t *testing.T) {
+	t.Setenv("PG_MAX_CONNS", "not-an-integer")
+	for _, tc := range []struct {
+		name   string
+		change func(*pg.FootballCutoverManifest)
+	}{
+		{name: "missing_teams", change: func(m *pg.FootballCutoverManifest) { m.Teams = nil }},
+		{name: "missing_competitions", change: func(m *pg.FootballCutoverManifest) { m.Competitions = nil }},
+		{name: "unlisted_team", change: func(m *pg.FootballCutoverManifest) { m.Teams = m.Teams[:1] }},
+		{name: "conflicting_competition", change: func(m *pg.FootballCutoverManifest) { m.Competitions[0].SourceCompetitionID = "99" }},
+		{name: "duplicate_team", change: func(m *pg.FootballCutoverManifest) { m.Teams = append(m.Teams, m.Teams[0]) }},
+		{name: "duplicate_competition", change: func(m *pg.FootballCutoverManifest) {
+			m.Competitions = append(m.Competitions, m.Competitions[0])
+		}},
+		{name: "too_many_teams", change: func(m *pg.FootballCutoverManifest) {
+			m.Teams = make([]pg.FootballCutoverTeam, pg.MaximumFootballCutoverTeams+1)
+		}},
+		{name: "too_many_competitions", change: func(m *pg.FootballCutoverManifest) {
+			m.Competitions = make([]pg.FootballCutoverCompetition, pg.MaximumFootballCutoverCompetitions+1)
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			manifest := footballCutoverTestManifest()
+			tc.change(&manifest)
+			err := prepareFootballCutover([]string{"--manifest", footballCutoverTestFile(t, manifest)})
+			require.ErrorContains(t, err, "validate cutover manifest")
+		})
+	}
 }
 
 // TestFootballCutoverManifestNormalizesBeforePlanning makes review order and timezone independent of operator serialization.
@@ -201,6 +242,12 @@ func TestFootballCutoverManifestNormalizesBeforePlanning(t *testing.T) {
 	manifest.From, manifest.Until = manifest.From.In(zone), manifest.Until.In(zone)
 	manifest.Fixtures[0].ObservedAt = manifest.Fixtures[0].ObservedAt.In(zone)
 	manifest.Fixtures[0].Match.Kickoff = manifest.Fixtures[0].Match.Kickoff.In(zone)
+	manifest.Teams[0], manifest.Teams[1] = manifest.Teams[1], manifest.Teams[0]
+	manifest.Teams[0].ObservedAt = manifest.Teams[0].ObservedAt.In(zone)
+	manifest.Competitions = append([]pg.FootballCutoverCompetition{{
+		CompetitionID: 40, SourceCompetitionID: "24", ObservedAt: manifest.From, EvidenceSHA256: strings.Repeat("b", 64),
+	}}, manifest.Competitions...)
+	manifest.Competitions[1].ObservedAt = manifest.Competitions[1].ObservedAt.In(zone)
 	options, err := parseFootballCutoverOptions([]string{"--manifest", footballCutoverTestFile(t, manifest)})
 	require.NoError(t, err)
 	require.EqualValues(t, 123, options.request.Manifest.Fixtures[0].FixtureID)
@@ -209,6 +256,13 @@ func TestFootballCutoverManifestNormalizesBeforePlanning(t *testing.T) {
 	require.Equal(t, time.UTC, options.request.Manifest.Until.Location())
 	require.Equal(t, time.UTC, options.request.Manifest.Fixtures[1].ObservedAt.Location())
 	require.Equal(t, time.UTC, options.request.Manifest.Fixtures[1].Match.Kickoff.Location())
+	require.Equal(t, 10, options.request.Manifest.Teams[0].TeamID)
+	require.Equal(t, 20, options.request.Manifest.Teams[1].TeamID)
+	require.Equal(t, time.UTC, options.request.Manifest.Teams[1].ObservedAt.Location())
+	require.Equal(t, 30, options.request.Manifest.Competitions[0].CompetitionID)
+	require.Equal(t, 40, options.request.Manifest.Competitions[1].CompetitionID)
+	require.Equal(t, time.UTC, options.request.Manifest.Competitions[0].ObservedAt.Location())
+	require.Equal(t, time.UTC, options.request.Manifest.Competitions[1].ObservedAt.Location())
 }
 
 // TestFootballCutoverManifestByteBoundary accepts the documented maximum but never truncates a larger input into success.
@@ -227,7 +281,12 @@ func TestFootballCutoverManifestByteBoundary(t *testing.T) {
 func TestFootballCutoverDocumentedManifestIsValid(t *testing.T) {
 	manifest, err := readFootballCutoverManifest("../../docs/operations/football-cutover-manifest.example.json")
 	require.NoError(t, err)
+	require.Equal(t, pg.FootballCutoverVersion, manifest.Version)
+	require.Len(t, manifest.Teams, 3)
+	require.Len(t, manifest.Competitions, 2)
 	require.Len(t, manifest.Fixtures, 2)
+	require.Equal(t, 43, manifest.Teams[2].TeamID)
+	require.Equal(t, 61, manifest.Competitions[1].CompetitionID)
 	require.Equal(t, pg.CutoverBindCompleted, manifest.Fixtures[0].Action)
 	require.Equal(t, pg.CutoverTransferUnplayed, manifest.Fixtures[1].Action)
 }
