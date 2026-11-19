@@ -127,7 +127,8 @@ the current branch.
   assures owners after retried/no-op imports and bounds never-started tracking.
   Six-hour NS/PST deferral preserves identity/history and slow refresh; legacy
   transfers require explicit per-fixture review. Native schedule installation
-  now creates paused jobs only; no production jobs changed.
+  now creates paused native jobs only; the separately approved legacy production
+  schedule pauses are recorded in the cutover ledger.
 - **Removal recovery:** Trusted negatives now clear the ended candidate cutoff,
   preserving diagnostic facts; removal/reclaim/return tests prove fresh cutoff,
   UUID and full minute. Ordinary gaps preserve live candidate cutoffs.
@@ -187,6 +188,12 @@ the current branch.
   projections without allocating IDs or starting readers. Production remained
   unchanged; legacy poll timestamps changed during review, so pause/drain,
   fresh transfer evidence and the actual production token still gate apply.
+- **Production preparation:** At November 19, 03:12 UTC, the approved three
+  legacy source schedules are paused and their latest runs are complete;
+  Twitter maintenance is unchanged. No container was stopped/recreated and no
+  schema, mapping or provider changed. Both old workers still run; the
+  [rollout ledger](./operations/football-source-cutover.md#current-production-rollout)
+  records the bounded checks and remaining approval gates.
 - **Writer-isolation slice:** Guarded legacy mutations, direct fixture/event
   writes and health receipts now reject native provenance/current authority
   before mutations, cached receipts and transition no-ops. Mixed health polls

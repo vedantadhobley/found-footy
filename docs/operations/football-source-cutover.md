@@ -1,11 +1,37 @@
 # Football source selection and cutover
 
 **State:** implemented locally on `feat/espn-primary-provider`; not deployed.
-Production still uses API-Football. No production schedule, dotenv, migration,
-source binding or credential changed. The
+Production still runs the API-Football release. Its three source schedules are
+now explicitly paused as recorded below; no production dotenv, migration,
+source binding or credential changed, and no container was stopped/recreated. The
 [decision](../decisions/2026-11-16-source-cutover-requires-paused-and-drained-work.md)
 defines the boundary; [native ingestion](../orchestration/football-ingest.md)
 defines acquisition/onboarding.
+
+## Current production rollout
+
+At November 19, 2026, 03:12 UTC (November 18, 22:12 in New York), the approved
+production preparation has paused only `ingest-scheduled-daily`,
+`active-poll-scheduled` and `staging-poll-scheduled`. Raw schedule descriptions
+confirm each pause, zero buffered actions and no scheduled running execution.
+Other schedule fields are unchanged except the operational pause note.
+`twitter-maintenance-scheduled` remains unpaused and its definition is unchanged.
+
+The latest execution for each source schedule completed without pending work;
+running-workflow visibility and current downstream debt were empty at the check.
+The known historical August smoke checklist was excluded by its exact workflow
+ID, not by fixture. No fixture was active; the next staged kickoff was November
+20 at 00:30 UTC. These reads do not exclude a later manual start or prove old
+processes are stopped: both old worker replicas remain running.
+
+The API and existing media remain available. New source polling/ingestion stays
+paused until the approved ESPN cutover or an explicit resumption; do not leave
+this preparation state past the next match. No workflow was canceled, container
+stopped/recreated, database migrated, binding transferred or provider enabled.
+Worker stop/drain, schema/binding apply and release/enablement still require
+their separate approvals. Private before/after and latest-execution evidence
+is retained under `data/found-footy/provider-cutover-review-2026-11-18/` in
+`source-pause-2026-11-19/`, with its own hashes; earlier evidence is unchanged.
 
 ## One selected runtime
 
@@ -26,7 +52,8 @@ observe-only configuration. Both ready delivery and reconciliation receive the
 same resolved permission. This permits the existing guarded correction/removal,
 fixture-regression and retirement paths; it bypasses none of their SQL evidence,
 health, identity, lease, timer or downstream-settlement checks. Source selection
-alone does not enable mutations. Production flags and schedules are unchanged.
+alone does not enable mutations. Production flags remain unchanged; the legacy
+source schedule pauses above are the only applied rollout action.
 With permission off, removals/corrections and tracked terminal retirement remain
 held even after their time windows; that is bounded acceptance mode, not a
 finished routine-production cutover.
