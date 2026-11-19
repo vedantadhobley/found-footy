@@ -1,7 +1,10 @@
 # Canonical football identity and native events
 
-**State:** implemented locally on `feat/espn-primary-provider`, November 7,
-2026; not deployed. The local default-off fixture owner now calls these APIs.
+**State:** storage schema and legacy identity backfill applied in production on
+November 19, 2026; native runtime remains disabled. The
+[migration record](./operations/espn-schema-migration-2026-11-19.md) preserves the
+boundary: no ESPN bindings, authority or native events were created. The local
+default-off fixture owner calls these APIs.
 This extends
 [source storage](./football-source-storage.md), not the production reconciler.
 The later [reconciliation extension](./football-reconciliation.md) implements

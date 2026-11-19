@@ -97,6 +97,9 @@ decision supersedes an older target design).
 
 ## Historical evidence
 
+- [ESPN schema migration](./operations/espn-schema-migration-2026-11-19.md)
+  — approved production schema/backfill, owner-only recovery dump and full-restore
+  rehearsal; no ESPN bindings, runtime release or source enablement.
 - [ESPN parent-catalog preparation](./operations/espn-parent-catalog-preparation-2026-11-19.md)
   — reviewed version-2 identities, rebuilt immutable images and isolated real
   operator rehearsal; no production apply or source enablement.

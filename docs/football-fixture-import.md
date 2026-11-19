@@ -2,8 +2,10 @@
 
 **State:** implemented locally on `feat/espn-primary-provider`, November 9,
 2026. Later default-off [native ingestion](./orchestration/football-ingest.md)
-registers a caller; no production migration, provider transfer or campaign
-change occurred. This completes the source-to-fixture storage path, not the
+registers a caller; its [storage schema](./operations/espn-schema-migration-2026-11-19.md)
+is migrated in production, but the importer is not enabled and no provider
+transfer or campaign change occurred. This completes the source-to-fixture
+storage path, not the
 [native runtime](./design/proposals/espn-native-runtime.md).
 
 ## Discovery

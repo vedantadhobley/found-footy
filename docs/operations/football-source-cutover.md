@@ -1,10 +1,10 @@
 # Football source selection and cutover
 
-**State:** implemented locally on `feat/espn-primary-provider`; not deployed.
-Production still runs the API-Football release. Its three source schedules are
+**State:** native storage schema migrated; native runtime not deployed/enabled.
+Production still serves the API-Football release. Its three source schedules are
 now explicitly paused and both legacy workers are stopped as recorded below;
-no production dotenv, migration, source binding or credential changed, and no
-container was recreated. The
+the approved schema/backfill is applied, but no reviewed ESPN binding, production
+dotenv or credential changed and no application container was recreated. The
 [decision](../decisions/2026-11-16-source-cutover-requires-paused-and-drained-work.md)
 defines the boundary; [native ingestion](../orchestration/football-ingest.md)
 defines acquisition/onboarding.
@@ -34,11 +34,22 @@ confirm no running workflows, identical schedule descriptions and unchanged API/
 Twitter container identities, uptimes and restart counts. API health and the
 fixture read endpoint pass; Postgres, Garage and Temporal remain running.
 
+At 06:30:37–06:30:38 UTC, the separately approved
+[schema migration](./espn-schema-migration-2026-11-19.md) committed all ten pending
+files from candidate `483ed7fb`, after an owner-only backup and full restore
+rehearsal.
+It preserves historical IDs/facts and adds native storage plus legacy identity
+references; it creates no ESPN binding, authority or reader. Required-object,
+ledger, history and API checks pass. The old API stays online but must not be
+restarted against the new schema; deploy the compatible candidate before native
+writes. A shared maintenance run queued after worker stop remains unexecuted;
+it was inspected, not canceled or altered.
+
 The API and existing media remain available. New source polling/ingestion stays
 paused and workers are stopped until the approved ESPN cutover or an explicit
 resumption; do not leave this preparation state past the next match. No workflow
-was canceled, container recreated, database migrated, binding transferred or
-provider enabled. Schema/binding apply and release/enablement still require
+was canceled, application container recreated, binding transferred or provider
+enabled. Reviewed binding apply and release/enablement still require
 their separate approvals. Private before/after and latest-execution evidence
 is retained under `data/found-footy/provider-cutover-review-2026-11-18/` in
 `source-pause-2026-11-19/`, with its own hashes; earlier evidence is unchanged.
@@ -55,7 +66,7 @@ parents. Mutation permission off is not an allocation hold. The images are
 historical candidates, not the source-switch release. The
 [version-2 parent-catalog preparation](./espn-parent-catalog-preparation-2026-11-19.md)
 now records reviewed available identities, rebuilt candidates at `483ed7fb` and
-an isolated real-operator rehearsal. Production migration, fresh transfer
+an isolated real-operator rehearsal. Fresh transfer
 evidence/token, approved apply and runtime enablement still remain. The reviewed
 crosswalk covers current membership and fixtures, not every historical opponent.
 
@@ -79,8 +90,8 @@ same resolved permission. This permits the existing guarded correction/removal,
 fixture-regression and retirement paths; it bypasses none of their SQL evidence,
 health, identity, lease, timer or downstream-settlement checks. Source selection
 alone does not enable mutations. Production flags remain unchanged; the legacy
-source schedule pauses and approved legacy-worker stop above are the only applied
-rollout actions.
+source schedule pauses, approved legacy-worker stop and schema/backfill above
+are the only applied rollout actions.
 With permission off, removals/corrections and tracked terminal retirement remain
 held even after their time windows; that is bounded acceptance mode, not a
 finished routine-production cutover.

@@ -1,7 +1,8 @@
 # Football source identity and reader storage
 
-**State:** implemented locally on `feat/espn-primary-provider`, November 7,
-2026; not migrated to production. Later worker integration remains default-off.
+**State:** storage schema migrated to production on November 19, 2026; native
+worker integration remains disabled. The [migration record](./operations/espn-schema-migration-2026-11-19.md)
+separates the legacy identity backfill from still-unapplied ESPN bindings.
 This is the storage
 foundation for the [ESPN migration](./design/proposals/espn-primary-provider.md),
 not a completed provider cutover. API-Football still owns application ingestion
@@ -34,7 +35,9 @@ remains disconnected.
 | `source_occurrences` | One source match/play belongs to one fixture; actor and clock are not identity. |
 | Native columns on `events` | An occurrence plus positive application generation identifies one ordinary event UUID. |
 
-The migration creates no source mappings or authority assignments. A crosswalk
+The source-foundation migration creates no fixture mappings or authority
+assignments; the separate entity migration backfills only API-Football identity
+references. A crosswalk
 must first verify competition, participant identity, orientation and kickoff.
 `BindFixture` is retry-idempotent and rejects a different canonical destination
 or an unreviewed second current source ID. `ResolveFixture` can resolve retained
@@ -144,8 +147,10 @@ bindings only. Version 2 requires explicit independent team/competition catalogs
 including known parents outside fixture membership; their registry metadata and
 both reference directions are token-bound and included in the atomic receipt.
 No new migration is needed for this extension. Existing source recovery/health
-controls are not an operator reset. No production mapping, migration or authority
-changed; the separately approved legacy source schedule pauses remain in effect.
+controls are not an operator reset. No reviewed ESPN mapping or authority changed.
+The separately approved storage migration, legacy-worker drain and source schedule
+pauses are recorded in the
+[current cutover ledger](./operations/football-source-cutover.md#current-production-rollout).
 
 `fixture_source_state.health_evidence` retains versioned, bounded authority
 causes, causal baselines, source-policy generation and the last ordered delivery
@@ -182,7 +187,9 @@ audit and downstream checklist changes in the same transaction.
 Shared scanners now support native identity and nullable clock, and the
 canonical extension adds typed entity references, allocation and legacy backfill.
 **Do not insert native rows into production yet:** the local legacy-writer
-guards are not deployed, and consumer nullability needs its coordinated cutover.
+guards are not deployed, and old-client reload handling remains a cutover gate
+despite the compatible consumer deployment. See the
+[current rollout ledger](./operations/football-source-cutover.md#reviewed-rollout-order).
 New runtime creation paths must be source-aware before local allocation is
 enabled; a sequence cannot predict future raw vendor IDs.
 

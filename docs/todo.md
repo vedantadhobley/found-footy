@@ -177,7 +177,9 @@ the current branch.
   production state. Its receipt index/scope constraint add no table or column.
 - **Next:** Consumer old-client acceptance, current mapping
   approval/application, destructive-cap enablement and explicitly approved
-  migration/release/schedule enablement. Remove retired paid composition and
+  release/schedule enablement. The separately approved storage migration is
+  applied; this does not apply ESPN mappings or grant native ownership.
+  Remove retired paid composition and
   credentials after accepted cutover. Test safe
   cutover, not identical coverage or provider selection. Do not use timer Pending
   alone as a health gate.
@@ -194,6 +196,9 @@ the current branch.
   schema, mapping or provider changed. The separately approved stop/drain at
   06:09:30 UTC then cleanly stopped both old workers, with no running work and
   API/Twitter still online; the
+  [schema migration](./operations/espn-schema-migration-2026-11-19.md) then applied
+  the ten pending files with verified unchanged historical facts/API output.
+  No ESPN mappings or authority were created. The
   [rollout ledger](./operations/football-source-cutover.md#current-production-rollout)
   records the bounded checks and remaining approval gates.
 - **Parent-catalog cutover blocker:** [Image/config preparation](./operations/espn-release-preparation-2026-11-19.md)
@@ -210,7 +215,7 @@ the current branch.
   projected preview/apply/retry. All tracked teams/current fixture parents are
   covered, not all historical opponents; three retained competitions remain
   explicitly unmapped. Fresh production evidence/token and separately approved
-  migration, apply and release still gate enablement.
+  apply and release still gate enablement; the storage migration is applied.
   Do not substitute priority settings, fuzzy matching or unrelated historical
   fixture entries. Old version-1 rehearsal inputs are historical, not apply-ready.
 - **Writer-isolation slice:** Guarded legacy mutations, direct fixture/event
