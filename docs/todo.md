@@ -194,6 +194,15 @@ the current branch.
   schema, mapping or provider changed. Both old workers still run; the
   [rollout ledger](./operations/football-source-cutover.md#current-production-rollout)
   records the bounded checks and remaining approval gates.
+- **Parent-catalog cutover blocker:** [Image/config preparation](./operations/espn-release-preparation-2026-11-19.md)
+  found that the fixture-window manifest omits available known parent mappings:
+  88 available team pairs, including 84 tracked teams, and six known competition
+  parents. Native import would allocate new canonical parents for missing ESPN
+  references instead of reusing their existing IDs. No production duplicate was
+  created. Add explicit reviewed parent entries independent of fixture membership
+  to the guarded operation, inventory/review their evidence and pin an
+  outside-window import regression before source enablement. Do not substitute
+  priority settings, fuzzy matching or unrelated historical fixture entries.
 - **Writer-isolation slice:** Guarded legacy mutations, direct fixture/event
   writes and health receipts now reject native provenance/current authority
   before mutations, cached receipts and transition no-ops. Mixed health polls

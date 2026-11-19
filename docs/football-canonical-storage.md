@@ -47,6 +47,15 @@ legacy fixtures retain their old ordering. Native creation has a default-off
 owner caller; native membership must not enter the legacy-only alias/roster backfill
 inputs without their own source-aware migration.
 
+The [release-preparation review](./operations/espn-release-preparation-2026-11-19.md#pre-enable-blocker-complete-known-parent-bindings)
+confirmed a cutover completeness requirement: the retained fixture-window
+crosswalk covers only its participating parents. Missing ESPN references for
+otherwise known legacy entities still take the normal allocation path. Review
+and bind the complete available known parent catalog before native ingestion;
+neither competition priority nor the negative-mutation permission cap prevents
+that positive allocation. An independent reviewed-parent operator extension is
+proposed, not implemented; production remains on the legacy provider.
+
 ## Event identity and clocks
 
 `event.Event` now represents either a legacy natural key or an explicit native

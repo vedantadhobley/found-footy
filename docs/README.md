@@ -97,6 +97,9 @@ decision supersedes an older target design).
 
 ## Historical evidence
 
+- [ESPN release preparation](./operations/espn-release-preparation-2026-11-19.md)
+  — immutable image checks, inert configuration and the complete-parent-binding
+  blocker; not deployed or cleared for source enablement.
 - [ESPN cutover inventory and operator rehearsal](./design/audits/espn-cutover-review-2026-11-18.md)
   — refreshed retained-fixture crosswalk, fresh header/offline validation and
   isolated atomic-apply/retry evidence; no production change.

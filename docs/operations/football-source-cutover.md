@@ -33,6 +33,15 @@ their separate approvals. Private before/after and latest-execution evidence
 is retained under `data/found-footy/provider-cutover-review-2026-11-18/` in
 `source-pause-2026-11-19/`, with its own hashes; earlier evidence is unchanged.
 
+The [November 19 image preparation](./espn-release-preparation-2026-11-19.md)
+built and checked all four immutable application images at `7dcc4fcf`, without
+deploying them. It found a pre-enable gap: the fixture manifest does not bind
+all available known team/competition parents. Complete that reviewed crosswalk
+independently of fixture membership before native ingestion can allocate new
+parents. Mutation permission off is not an allocation hold. The images are
+prepared, not cleared for the source switch; the recommended operator extension
+and outside-window regression remain to implement and rebuild.
+
 ## One selected runtime
 
 `FOOTBALL_PROVIDER=api-football` preserves the existing production default.
