@@ -1,7 +1,8 @@
 # Native fixture ingestion and tracking
 
 **State:** local/default-off on `feat/espn-primary-provider`. Source selection
-and paused native schedule installation are implemented; production is unchanged.
+and paused native schedule installation are implemented; native ingestion is not
+enabled in production.
 API-Football still owns production ingestion. This connects the isolated
 [fixture importer](../football-fixture-import.md) to the existing
 [native owner](./football-feed.md), not a second video pipeline.
@@ -27,6 +28,13 @@ its following day. Lookahead is bounded, default thirty days, split into bounded
 HTTP acquisitions. All discovered matches validate before canonical writes.
 Priorities use the actual competition slug and an explicit fallback, not the seed
 league. Existing competition policy is not rewritten by retries.
+
+These discovery/import horizons are application policy, not ESPN quota claims.
+The paid provider's daily allowance does not constrain this native implementation,
+but that does not establish unlimited ESPN capacity or complete season-schedule
+semantics. Live readers attach to known match IDs; they do not replace discovery,
+canonical upserts or schedule refresh. Broader prepopulation can change separately
+from the source cutover without removing ingestion's responsibility.
 
 ## Workflows and recoverable effects
 

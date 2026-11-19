@@ -113,6 +113,10 @@ Worker drain, migration, actual binding apply, coherent release and native
 schedule enablement remain separate approved operations. Existing browser tabs
 must still load the already-deployed nullable consumer before source cutover.
 
+**Subsequent operation:** the [current rollout ledger](./football-source-cutover.md#current-production-rollout)
+records the approved clean stop of both old workers at 06:09:30 UTC. This later
+drain is not a deployment of these images or an application of the manifest.
+
 ## Private evidence
 
 Manifests, source receipts/bodies, review helpers, canonical snapshots, image

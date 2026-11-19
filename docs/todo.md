@@ -191,7 +191,9 @@ the current branch.
 - **Production preparation:** At November 19, 03:12 UTC, the approved three
   legacy source schedules are paused and their latest runs are complete;
   Twitter maintenance is unchanged. No container was stopped/recreated and no
-  schema, mapping or provider changed. Both old workers still run; the
+  schema, mapping or provider changed. The separately approved stop/drain at
+  06:09:30 UTC then cleanly stopped both old workers, with no running work and
+  API/Twitter still online; the
   [rollout ledger](./operations/football-source-cutover.md#current-production-rollout)
   records the bounded checks and remaining approval gates.
 - **Parent-catalog cutover blocker:** [Image/config preparation](./operations/espn-release-preparation-2026-11-19.md)

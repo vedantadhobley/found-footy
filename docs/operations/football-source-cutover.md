@@ -2,8 +2,9 @@
 
 **State:** implemented locally on `feat/espn-primary-provider`; not deployed.
 Production still runs the API-Football release. Its three source schedules are
-now explicitly paused as recorded below; no production dotenv, migration,
-source binding or credential changed, and no container was stopped/recreated. The
+now explicitly paused and both legacy workers are stopped as recorded below;
+no production dotenv, migration, source binding or credential changed, and no
+container was recreated. The
 [decision](../decisions/2026-11-16-source-cutover-requires-paused-and-drained-work.md)
 defines the boundary; [native ingestion](../orchestration/football-ingest.md)
 defines acquisition/onboarding.
@@ -22,16 +23,28 @@ running-workflow visibility and current downstream debt were empty at the check.
 The known historical August smoke checklist was excluded by its exact workflow
 ID, not by fixture. No fixture was active; the next staged kickoff was November
 20 at 00:30 UTC. These reads do not exclude a later manual start or prove old
-processes are stopped: both old worker replicas remain running.
+processes are stopped: both old worker replicas were still running at that check.
+
+At November 19, 06:09:30 UTC, the separately approved stop/drain completed for
+`found-footy-prod-worker-1` and `found-footy-prod-worker-2` only. Both exited zero,
+without OOM/error; each logged Temporal worker stops and a clean binary shutdown.
+The immediate precheck found no active fixtures, running workflows or current
+downstream debt, and confirmed paused/unbuffered legacy schedules. Postchecks
+confirm no running workflows, identical schedule descriptions and unchanged API/
+Twitter container identities, uptimes and restart counts. API health and the
+fixture read endpoint pass; Postgres, Garage and Temporal remain running.
 
 The API and existing media remain available. New source polling/ingestion stays
-paused until the approved ESPN cutover or an explicit resumption; do not leave
-this preparation state past the next match. No workflow was canceled, container
-stopped/recreated, database migrated, binding transferred or provider enabled.
-Worker stop/drain, schema/binding apply and release/enablement still require
+paused and workers are stopped until the approved ESPN cutover or an explicit
+resumption; do not leave this preparation state past the next match. No workflow
+was canceled, container recreated, database migrated, binding transferred or
+provider enabled. Schema/binding apply and release/enablement still require
 their separate approvals. Private before/after and latest-execution evidence
 is retained under `data/found-footy/provider-cutover-review-2026-11-18/` in
 `source-pause-2026-11-19/`, with its own hashes; earlier evidence is unchanged.
+The worker-drain prechecks, exact targets, terminal result, shutdown logs and
+service/schedule verification are retained beside it in
+`worker-drain-2026-11-19/`, with hashes. No container or durable data was deleted.
 
 The [November 19 image preparation](./espn-release-preparation-2026-11-19.md)
 built and checked all four immutable application images at `7dcc4fcf`, without
@@ -42,7 +55,7 @@ parents. Mutation permission off is not an allocation hold. The images are
 historical candidates, not the source-switch release. The
 [version-2 parent-catalog preparation](./espn-parent-catalog-preparation-2026-11-19.md)
 now records reviewed available identities, rebuilt candidates at `483ed7fb` and
-an isolated real-operator rehearsal. Production drain, migration, fresh transfer
+an isolated real-operator rehearsal. Production migration, fresh transfer
 evidence/token, approved apply and runtime enablement still remain. The reviewed
 crosswalk covers current membership and fixtures, not every historical opponent.
 
@@ -66,7 +79,8 @@ same resolved permission. This permits the existing guarded correction/removal,
 fixture-regression and retirement paths; it bypasses none of their SQL evidence,
 health, identity, lease, timer or downstream-settlement checks. Source selection
 alone does not enable mutations. Production flags remain unchanged; the legacy
-source schedule pauses above are the only applied rollout action.
+source schedule pauses and approved legacy-worker stop above are the only applied
+rollout actions.
 With permission off, removals/corrections and tracked terminal retirement remain
 held even after their time windows; that is bounded acceptance mode, not a
 finished routine-production cutover.
