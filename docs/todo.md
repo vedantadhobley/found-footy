@@ -202,8 +202,13 @@ the current branch.
   created. Version-2 explicit parent catalogs are now implemented locally in the
   guarded operation, with token-bound registry/reference review, atomic receipts
   and an outside-window import regression. They allocate no parent IDs and do
-  not weaken fixture inventory coverage. The complete evidence inventory/review,
-  new candidate build and separately approved apply remain before enablement.
+  not weaken fixture inventory coverage. The
+  [version-2 preparation](./operations/espn-parent-catalog-preparation-2026-11-19.md)
+  now records available crosswalk review, rebuilt candidates and successful
+  projected preview/apply/retry. All tracked teams/current fixture parents are
+  covered, not all historical opponents; three retained competitions remain
+  explicitly unmapped. Fresh production evidence/token and separately approved
+  migration, apply and release still gate enablement.
   Do not substitute priority settings, fuzzy matching or unrelated historical
   fixture entries. Old version-1 rehearsal inputs are historical, not apply-ready.
 - **Writer-isolation slice:** Guarded legacy mutations, direct fixture/event

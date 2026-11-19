@@ -91,8 +91,10 @@ fix requires a new candidate revision/build before deployment.
 **Follow-up:** the [version-2 parent-catalog extension](../decisions/2026-11-19-cutover-binds-independent-parent-catalogs.md)
 is now implemented locally with the outside-window import regression. The image
 identities and version-1 rehearsal in this record remain historical evidence;
-they do not contain that extension. Complete catalog evidence review and a new
-candidate build are still required. No production parent binding has been applied.
+they do not contain that extension. The later
+[parent-catalog preparation](./espn-parent-catalog-preparation-2026-11-19.md)
+records the reviewed available crosswalk, rebuilt version-2 candidates and
+isolated rehearsal. No production parent binding has been applied.
 
 ## Evidence
 

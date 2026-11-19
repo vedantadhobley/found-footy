@@ -39,9 +39,12 @@ deploying them. It found a pre-enable gap: the fixture manifest does not bind
 all available known team/competition parents. Complete that reviewed crosswalk
 independently of fixture membership before native ingestion can allocate new
 parents. Mutation permission off is not an allocation hold. The images are
-prepared, not cleared for the source switch. The version-2 operator extension
-and outside-window regression are now implemented locally; the complete parent
-catalog still needs evidence review, a new candidate build and approved apply.
+historical candidates, not the source-switch release. The
+[version-2 parent-catalog preparation](./espn-parent-catalog-preparation-2026-11-19.md)
+now records reviewed available identities, rebuilt candidates at `483ed7fb` and
+an isolated real-operator rehearsal. Production drain, migration, fresh transfer
+evidence/token, approved apply and runtime enablement still remain. The reviewed
+crosswalk covers current membership and fixtures, not every historical opponent.
 
 ## One selected runtime
 

@@ -97,6 +97,9 @@ decision supersedes an older target design).
 
 ## Historical evidence
 
+- [ESPN parent-catalog preparation](./operations/espn-parent-catalog-preparation-2026-11-19.md)
+  — reviewed version-2 identities, rebuilt immutable images and isolated real
+  operator rehearsal; no production apply or source enablement.
 - [ESPN release preparation](./operations/espn-release-preparation-2026-11-19.md)
   — immutable image checks, inert configuration and the complete-parent-binding
   blocker; not deployed or cleared for source enablement.

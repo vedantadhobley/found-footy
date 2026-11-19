@@ -59,7 +59,11 @@ now accepts independent team/competition catalogs, pins their complete registry/
 reference state in the review token and commits their bindings with the fixture
 batch and receipt. A later-import regression verifies canonical parent reuse
 outside the initial fixture window without parent allocation. Catalog review,
-new images and approved apply remain pending; production uses the legacy provider.
+new images and isolated rehearsal are recorded in the
+[parent-catalog preparation](./operations/espn-parent-catalog-preparation-2026-11-19.md);
+approved production apply remains pending. Current membership and fixture parents
+are covered; this is not an exhaustive historical crosswalk. Production uses the
+legacy provider.
 
 ## Event identity and clocks
 
