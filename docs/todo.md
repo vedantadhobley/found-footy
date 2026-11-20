@@ -263,6 +263,18 @@ the current branch.
   for expected AlreadyRunning responses every thirty seconds. Normalize that
   expected log severity without changing owner idempotency. The first live reader
   remains ready; this is not acquisition failure or duplicate reader creation.
+- **Competition metadata gap:** The
+  [ESPN metadata investigation](./espn.md#competition-metadata-coverage) found no
+  explicit fixture matchweek in the bounded event/scoreboard/core/week/team
+  resources for today's three domestic fixtures; do not claim global absence or
+  infer a round from dates/stage IDs. ESPN's French league resource does expose
+  country, but all 22 native fixtures currently have blank country/round. Audit
+  each public metadata field against an actual ESPN resource and implement
+  available enrichment without frontend inference. Separately, staged schedule
+  reconstruction clears known legacy round values when source round is absent;
+  preserve known facts on partial updates. Neither legacy preservation alone nor
+  a source-only parser patch supplies new-fixture matchweeks. Research only; no
+  implementation or production repair is approved by this finding.
 - **Writer-isolation slice:** Guarded legacy mutations, direct fixture/event
   writes and health receipts now reject native provenance/current authority
   before mutations, cached receipts and transition no-ops. Mixed health polls

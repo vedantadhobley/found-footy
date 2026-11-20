@@ -30,6 +30,44 @@ cast debounce votes, start searches or publish NATS. It is a usable library,
 not an installed production service. The separate comparison campaign ended at
 its recorded deadline; its retained evidence is unchanged.
 
+## Competition metadata coverage
+
+The November 20 matchweek investigation separates missing source coverage from
+missing adapter mappings. Preserving migrated API-Football values is not an
+ESPN-only acquisition strategy. A later partial live/schedule observation must
+not erase a fact already acquired, but new fixtures still need a real source.
+
+Bounded current-source findings:
+
+- Summary headers, league scoreboards, core event/competition resources and
+  linked season/group resources supplied no explicit matchweek for `ger.1`
+  `401884736`, `fra.1` `401876395` or `esp.1` `401882805`.
+- Each league's `/seasons/2026/types/1/weeks?limit=100` returned HTTP 200 with
+  `count=0`. Scoreboard calendars are date lists (`calendarType=day`), not rounds.
+  Troyes's `fixture=true` team schedule includes the exact French fixture but no
+  week/round field. Its default schedule returns results, not upcoming fixtures.
+- `seasonType.id=1` and opaque `type` values identify full-season stages, not
+  matchweeks. Unscoped core `/groups/1` labels even name old seasons; they must
+  not become current round facts. These checks do not prove every ESPN surface
+  lacks matchweeks. Website inspection stopped at access refusal/challenge.
+- ESPN's [French league resource](https://sports.core.api.espn.com/v2/sports/soccer/leagues/fra.1?lang=en&region=us)
+  explicitly supplies `country.name=France`. All 22 native-origin fixtures had
+  empty country/round in the read-only production snapshot; country is therefore
+  an identified acquisition/mapping gap, not evidence ESPN lacks that metadata.
+- Retained legacy German/French/Spanish fixtures had matchweeks 10/11/13.
+  `RefreshFixtureSchedule` reconstructs an unprotected staged projection with
+  empty source round, clearing the latter two. The already-live German fixture's
+  merge preserves its known round. This is a distinct local preservation defect.
+
+Next work is an explicit public-field-to-ESPN-resource mapping review, followed
+by acquisition/merge regressions. Competition metadata belongs in ingestion or
+bounded enrichment, not frontend inference or extra OCR. Do not infer matchweek
+from date, games played, stage ID or a different season's group. A genuine
+unavailable field needs an explicit product decision, not invented parity or a
+silent permanent dependence on retired paid data. No production/code change
+was made by this research. Raw evidence and headers are retained privately with
+hashes under `data/found-footy/provider-cutover-review-2026-11-18/competition-metadata-research-2026-11-20/`.
+
 ## Delivery and readiness
 
 The common numeric decoder accepts only exact nonnegative integer values,
