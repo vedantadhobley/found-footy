@@ -177,7 +177,10 @@ the current branch.
   and operation UUID. It starts no readers and allocates no IDs. The reviewed
   production apply is recorded below. Its receipt index/scope constraint add no
   table or column.
-- **Next:** Natural reader/event/video/terminal acceptance. Storage migration,
+- **Next:** Natural discovery completion and fixture terminal acceptance. The
+  first live Moore 12′ goal passed 60-second confirmation and reached a verified
+  public video 19 seconds later, with correct 0–0 → 0–1 score context and completed
+  event-update publications. Storage migration,
   bindings, configuration, runtime release, initial ingestion and separately
   approved native source schedule enablement are complete. Legacy jobs stay paused.
   Remove retired paid composition and

@@ -6,7 +6,8 @@ The separately approved binding batch committed at 16:33:06 UTC and native
 production configuration was added and validated at 17:15:25 UTC. The coherent
 runtime release completed at 19:05 UTC and approved initial native ingestion
 passed at 19:12:58 UTC. The three native source schedules were separately approved
-and enabled at 19:19 UTC; natural fixture/event/video validation is in progress.
+and enabled at 19:19 UTC. The first live goal reached a verified public video;
+discovery completion and terminal fixture retirement remain under validation.
 The [cutover ledger](./football-source-cutover.md#current-production-rollout)
 owns the current runtime state and separate approval gates. Earlier candidates
 and manifests remain historical evidence, not current apply instructions.
@@ -192,8 +193,8 @@ runtime release target. No production inference, browser search or reader ran.
 
 ## Remaining acceptance and separately scoped work
 
-1. Verify natural reader readiness, a new event's confirmation/search/video path
-   and terminal retirement. Deployment health alone is not that proof.
+1. Verify discovery completion and terminal retirement. Natural reader readiness
+   and the first live goal's confirmation/search/video/publication path passed.
 2. Keep old source schedules paused. Missed MLS incident/video recovery, paid
    credential removal, retired composition cleanup and the maintenance startup
    race remain separate work, not implied by source enablement.
@@ -294,6 +295,36 @@ acquisition; normalizing that expected response is a follow-up, not a release fi
 Exact before/after definitions, toggle outputs, first-watchdog history/output and
 explicit terminal success are retained privately with hashes under
 `data/found-footy/provider-cutover-review-2026-11-18/native-schedule-enablement-2026-11-20/`.
+
+## First natural goal and public video
+
+Bayern–Köln's Mikey Moore goal at 12′ is the first live native goal, source match
+`401884736`, play `55408476`, ordinary event UUID
+`80a6a761-2d61-4f79-a183-0941697b4287`, generation one. Production audit records
+first receipt at 19:43:28.267723 UTC and confirmation at 19:44:28.300524 UTC:
+60.033 uninterrupted seconds before the normal EventWorkflow started.
+
+Its first public share, `s_1e1957c5f3a1`, committed at 19:44:47.437389 UTC,
+19.137 seconds after confirmation and 79.170 seconds after first receipt. It is
+1280×720, reported 30 fps, 30.72 seconds, timestamp-verified at broadcast minute
+11 against the reported 12′ event. The targeted REST projection carries away-side
+attribution, correct 0–0 → 0–1 score context, player/assist identities and the share.
+The user reports seeing the video in the frontend; this was not a separate
+instrumented browser/SSE acceptance test.
+
+At the bounded workflow check, all eighteen event-update publication activities
+completed, with no recorded activity failure or timeout. Durable discovery had
+rendered usable searches without unavailable attempts; candidate outcomes included
+promotion, duplicates and shape rejections, not processing loss. Discovery was
+still running normally, so popularity/clip membership may change. The source
+reader remained ready with a live lease and no acquisition failure.
+
+Read-only source/audit/candidate/share evidence, event workflow history, REST
+projection and checks are retained privately with verified hashes under
+`data/found-footy/provider-cutover-review-2026-11-18/first-native-goal-2026-11-20/`.
+No production write, replay, restart or manual publication was performed for
+this acceptance check. EventWorkflow completion and final fixture retirement
+remain separate natural proof.
 
 ## Retained private evidence
 

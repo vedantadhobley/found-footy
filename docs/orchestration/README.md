@@ -22,7 +22,7 @@ the same commit. Per the [2026-07-07 working rule](../decisions.md).
   deduplication, persistence, and completion.
 - [`twitter-maintenance.md`](./twitter-maintenance.md) — fixture-independent
   authentication persistence and live-search DOM canary.
-- [Native fixture ownership](./football-feed.md) — local opt-in ESPN reader,
+- [Native fixture ownership](./football-feed.md) — deployed ESPN reader,
   durable source recovery and asynchronous existing pipeline dispatch.
 - [Native ingestion and tracking](./football-ingest.md) — default-off membership,
   fixture import, reviewed owner startup and bounded delayed-fixture tracking.
@@ -30,22 +30,22 @@ the same commit. Per the [2026-07-07 working rule](../decisions.md).
 
 ## Workflow inventory
 
-The legacy ingest/poll rows describe current production and legacy selection.
-Local ESPN selection registers its native coordinators instead; shared event/
+The legacy ingest/poll rows describe API-Football selection; their production
+schedules remain paused. Deployed ESPN selection registers native coordinators instead; shared event/
 media/maintenance workflows stay available. See the
 [source-cutover ledger](../operations/football-source-cutover.md) for startup gates
 and separate schedule enablement.
 
 | Workflow | Status | Trigger | Location |
 |---|---|---|---|
-| IngestWorkflow | ✓ scheduled | Temporal Schedule `ingest-scheduled-daily` (`5 0 * * *`) | `internal/workflow/ingest.go` |
-| ActivePollWorkflow | ✓ scheduled | Temporal Schedule `active-poll-scheduled` (IntervalSpec 30s default) | `internal/workflow/active_poll.go` |
-| StagingPollWorkflow | ✓ scheduled | Temporal Schedule `staging-poll-scheduled` (cron `*/15 * * * *` default) | `internal/workflow/staging_poll.go` |
+| IngestWorkflow | legacy mode; production paused | Temporal Schedule `ingest-scheduled-daily` (`5 0 * * *`) | `internal/workflow/ingest.go` |
+| ActivePollWorkflow | legacy mode; production paused | Temporal Schedule `active-poll-scheduled` (IntervalSpec 30s default) | `internal/workflow/active_poll.go` |
+| StagingPollWorkflow | legacy mode; production paused | Temporal Schedule `staging-poll-scheduled` (cron `*/15 * * * *` default) | `internal/workflow/staging_poll.go` |
 | TwitterMaintenanceWorkflow | ✓ scheduled | Temporal Schedule `twitter-maintenance-scheduled` (cron `17 */6 * * *` default) | `internal/workflow/twitter_maintenance.go` |
-| EventWorkflow | ✓ spawned | `ReconcileFixture` starts `event-{id}` when `downstream_triggered` flips. | `internal/workflow/event.go` + `event_pipeline*.go` |
+| EventWorkflow | ✓ spawned | The selected native owner or legacy reconciler starts `event-{id}` after confirmation, using the shared durable downstream contract. | `internal/workflow/event.go` + `event_pipeline*.go` |
 | VideoWorkflow | ✓ replay compatibility | EventWorkflow histories started before FF-022 retain their awaited child per candidate; new executions schedule the two activities directly around an exact-MD5 claim. | `internal/workflow/video.go` |
-| FootballFeedWorkflow | local opt-in, not deployed | Explicit start for a reviewed active source authority; no new schedule or automatic transfer. | `internal/workflow/football_feed.go` |
-| FootballIngestWorkflow / FootballFeedWatchdogWorkflow / FootballScheduleRefreshWorkflow | local opt-in, not deployed | ESPN mode installs distinct daily/fast/slow schedules paused; separate enablement required. | `internal/workflow/football_ingest*.go` |
+| FootballFeedWorkflow | ✓ production owner | Native controllers assure the reviewed active authority; no automatic legacy transfer. | `internal/workflow/football_feed.go` |
+| FootballIngestWorkflow / FootballFeedWatchdogWorkflow / FootballScheduleRefreshWorkflow | ✓ production scheduled | Native daily/fast/slow schedules are explicitly enabled after paused installation and reviewed cutover. | `internal/workflow/football_ingest*.go` |
 | ~~VideoValidationWorkflow~~ / ~~AssetPersistenceWorkflow~~ | ⊘ superseded | Validation and persistence run as activities inside EventWorkflow's serialized queue. | — |
 
 **Note on the ActivePoll + StagingPoll split** (2026-07-11): plan §5 W2
@@ -60,7 +60,9 @@ same time — the "Pre" prefix was misleading.
 
 ### Spawn + tracking map
 
-The current spawn mechanism and retained compatibility boundary are:
+The native owner uses the same downstream tracking contract below; its source
+graph is documented in [native fixture ownership](./football-feed.md). The
+legacy monitor graph and retained compatibility boundary are:
 
 - **Monitor → EventWorkflow — Temporal client `StartWorkflow`, pg-tracked.**
   The four scheduled workflows are independent Temporal Schedules;

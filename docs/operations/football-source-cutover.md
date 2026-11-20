@@ -3,8 +3,9 @@
 **State:** ESPN is selected at `cc977031`; initial ingestion passed and all three
 native source schedules are enabled. Both workers, API and Twitter run the
 compatible release. All three legacy source schedules remain paused. The approved
-schema/backfill, reviewed bindings and native configuration are applied. Natural
-fixture/event/video acceptance is in progress; credentials are unchanged. The
+schema/backfill, reviewed bindings and native configuration are applied. First
+live goal/video delivery passed; discovery completion and terminal acceptance
+remain in progress. Credentials are unchanged. The
 [decision](../decisions/2026-11-16-source-cutover-requires-paused-and-drained-work.md)
 defines the boundary; [native ingestion](../orchestration/football-ingest.md)
 defines acquisition/onboarding.
