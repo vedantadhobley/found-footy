@@ -1,8 +1,8 @@
 # Native fixture ingestion and tracking
 
 **State:** deployed at `cc977031` on November 20. Production selects ESPN and
-installs native schedules paused; initial ingestion and source schedule enablement
-remain separately approval-gated. Old source jobs remain paused. Follow the
+installs new native schedules paused. Production initial ingestion passed and the
+three native source schedules are now explicitly enabled; old jobs remain paused. Follow the
 [current rollout](../operations/football-source-cutover.md). This connects the
 [fixture importer](../football-fixture-import.md) to the existing
 [native owner](./football-feed.md), not a second video pipeline.

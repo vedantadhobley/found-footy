@@ -2,8 +2,8 @@
 
 **State:** implemented locally on `feat/espn-primary-provider`, November 15,
 2026, and deployed at `cc977031` on November 20. The
-[fixture owner](./orchestration/football-feed.md) calls this path; initial source
-execution and native schedule enablement remain pending in the
+[fixture owner](./orchestration/football-feed.md) calls this path; source schedules
+are enabled and production acceptance is recorded in the
 [current rollout](./operations/football-source-cutover.md).
 This extends [source storage](./football-source-storage.md) and
 [canonical storage](./football-canonical-storage.md); the
@@ -118,27 +118,28 @@ Direct legacy fixture/event writers and health receipts now use the same
 ownership fence before mutations and retry/no-op handling. Passive staging
 selectors exclude native rows before HTTP, while public/history readers remain
 source-independent. Provider-neutral downstream completion preserves native
-removal state. These local guards are not deployed.
+removal state. These guards are deployed with the source-exclusive runtime.
 
-Still required before runtime enablement:
+Deployment and acceptance boundaries:
 
-- The owner/reader lane, claim bridge, durable acquisition holds and independent
-  effects now exist locally. Reviewed onboarding and bounded live runtime
-  acceptance are still required; there is no production launcher.
+- The deployed owner/reader lane, claim bridge, acquisition holds and independent
+  effects use reviewed onboarding. Natural live event/video and terminal
+  acceptance remain distinct from successful runtime startup.
 - Native status/results, guarded grace/completion, semantic policy and legacy
-  ownership fences now exist locally. Runtime mutation permission defaults off
-  pending reviewed production enablement. Named warm-up has
-  counter-independent browser ownership; retirement also checks obligations
-  without timer credit.
+  ownership fences are deployed. Permission defaults off but production
+  explicitly enables it with enforced health. Named warm-up has
+  counter-independent browser ownership; retirement checks obligations without
+  timer credit.
 - Explicit treatment of later clock/name edits in immutable downstream workflow
   inputs; updating a database row does not update an already running search.
-- Removed-return cutoff recovery is fixed locally: trusted negatives clear the
+- Removed-return cutoff recovery is deployed: trusted negatives clear the
   ended positive-candidate cutoff, gaps preserve that nil state, and the next
   positive candidate starts a fresh cutoff. Diagnostic incident facts remain.
   Ordinary positive/provisional recovery keeps its cutoff. Real PostgreSQL
   regressions cover removal/reclaim/return and a fresh generation/full minute.
-- Reviewed identity onboarding, retirement of raw vendor-ID creation, consumer
-  nullability acceptance and separately approved migration/deployment.
+- Reviewed mappings, nullable consumer, source-exclusive startup and production
+  migration/deployment are recorded in the current rollout. Old raw-ID source
+  jobs remain paused; removing their retired code/credentials is separate work.
 
 ## Validation
 

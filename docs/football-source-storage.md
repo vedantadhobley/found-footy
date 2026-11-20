@@ -1,19 +1,19 @@
 # Football source identity and reader storage
 
 **State:** storage schema migrated to production on November 19, 2026; native
-runtime deployed at `cc977031` on November 20, with source schedules still paused.
+runtime deployed at `cc977031` on November 20, with native source schedules enabled.
 The [migration record](./operations/espn-schema-migration-2026-11-19.md)
 separates the legacy identity backfill from the later
 [reviewed ESPN binding batch](./operations/espn-resume-preparation-2026-11-20.md#approved-production-binding-batch),
 applied November 20 without starting readers.
 This is the storage
-foundation for the [ESPN migration](./design/proposals/espn-primary-provider.md),
-not a completed provider cutover. Legacy source jobs remain paused and workers
-now select ESPN;
-reviewed unplayed fixtures have ESPN authority but no reader sessions. The
+foundation for the reviewed [ESPN migration](./design/proposals/espn-primary-provider.md).
+Legacy source jobs remain paused and workers
+now select ESPN. Reviewed unplayed fixtures have ESPN authority; reader sessions
+require the separate eligibility/claim boundary below. The
 default-off [fixture owner](./orchestration/football-feed.md) supplies the
-persistence caller. Initial source execution remains separately gated by the
-[current rollout](./operations/football-source-cutover.md).
+persistence caller. The [current rollout](./operations/football-source-cutover.md)
+owns production acceptance and operational state.
 
 ## Scope and identity
 
@@ -24,11 +24,10 @@ NATS. The later [canonical extension](./football-canonical-storage.md) adds fenc
 native generation creation. The [fixture import extension](./football-fixture-import.md)
 adds guarded native fixture creation/staging refresh. The reconciliation owner
 is opt-in; the [native ingestion/controller path](./orchestration/football-ingest.md)
-now registers locally without creating schedules. The
+registers the caller; new schedules are installed paused and enabled separately. The
 [reconciliation extension](./football-reconciliation.md) now folds
 ordered deliveries into bounded occurrence episodes and applies the accepted
-continuous-minute policy. Its local opt-in owner reuses those APIs; production
-remains disconnected.
+continuous-minute policy. Its deployed owner reuses those APIs.
 
 | Storage | Invariant |
 |---|---|
@@ -191,9 +190,9 @@ audit and downstream checklist changes in the same transaction.
 
 Shared scanners now support native identity and nullable clock, and the
 canonical extension adds typed entity references, allocation and legacy backfill.
-**Do not insert native rows into production yet:** the local legacy-writer
-guards are not deployed, and old-client reload handling remains a cutover gate
-despite the compatible consumer deployment. See the
+The legacy-writer guards and compatible consumer are deployed. Native creation
+must still use the reviewed source-aware runtime and fenced owner, never direct
+raw-ID writes or unreviewed authority changes. See the
 [current rollout ledger](./operations/football-source-cutover.md#reviewed-rollout-order).
 New runtime creation paths must be source-aware before local allocation is
 enabled; a sequence cannot predict future raw vendor IDs.

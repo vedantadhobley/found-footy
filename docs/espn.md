@@ -1,10 +1,10 @@
 # ESPN acquisition adapter
 
 **Implementation state:** native runtime deployed at `cc977031` on November 20;
-initial production ingestion and source schedule enablement remain pending.
+initial production ingestion passed and native source schedules are enabled.
 The [fixture owner](./orchestration/football-feed.md) connects acquisition,
 storage, timers and the existing pipeline. Reviewed legacy bindings are applied,
-but no production reader has started. Follow the
+with reader eligibility enforced separately. Follow the
 [current rollout](./operations/football-source-cutover.md) for operational gates,
 the [migration plan](./design/proposals/espn-primary-provider.md)
 and [native runtime design](./design/proposals/espn-native-runtime.md) for the

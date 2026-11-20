@@ -3,8 +3,8 @@
 **Implementation state:** pure contract and native rich-document decoder added
 November 6, 2026, under [`internal/domain/football`](../internal/domain/football/)
 and [`internal/infra/espn`](../internal/infra/espn/). The native runtime is deployed
-at `cc977031`; its schema and reviewed bindings are applied, but source schedules
-remain paused pending first ingestion. Follow the
+at `cc977031`; its schema, reviewed bindings and source schedules are enabled.
+Follow the
 [current rollout](./operations/football-source-cutover.md) and
 [ESPN migration decision](./decisions/2026-11-05-espn-becomes-primary-football-provider.md)
 and [delivery plan](./design/proposals/espn-primary-provider.md) for the remaining

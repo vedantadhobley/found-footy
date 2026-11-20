@@ -5,7 +5,8 @@ separately approved two-row historical result repair applied at 16:23:07 UTC.
 The separately approved binding batch committed at 16:33:06 UTC and native
 production configuration was added and validated at 17:15:25 UTC. The coherent
 runtime release completed at 19:05 UTC and approved initial native ingestion
-passed at 19:12:58 UTC. Routine source schedule enablement remains pending.
+passed at 19:12:58 UTC. The three native source schedules were separately approved
+and enabled at 19:19 UTC; natural fixture/event/video validation is in progress.
 The [cutover ledger](./football-source-cutover.md#current-production-rollout)
 owns the current runtime state and separate approval gates. Earlier candidates
 and manifests remain historical evidence, not current apply instructions.
@@ -13,9 +14,9 @@ and manifests remain historical evidence, not current apply instructions.
 ## Production and today's fixtures
 
 The four application processes now run `cc977031` with zero restarts. All three
-legacy and all three new native source schedules remain paused. The schema,
-bindings and reviewed native configuration are applied, but no reader session
-has been claimed. The old `4a45e2a` processes are no longer running; do not restart
+legacy source schedules remain paused; all three native schedules are enabled.
+Schema, bindings and reviewed native configuration are applied. Reader sessions
+remain subject to normal eligibility/claims. The old `4a45e2a` processes are no longer running; do not restart
 them against the new schema and prepared ESPN authorities.
 
 Before the approved repair, production retained 38 staged fixtures, no active
@@ -189,11 +190,13 @@ storage, synthetic H.264 and manifest-version rejection/acceptance checks pass.
 Images are local, not registry-published or deployed. VNC is built but is not a
 runtime release target. No production inference, browser search or reader ran.
 
-## Remaining explicit actions
+## Remaining acceptance and separately scoped work
 
-1. Approve native source schedule enablement after acceptance, leaving
-   old source schedules paused. Natural source/event/video delivery still owes
-   production proof; deployment health alone is not that proof.
+1. Verify natural reader readiness, a new event's confirmation/search/video path
+   and terminal retirement. Deployment health alone is not that proof.
+2. Keep old source schedules paused. Missed MLS incident/video recovery, paid
+   credential removal, retired composition cleanup and the maintenance startup
+   race remain separate work, not implied by source enablement.
 
 Approval of one step is not approval of the adjacent steps. No paid credential
 was removed. There is no automatic source flip-back after native allocation.
@@ -257,6 +260,40 @@ database/API comparisons and terminal acceptance are retained with verified hash
 under `data/found-footy/provider-cutover-review-2026-11-18/initial-native-ingest-2026-11-20/`.
 The two repaired MLS fixtures remain event-free: completed legacy imports do not
 automatically recover their six missed goals/videos.
+
+## Approved native schedule enablement
+
+Separate approval enabled exactly the daily ingestion, fast watchdog and slow
+refresh schedules at 19:18:58–19:19:00 UTC. All native/legacy definitions were
+checked before mutation. The actual native workflow types, task queue, SKIP and
+60-second catch-up policies matched the reviewed values, including scheduled
+daily retention. Only native pause state and explanatory notes changed; no manual
+schedule trigger or backfill was issued. All three legacy definitions remain
+unchanged, paused and unbuffered.
+
+The first naturally scheduled watchdog, at 19:19 UTC, completed with
+`Considered=0`, `Ensured=0`, correctly before the five-minute pre-kickoff window.
+The next daily run is November 21 at 00:05 UTC; slow refresh runs at 19:30 UTC.
+Natural event/video proof remains distinct from this control-plane success.
+Application processes remain running with zero restarts.
+
+At 19:25:00 UTC, the normal watchdog automatically started
+`football-feed-1575221-1` for Bayern–Köln, exactly five minutes before kickoff.
+The real acquisition activity accepted ESPN state under the reviewed `ger.1`
+route, authority epoch one and session generation one. At 19:25:27 UTC it was
+`ready`, with a live lease, revision one, wire MID 44, no refusal and no recorded
+failure. No manual fixture/reader start was needed. This proves natural source
+onboarding before kickoff, not new-goal/video or terminal-retirement behavior.
+
+Repeated watchdog assurance also emits adapter-level `temporal_start_failed`
+warnings for the expected `Workflow execution is already running` response. The
+owner remains the same running workflow and the controller accepts this as
+success. This is bounded log-severity noise, not a second reader or failed
+acquisition; normalizing that expected response is a follow-up, not a release fix.
+
+Exact before/after definitions, toggle outputs, first-watchdog history/output and
+explicit terminal success are retained privately with hashes under
+`data/found-footy/provider-cutover-review-2026-11-18/native-schedule-enablement-2026-11-20/`.
 
 ## Retained private evidence
 

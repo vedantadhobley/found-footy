@@ -10,8 +10,8 @@ whistle/grace policy below is unchanged.
 **State:** implemented locally on `feat/espn-primary-provider`, November 16,
 2026, and deployed at `cc977031` on November 20. The
 [feed owner](./orchestration/football-feed.md) uses this path. Production selects
-ESPN with enforced health/native permission, but source schedules remain paused
-pending initial ingestion; see the [current rollout](./operations/football-source-cutover.md).
+ESPN with enforced health/native permission and enabled native source schedules;
+see acceptance in the [current rollout](./operations/football-source-cutover.md).
 Mutation permission,
 including retirement, defaults off in worker composition; enabling it requires
 explicit configuration with enforced native health and reviewed cutover. The

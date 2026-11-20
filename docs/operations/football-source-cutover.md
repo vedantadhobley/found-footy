@@ -1,10 +1,10 @@
 # Football source selection and cutover
 
-**State:** native runtime deployed at `cc977031`; initial ingestion passed and
-source schedule enablement is still pending. Both workers, API and Twitter run the
-compatible release. All three legacy and all three new native source schedules
-are paused. The approved schema/backfill, reviewed bindings and native production
-configuration are applied. No source reader has started; credentials are unchanged. The
+**State:** ESPN is selected at `cc977031`; initial ingestion passed and all three
+native source schedules are enabled. Both workers, API and Twitter run the
+compatible release. All three legacy source schedules remain paused. The approved
+schema/backfill, reviewed bindings and native configuration are applied. Natural
+fixture/event/video acceptance is in progress; credentials are unchanged. The
 [decision](../decisions/2026-11-16-source-cutover-requires-paused-and-drained-work.md)
 defines the boundary; [native ingestion](../orchestration/football-ingest.md)
 defines acquisition/onboarding.
@@ -133,6 +133,22 @@ No reader started. Routine source schedules remain paused pending their explicit
 enablement; the [acceptance record](./espn-resume-preparation-2026-11-20.md#approved-initial-native-ingestion)
 retains exact input, history/output and API/SQL checks.
 
+At 19:18:58–19:19:00 UTC, separate approval enabled only
+`football-ingest-scheduled-daily`, `football-feed-watchdog-scheduled` and
+`football-schedule-refresh-scheduled`. Definitions, inputs and policy were
+revalidated first; only pause state/operational notes changed. All three legacy
+definitions remain identical and paused. The first natural watchdog at 19:19
+completed successfully with zero candidates, correctly before today's activation
+windows. Daily ingestion retains its normal future-discovery/retention input;
+next daily run is November 21 at 00:05 UTC, with slow refresh at 19:30 today.
+The [enablement record](./espn-resume-preparation-2026-11-20.md#approved-native-schedule-enablement)
+retains the exact before/after definitions and terminal proof.
+
+The 19:25 watchdog naturally activated Bayern–Köln and started its epoch-one
+owner, five minutes before kickoff. The real ESPN reader reached `ready` with a
+live lease, accepted revision/wire state and no acquisition failure. New-goal
+confirmation/video delivery and final retirement still owe natural proof.
+
 ## One selected runtime
 
 `FOOTBALL_PROVIDER=api-football` preserves the existing production default.
@@ -155,8 +171,9 @@ health, identity, lease, timer or downstream-settlement checks. Source selection
 alone does not enable mutations. The production dotenv now selects enforce/on
 for the approved ESPN release, now consumed by both workers. The source
 schedule pauses, legacy-worker stop, schema/backfill, exact two-fixture historical
-result repair, reviewed binding batch, configuration edit and coherent release
-above are the applied rollout actions. Source schedules remain paused.
+result repair, reviewed binding batch, configuration edit, coherent release and
+native schedule enablement above are the applied rollout actions. Legacy
+source schedules remain paused; no automatic paid-source fallback is configured.
 With permission off, removals/corrections and tracked terminal retirement remain
 held even after their time windows; that is bounded acceptance mode, not a
 finished routine-production cutover.

@@ -53,7 +53,7 @@ the current branch.
 
 ### AUD-PROVIDER-ESPN — migrate the primary football provider
 
-- **Status:** `confirmed` — ESPN selected; pure observations, native decoder and
+- **Status:** `validating` — ESPN selected; pure observations, native decoder and
   bounded reader implemented/tested offline November 6; source-storage foundation
   added locally November 7; atomic native incident reconciliation added locally
   November 15. The local opt-in owner now connects acquisition, confirmation
@@ -62,8 +62,8 @@ the current branch.
   isolation are now local as well. Default-off native ingestion, durable
   membership, reviewed onboarding and fast/slow tracking are implemented.
   Source-exclusive composition is deployed at `cc977031` with startup gates
-  passed and native schedules paused. Initial ingestion and source enablement
-  remain pending; see the current rollout record below.
+  passed; initial ingestion succeeded and native schedules were enabled at
+  19:19 UTC. Natural reader/event/video/completion validation remains.
 - **Decision:** [ESPN becomes the primary provider](./decisions/2026-11-05-espn-becomes-primary-football-provider.md).
   Remove API-Football after a controlled cutover, not a permanent dual-provider
   platform. The known Turkish assist and Turkish Cup coverage loss is accepted.
@@ -177,9 +177,9 @@ the current branch.
   and operation UUID. It starts no readers and allocates no IDs. The reviewed
   production apply is recorded below. Its receipt index/scope constraint add no
   table or column.
-- **Next:** Explicitly approved native source schedule enablement. The storage
-  migration, bindings, configuration, runtime release and initial manual ingestion
-  are complete; routine source execution remains paused.
+- **Next:** Natural reader/event/video/terminal acceptance. Storage migration,
+  bindings, configuration, runtime release, initial ingestion and separately
+  approved native source schedule enablement are complete. Legacy jobs stay paused.
   Remove retired paid composition and
   credentials after accepted cutover. Test safe
   cutover, not identical coverage or provider selection. Do not use timer Pending
@@ -245,12 +245,21 @@ the current branch.
   dependency/database and paused-native-schedule checks. The separately approved
   initial ingestion then completed at 19:12:58 UTC in seven seconds: eight fresh
   memberships, 60 returned fixtures (22 new), no errors, no reader starts and
-  unchanged existing event/media rows. Source schedule enablement remains
-  separately approval-gated. The queued shared
+  unchanged existing event/media rows. Separate approval enabled only the three
+  native schedules at 19:19 UTC; their first natural watchdog passed, before
+  activation windows. At 19:25, Bayern's owner then started naturally and accepted
+  real ESPN state: ready, live epoch-one lease and no acquisition failure. Legacy
+  definitions remain unchanged and paused. New-goal/video/final-retirement proof
+  remains. The queued shared
   maintenance probe hit a verified cold-start listener race; Twitter's startup
   authentication subsequently passed. Readiness-aware maintenance startup remains
   a bounded follow-up, without adding burst canary retries. Historical
   incident/video recovery remains explicit work, not an automatic import effect.
+- **Native startup observability follow-up:** Repeated watchdog assurance accepts
+  the existing owner, but the Temporal adapter emits `temporal_start_failed` WARN
+  for expected AlreadyRunning responses every thirty seconds. Normalize that
+  expected log severity without changing owner idempotency. The first live reader
+  remains ready; this is not acquisition failure or duplicate reader creation.
 - **Writer-isolation slice:** Guarded legacy mutations, direct fixture/event
   writes and health receipts now reject native provenance/current authority
   before mutations, cached receipts and transition no-ops. Mixed health polls

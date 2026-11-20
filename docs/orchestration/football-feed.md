@@ -1,8 +1,8 @@
 # Native fixture feed ownership
 
 **State:** deployed at `cc977031` on November 20 with reviewed ESPN authorities
-and enforce/on configuration. Initial ingestion and source schedule enablement
-remain pending; no reader has started. The default source remains API-Football,
+and enforce/on configuration. Initial ingestion passed and native source schedules
+are enabled. The default source remains API-Football,
 but production now selects ESPN and keeps the old source jobs paused. Follow the
 [current rollout](../operations/football-source-cutover.md). This implements the
 reader/owner part of the [runtime plan](../design/proposals/espn-native-runtime.md)
@@ -175,17 +175,16 @@ schedules in production. The [source-cutover path](../operations/football-source
 can now install native jobs paused behind startup gates; changing the selector
 alone does not review mappings, transfer ownership or enable routine schedules.
 
-Legacy writer/health isolation and source/authority semantic evidence now exist
-locally. Source selection and pause/drain startup inspection now exist, while
-the actual coordinated legacy-schedule drain and consumer nullability/
-confirmation presentation remain. The November 17
+Legacy writer/health isolation, source semantic evidence, source-exclusive startup,
+reviewed bindings and coordinated consumer nullability are deployed. The current
+rollout records production enablement separately from natural acceptance. The November 17
 [bounded real-reader acceptance](../design/audits/espn-native-acceptance-2026-11-17.md)
 passed all five eligible goals from a terminal match through the full minute,
 canonical dispatch, graceful reader replacement and claim drain. It does not
 prove new-goal latency, abrupt-crash failover, peak reader admission or the real
 video/publication effects. Native
-status/results and guarded grace/completion are also local; mutation permission
-defaults off until separately reviewed enablement. Do not assume source
+status/results and guarded grace/completion are deployed; mutation permission
+defaults off, with production enforce/on explicitly approved. Do not assume source
 withdrawals/corrections are enforced merely because the source or health mode
 is selected.
 
@@ -193,4 +192,4 @@ The new migration is additive and separately gated for production. Disposable
 Postgres/Temporal tests cover real claim/delivery/confirmation/spawn/cancellation;
 virtual-clock tests cover precise deadlines, lost/stale hints, waits and owner
 history. The explicit live test uses disposable stores and fake downstream
-effects; production remains unchanged.
+effects; that test does not mutate production.
