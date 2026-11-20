@@ -1,11 +1,10 @@
 # Football source selection and cutover
 
-**State:** native storage schema migrated; native runtime not deployed/enabled.
-Production still serves the API-Football release. Its three source schedules are
-now explicitly paused and both legacy workers are stopped as recorded below;
-the approved schema/backfill, reviewed ESPN bindings and native production
-configuration are applied. Credentials are unchanged and no application container
-was recreated. The new settings are not consumed by the old running processes. The
+**State:** native runtime deployed at `cc977031`; initial ingestion and source
+schedule enablement are still pending. Both workers, API and Twitter run the
+compatible release. All three legacy and all three new native source schedules
+are paused. The approved schema/backfill, reviewed bindings and native production
+configuration are applied. No source reader has started; credentials are unchanged. The
 [decision](../decisions/2026-11-16-source-cutover-requires-paused-and-drained-work.md)
 defines the boundary; [native ingestion](../orchestration/football-ingest.md)
 defines acquisition/onboarding.
@@ -110,6 +109,19 @@ schedule enabled. The [configuration record](./espn-resume-preparation-2026-11-2
 retains secret-free validation proof. Deployment/enablement are still separate
 approvals, and compatible old-browser handling must be confirmed before release.
 
+At 19:05 UTC, the separately approved no-build release recreated only both
+workers, API and Twitter at `cc9770313581f8e2dd3b04a348f62bc6a95a8cb5`, baked
+`2026-11-20T15:54:05Z`. All four runtime identities, health and worker polling
+checks pass with zero restarts. Native schedules were installed paused with the
+reviewed inputs/cadences; legacy schedules remain paused/unbuffered. Stateful
+service identities and fixture/event/media fingerprints are unchanged. No native
+ingestion, reader or source schedule action ran. The queued shared maintenance
+probe failed on a cold-start connection refusal before Twitter listened; Twitter's
+own startup verification subsequently reports healthy. It was not manually retried.
+The [release record](./espn-resume-preparation-2026-11-20.md#approved-production-release)
+retains this warning and the exact validation. Initial native ingestion and
+schedule enablement remain separately approval-gated before today's kickoff.
+
 ## One selected runtime
 
 `FOOTBALL_PROVIDER=api-football` preserves the existing production default.
@@ -130,10 +142,10 @@ same resolved permission. This permits the existing guarded correction/removal,
 fixture-regression and retirement paths; it bypasses none of their SQL evidence,
 health, identity, lease, timer or downstream-settlement checks. Source selection
 alone does not enable mutations. The production dotenv now selects enforce/on
-for the approved ESPN release, but no worker has consumed it yet. The source
+for the approved ESPN release, now consumed by both workers. The source
 schedule pauses, legacy-worker stop, schema/backfill, exact two-fixture historical
-result repair, reviewed binding batch and configuration edit above are the only
-applied rollout actions.
+result repair, reviewed binding batch, configuration edit and coherent release
+above are the applied rollout actions. Source schedules remain paused.
 With permission off, removals/corrections and tracked terminal retirement remain
 held even after their time windows; that is bounded acceptance mode, not a
 finished routine-production cutover.

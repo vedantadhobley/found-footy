@@ -1,10 +1,11 @@
 # Native football incident reconciliation
 
 **State:** implemented locally on `feat/espn-primary-provider`, November 15,
-2026. Not deployed. The later default-off
-[fixture owner](./orchestration/football-feed.md) now calls this path locally.
-API-Football remains the production
-provider. This extends [source storage](./football-source-storage.md) and
+2026, and deployed at `cc977031` on November 20. The
+[fixture owner](./orchestration/football-feed.md) calls this path; initial source
+execution and native schedule enablement remain pending in the
+[current rollout](./operations/football-source-cutover.md).
+This extends [source storage](./football-source-storage.md) and
 [canonical storage](./football-canonical-storage.md); the
 [decision](./decisions/2026-11-15-native-incidents-use-continuous-evidence.md)
 records the accepted timing policy.

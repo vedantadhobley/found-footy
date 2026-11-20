@@ -1,10 +1,12 @@
 # Native football health and source isolation
 
 **State:** implemented locally on `feat/espn-primary-provider`, November 16,
-2026. Not deployed. The [default-off owner](./orchestration/football-feed.md)
-uses the health-aware repository. API-Football still owns production. Both
-native application mutation permission defaults off pending reviewed cutover;
-trusted health cannot enable a false cap. The
+2026, and deployed at `cc977031` on November 20. The
+[fixture owner](./orchestration/football-feed.md) uses the health-aware repository.
+Production selects enforced health and native mutation permission, but source
+schedules remain paused pending initial ingestion. See the
+[current rollout](./operations/football-source-cutover.md). Native permission
+defaults off; trusted health cannot enable a false cap. The
 [explicit-permission decision](./decisions/2026-11-17-native-mutation-and-recovery-permissions-are-explicit.md)
 requires enforced health before a configured cap can be enabled.
 

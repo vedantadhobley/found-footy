@@ -8,13 +8,16 @@ refresh can reactivate actual play even with an obsolete kickoff; the final
 whistle/grace policy below is unchanged.
 
 **State:** implemented locally on `feat/espn-primary-provider`, November 16,
-2026. Not deployed. The default-off [feed owner](./orchestration/football-feed.md)
-uses this path; API-Football still owns production. Mutation permission,
+2026, and deployed at `cc977031` on November 20. The
+[feed owner](./orchestration/football-feed.md) uses this path. Production selects
+ESPN with enforced health/native permission, but source schedules remain paused
+pending initial ingestion; see the [current rollout](./operations/football-source-cutover.md).
+Mutation permission,
 including retirement, defaults off in worker composition; enabling it requires
 explicit configuration with enforced native health and reviewed cutover. The
 [permission decision](./decisions/2026-11-17-native-mutation-and-recovery-permissions-are-explicit.md)
 does not change terminal grace or completion obligations. Native semantic health is integrated
-locally through the separate [health boundary](./native-football-health.md).
+through the separate [health boundary](./native-football-health.md).
 
 ## Status and result projection
 

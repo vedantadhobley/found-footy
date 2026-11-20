@@ -1,12 +1,14 @@
 # Native fixture feed ownership
 
-**State:** implemented locally on `feat/espn-primary-provider`; not enabled or
-deployed. `FOOTBALL_PROVIDER=api-football` is the default. API-Football ingestion,
-poll schedules and production ownership remain unchanged. This implements the
+**State:** deployed at `cc977031` on November 20 with reviewed ESPN authorities
+and enforce/on configuration. Initial ingestion and source schedule enablement
+remain pending; no reader has started. The default source remains API-Football,
+but production now selects ESPN and keeps the old source jobs paused. Follow the
+[current rollout](../operations/football-source-cutover.md). This implements the
 reader/owner part of the [runtime plan](../design/proposals/espn-native-runtime.md)
 and local [fixture lifecycle](../football-fixture-lifecycle.md). It now also
-evaluates [native semantic health](../native-football-health.md), but does not
-enable production readers or destructive writes.
+evaluates [native semantic health](../native-football-health.md); runtime deployment
+does not itself start source readers.
 
 ## Ownership and admission
 

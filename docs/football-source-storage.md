@@ -1,17 +1,19 @@
 # Football source identity and reader storage
 
 **State:** storage schema migrated to production on November 19, 2026; native
-worker integration remains disabled. The [migration record](./operations/espn-schema-migration-2026-11-19.md)
+runtime deployed at `cc977031` on November 20, with source schedules still paused.
+The [migration record](./operations/espn-schema-migration-2026-11-19.md)
 separates the legacy identity backfill from the later
 [reviewed ESPN binding batch](./operations/espn-resume-preparation-2026-11-20.md#approved-production-binding-batch),
 applied November 20 without starting readers.
 This is the storage
 foundation for the [ESPN migration](./design/proposals/espn-primary-provider.md),
-not a completed provider cutover. Legacy source jobs/workers remain paused/stopped;
+not a completed provider cutover. Legacy source jobs remain paused and workers
+now select ESPN;
 reviewed unplayed fixtures have ESPN authority but no reader sessions. The
 default-off [fixture owner](./orchestration/football-feed.md) supplies the
-persistence caller; it remains disabled in production pending the coherent
-runtime release.
+persistence caller. Initial source execution remains separately gated by the
+[current rollout](./operations/football-source-cutover.md).
 
 ## Scope and identity
 

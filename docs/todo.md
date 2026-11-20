@@ -61,8 +61,9 @@ the current branch.
   lifecycle added locally November 16; native semantic health and legacy-writer
   isolation are now local as well. Default-off native ingestion, durable
   membership, reviewed onboarding and fast/slow tracking are implemented.
-  Source-exclusive worker composition and paused/drained startup inspection
-  are implemented locally; production cutover remains.
+  Source-exclusive composition is deployed at `cc977031` with startup gates
+  passed and native schedules paused. Initial ingestion and source enablement
+  remain pending; see the current rollout record below.
 - **Decision:** [ESPN becomes the primary provider](./decisions/2026-11-05-espn-becomes-primary-football-provider.md).
   Remove API-Football after a controlled cutover, not a permanent dual-provider
   platform. The known Turkish assist and Turkish Cup coverage loss is accepted.
@@ -176,9 +177,9 @@ the current branch.
   and operation UUID. It starts no readers and allocates no IDs. The reviewed
   production apply is recorded below. Its receipt index/scope constraint add no
   table or column.
-- **Next:** Consumer old-client acceptance and explicitly approved
-  release/schedule enablement. The separately approved storage migration and
-  reviewed bindings are applied; runtime delivery remains disabled.
+- **Next:** Explicitly approved initial native ingestion/acceptance and source
+  schedule enablement. The storage migration, reviewed bindings, configuration
+  and coherent runtime release are applied; source execution remains paused.
   Remove retired paid composition and
   credentials after accepted cutover. Test safe
   cutover, not identical coverage or provider selection. Do not use timer Pending
@@ -239,8 +240,13 @@ the current branch.
   are unchanged; no readers or native events exist. The separately approved
   enforce/on runtime block then passed exact-byte-preservation, Compose and
   network-isolated real-parser validation at 17:15:25 UTC; existing pipeline
-  settings/credentials are unchanged. No running process has consumed it yet.
-  Release and schedule enablement remain separately approval-gated. Historical
+  settings/credentials are unchanged. At 19:05 UTC, the approved four-process
+  `cc977031` release passed runtime identity, health, worker-polling, unchanged
+  dependency/database and paused-native-schedule checks. Initial ingestion and
+  source schedule enablement remain separately approval-gated. The queued shared
+  maintenance probe hit a verified cold-start listener race; Twitter's startup
+  authentication subsequently passed. Readiness-aware maintenance startup remains
+  a bounded follow-up, without adding burst canary retries. Historical
   incident/video recovery remains explicit work, not an automatic import effect.
 - **Writer-isolation slice:** Guarded legacy mutations, direct fixture/event
   writes and health receipts now reject native provenance/current authority

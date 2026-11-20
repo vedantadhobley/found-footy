@@ -1,12 +1,12 @@
 # ESPN acquisition adapter
 
-**Implementation state:** native reader and offline protocol tests implemented
-on `feat/espn-primary-provider`, November 6, 2026. No production enablement
-or authority transfer is included. The later local
-[fixture owner](./orchestration/football-feed.md) now connects the reader to
-storage, timers and the existing pipeline behind a default-off flag. Identity
-onboarding and provider cutover remain gated. API-Football remains the production
-source. Follow the [migration plan](./design/proposals/espn-primary-provider.md)
+**Implementation state:** native runtime deployed at `cc977031` on November 20;
+initial production ingestion and source schedule enablement remain pending.
+The [fixture owner](./orchestration/football-feed.md) connects acquisition,
+storage, timers and the existing pipeline. Reviewed legacy bindings are applied,
+but no production reader has started. Follow the
+[current rollout](./operations/football-source-cutover.md) for operational gates,
+the [migration plan](./design/proposals/espn-primary-provider.md)
 and [native runtime design](./design/proposals/espn-native-runtime.md) for the
 remaining integration and cutover gates.
 

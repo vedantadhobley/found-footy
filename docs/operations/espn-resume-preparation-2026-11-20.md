@@ -3,21 +3,20 @@
 **Disposition:** parser fix committed, replacement images checked and the
 separately approved two-row historical result repair applied at 16:23:07 UTC.
 The separately approved binding batch committed at 16:33:06 UTC and native
-production configuration was added and validated at 17:15:25 UTC. Runtime release
-and source enablement have not occurred.
+production configuration was added and validated at 17:15:25 UTC. The coherent
+runtime release completed at 19:05 UTC; initial native ingestion and source
+schedule enablement remain pending.
 The [cutover ledger](./football-source-cutover.md#current-production-rollout)
 owns the current runtime state and separate approval gates. Earlier candidates
 and manifests remain historical evidence, not current apply instructions.
 
 ## Production and today's fixtures
 
-Read-only checks found both legacy workers still stopped and all three legacy
-source schedules still paused. The schema migration and reviewed ESPN references/
-never-played authorities are applied. Native settings are written but not consumed
-by any running process; source schedules remain disabled and no reader session
-has been claimed.
-The old API and Twitter service remain online at `4a45e2a`; restarting these old
-binaries against the migrated schema is not a safe resumption.
+The four application processes now run `cc977031` with zero restarts. All three
+legacy and all three new native source schedules remain paused. The schema,
+bindings and reviewed native configuration are applied, but no reader session
+has been claimed. The old `4a45e2a` processes are no longer running; do not restart
+them against the new schema and prepared ESPN authorities.
 
 Before the approved repair, production retained 38 staged fixtures, no active
 fixtures and 1,273 completed fixtures. The repair leaves 36 staged and 1,275
@@ -192,16 +191,48 @@ runtime release target. No production inference, browser search or reader ran.
 
 ## Remaining explicit actions
 
-1. Confirm existing browser/installed-app sessions load the deployed compatible
-   consumer before the nullable producer release.
-2. Approve coherent no-build recreation of only both workers, API and Twitter at
-   the exact replacement image tag. Inspect startup and initially paused native
-   schedule definitions; leave dependencies, VNC and old schedules unchanged.
-3. Approve first native ingestion/acceptance and subsequent native schedule
-   enablement. Verify today's fixture onboarding and source/public delivery.
+1. Approve first native ingestion/acceptance, with future discovery enabled and
+   retention disabled for this initial run. Verify today's fixture onboarding.
+2. Approve subsequent native source schedule enablement after acceptance, leaving
+   old source schedules paused. Natural source/event/video delivery still owes
+   production proof; deployment health alone is not that proof.
 
 Approval of one step is not approval of the adjacent steps. No paid credential
 was removed. There is no automatic source flip-back after native allocation.
+
+## Approved production release
+
+The user approved recreation after the compatible tab/PWA reload instruction.
+Unchanged approved config hashes, exact local image IDs, paused/unbuffered old
+source schedules, stopped old workers and absence of competing source executions
+were rechecked. The only queued run was the known shared Twitter maintenance job.
+
+The no-build/no-pull Compose command recreated only the two workers, API and
+static Twitter, starting at 19:05:34 UTC. All four processes expose commit
+`cc9770313581f8e2dd3b04a348f62bc6a95a8cb5`, its full image tag and the same baked
+timestamp above. Worker logs confirm schema/dependency checks and all three
+Temporal polling lanes started. API/worker health and targeted fixture reads pass.
+Stateful container IDs/start times/restart counts and all football/media database
+fingerprints remain unchanged. No VNC service or event browser was started.
+
+New native definitions are paused, unbuffered, on `found-footy`, overlap SKIP,
+catch-up 60 seconds: daily ingestion at 00:05 UTC with future discovery/retention
+enabled, watchdog every 30 seconds, slow refresh every 15 minutes. Legacy source
+schedules remain paused and unbuffered. No initial ingestion was triggered.
+
+**Bounded startup finding:** the old queued non-retrying maintenance probe ran
+before Twitter's listener was ready and failed `connect: connection refused` at
+19:05:36 UTC. This is a verified startup race, not proof of expired authentication
+or a feed failure. Twitter's own startup authentication subsequently succeeded;
+read-only status is `healthy`, reason `verified`, not busy. No manual maintenance
+retry or canary search was issued. Future startup coordination should preserve
+the deliberate no-burst search policy while distinguishing service readiness
+from a true canary failure.
+
+Explicit recreation/verification results, runtime identities, schedule definitions,
+dependency/database comparisons and maintenance history are retained privately
+with verified hashes under
+`data/found-footy/provider-cutover-review-2026-11-18/native-deployment-2026-11-20/`.
 
 ## Retained private evidence
 

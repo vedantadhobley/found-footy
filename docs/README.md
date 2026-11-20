@@ -48,34 +48,34 @@ decision supersedes an older target design).
 - [Provider health and guarded writes](./provider-health.md) — durable polling evidence, cause-specific recovery, atomic provider mutation policy, and retry receipts
 - [Normalized football observations](./football-observations.md) — pure source-ID,
   match/incident validation/comparison and native ESPN rich-document decoding;
-  implemented offline, not wired into live delivery or production reconciliation.
+  deployed in the paused native runtime; initial production ingestion is pending.
 - [ESPN acquisition adapter](./espn.md) — native reader, replay/catch-up readiness,
   bounded recovery, typed failures and offline HTTP/WebSocket tests; connected
-  to the local opt-in owner, not production.
+  to the deployed owner; source schedules remain paused pending first ingestion.
 - [Football source storage](./football-source-storage.md) — reviewed match/play
   bindings, durable reader claims, ordered bounded episodes and latest normalized
-  state; local opt-in owner caller, not production.
+  state; reviewed bindings applied and runtime deployed, with no reader claimed yet.
 - [Canonical football storage](./football-canonical-storage.md) — typed entity
   mappings/allocators, nullable native reads and fenced generation creation;
-  no live provider caller.
+  deployed native caller; initial source execution is pending.
 - [Native incident reconciliation](./football-reconciliation.md) — continuous
   confirmation/removal/correction, durable ordered evidence and atomic canonical
-  transitions; connected to the local opt-in owner, not production.
+  transitions; runtime deployed, pending first source execution.
 - [Native fixture feed ownership](./orchestration/football-feed.md) — default-off
   reader lane, durable acquisition recovery, precise timers and existing pipeline
-  dispatch; no production onboarding or provider cutover.
+  dispatch; runtime deployed, with source schedules still paused.
 - [Native fixture lifecycle](./football-fixture-lifecycle.md) — active status and
   results, ordered terminal evidence, guarded grace retirement and existing
-  public update classification; local/default-off, not production.
+  public update classification; deployed with native source execution pending.
 - [Native football health](./native-football-health.md) — source/authority health,
-  evidence-based recovery and legacy-writer isolation; local/default-off with
-  separately gated native mutations.
+  evidence-based recovery and legacy-writer isolation; deployed in enforce/on,
+  with source execution still pending.
 - [Native fixture import](./football-fixture-import.md) — bounded ESPN membership/
   schedule discovery and atomic canonical fixture creation; locally tested,
-  disconnected from production ingestion.
+  deployed, awaiting approved initial production ingestion.
 - [Native ingestion and tracking](./orchestration/football-ingest.md) — default-off
   roster caching, smart lookahead, reviewed onboarding and fast/slow tracking;
-  guarded native schedule installation is local, not production.
+  native schedules installed paused; initial ingestion/enablement remains gated.
 - [Football source cutover](./operations/football-source-cutover.md) — one worker
   source, paid-client exclusion, atomic reviewed identity/never-played preparation,
   pause/drain prerequisites and initially paused native schedules; production
@@ -99,8 +99,8 @@ decision supersedes an older target design).
 
 - [ESPN November 20 resume preparation](./operations/espn-resume-preparation-2026-11-20.md)
   — missed MLS dispositions, integral-decimal parser fix, checked replacement
-  images, approved two-fixture result repair and reviewed binding apply; no
-  native runtime deployment or source enablement.
+  images, approved result repair/bindings/config and coherent runtime deployment;
+  first ingestion and source schedule enablement remain pending.
 - [ESPN schema migration](./operations/espn-schema-migration-2026-11-19.md)
   — approved production schema/backfill, owner-only recovery dump and full-restore
   rehearsal; no ESPN bindings, runtime release or source enablement.
