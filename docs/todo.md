@@ -177,9 +177,9 @@ the current branch.
   and operation UUID. It starts no readers and allocates no IDs. The reviewed
   production apply is recorded below. Its receipt index/scope constraint add no
   table or column.
-- **Next:** Explicitly approved initial native ingestion/acceptance and source
-  schedule enablement. The storage migration, reviewed bindings, configuration
-  and coherent runtime release are applied; source execution remains paused.
+- **Next:** Explicitly approved native source schedule enablement. The storage
+  migration, bindings, configuration, runtime release and initial manual ingestion
+  are complete; routine source execution remains paused.
   Remove retired paid composition and
   credentials after accepted cutover. Test safe
   cutover, not identical coverage or provider selection. Do not use timer Pending
@@ -242,8 +242,11 @@ the current branch.
   network-isolated real-parser validation at 17:15:25 UTC; existing pipeline
   settings/credentials are unchanged. At 19:05 UTC, the approved four-process
   `cc977031` release passed runtime identity, health, worker-polling, unchanged
-  dependency/database and paused-native-schedule checks. Initial ingestion and
-  source schedule enablement remain separately approval-gated. The queued shared
+  dependency/database and paused-native-schedule checks. The separately approved
+  initial ingestion then completed at 19:12:58 UTC in seven seconds: eight fresh
+  memberships, 60 returned fixtures (22 new), no errors, no reader starts and
+  unchanged existing event/media rows. Source schedule enablement remains
+  separately approval-gated. The queued shared
   maintenance probe hit a verified cold-start listener race; Twitter's startup
   authentication subsequently passed. Readiness-aware maintenance startup remains
   a bounded follow-up, without adding burst canary retries. Historical

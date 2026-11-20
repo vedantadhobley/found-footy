@@ -4,8 +4,8 @@
 separately approved two-row historical result repair applied at 16:23:07 UTC.
 The separately approved binding batch committed at 16:33:06 UTC and native
 production configuration was added and validated at 17:15:25 UTC. The coherent
-runtime release completed at 19:05 UTC; initial native ingestion and source
-schedule enablement remain pending.
+runtime release completed at 19:05 UTC and approved initial native ingestion
+passed at 19:12:58 UTC. Routine source schedule enablement remains pending.
 The [cutover ledger](./football-source-cutover.md#current-production-rollout)
 owns the current runtime state and separate approval gates. Earlier candidates
 and manifests remain historical evidence, not current apply instructions.
@@ -191,9 +191,7 @@ runtime release target. No production inference, browser search or reader ran.
 
 ## Remaining explicit actions
 
-1. Approve first native ingestion/acceptance, with future discovery enabled and
-   retention disabled for this initial run. Verify today's fixture onboarding.
-2. Approve subsequent native source schedule enablement after acceptance, leaving
+1. Approve native source schedule enablement after acceptance, leaving
    old source schedules paused. Natural source/event/video delivery still owes
    production proof; deployment health alone is not that proof.
 
@@ -233,6 +231,32 @@ Explicit recreation/verification results, runtime identities, schedule definitio
 dependency/database comparisons and maintenance history are retained privately
 with verified hashes under
 `data/found-footy/provider-cutover-review-2026-11-18/native-deployment-2026-11-20/`.
+
+## Approved initial native ingestion
+
+After separate approval, `football-ingest-cutover-20261120`, run
+`3e9c208d-1b01-4354-ad8b-e44e28bd2bfd`, ran from 19:12:51 to 19:12:58 UTC with
+`ManualDate=null`, `FetchFuture=true`, `RunRetention=false`. It completed in
+7.14 seconds without workflow errors, stale memberships or reclaimed events.
+
+All eight configured rosters refreshed successfully. The existing acquisition
+path fetched/returned 60 fixtures, including 38 retained IDs and 22 new fixtures
+on November 22. It did not create duplicate canonical matches by oriented teams
+and kickoff. Parent registries, competition priorities and existing event/asset/
+share fingerprints are unchanged. The workflow ran the existing fixture-batch
+publication activity; no retention activity ran.
+
+Today's three matches retain canonical IDs, ESPN routes and epoch-one authority.
+They remain staged with no reader session because kickoff is still outside the
+five-minute activation window. No reader was assured/started. Targeted REST reads
+include those matches and a new Sunday fixture with concrete team IDs. All native
+schedules remain paused; this one manual run is not routine tracking enablement.
+
+Exact input/start receipt, completed history/output, membership/new-fixture review,
+database/API comparisons and terminal acceptance are retained with verified hashes
+under `data/found-footy/provider-cutover-review-2026-11-18/initial-native-ingest-2026-11-20/`.
+The two repaired MLS fixtures remain event-free: completed legacy imports do not
+automatically recover their six missed goals/videos.
 
 ## Retained private evidence
 

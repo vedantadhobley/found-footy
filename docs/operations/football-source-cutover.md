@@ -1,7 +1,7 @@
 # Football source selection and cutover
 
-**State:** native runtime deployed at `cc977031`; initial ingestion and source
-schedule enablement are still pending. Both workers, API and Twitter run the
+**State:** native runtime deployed at `cc977031`; initial ingestion passed and
+source schedule enablement is still pending. Both workers, API and Twitter run the
 compatible release. All three legacy and all three new native source schedules
 are paused. The approved schema/backfill, reviewed bindings and native production
 configuration are applied. No source reader has started; credentials are unchanged. The
@@ -120,7 +120,18 @@ probe failed on a cold-start connection refusal before Twitter listened; Twitter
 own startup verification subsequently reports healthy. It was not manually retried.
 The [release record](./espn-resume-preparation-2026-11-20.md#approved-production-release)
 retains this warning and the exact validation. Initial native ingestion and
-schedule enablement remain separately approval-gated before today's kickoff.
+schedule enablement remained separately approval-gated before today's kickoff.
+
+The separately approved initial `FootballIngestWorkflow` then completed at
+19:12:58 UTC in seven seconds, with future discovery on and retention off. It
+returned 60 fixtures (38 retained and 22 new Sunday fixtures), refreshed all
+eight memberships and reported no errors/stale coverage. Canonical parent
+catalogs/priorities and event/media fingerprints are unchanged; no duplicate
+oriented kickoff was found. Today's three matches retain reviewed IDs/routes
+and remain staged, correctly outside their five-minute activation windows.
+No reader started. Routine source schedules remain paused pending their explicit
+enablement; the [acceptance record](./espn-resume-preparation-2026-11-20.md#approved-initial-native-ingestion)
+retains exact input, history/output and API/SQL checks.
 
 ## One selected runtime
 
