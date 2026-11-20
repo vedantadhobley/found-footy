@@ -8,13 +8,15 @@ runtime release completed at 19:05 UTC and approved initial native ingestion
 passed at 19:12:58 UTC. The three native source schedules were separately approved
 and enabled at 19:19 UTC. The first live goal reached a verified public video;
 discovery completion and terminal fixture retirement remain under validation.
+The separately approved metadata follow-up now runs `c1794f5f`; see its
+[release checks](#metadata-follow-up-release) below.
 The [cutover ledger](./football-source-cutover.md#current-production-rollout)
 owns the current runtime state and separate approval gates. Earlier candidates
 and manifests remain historical evidence, not current apply instructions.
 
 ## Production and today's fixtures
 
-The four application processes now run `cc977031` with zero restarts. All three
+The four application processes now run `c1794f5f` with zero restarts. All three
 legacy source schedules remain paused; all three native schedules are enabled.
 Schema, bindings and reviewed native configuration are applied. Reader sessions
 remain subject to normal eligibility/claims. The old `4a45e2a` processes are no longer running; do not restart
@@ -325,6 +327,53 @@ projection and checks are retained privately with verified hashes under
 No production write, replay, restart or manual publication was performed for
 this acceptance check. EventWorkflow completion and final fixture retirement
 remain separate natural proof.
+
+## Metadata follow-up release
+
+User approval covered deployment of the metadata fixes, not a migration,
+historical repair, schedule change or manual ingestion. The clean source was
+`c1794f5f7fbc02b492437e08c608061816569ca0`; the preceding real-Postgres,
+race and complete commit gates passed. No schema, Compose, dotenv or deployment
+operator change was pending. A secret-free comparison found only the intended
+image-tag/fleet-image changes in the proposed environment.
+
+The first preflight at 21:39 UTC found live searches. A further 90′ Troyes goal
+started at 21:43, so the approved job waited rather than canceling work or
+bypassing the release guard. Its quiet gate passed at 22:00:56 UTC. Normal
+`make deploy-prod` built all four immutable application/login images with that
+timestamp, passed non-root Docker-socket/scratch smoke, rechecked the checkout
+and fleet, and recreated only both workers, API and static Twitter. VNC was not
+running and was not started. The job exited successfully with
+`release verified: c1794f5f7fbc02b492437e08c608061816569ca0`.
+
+Read-only checks at 22:02–22:04 UTC established:
+
+- Both workers and API return HTTP 200 on `/healthz`; all four processes expose
+  the exact source/tag/build timestamp, with zero restarts. Twitter's own
+  `:8888/status` reports healthy and idle with a successful startup auth check.
+  Twitter has no `:8080/healthz`; a connection refusal there is not a failure.
+- PostgreSQL, Garage, Temporal, Temporal PostgreSQL and Temporal UI retain their
+  exact preflight container IDs/restart counts. No migration, data repair or
+  infrastructure restart ran.
+- All three native readers are ready with live leases, authority epoch one,
+  no access refusal and no acquisition failure after worker replacement.
+- The native three schedules remain enabled; all legacy source schedules remain
+  paused. The shared maintenance schedule is unchanged. No schedule was manually
+  triggered, paused or unpaused.
+- REST retains today's final scores 1–1, 3–1 and 0–1, ordinary event identities,
+  country values and surviving media. An existing native share returns HTTP 302.
+  The old cleared French/Spanish matchweeks remain unknown; rollout did not
+  invent or manually restore them.
+- The expected watchdog AlreadyRunning warning is still logged as
+  `temporal_start_failed`; it is the known observability follow-up, not a new
+  startup or acquisition error.
+
+All 22 native-origin future fixtures still have empty country immediately after
+rollout. Their next eligible normal discovery/refresh must exercise real
+enrichment; deployment alone does not run it. Daily ingestion is due at
+00:05 UTC November 21. Keep natural country/merge acceptance and final fixture
+retirement separate from startup success. This release adds no new REST or NATS
+contract and requires no frontend deployment.
 
 ## Retained private evidence
 

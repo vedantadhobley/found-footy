@@ -1,6 +1,6 @@
 # ESPN acquisition adapter
 
-**Implementation state:** native runtime deployed at `cc977031` on November 20;
+**Implementation state:** native runtime now runs `c1794f5f` on November 20;
 initial production ingestion passed and native source schedules are enabled.
 The [fixture owner](./orchestration/football-feed.md) connects acquisition,
 storage, timers and the existing pipeline. Reviewed legacy bindings are applied,
@@ -65,7 +65,7 @@ is complete. It confirms available country data for six checked European
 domestic leagues, absence on four checked MLS/international resources,
 schedule reconstruction losses, bounded result-preservation edges, and retained
 but unused incident score/order evidence. Country acquisition and merge fixes
-are now implemented locally, not deployed; matchweek acquisition remains
+are deployed in `c1794f5f`; natural acquisition acceptance and matchweek research remain
 unresolved. Competition metadata belongs in ingestion or
 bounded enrichment, not frontend inference or extra OCR. Do not infer matchweek
 from date, games played, stage ID or a different season's group. A genuine
@@ -74,7 +74,12 @@ silent permanent dependence on retired paid data. No production/code change
 was made by this research. Raw evidence and headers are retained privately with
 hashes under `data/found-footy/provider-cutover-review-2026-11-18/competition-metadata-research-2026-11-20/`.
 
-### Local country and preservation fix — not deployed
+### Deployed country and preservation fix
+
+The [metadata release](./operations/espn-resume-preparation-2026-11-20.md#metadata-follow-up-release)
+deployed `c1794f5f` after the final event browser drained. All processes and
+resumed readers pass startup checks. No ingestion was manually triggered;
+real country acquisition awaits the next eligible scheduled run.
 
 `Discover` and `Refresh` enrich verified summaries from the fixed core league
 resource, requiring exact competition ID/slug. Optional enrichment uses a
@@ -222,7 +227,7 @@ Metrics use bounded dimensions only:
   `found_footy_espn_http_request_duration_seconds{stage,outcome}`: reader discovery,
   ordinary/CDN checkpoint GETs, and schedule membership/scoreboard/summary GETs;
   not socket football-update latency. Schedule stages are fixed labels.
-- **Local, not deployed:** optional country GETs add fixed stage `competition`.
+- Optional country GETs add fixed stage `competition` (deployed in `c1794f5f`).
   `found_footy_espn_competition_metadata_total{outcome}` counts fresh lookups,
   distinguishing available/absent from bounded acquisition/decoding failures.
   Cache hits do not create fetch counts; country/league/fixture are not labels.

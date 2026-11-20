@@ -95,7 +95,8 @@ same-key coalescing, independent keys, cache expiry and the 128-entry cap. Domai
 tests preserve old delivery JSON when country is empty. Real-Postgres tests pin
 partial schedule preservation and country-only fills without lifecycle/result/
 reader changes; public tests cover country across snapshots, targeted fixtures
-and search, plus structural invalidation. This follow-up is local, not deployed.
+and search, plus structural invalidation. This follow-up is deployed in
+`c1794f5f`; real country acquisition remains a separate natural acceptance check.
 
 Source-storage tests use disposable PostgreSQL to prove reviewed binding
 conflicts, authority/claim compare-and-swap, idempotent delivery ordinals,

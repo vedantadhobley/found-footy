@@ -147,8 +147,18 @@ retains the exact before/after definitions and terminal proof.
 
 The 19:25 watchdog naturally activated Bayern–Köln and started its epoch-one
 owner, five minutes before kickoff. The real ESPN reader reached `ready` with a
-live lease, accepted revision/wire state and no acquisition failure. New-goal
-confirmation/video delivery and final retirement still owe natural proof.
+live lease, accepted revision/wire state and no acquisition failure. First-goal
+confirmation and public video delivery were subsequently observed; terminal
+fixture retirement remains under natural validation.
+
+The current runtime is now `c1794f5f`, built at 22:00:56 UTC and deployed after
+all event browsers drained. This normal metadata follow-up preserves existing
+authority, schema, configuration and source schedule states. Four process
+identities/health and three resumed native readers pass; no historical repair
+or manual ingestion ran. Country enrichment awaits a normal scheduled run.
+The [metadata release record](./espn-resume-preparation-2026-11-20.md#metadata-follow-up-release)
+also distinguishes the already-proven first native goal/video from remaining
+natural acquisition/retirement acceptance.
 
 ## One selected runtime
 

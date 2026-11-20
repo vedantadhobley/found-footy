@@ -3,7 +3,7 @@
 **State:** implemented locally on `feat/espn-primary-provider`, November 9,
 2026. Later default-off [native ingestion](./orchestration/football-ingest.md)
 registers a caller; its [storage schema](./operations/espn-schema-migration-2026-11-19.md)
-is migrated in production. Runtime `cc977031` is deployed with reviewed legacy
+is migrated in production. Runtime `c1794f5f` is deployed with reviewed legacy
 bindings/authorities. Initial ingestion passed and native source schedules are
 enabled; see acceptance in the [current rollout](./operations/football-source-cutover.md).
 This completes the source-to-fixture
@@ -23,7 +23,7 @@ depend on API-Football's fixture list or canonical IDs:
 5. Optional country enrichment verifies the summary's competition ID/slug
    against the fixed core league resource. It does not supply a matchweek.
 
-**Local follow-up, not deployed:** the
+**Deployed follow-up, `c1794f5f`:** the
 [optional-metadata decision](./decisions/2026-11-20-native-optional-metadata-preserves-known-facts.md)
 adds country acquisition and consistent partial-refresh preservation. Enrichment
 is bounded to two seconds/64 KiB per cold competition, with a 128-entry
@@ -109,13 +109,13 @@ agree. A mismatch fails even when the row is otherwise protected. After that:
 - Unowned native staging rows accept only newer observations, including date/
   kickoff corrections; the canonical fixture number remains stable.
 
-The local metadata follow-up shares `RefreshFootballSchedule` between existing
+The metadata follow-up shares `RefreshFootballSchedule` between existing
 staging import and slow refresh. Absent optional names/season, round/country,
 scores, clock and shootout facts preserve prior values; explicit values,
 including zero, still replace them. A base-minute/half transition clears obsolete
 added time. Fresh creation and all existing eligibility gates remain unchanged.
 
-There is one narrow local exception to protected-row noops: acquired country may
+There is one narrow exception to protected-row noops: acquired country may
 fill a blank on an incomplete fixture under the fixture lock after canonical
 parent/current-reference checks. Native creation without an owner or the exact
 selected source authority must authorize it. A reviewed legacy binding alone
@@ -158,7 +158,7 @@ truncation/failure, atomic rollback, concurrent/idempotent allocation, reschedul
 protected fixtures, creation provenance and migration preservation. Offline
 coverage does not prove live availability or authorize production changes.
 
-Local metadata regressions also cover core country identity/absence/errors,
+Metadata regressions also cover core country identity/absence/errors,
 timeouts/cancellation, cache expiry/capacity/concurrent misses, partial import
 and slow-refresh preservation, authority-checked protected-row fills, and the
 public snapshot/search/targeted fixture shape. Empty domain country preserves

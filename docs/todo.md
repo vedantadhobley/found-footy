@@ -266,7 +266,7 @@ the current branch.
 - **Public metadata follow-up:** The completed
   [field-by-field audit](./design/audits/espn-public-metadata-2026-11-20.md) separates
   available source data, deliberate derivations and unresolved coverage.
-  META-01/02/03 are now implemented locally, not deployed: shared optional-fact
+  META-01/02/03 are deployed in `c1794f5f`: shared optional-fact
   merge, exceptional-winner preservation, bounded country acquisition/cache,
   and authority-checked country-only blank fills without protected football
   writes. The [decision](./decisions/2026-11-20-native-optional-metadata-preserves-known-facts.md)
@@ -280,8 +280,10 @@ the current branch.
   domestic games; do not infer it from dates or stage IDs. Legacy preservation
   cannot supply new-fixture metadata. Source incident score/order and richer
   labels (META-05/06) are separate presentation opportunities, not proven clip
-  loss. The local fixes do not recover unknown matchweeks. Production repair and
-  rollout still require separate approval.
+  loss. The [release checks](./operations/espn-resume-preparation-2026-11-20.md#metadata-follow-up-release)
+  pass; country acquisition awaits a normal scheduled run, not a manually
+  triggered ingest. These fixes do not recover unknown matchweeks. Historical
+  metadata repair remains separately approval-gated.
 - **Writer-isolation slice:** Guarded legacy mutations, direct fixture/event
   writes and health receipts now reject native provenance/current authority
   before mutations, cached receipts and transition no-ops. Mixed health polls

@@ -18,12 +18,12 @@
 > described, not adjacent or follow-up mutations. If unsure whether an
 > action changes production state, ask.
 
-Real-time football goal video discovery and curation. Polls API-Football
-every 30 s for live matches across the top-5 European leagues + MLS, plus
-national-team fixtures during international windows, debounces detected
-goals over 3 polls, then fires off a 15-attempt Twitter video search for
-each one. Downloads candidate clips, AI-validates the broadcast clock
-against the API's reported match minute (`gemma-4-12b` on `joi`),
+Real-time football event video discovery and curation. ESPN membership/schedule
+HTTP discovery tracks configured clubs and national teams; per-fixture Fastcast
+readers deliver live football data. Qualified incidents confirm over a full
+continuous minute before starting the existing Twitter video-search workflow.
+Downloads candidate clips, AI-validates the broadcast clock against the reported
+match minute (`gemma-4-12b` through Control on `joi`),
 perceptually deduplicates against the existing S3 corpus, and surfaces
 the surviving clips through the `vedanta-systems` portal via SSE.
 
