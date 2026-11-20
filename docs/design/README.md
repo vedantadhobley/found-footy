@@ -40,6 +40,9 @@ not production enablement.
 The [November 18 cutover review](./audits/espn-cutover-review-2026-11-18.md)
 refreshes the retained inventory and rehearses the atomic operator against an
 isolated fixture projection; it does not apply production mappings or select ESPN.
+The [November 20 public metadata audit](./audits/espn-public-metadata-2026-11-20.md)
+maps every existing public field to its source or derivation and separates
+acquisition gaps, partial-refresh defects and optional source richness.
 
 ## Proposal disposition
 

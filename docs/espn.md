@@ -23,11 +23,12 @@ remaining integration and cutover gates.
 - `NewScheduleClient` / `Membership` / `Discover`: bounded source membership,
   adjacent-date inventories and header-only corroboration for the isolated
   [native fixture import](./football-fixture-import.md). This does not read
-  summary incidents or start readers; it remains unwired from production.
+  summary incidents or start readers; the deployed ingestion/controller layer
+  owns import, notifications and reader admission.
 
 The reader does not persist, bind canonical IDs, claim database ownership,
-cast debounce votes, start searches or publish NATS. It is a usable library,
-not an installed production service. The separate comparison campaign ended at
+cast debounce votes, start searches or publish NATS. It is a library called by
+the deployed fixture owner, not a separate service. The comparison campaign ended at
 its recorded deadline; its retained evidence is unchanged.
 
 ## Competition metadata coverage
@@ -59,8 +60,12 @@ Bounded current-source findings:
   empty source round, clearing the latter two. The already-live German fixture's
   merge preserves its known round. This is a distinct local preservation defect.
 
-Next work is an explicit public-field-to-ESPN-resource mapping review, followed
-by acquisition/merge regressions. Competition metadata belongs in ingestion or
+The [field-by-field metadata audit](./design/audits/espn-public-metadata-2026-11-20.md)
+is complete. It confirms available country data for six checked European
+domestic leagues, absence on four checked MLS/international resources,
+schedule reconstruction losses, bounded result-preservation edges, and retained
+but unused incident score/order evidence. Acquisition and merge fixes remain
+unimplemented. Competition metadata belongs in ingestion or
 bounded enrichment, not frontend inference or extra OCR. Do not infer matchweek
 from date, games played, stage ID or a different season's group. A genuine
 unavailable field needs an explicit product decision, not invented parity or a
@@ -200,7 +205,7 @@ Metrics use bounded dimensions only:
   not socket football-update latency. Schedule stages are fixed labels.
 
 No source match, event, URL, topic or token is a metric label. Metrics/logging
-exist in the adapter but do not appear in production until a caller wires it.
+are wired through the deployed reader and schedule clients.
 
 ## Tests and remaining acceptance
 
@@ -222,9 +227,10 @@ Canada–Guatemala goals confirmed after the full minute, and graceful reader
 replacement preserved UUIDs, generations and discovery runs. This finished-match
 baseline does not measure new-goal latency, crash failover, reader capacity or
 the real downstream video pipeline. Identity backfill, consumer handling and
-reviewed enablement still precede production use.
+reviewed enablement subsequently shipped; natural production evidence is in the
+[November 20 rollout record](./operations/espn-resume-preparation-2026-11-20.md).
 The separate [source storage foundation](./football-source-storage.md) now has
 durable claim/delivery APIs and disposable database tests. The local opt-in owner
 above now connects them. Its ordinary Temporal/Postgres tests use fake source
 delivery; the explicit opt-in acceptance is the bounded public subscription.
-Neither changes production ownership or enables destructive writes.
+Those tests do not themselves enable production ownership or destructive writes.

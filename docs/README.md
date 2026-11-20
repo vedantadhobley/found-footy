@@ -96,6 +96,9 @@ decision supersedes an older target design).
 
 ## Historical evidence
 
+- [ESPN public metadata audit](./design/audits/espn-public-metadata-2026-11-20.md)
+  — field-by-field source/derivation coverage, country/matchweek acquisition,
+  partial-refresh losses and the tests needed to close those gaps.
 - [ESPN November 20 resume preparation](./operations/espn-resume-preparation-2026-11-20.md)
   — missed MLS dispositions, integral-decimal parser fix, checked replacement
   images, approved result repair/bindings/config and coherent runtime deployment;

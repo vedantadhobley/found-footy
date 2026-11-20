@@ -263,18 +263,20 @@ the current branch.
   for expected AlreadyRunning responses every thirty seconds. Normalize that
   expected log severity without changing owner idempotency. The first live reader
   remains ready; this is not acquisition failure or duplicate reader creation.
-- **Competition metadata gap:** The
-  [ESPN metadata investigation](./espn.md#competition-metadata-coverage) found no
-  explicit fixture matchweek in the bounded event/scoreboard/core/week/team
-  resources for today's three domestic fixtures; do not claim global absence or
-  infer a round from dates/stage IDs. ESPN's French league resource does expose
-  country, but all 22 native fixtures currently have blank country/round. Audit
-  each public metadata field against an actual ESPN resource and implement
-  available enrichment without frontend inference. Separately, staged schedule
-  reconstruction clears known legacy round values when source round is absent;
-  preserve known facts on partial updates. Neither legacy preservation alone nor
-  a source-only parser patch supplies new-fixture matchweeks. Research only; no
-  implementation or production repair is approved by this finding.
+- **Public metadata follow-up:** The completed
+  [field-by-field audit](./design/audits/espn-public-metadata-2026-11-20.md) separates
+  available source data, deliberate derivations and unresolved coverage. Work in
+  this order: fix partial schedule reconstruction that erases known rounds
+  (META-02), plus the bounded zero/unknown and exceptional-winner omission edges
+  (META-03); acquire available competition country data (META-01); then resolve
+  matchweek/stage coverage (META-04). Six checked European domestic league
+  resources expose country; four checked MLS/international resources do not.
+  All 22 native-origin staging fixtures had blank country/round at 20:38 UTC.
+  No fixture matchweek was found in the bounded resources for today's three
+  domestic games; do not infer it from dates or stage IDs. Legacy preservation
+  cannot supply new-fixture metadata. Source incident score/order and richer
+  labels (META-05/06) are separate presentation opportunities, not proven clip
+  loss. No implementation, production repair or rollout is approved by the audit.
 - **Writer-isolation slice:** Guarded legacy mutations, direct fixture/event
   writes and health receipts now reject native provenance/current authority
   before mutations, cached receipts and transition no-ops. Mixed health polls
