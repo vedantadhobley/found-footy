@@ -96,7 +96,8 @@ tests preserve old delivery JSON when country is empty. Real-Postgres tests pin
 partial schedule preservation and country-only fills without lifecycle/result/
 reader changes; public tests cover country across snapshots, targeted fixtures
 and search, plus structural invalidation. This follow-up is deployed in
-`c1794f5f`; real country acquisition remains a separate natural acceptance check.
+`c1794f5f`; real-source acquisition and the bounded data repair are recorded
+separately in the [operation record](./operations/espn-resume-preparation-2026-11-20.md#metadata-data-repair).
 
 Source-storage tests use disposable PostgreSQL to prove reviewed binding
 conflicts, authority/claim compare-and-swap, idempotent delivery ordinals,

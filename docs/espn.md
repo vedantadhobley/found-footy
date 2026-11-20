@@ -78,8 +78,11 @@ hashes under `data/found-footy/provider-cutover-review-2026-11-18/competition-me
 
 The [metadata release](./operations/espn-resume-preparation-2026-11-20.md#metadata-follow-up-release)
 deployed `c1794f5f` after the final event browser drained. All processes and
-resumed readers pass startup checks. No ingestion was manually triggered;
-real country acquisition awaits the next eligible scheduled run.
+resumed readers pass startup checks. Subsequent natural refreshes show available
+country and genuine-absence outcomes without recorded enrichment failures.
+The separately approved [existing-data repair](./operations/espn-resume-preparation-2026-11-20.md#metadata-data-repair)
+restored retained rounds and filled verified countries; no ingestion was
+manually triggered. New-fixture matchweek coverage remains unresolved.
 
 `Discover` and `Refresh` enrich verified summaries from the fixed core league
 resource, requiring exact competition ID/slug. Optional enrichment uses a

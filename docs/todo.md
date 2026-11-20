@@ -281,9 +281,11 @@ the current branch.
   cannot supply new-fixture metadata. Source incident score/order and richer
   labels (META-05/06) are separate presentation opportunities, not proven clip
   loss. The [release checks](./operations/espn-resume-preparation-2026-11-20.md#metadata-follow-up-release)
-  pass; country acquisition awaits a normal scheduled run, not a manually
-  triggered ingest. These fixes do not recover unknown matchweeks. Historical
-  metadata repair remains separately approval-gated.
+  pass. The separately approved [metadata data repair](./operations/espn-resume-preparation-2026-11-20.md#metadata-data-repair)
+  restored 34 retained round values and filled 20 verified countries at 23:46 UTC,
+  then published normal fixture updates. No ingestion was manually triggered.
+  All 54 REST projections pass; the two unsupported MLS countries and 22 native
+  matchweeks remain unknown. Any further repair/publication needs new approval.
 - **Writer-isolation slice:** Guarded legacy mutations, direct fixture/event
   writes and health receipts now reject native provenance/current authority
   before mutations, cached receipts and transition no-ops. Mixed health polls

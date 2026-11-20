@@ -375,6 +375,45 @@ enrichment; deployment alone does not run it. Daily ingestion is due at
 retirement separate from startup success. This release adds no new REST or NATS
 contract and requires no frontend deployment.
 
+## Metadata data repair
+
+Separate explicit approval then authorized repairing existing metadata and
+publishing its fixture updates. This did not reuse deployment approval or start
+an ingestion workflow. The reviewed input covered 54 distinct fixtures:
+
+- 34 erased round strings from the retained November 18 production snapshot,
+  with canonical home/away/competition/season revalidated. This includes today's
+  French Matchweek 11 and Spanish Matchweek 13.
+- 20 empty countries from the verified ESPN core competition resources, with
+  current source match/competition/route checked against each fixture.
+
+The [bounded operator](../../scripts/repair_fixture_metadata_20261120/README.md)
+was rehearsed on isolated current-schema PostgreSQL. It changed exactly 34/20,
+made no changes on retry, and rejected a wrong input hash. The production SQL
+was identical to the successful rehearsal; input SHA-256 is
+`77af6bb9701335c23a3d485341e907ea21b4cfd7992e272f29586eb5c58c0573`.
+
+The acknowledged transaction committed at 23:46:05 UTC. It changed only the
+approved round/country fields and normal row `updated_at`; guarded before/after
+checks preserve scores, clocks, lifecycle/recency, existing IDs, events, media,
+candidates, source state/references and other fixtures. No audit row was written.
+All 54 values passed an independent database read-back and targeted REST check.
+
+At 23:46:35 UTC the normal typed publisher emitted one
+`found-footy.prod.fixture.update` for all 54 IDs. The exact version-one broker
+envelope was observed, ID `7d17ce1b-3eac-4911-97bd-6a4c1abb4dcc`; this is not a
+claim of independently observed React rendering. No event/video update,
+workflow replay, source toggle, restart, migration or Garage write was needed.
+
+Legacy-origin fixture metadata now has no empty country/round values. The 22
+native fixtures still have unknown matchweeks; only the two excluded MLS
+countries remain empty. Natural enrichment counters show available countries
+and genuine absence without failures, separately from this manual backfill.
+Those source gaps were not guessed. The exact input,
+source references, before/after receipt, rehearsal seed and publication receipt
+are retained privately with verified hashes under
+`data/found-footy/provider-cutover-review-2026-11-18/metadata-data-repair-2026-11-20/`.
+
 ## Retained private evidence
 
 Finite header bodies/receipts, the original parser failure, exact repair input

@@ -1,7 +1,8 @@
 # Native optional metadata preserves known facts
 
 **Date:** November 20, 2026. **State:** deployed in `c1794f5f`; natural country
-enrichment acceptance remains. See the [release record](../operations/espn-resume-preparation-2026-11-20.md#metadata-follow-up-release).
+lookups and the approved retained-data repair are verified. See the
+[release and repair record](../operations/espn-resume-preparation-2026-11-20.md#metadata-data-repair).
 Follows the [public metadata audit](../design/audits/espn-public-metadata-2026-11-20.md)
 and extends the narrow write boundary in
 [native fixture import](./2026-11-09-native-fixture-import-preserves-origin.md).
