@@ -2,7 +2,8 @@
 
 **Disposition:** parser fix committed, replacement images checked and the
 separately approved two-row historical result repair applied at 16:23:07 UTC.
-The separately approved binding batch committed at 16:33:06 UTC; runtime release
+The separately approved binding batch committed at 16:33:06 UTC and native
+production configuration was added and validated at 17:15:25 UTC. Runtime release
 and source enablement have not occurred.
 The [cutover ledger](./football-source-cutover.md#current-production-rollout)
 owns the current runtime state and separate approval gates. Earlier candidates
@@ -12,8 +13,9 @@ and manifests remain historical evidence, not current apply instructions.
 
 Read-only checks found both legacy workers still stopped and all three legacy
 source schedules still paused. The schema migration and reviewed ESPN references/
-never-played authorities are applied; native schedules and runtime settings are
-not enabled. No reader session has been claimed.
+never-played authorities are applied. Native settings are written but not consumed
+by any running process; source schedules remain disabled and no reader session
+has been claimed.
 The old API and Twitter service remain online at `4a45e2a`; restarting these old
 binaries against the migrated schema is not a safe resumption.
 
@@ -127,8 +129,36 @@ The exact request, before/after fingerprints, same-token final preview, committe
 receipt and terminal success are retained with verified hashes under
 `data/found-footy/provider-cutover-review-2026-11-18/binding-apply-2026-11-20/`.
 Its referenced raw source evidence remains in the historical-repair preview
-directory above. Production configuration and schedule enablement still require
-separate approval; this assignment is not permission to restart legacy workers.
+directory above. The later approved configuration edit is recorded below;
+deployment and schedule enablement still require separate approval. This
+assignment is not permission to restart legacy workers.
+
+## Approved production configuration
+
+After separate approval, ten previously absent native settings were appended to
+the production dotenv. Their values exactly match the reviewed enforce/on
+proposal: ESPN source, eight explicit 2026 seeds, 27 competition priorities,
+sixteen reader slots per worker, 24-hour membership cache, thirty-day lookahead,
+six-hour unstarted grace, fallback priority 100, native mutation permission and
+health enforcement. No paid credential or existing pipeline value was changed.
+
+Before/after hashes and byte counts prove the entire original file remains an
+unchanged prefix. Only the reviewed non-secret block was appended, each key once;
+mode 600 and ownership are unchanged. The real dotenv was neither printed nor
+copied into evidence. Compose validates without starting services.
+
+The existing real config-only worker helper, whose configuration source is
+unchanged at candidate `cc977031`, accepts the actual settings and Compose worker
+overrides at 17:15:25 UTC. Its capped container has no network, constructs no
+adapters and makes no source/inference/service request. It confirms enforced
+native permission and that the ESPN worker does not consume paid-source settings.
+
+All production container identities/restart counts are unchanged. Both workers
+remain stopped, and no schedule, event, media object or runtime was started.
+These settings take effect only at the separately approved coherent release.
+Secret-free settings, file hashes/metadata and parser/Compose validation proof
+are retained with verified hashes under
+`data/found-footy/provider-cutover-review-2026-11-18/runtime-configuration-2026-11-20/`.
 
 **Recovery boundary:** these matches contain six goals that were not ingested.
 Completing/binding their fixture rows will not recover those events or videos.
@@ -163,8 +193,7 @@ runtime release target. No production inference, browser search or reader ran.
 ## Remaining explicit actions
 
 1. Confirm existing browser/installed-app sessions load the deployed compatible
-   consumer. Approve the native runtime block in the production dotenv, including
-   health enforcement and native mutation permission; preserve all other values.
+   consumer before the nullable producer release.
 2. Approve coherent no-build recreation of only both workers, API and Twitter at
    the exact replacement image tag. Inspect startup and initially paused native
    schedule definitions; leave dependencies, VNC and old schedules unchanged.

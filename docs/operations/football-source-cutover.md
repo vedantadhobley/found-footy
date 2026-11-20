@@ -3,8 +3,9 @@
 **State:** native storage schema migrated; native runtime not deployed/enabled.
 Production still serves the API-Football release. Its three source schedules are
 now explicitly paused and both legacy workers are stopped as recorded below;
-the approved schema/backfill and reviewed ESPN bindings are applied. No production
-dotenv or credential changed and no application container was recreated. The
+the approved schema/backfill, reviewed ESPN bindings and native production
+configuration are applied. Credentials are unchanged and no application container
+was recreated. The new settings are not consumed by the old running processes. The
 [decision](../decisions/2026-11-16-source-cutover-requires-paused-and-drained-work.md)
 defines the boundary; [native ingestion](../orchestration/football-ingest.md)
 defines acquisition/onboarding.
@@ -93,9 +94,21 @@ event, media, registry/priority, legacy-reference and allocator fingerprints are
 unchanged. No reader, source call, workflow or public message was started by
 apply; both workers and all three old source schedules remain stopped/paused.
 The [resume record](./espn-resume-preparation-2026-11-20.md#approved-production-binding-batch)
-links the exact manifest, operation receipt and postchecks. Runtime configuration,
-coherent candidate release and native schedule enablement remain unapplied.
+links the exact manifest, operation receipt and postchecks. Coherent candidate
+release and native schedule enablement remain unapplied.
 Do not start a legacy writer against the prepared ESPN authorities.
+
+The separately approved production configuration then added the ten reviewed
+native settings, validated at 17:15:25 UTC: ESPN selection, eight 2026 membership
+seeds, 27 competition priorities, sixteen reader slots per worker, 24-hour roster
+cache, thirty-day lookahead, six-hour unstarted grace, fallback priority 100,
+native mutation permission and health enforcement. Every pre-existing dotenv
+byte, ownership and mode is preserved; credentials and pipeline settings are
+unchanged. Compose and the real worker configuration parser pass without network
+access or adapter construction. No service was recreated, source contacted or
+schedule enabled. The [configuration record](./espn-resume-preparation-2026-11-20.md#approved-production-configuration)
+retains secret-free validation proof. Deployment/enablement are still separate
+approvals, and compatible old-browser handling must be confirmed before release.
 
 ## One selected runtime
 
@@ -116,10 +129,11 @@ observe-only configuration. Both ready delivery and reconciliation receive the
 same resolved permission. This permits the existing guarded correction/removal,
 fixture-regression and retirement paths; it bypasses none of their SQL evidence,
 health, identity, lease, timer or downstream-settlement checks. Source selection
-alone does not enable mutations. Production flags remain unchanged; the legacy
-source schedule pauses, approved legacy-worker stop, schema/backfill and exact
-two-fixture historical result repair and reviewed binding batch above are the
-only applied rollout actions.
+alone does not enable mutations. The production dotenv now selects enforce/on
+for the approved ESPN release, but no worker has consumed it yet. The source
+schedule pauses, legacy-worker stop, schema/backfill, exact two-fixture historical
+result repair, reviewed binding batch and configuration edit above are the only
+applied rollout actions.
 With permission off, removals/corrections and tracked terminal retirement remain
 held even after their time windows; that is bounded acceptance mode, not a
 finished routine-production cutover.

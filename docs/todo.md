@@ -176,8 +176,7 @@ the current branch.
   and operation UUID. It starts no readers and allocates no IDs. The reviewed
   production apply is recorded below. Its receipt index/scope constraint add no
   table or column.
-- **Next:** Consumer old-client acceptance, runtime configuration,
-  destructive-cap enablement and explicitly approved
+- **Next:** Consumer old-client acceptance and explicitly approved
   release/schedule enablement. The separately approved storage migration and
   reviewed bindings are applied; runtime delivery remains disabled.
   Remove retired paid composition and
@@ -237,8 +236,11 @@ the current branch.
   and correct API results. The separately approved binding batch then committed
   at 16:33:06 UTC: 216 teams, 27 competitions, 64 fixtures and 36 pristine unplayed
   authorities. Historical rows, canonical registries, priorities and allocators
-  are unchanged; no readers or native events exist. Runtime configuration,
-  release and schedule enablement remain separately approval-gated. Historical
+  are unchanged; no readers or native events exist. The separately approved
+  enforce/on runtime block then passed exact-byte-preservation, Compose and
+  network-isolated real-parser validation at 17:15:25 UTC; existing pipeline
+  settings/credentials are unchanged. No running process has consumed it yet.
+  Release and schedule enablement remain separately approval-gated. Historical
   incident/video recovery remains explicit work, not an automatic import effect.
 - **Writer-isolation slice:** Guarded legacy mutations, direct fixture/event
   writes and health receipts now reject native provenance/current authority
