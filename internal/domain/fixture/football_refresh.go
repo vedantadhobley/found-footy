@@ -63,9 +63,18 @@ func RefreshFootballMatch(current *Fixture, match football.Match, at time.Time, 
 	next.UpdatePenalty(mergeFootballScore(current.HomePenalty, match.Shootout.Home, allowRegression),
 		mergeFootballScore(current.AwayPenalty, match.Shootout.Away, allowRegression))
 	var homeWinner, awayWinner *bool
-	if match.ReportedWinner != "" {
+	if !statusHeld && match.ReportedWinner != "" {
 		home, away := match.ReportedWinner == match.Home.ID, match.ReportedWinner == match.Away.ID
 		homeWinner, awayWinner = &home, &away
+	} else if statusHeld || current.APIStatus.Short == status.Short {
+		// A missing native winner is unavailable evidence, not an explicit
+		// retraction of the same exceptional result. A rejected status change
+		// cannot revise its winner either; accepted new outcomes start unknown.
+		switch status.Short {
+		case apifootball.StatusCancelled, apifootball.StatusAbandoned,
+			apifootball.StatusTechnicalLoss, apifootball.StatusWalkover:
+			homeWinner, awayWinner = current.HomeWinner, current.AwayWinner
+		}
 	}
 	next.UpdateResult(homeWinner, awayWinner)
 	next.Kickoff = match.Kickoff.UTC()
@@ -83,6 +92,9 @@ func RefreshFootballMatch(current *Fixture, match football.Match, at time.Time, 
 	}
 	if strings.TrimSpace(match.Competition.Round) != "" {
 		next.League.Round = match.Competition.Round
+	}
+	if strings.TrimSpace(match.Competition.Country) != "" {
+		next.League.Country = match.Competition.Country
 	}
 	return next, next.ValidateInvariants()
 }

@@ -59,7 +59,7 @@ func validateMatch(m Match) error {
 	if m.ReportedWinner != "" && m.ReportedWinner != m.Home.ID && m.ReportedWinner != m.Away.ID {
 		return errors.New("reported winner outside match")
 	}
-	for _, text := range []string{m.Home.Name, m.Away.Name, m.Competition.Name, m.Competition.Slug, m.Competition.Round} {
+	for _, text := range []string{m.Home.Name, m.Away.Name, m.Competition.Name, m.Competition.Slug, m.Competition.Round, m.Competition.Country} {
 		if !validText(text) {
 			return errors.New("invalid match display metadata")
 		}

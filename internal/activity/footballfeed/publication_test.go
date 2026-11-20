@@ -59,6 +59,7 @@ func TestNativePublicationSeparatesStatusAndStructure(t *testing.T) {
 		func(f *fixture.Fixture) { f.Kickoff = f.Kickoff.Add(time.Hour) },
 		func(f *fixture.Fixture) { f.APIStatus.Short = apifootball.StatusFullTime },
 		func(f *fixture.Fixture) { f.League.Round = "Final" },
+		func(f *fixture.Fixture) { f.League.Country = "France" },
 	} {
 		changed := *f
 		mutate(&changed)

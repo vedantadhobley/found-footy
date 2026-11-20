@@ -143,6 +143,49 @@ func TestNativeFeedFutureRescheduleAndTrackedFinalPreserveLifecycle(t *testing.T
 	require.EqualValues(t, 1, target.Authority.Epoch)
 }
 
+// TestNativeScheduleRefreshPreservesAbsentFacts exercises the shared existing-row
+// merge for staging and disconnected never-started rows without a live reader.
+func TestNativeScheduleRefreshPreservesAbsentFacts(t *testing.T) {
+	for _, imminent := range []bool{false, true} {
+		t.Run(map[bool]string{false: "staging", true: "disconnected-active"}[imminent], func(t *testing.T) {
+			ctx, pool, fixtures := setupRepo(t)
+			repo, in := pg.NewFootballSourceRepo(pool), nativeFeedImport()
+			if imminent {
+				in.Match.Kickoff = in.ObservedAt
+			}
+			zero := 0
+			in.Match.Clock = football.Clock{Minute: &zero, Extra: &zero}
+			in.Match.Score = football.Score{Home: &zero, Away: &zero}
+			in.Match.Shootout = football.Score{Home: &zero, Away: &zero}
+			created, err := repo.ImportFixture(ctx, in)
+			require.NoError(t, err)
+			_, err = pool.Exec(ctx, `UPDATE fixtures SET league_country='England' WHERE id=$1`, created.Binding.FixtureID)
+			require.NoError(t, err)
+			before, err := fixtures.Get(ctx, created.Binding.FixtureID)
+			require.NoError(t, err)
+			at := in.ObservedAt.Add(time.Minute)
+			in.Match.Home.Name, in.Match.Away.Name, in.Match.Competition.Name = "", "", ""
+			in.Match.Competition.Round, in.Match.Competition.Season = "", nil
+			in.Match.Clock, in.Match.Score, in.Match.Shootout = football.Clock{}, football.Score{}, football.Score{}
+			refreshed, err := repo.RefreshFixtureSchedule(ctx, in.Match, at, nativeFeedPolicy(at))
+			require.NoError(t, err)
+			require.Equal(t, football.ImportUpdated, refreshed.Outcome)
+			after, err := fixtures.Get(ctx, created.Binding.FixtureID)
+			require.NoError(t, err)
+			require.Equal(t, before.State, after.State)
+			require.Equal(t, before.ActivatedAt, after.ActivatedAt)
+			require.Equal(t, before.Home, after.Home)
+			require.Equal(t, before.Away, after.Away)
+			require.Equal(t, before.League, after.League)
+			require.Equal(t, before.CreatedAt, after.CreatedAt)
+			for _, value := range []*int{after.APIElapsed, after.APIExtra, after.HomeScore, after.AwayScore, after.HomePenalty, after.AwayPenalty} {
+				require.NotNil(t, value)
+				require.Zero(t, *value)
+			}
+		})
+	}
+}
+
 // TestNativeFeedKnownTerminalImportKeepsGrace handles a lost response before initial authority assignment.
 func TestNativeFeedKnownTerminalImportKeepsGrace(t *testing.T) {
 	ctx, pool, fixtures := setupRepo(t)

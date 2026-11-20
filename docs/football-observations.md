@@ -173,6 +173,12 @@ live-source acceptance and application integration remain unshipped.
 
 ## Native ESPN decoder
 
+**Local metadata follow-up, not deployed:** `Competition.Country` is optional
+bounded display text populated by schedule acquisition's verified core league
+enrichment. Empty values are omitted from JSON so existing delivery hashes do
+not change. The pure live-document decoder performs no enrichment HTTP or
+cache injection; canonical refresh preserves separately acquired country.
+
 `espn.Decode` accepts one materialized rich Gamecast document. It performs no
 HTTP, patch application, caching, filesystem reads or application writes. Its
 result contains a validated observation and bounded typed issues. It rejects

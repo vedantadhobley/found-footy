@@ -98,6 +98,8 @@ type Competition struct {
 	Name   string        `json:"name"`
 	Season *int          `json:"season"`
 	Round  string        `json:"round"` // Source metadata; presentation normalization remains separate.
+	// Empty enrichment is omitted so existing delivery hashes keep their shape.
+	Country string `json:"country,omitempty"`
 }
 
 // Match contains current source facts without canonical timestamps, debounce or winner inference.

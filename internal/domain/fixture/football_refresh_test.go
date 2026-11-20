@@ -76,6 +76,111 @@ func TestRefreshFootballMatchSeparatesForwardFactsAndTrustedCorrections(t *testi
 	}
 }
 
+// TestRefreshFootballCountryPreservesOmissions updates known source metadata
+// without letting country-empty live documents erase independent enrichment.
+func TestRefreshFootballCountryPreservesOmissions(t *testing.T) {
+	f, m, at := activeFootballProjection(t)
+	m.Competition.Country = "France"
+	next, err := RefreshFootballMatch(f, m, at.Add(time.Second), false)
+	if err != nil || next.League.Country != "France" {
+		t.Fatalf("explicit country was not projected: %+v, %v", next, err)
+	}
+	m.Competition.Country = ""
+	retained, err := RefreshFootballMatch(next, m, at.Add(2*time.Second), false)
+	if err != nil || retained.League.Country != "France" {
+		t.Fatalf("missing live country erased independent enrichment: %+v, %v", retained, err)
+	}
+}
+
+// TestRefreshFootballExceptionalResultPreservesOmittedWinner distinguishes
+// unavailable native attribution from an explicit same-outcome correction.
+func TestRefreshFootballExceptionalResultPreservesOmittedWinner(t *testing.T) {
+	for _, phase := range []football.Phase{football.PhaseCancelled, football.PhaseAbandoned, football.PhaseAwarded} {
+		for _, allowRegression := range []bool{false, true} {
+			t.Run(string(phase)+"/"+map[bool]string{false: "guarded", true: "trusted"}[allowRegression], func(t *testing.T) {
+				f, m, at := activeFootballProjection(t)
+				m.Phase, m.Clock, m.ReportedWinner = phase, football.Clock{}, m.Away.ID
+				known, err := RefreshFootballMatch(f, m, at.Add(time.Second), allowRegression)
+				if err != nil || known.HomeWinner == nil || *known.HomeWinner || known.AwayWinner == nil || !*known.AwayWinner {
+					t.Fatalf("explicit exceptional winner not accepted: %+v, %v", known, err)
+				}
+				m.ReportedWinner = ""
+				omitted, err := RefreshFootballMatch(known, m, at.Add(2*time.Second), allowRegression)
+				if err != nil || omitted.HomeWinner == nil || *omitted.HomeWinner || omitted.AwayWinner == nil || !*omitted.AwayWinner {
+					t.Fatalf("omitted exceptional winner erased known result: %+v, %v", omitted, err)
+				}
+				*omitted.HomeWinner, *omitted.AwayWinner = true, false
+				if *known.HomeWinner || !*known.AwayWinner {
+					t.Fatal("preserved exceptional result aliases the stored fixture")
+				}
+				m.ReportedWinner = m.Home.ID
+				corrected, err := RefreshFootballMatch(known, m, at.Add(3*time.Second), allowRegression)
+				if err != nil || corrected.HomeWinner == nil || !*corrected.HomeWinner || corrected.AwayWinner == nil || *corrected.AwayWinner {
+					t.Fatalf("explicit exceptional winner correction was lost: %+v, %v", corrected, err)
+				}
+			})
+		}
+	}
+}
+
+// TestRefreshFootballChangedOutcomeCannotBorrowWinner keeps prior ordinary or
+// exceptional attribution out of a newly accepted, unattributed exceptional result.
+func TestRefreshFootballChangedOutcomeCannotBorrowWinner(t *testing.T) {
+	for _, previousExceptional := range []bool{false, true} {
+		f, m, at := activeFootballProjection(t)
+		if previousExceptional {
+			m.Phase, m.ReportedWinner = football.PhaseAbandoned, m.Home.ID
+			var err error
+			f, err = RefreshFootballMatch(f, m, at.Add(time.Second), true)
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+		m.Phase, m.ReportedWinner = football.PhaseAwarded, ""
+		next, err := RefreshFootballMatch(f, m, at.Add(2*time.Second), true)
+		if err != nil || next.APIStatus.Short != apifootball.StatusWalkover || next.HomeWinner != nil || next.AwayWinner != nil {
+			t.Fatalf("changed exceptional outcome borrowed a previous winner: %+v, %v", next, err)
+		}
+	}
+}
+
+// TestRefreshFootballHeldStatusPreservesExceptionalWinner keeps the canonical
+// result when rejected source statuses omit or contradict its attribution.
+func TestRefreshFootballHeldStatusPreservesExceptionalWinner(t *testing.T) {
+	for _, phase := range []football.Phase{football.PhasePlaying, football.PhaseCancelled} {
+		for _, reported := range []bool{false, true} {
+			f, m, at := activeFootballProjection(t)
+			m.Phase, m.ReportedWinner = football.PhaseAwarded, m.Home.ID
+			known, err := RefreshFootballMatch(f, m, at.Add(time.Second), false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			m.Phase, m.ReportedWinner = phase, ""
+			if reported {
+				m.ReportedWinner = m.Away.ID
+			}
+			held, err := RefreshFootballMatch(known, m, at.Add(2*time.Second), false)
+			if err != nil || held.APIStatus.Short != apifootball.StatusWalkover || held.HomeWinner == nil || !*held.HomeWinner || held.AwayWinner == nil || *held.AwayWinner {
+				t.Fatalf("held status erased or changed the canonical exceptional winner: %+v, %v", held, err)
+			}
+			if !held.TerminalObservedAt.Equal(*known.TerminalObservedAt) || !*known.HomeWinner || *known.AwayWinner {
+				t.Fatal("held status changed terminal grace or the stored input")
+			}
+		}
+	}
+}
+
+// TestRefreshFootballOrdinaryTieClearsPreviousWinner preserves score-derived
+// result clearing even when a provider flag still identifies the previous leader.
+func TestRefreshFootballOrdinaryTieClearsPreviousWinner(t *testing.T) {
+	f, m, at := activeFootballProjection(t)
+	m.Score.Away, m.ReportedWinner = footballRefreshInt(2), m.Home.ID
+	next, err := RefreshFootballMatch(f, m, at.Add(time.Second), false)
+	if err != nil || next.HomeWinner != nil || next.AwayWinner != nil {
+		t.Fatalf("ordinary equalizer retained an earlier winner: %+v, %v", next, err)
+	}
+}
+
 // TestRefreshFootballClockDoesNotAddStoppageToBase allows ordinary half
 // transitions and preserves unknown extra precision at the same base minute.
 func TestRefreshFootballClockDoesNotAddStoppageToBase(t *testing.T) {

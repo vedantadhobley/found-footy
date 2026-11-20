@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"reflect"
 	"strconv"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -25,9 +26,19 @@ type scheduleRoundTripFunc func(*http.Request) (*http.Response, error)
 func (f scheduleRoundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
 
 // newScheduleMock preserves each exact requested route while rewriting only its destination to localhost.
-func newScheduleMock(t *testing.T, handler http.HandlerFunc) *ScheduleClient {
+func newScheduleMock(t *testing.T, handler http.HandlerFunc, metadata ...http.HandlerFunc) *ScheduleClient {
 	t.Helper()
-	server := httptest.NewServer(handler)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, "/v2/sports/soccer/leagues/") {
+			if len(metadata) == 0 {
+				http.NotFound(w, r)
+			} else {
+				metadata[0](w, r)
+			}
+			return
+		}
+		handler(w, r)
+	}))
 	t.Cleanup(server.Close)
 	local, err := url.Parse(server.URL)
 	if err != nil {
@@ -35,7 +46,11 @@ func newScheduleMock(t *testing.T, handler http.HandlerFunc) *ScheduleClient {
 	}
 	transport := server.Client().Transport
 	client, err := NewScheduleClient(&http.Client{Transport: scheduleRoundTripFunc(func(r *http.Request) (*http.Response, error) {
-		if r.URL.Scheme != "https" || r.URL.Host != "site.api.espn.com" || r.Method != http.MethodGet || r.Header.Get("Accept") != "application/json" {
+		trusted := r.URL.Host == "site.api.espn.com" ||
+			(r.URL.Host == "sports.core.api.espn.com" && strings.HasPrefix(r.URL.Path, "/v2/sports/soccer/leagues/") &&
+				readerLeaguePattern.MatchString(strings.TrimPrefix(r.URL.Path, "/v2/sports/soccer/leagues/")) &&
+				r.URL.Query().Get("lang") == "en" && r.URL.Query().Get("region") == "us" && len(r.URL.Query()) == 2)
+		if r.URL.Scheme != "https" || !trusted || r.Method != http.MethodGet || r.Header.Get("Accept") != "application/json" {
 			t.Errorf("unsafe schedule request: %s %s", r.Method, r.URL.Redacted())
 		}
 		copy := r.Clone(r.Context())

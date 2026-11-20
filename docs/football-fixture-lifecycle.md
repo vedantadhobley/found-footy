@@ -29,6 +29,14 @@ missing values preserve known facts. Ordinary leaders derive from the score,
 shootout winners from explicit shootout totals, and exceptional results from
 explicit winner evidence. A live source winner flag is not a final result.
 
+**Local metadata fix, not deployed:** same-outcome exceptional winner omission
+preserves the known winner pair. A held status regression cannot clear it or
+apply a contradictory reported winner; an accepted new outcome without winner
+evidence starts unknown. Explicit accepted corrections still apply, and ordinary
+ties still clear the previous leader. Missing country preserves separately
+acquired enrichment. See the
+[optional-metadata decision](./decisions/2026-11-20-native-optional-metadata-preserves-known-facts.md).
+
 Normalized `Match.FinalStage` records explicit regulation, extra-time or penalty
 final meaning independently of the optional clock period. ESPN's named final
 status supplies it. Neither a minute nor `completed=true` invents it. A missing

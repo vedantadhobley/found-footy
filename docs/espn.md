@@ -64,14 +64,33 @@ The [field-by-field metadata audit](./design/audits/espn-public-metadata-2026-11
 is complete. It confirms available country data for six checked European
 domestic leagues, absence on four checked MLS/international resources,
 schedule reconstruction losses, bounded result-preservation edges, and retained
-but unused incident score/order evidence. Acquisition and merge fixes remain
-unimplemented. Competition metadata belongs in ingestion or
+but unused incident score/order evidence. Country acquisition and merge fixes
+are now implemented locally, not deployed; matchweek acquisition remains
+unresolved. Competition metadata belongs in ingestion or
 bounded enrichment, not frontend inference or extra OCR. Do not infer matchweek
 from date, games played, stage ID or a different season's group. A genuine
 unavailable field needs an explicit product decision, not invented parity or a
 silent permanent dependence on retired paid data. No production/code change
 was made by this research. Raw evidence and headers are retained privately with
 hashes under `data/found-footy/provider-cutover-review-2026-11-18/competition-metadata-research-2026-11-20/`.
+
+### Local country and preservation fix — not deployed
+
+`Discover` and `Refresh` enrich verified summaries from the fixed core league
+resource, requiring exact competition ID/slug. Optional enrichment uses a
+two-second deadline and 64 KiB body limit, never source `$ref` URLs or redirects.
+Failed enrichment leaves country unknown without discarding the fixture;
+caller cancellation still propagates. No live reader, public API or OCR call
+acquires competition metadata.
+
+One client-local cache caps metadata/in-flight entries at 128, coalesces the
+same competition's concurrent misses and never holds its mutex over HTTP.
+Successful country and genuine absence cache for 24 hours; failures retry after
+one minute or a longer bounded Retry-After. Different competitions remain
+independent. This is a per-worker optimization, not another durable service.
+MLS/international absence does not
+invent a country label. The [import ledger](./football-fixture-import.md)
+describes partial-field preservation and country-only protected-row blank fills.
 
 ## Delivery and readiness
 
@@ -203,6 +222,10 @@ Metrics use bounded dimensions only:
   `found_footy_espn_http_request_duration_seconds{stage,outcome}`: reader discovery,
   ordinary/CDN checkpoint GETs, and schedule membership/scoreboard/summary GETs;
   not socket football-update latency. Schedule stages are fixed labels.
+- **Local, not deployed:** optional country GETs add fixed stage `competition`.
+  `found_footy_espn_competition_metadata_total{outcome}` counts fresh lookups,
+  distinguishing available/absent from bounded acquisition/decoding failures.
+  Cache hits do not create fetch counts; country/league/fixture are not labels.
 
 No source match, event, URL, topic or token is a metric label. Metrics/logging
 are wired through the deployed reader and schedule clients.

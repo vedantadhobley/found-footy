@@ -70,8 +70,9 @@ func (r *FootballSourceRepo) listFixtureFeedBindings(ctx context.Context, query 
 }
 
 // RefreshFixtureSchedule refreshes one known match after explicit parent and source validation.
-// It never writes played/live-reader projections, changes owner epochs, imports
-// incidents, or directly completes an already-tracked terminal fixture.
+// It never replaces played/live-reader football facts, changes owner epochs,
+// imports incidents, or directly completes an already-tracked terminal fixture.
+// Independently acquired country may fill an authorized non-completed blank only.
 func (r *FootballSourceRepo) RefreshFixtureSchedule(ctx context.Context, match football.Match, observedAt time.Time, policy football.FeedPolicy) (football.FixtureImportResult, error) {
 	result := football.FixtureImportResult{Binding: football.FixtureBinding{Match: match.Ref}, Outcome: football.ImportNoop}
 	if match.Validate() != nil || observedAt.IsZero() || policy.Validate() != nil || !football.ValidFeedRoute(match.Ref, match.Competition.Slug) {
@@ -109,23 +110,27 @@ func (r *FootballSourceRepo) RefreshFixtureSchedule(ctx context.Context, match f
 	if err := persistFixtureFeedRouteTx(ctx, tx, result.Binding, match, observedAt); err != nil {
 		return result, err
 	}
+	filled, err := fillFootballCountryTx(ctx, tx, result.Binding, current, match.Competition.Country)
+	if err != nil {
+		return result, err
+	}
+	if filled {
+		result.Outcome = football.ImportUpdated
+	}
 	protected := current.State == fixture.StateCompleted || played || readerLive ||
 		(owner != nil && owner.FixtureBinding != result.Binding) ||
 		(current.OriginSource != football.SourceESPN && owner == nil) ||
 		(current.LastPolledAt != nil && !observedAt.After(*current.LastPolledAt))
 	if !protected {
-		// Projection expects complete import metadata. Unknown/partial schedule
-		// facts retain their prior projection instead of inventing a season/status.
-		if match.Competition.Season == nil || match.Phase == football.PhaseUnknown {
+		// Unknown football meaning cannot establish a lifecycle transition.
+		// Other absent schedule facts retain their known existing values.
+		if match.Phase == football.PhaseUnknown {
 			return result, tx.Commit(ctx)
 		}
-		next, err := fixture.FromFootballMatch(current.ID, match, current.Home.ID, current.Away.ID,
-			current.League.ID, current.League.Priority, observedAt, policy.ActivationWindow)
+		next, err := fixture.RefreshFootballSchedule(current, match, observedAt, policy.ActivationWindow)
 		if err != nil {
 			return result, err
 		}
-		next.OriginSource, next.CreatedAt = current.OriginSource, current.CreatedAt
-		next.League.Country, next.LastActivityAt = current.League.Country, current.LastActivityAt
 		if next.State == fixture.StateCompleted {
 			// Existing tracked fixtures must obtain normal terminal evidence and
 			// downstream/grace completion, never the fresh historical shortcut.

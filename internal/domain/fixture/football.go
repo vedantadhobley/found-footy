@@ -28,7 +28,7 @@ func FromFootballMatch(id int64, match football.Match, homeID, awayID, competiti
 	}
 	at := observedAt.UTC()
 	f := New(id, status, match.Kickoff.UTC(), Team{ID: homeID, Name: match.Home.Name}, Team{ID: awayID, Name: match.Away.Name},
-		League{ID: competitionID, Name: match.Competition.Name, Season: *match.Competition.Season, Priority: priority, Round: match.Competition.Round})
+		League{ID: competitionID, Name: match.Competition.Name, Season: *match.Competition.Season, Priority: priority, Round: match.Competition.Round, Country: match.Competition.Country})
 	f.OriginSource = football.SourceESPN
 	f.CreatedAt, f.UpdatedAt = at, at
 	f.LastPolledAt = &at

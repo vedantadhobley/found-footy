@@ -15,7 +15,8 @@ import (
 // ImportFixture creates or refreshes an unowned native staging fixture. A source
 // reference is the sole lookup key: reviewed BindFixture crosswalks preserve
 // existing numbers, while an unmapped ESPN match receives a local number.
-// This unused storage entry point must not be enabled alongside raw-ID creation.
+// The country-only metadata exception never transfers live ownership. Native
+// allocation must not be enabled alongside raw-ID creation by a legacy writer.
 func (r *FootballSourceRepo) ImportFixture(ctx context.Context, in football.FixtureImport) (football.FixtureImportResult, error) {
 	var result football.FixtureImportResult
 	if err := in.Validate(); err != nil {
@@ -129,6 +130,10 @@ func importBoundFootballFixture(ctx context.Context, tx pgx.Tx, binding football
 	if home != current.Home.ID || away != current.Away.ID || competition != current.League.ID {
 		return "", football.ErrSourceConflict
 	}
+	countryFilled, err := fillFootballCountryTx(ctx, tx, binding, current, in.Match.Competition.Country)
+	if err != nil {
+		return "", err
+	}
 	var protected bool
 	if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM fixture_source_state WHERE fixture_id=$1)
 		OR EXISTS(SELECT 1 FROM events WHERE fixture_id=$1)`, current.ID).Scan(&protected); err != nil {
@@ -136,9 +141,12 @@ func importBoundFootballFixture(ctx context.Context, tx pgx.Tx, binding football
 	}
 	if current.OriginSource != football.SourceESPN || current.State != fixture.StateStaging || protected ||
 		(current.LastPolledAt != nil && !in.ObservedAt.After(*current.LastPolledAt)) {
+		if countryFilled {
+			return football.ImportUpdated, nil
+		}
 		return football.ImportNoop, nil
 	}
-	target, err := fixture.FromFootballMatch(current.ID, in.Match, home, away, competition, current.League.Priority, in.ObservedAt, in.ActivationWindow)
+	target, err := fixture.RefreshFootballSchedule(current, in.Match, in.ObservedAt, in.ActivationWindow)
 	if err != nil {
 		return "", err
 	}

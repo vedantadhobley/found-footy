@@ -36,6 +36,7 @@ func TestFootballFixtureImportIsAtomicAndRetryIdempotent(t *testing.T) {
 	identities := pg.NewFootballIdentityRepo(pool)
 	require.NoError(t, identities.BackfillLegacy(ctx))
 	repo, in := pg.NewFootballSourceRepo(pool), nativeFixtureImport()
+	in.Match.Competition.Country = "England"
 	created, err := repo.ImportFixture(ctx, in)
 	require.NoError(t, err)
 	require.Equal(t, football.ImportCreated, created.Outcome)
@@ -55,6 +56,7 @@ func TestFootballFixtureImportIsAtomicAndRetryIdempotent(t *testing.T) {
 	_, err = fixtures.StoreFromIngest(ctx, f)
 	require.ErrorIs(t, err, football.ErrSourceConflict, "native input must not enter the raw legacy ingest command")
 	require.Equal(t, "Round of 32", f.League.Round)
+	require.Equal(t, "England", f.League.Country)
 	require.Nil(t, f.APIElapsed)
 	require.Nil(t, f.HomeScore)
 	byIDs, err := fixtures.GetByIDs(ctx, []int64{f.ID})
@@ -137,6 +139,42 @@ func TestFootballFixtureImportRefreshesOnlyNewerNativeStaging(t *testing.T) {
 	retained, err = fixtures.Get(ctx, created.Binding.FixtureID)
 	require.NoError(t, err)
 	require.Equal(t, stored, retained)
+}
+
+// TestFootballFixtureImportPreservesAbsentStagingFacts keeps known zeros and
+// display metadata when a newer valid schedule header omits optional fields.
+func TestFootballFixtureImportPreservesAbsentStagingFacts(t *testing.T) {
+	ctx, pool, fixtures := setupRepo(t)
+	repo, in := pg.NewFootballSourceRepo(pool), nativeFixtureImport()
+	zero := 0
+	in.Match.Clock = football.Clock{Minute: &zero, Extra: &zero}
+	in.Match.Score = football.Score{Home: &zero, Away: &zero}
+	in.Match.Shootout = football.Score{Home: &zero, Away: &zero}
+	created, err := repo.ImportFixture(ctx, in)
+	require.NoError(t, err)
+	_, err = pool.Exec(ctx, `UPDATE fixtures SET league_country='England' WHERE id=$1`, created.Binding.FixtureID)
+	require.NoError(t, err)
+	before, err := fixtures.Get(ctx, created.Binding.FixtureID)
+	require.NoError(t, err)
+	in.ObservedAt = in.ObservedAt.Add(time.Minute)
+	in.Match.Competition.Round = ""
+	in.Match.Clock, in.Match.Score, in.Match.Shootout = football.Clock{}, football.Score{}, football.Score{}
+	in.Match.Kickoff = in.Match.Kickoff.Add(time.Hour)
+	updated, err := repo.ImportFixture(ctx, in)
+	require.NoError(t, err)
+	require.Equal(t, football.ImportUpdated, updated.Outcome)
+	after, err := fixtures.Get(ctx, created.Binding.FixtureID)
+	require.NoError(t, err)
+	require.Equal(t, before.ID, after.ID)
+	require.Equal(t, before.Home, after.Home)
+	require.Equal(t, before.Away, after.Away)
+	require.Equal(t, before.League, after.League)
+	require.Equal(t, before.CreatedAt, after.CreatedAt)
+	require.True(t, after.Kickoff.Equal(in.Match.Kickoff))
+	for _, value := range []*int{after.APIElapsed, after.APIExtra, after.HomeScore, after.AwayScore, after.HomePenalty, after.AwayPenalty} {
+		require.NotNil(t, value)
+		require.Zero(t, *value)
+	}
 }
 
 // TestFootballFixtureImportPreservesReviewedLegacyRows never reassigns provider-owned or played history.

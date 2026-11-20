@@ -41,5 +41,9 @@ func (c *ScheduleClient) Refresh(ctx context.Context, ref football.MatchRef) (fo
 	if match.Validate() != nil {
 		return football.Match{}, &ScheduleError{Reason: ScheduleDocument, Stage: "summary"}
 	}
+	c.enrichCompetition(ctx, &match)
+	if err := ctx.Err(); err != nil {
+		return football.Match{}, &ScheduleError{Reason: ScheduleTransport, Stage: "competition", cause: err}
+	}
 	return match, nil
 }

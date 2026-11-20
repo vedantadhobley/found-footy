@@ -88,6 +88,15 @@ Reader instrumentation verifies secret-free logs and drained gauges without
 high-cardinality metric labels. These are not live-source or canonical-write
 acceptance; see the [reader ledger](./espn.md).
 
+Optional competition enrichment tests use the verified core league shape behind
+the same strict localhost transport. They cover exact route/ID binding, actual
+absence versus malformed/failed data, redirect/body/time bounds, cancellation,
+same-key coalescing, independent keys, cache expiry and the 128-entry cap. Domain
+tests preserve old delivery JSON when country is empty. Real-Postgres tests pin
+partial schedule preservation and country-only fills without lifecycle/result/
+reader changes; public tests cover country across snapshots, targeted fixtures
+and search, plus structural invalidation. This follow-up is local, not deployed.
+
 Source-storage tests use disposable PostgreSQL to prove reviewed binding
 conflicts, authority/claim compare-and-swap, idempotent delivery ordinals,
 database-time expiry, old-reader rejection and changed-only normalized revision.

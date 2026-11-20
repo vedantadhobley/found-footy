@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"sort"
 	"strconv"
+	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -57,10 +58,13 @@ func (e *ScheduleError) Error() string {
 // Unwrap keeps errors.Is cancellation/deadline checks useful without exposing transport errors.
 func (e *ScheduleError) Unwrap() error { return e.cause }
 
-// ScheduleClient owns bounded HTTP acquisition only; no cache, persistence, retries or workers run here.
+// ScheduleClient owns bounded HTTP acquisition and optional competition metadata
+// caching; no persistence, automatic retry loops or workers run here.
 type ScheduleClient struct {
-	http *http.Client
-	ins  *Instruments
+	http          *http.Client
+	ins           *Instruments
+	competitionMu sync.Mutex
+	competitions  map[competitionMetadataKey]*competitionMetadataEntry
 }
 
 // NewScheduleClient copies caller configuration, bounds deadlines and refuses redirects before any request occurs.
@@ -82,7 +86,7 @@ func NewScheduleClient(client *http.Client, ins *Instruments) (*ScheduleClient, 
 		c.Transport = transport
 	}
 	c.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
-	return &ScheduleClient{http: &c, ins: ins}, nil
+	return &ScheduleClient{http: &c, ins: ins, competitions: make(map[competitionMetadataKey]*competitionMetadataEntry)}, nil
 }
 
 // Close releases idle HTTP connections; callers cancel in-flight methods through their contexts.
@@ -105,7 +109,8 @@ func (c *ScheduleClient) Membership(ctx context.Context, slug string, season int
 // team IDs, then corroborates each selected match through a header-only summary.
 // The whole result fails on uncertainty; callers must not replace their inventory
 // or membership with failed/partial output. The maximum is seventeen date GETs
-// and 128 selected-match summary GETs, with no automatic retry or shared cache.
+// and 128 selected-match summary GETs. Optional league enrichment is bounded
+// separately and shared only within this client; it cannot reject an inventory.
 func (c *ScheduleClient) Discover(ctx context.Context, from, until time.Time, tracked []football.TeamID) ([]football.Match, error) {
 	if from.IsZero() || until.IsZero() || !until.After(from) || until.Sub(from) > scheduleWindowLimit || len(tracked) == 0 || len(tracked) > scheduleTrackedLimit {
 		return nil, &ScheduleError{Reason: ScheduleInvalidRequest, Stage: "scoreboard"}
@@ -167,6 +172,9 @@ func (c *ScheduleClient) Discover(ctx context.Context, from, until time.Time, tr
 		}
 		out = append(out, match)
 	}
+	for i := range out {
+		c.enrichCompetition(ctx, &out[i])
+	}
 	if err := ctx.Err(); err != nil {
 		return nil, &ScheduleError{Reason: ScheduleTransport, Stage: "scoreboard", cause: err}
 	}
@@ -175,6 +183,12 @@ func (c *ScheduleClient) Discover(ctx context.Context, from, until time.Time, tr
 
 // get bounds fixed-endpoint GETs and records only fixed stage/outcome labels.
 func (c *ScheduleClient) get(ctx context.Context, endpoint, stage string) ([]byte, error) {
+	return c.getBounded(ctx, endpoint, stage, scheduleBodyLimit)
+}
+
+// getBounded permits smaller optional documents without weakening the ordinary
+// schedule parser's fixed deadlines, response checks or HTTP instrumentation.
+func (c *ScheduleClient) getBounded(ctx context.Context, endpoint, stage string, limit int64) ([]byte, error) {
 	started, outcome := time.Now(), "success"
 	defer func() {
 		c.ins.httpRequests.WithLabelValues(stage, outcome).Inc()
@@ -208,12 +222,12 @@ func (c *ScheduleClient) get(ctx context.Context, endpoint, stage string) ([]byt
 		outcome = string(reason)
 		return nil, &ScheduleError{Reason: reason, Stage: stage, HTTPStatus: resp.StatusCode, RetryAfter: min(readerRetryAfter(resp.Header.Get("Retry-After"), time.Now()), 24*time.Hour)}
 	}
-	raw, err := io.ReadAll(io.LimitReader(resp.Body, scheduleBodyLimit+1))
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))
 	if err != nil {
 		outcome = string(ScheduleTransport)
 		return nil, &ScheduleError{Reason: ScheduleTransport, Stage: stage, cause: scheduleCancellation(ctx, callCtx, err)}
 	}
-	if len(raw) > scheduleBodyLimit || !utf8.Valid(raw) || !uniqueJSON(raw) {
+	if int64(len(raw)) > limit || !utf8.Valid(raw) || !uniqueJSON(raw) {
 		outcome = string(ScheduleDocument)
 		return nil, &ScheduleError{Reason: ScheduleDocument, Stage: stage}
 	}

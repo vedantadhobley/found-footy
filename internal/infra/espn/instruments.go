@@ -13,12 +13,13 @@ import (
 
 // Instruments are shared by concurrent readers; metric labels never contain source IDs, URLs or tokens.
 type Instruments struct {
-	log          logging.Emitter
-	readers      *prometheus.GaugeVec
-	updates      *prometheus.CounterVec
-	failures     *prometheus.CounterVec
-	httpRequests *prometheus.CounterVec
-	httpDuration *prometheus.HistogramVec
+	log                 logging.Emitter
+	readers             *prometheus.GaugeVec
+	updates             *prometheus.CounterVec
+	failures            *prometheus.CounterVec
+	httpRequests        *prometheus.CounterVec
+	httpDuration        *prometheus.HistogramVec
+	competitionMetadata *prometheus.CounterVec
 }
 
 // RegisterMetrics creates acquisition-only metrics; no application subscription or runtime wiring is installed.
@@ -31,7 +32,8 @@ func RegisterMetrics(reg *metrics.Registry, log logging.Emitter) *Instruments {
 		httpRequests: prometheus.NewCounterVec(prometheus.CounterOpts{Namespace: "found_footy", Subsystem: "espn", Name: "http_requests_total", Help: "Discovery/checkpoint GET attempts by stage and bounded outcome."}, []string{"stage", "outcome"}),
 		httpDuration: prometheus.NewHistogramVec(prometheus.HistogramOpts{Namespace: "found_footy", Subsystem: "espn", Name: "http_request_duration_seconds", Help: "Discovery/checkpoint GET duration.", Buckets: prometheus.ExponentialBuckets(.01, 2, 12)}, []string{"stage", "outcome"}),
 	}
-	reg.PrometheusRegistry().MustRegister(ins.readers, ins.updates, ins.failures, ins.httpRequests, ins.httpDuration)
+	ins.competitionMetadata = prometheus.NewCounterVec(prometheus.CounterOpts{Namespace: "found_footy", Subsystem: "espn", Name: "competition_metadata_total", Help: "Optional competition metadata fetches by bounded decoding outcome."}, []string{"outcome"})
+	reg.PrometheusRegistry().MustRegister(ins.readers, ins.updates, ins.failures, ins.httpRequests, ins.httpDuration, ins.competitionMetadata)
 	return ins
 }
 

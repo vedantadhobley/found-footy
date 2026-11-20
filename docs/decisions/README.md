@@ -14,6 +14,9 @@ its historical heading anchors valid.
 
 New decisions after the frozen archive:
 
+- [Native optional metadata preserves known facts](./2026-11-20-native-optional-metadata-preserves-known-facts.md)
+  — shares partial schedule merge, acquires bounded optional country metadata
+  and permits authority-checked country-only blank fills without lifecycle writes.
 - [Cutover binds independent parent catalogs](./2026-11-19-cutover-binds-independent-parent-catalogs.md)
   — requires explicit version-2 parent evidence outside fixture membership,
   with exact-token review and the same atomic batch; no additional migration.

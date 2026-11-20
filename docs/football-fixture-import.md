@@ -20,6 +20,18 @@ depend on API-Football's fixture list or canonical IDs:
 3. Actual UTC kickoff in `[from, until)` and tracked team identity select matches.
 4. Selected matches receive a header-only `all/summary` corroboration for
    competition metadata, orientation, kickoff and current football facts.
+5. Optional country enrichment verifies the summary's competition ID/slug
+   against the fixed core league resource. It does not supply a matchweek.
+
+**Local follow-up, not deployed:** the
+[optional-metadata decision](./decisions/2026-11-20-native-optional-metadata-preserves-known-facts.md)
+adds country acquisition and consistent partial-refresh preservation. Enrichment
+is bounded to two seconds/64 KiB per cold competition, with a 128-entry
+client-local cache and same-key request sharing. Known country and genuine
+absence cache for 24 hours; failures for one minute or a longer Retry-After.
+Missing/failed enrichment does not reject valid fixture discovery; caller
+cancellation still propagates.
+No core lookup runs inside public reads, live sockets, SQL transactions or OCR.
 
 The membership seeds choose **teams**, not a fixture-competition whitelist.
 Untracked cup opponents and national-team friendlies remain eligible. Season is
@@ -39,7 +51,7 @@ source-supplied fetch URLs are refused. Discovery permits at most a 14-day windo
 adjacent date requests and 128 selected-match summaries; exceeding a bound is an
 error, not silent omission. Ordinary production-size windows are expected to be
 smaller; callers can split larger windows rather than raising this budget.
-The adapter contains no retry loop, background cache or additional service.
+The adapter contains no retry loop, background refresh task or additional service.
 The replacement ingestion workflow owns durable roster caching and retries.
 Typed failures preserve HTTP status, cancellation and bounded Retry-After without
 raw bodies, credentials or arbitrary transport error text.
@@ -85,7 +97,8 @@ Known team/competition references resolve to existing canonical numbers. New
 references allocate separately in each namespace. Nonblank names, known phase
 and a known positive season are required; unknown season is not stored as zero.
 Nullable score/clock facts remain null. Country/round are not fabricated to
-look like API-Football metadata.
+look like API-Football metadata. Optional country is stored when independently
+acquired; genuine absence remains unknown rather than an invented region label.
 
 For an already bound fixture, oriented canonical teams and competition must
 agree. A mismatch fails even when the row is otherwise protected. After that:
@@ -95,6 +108,20 @@ agree. A mismatch fails even when the row is otherwise protected. After that:
 - Native staging rows with source authority or events are unchanged.
 - Unowned native staging rows accept only newer observations, including date/
   kickoff corrections; the canonical fixture number remains stable.
+
+The local metadata follow-up shares `RefreshFootballSchedule` between existing
+staging import and slow refresh. Absent optional names/season, round/country,
+scores, clock and shootout facts preserve prior values; explicit values,
+including zero, still replace them. A base-minute/half transition clears obsolete
+added time. Fresh creation and all existing eligibility gates remain unchanged.
+
+There is one narrow local exception to protected-row noops: acquired country may
+fill a blank on an incomplete fixture under the fixture lock after canonical
+parent/current-reference checks. Native creation without an owner or the exact
+selected source authority must authorize it. A reviewed legacy binding alone
+cannot. This changes country only, never lifecycle, results, reader state or
+observation timestamps. Completed history and known countries remain untouched.
+The result is `ImportUpdated`, using the existing fixture invalidation path.
 
 Fresh fixtures keep the existing lifecycle intent: future scheduled rows stage,
 imminent/live rows activate, and fresh terminal history directly completes.
@@ -130,6 +157,12 @@ PostgreSQL. They cover international UTC boundaries, source identity/orientation
 truncation/failure, atomic rollback, concurrent/idempotent allocation, reschedules,
 protected fixtures, creation provenance and migration preservation. Offline
 coverage does not prove live availability or authorize production changes.
+
+Local metadata regressions also cover core country identity/absence/errors,
+timeouts/cancellation, cache expiry/capacity/concurrent misses, partial import
+and slow-refresh preservation, authority-checked protected-row fills, and the
+public snapshot/search/targeted fixture shape. Empty domain country preserves
+the old serialized delivery shape. No schema or consumer change is needed.
 
 The read-only retained-inventory replay passed for eight membership groups and
 14 boards. Its knockout-final check preserves actual status/period/score facts
