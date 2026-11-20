@@ -70,6 +70,16 @@ an isolated real-operator rehearsal. Fresh transfer
 evidence/token, approved apply and runtime enablement still remain. The reviewed
 crosswalk covers current membership and fixtures, not every historical opponent.
 
+The [November 20 resume preparation](./espn-resume-preparation-2026-11-20.md)
+found that two staged MLS fixtures played while processing remained stopped.
+They now require a separately approved historical result repair and completed
+bindings, not the original never-played transfers. Their six goals/videos were
+not ingested; binding or importing completed legacy rows will not recover them.
+A real header exposed an integral-decimal parser defect, now fixed and rebuilt
+at `cc977031`. Replacement-image checks and full-database repair/retry rehearsal
+pass. No repair, binding, runtime change, release or source enablement has been
+applied; today's first independently verified kickoff is 19:30 UTC.
+
 ## One selected runtime
 
 `FOOTBALL_PROVIDER=api-football` preserves the existing production default.

@@ -97,6 +97,9 @@ decision supersedes an older target design).
 
 ## Historical evidence
 
+- [ESPN November 20 resume preparation](./operations/espn-resume-preparation-2026-11-20.md)
+  — missed MLS dispositions, integral-decimal parser fix, checked replacement
+  images and isolated two-fixture repair/retry; no production apply or deployment.
 - [ESPN schema migration](./operations/espn-schema-migration-2026-11-19.md)
   — approved production schema/backfill, owner-only recovery dump and full-restore
   rehearsal; no ESPN bindings, runtime release or source enablement.
