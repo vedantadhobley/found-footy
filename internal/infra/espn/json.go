@@ -44,24 +44,83 @@ func number(raw json.RawMessage, stringsAllowed bool) (*int, error) {
 	if absent(raw) {
 		return nil, nil
 	}
-	var s string
-	if len(raw) > 0 && raw[0] == '"' {
+	raw = bytes.TrimSpace(raw)
+	if len(raw) == 0 {
+		return nil, errors.New("invalid nonnegative integer")
+	}
+	var v int
+	var err error
+	if raw[0] == '"' {
 		if !stringsAllowed {
 			return nil, errors.New("expected integer")
 		}
-		var err error
+		var s string
 		s, err = text(raw)
 		if err != nil {
 			return nil, err
 		}
+		v, err = strconv.Atoi(s)
 	} else {
-		s = string(raw)
+		v, err = jsonInteger(raw)
 	}
-	v, err := strconv.Atoi(s)
 	if err != nil || v < 0 {
 		return nil, errors.New("invalid nonnegative integer")
 	}
 	return &v, nil
+}
+
+// jsonInteger normalizes an exact integral JSON number without rounding or
+// constructing powers of ten from an untrusted exponent. ESPN may emit 2.0
+// for a shootout total; fractional values and out-of-range integers stay invalid.
+func jsonInteger(raw json.RawMessage) (int, error) {
+	invalid := errors.New("invalid nonnegative integer")
+	if !json.Valid(raw) || len(raw) == 0 || (raw[0] != '-' && (raw[0] < '0' || raw[0] > '9')) {
+		return 0, invalid
+	}
+	s := string(raw)
+	negative := s[0] == '-'
+	if negative {
+		s = s[1:]
+	}
+	var exponentText string
+	if at := strings.IndexAny(s, "eE"); at >= 0 {
+		s, exponentText = s[:at], s[at+1:]
+	}
+	var fractionalPlaces int64
+	if at := strings.IndexByte(s, '.'); at >= 0 {
+		fractionalPlaces = int64(len(s) - at - 1)
+		s = s[:at] + s[at+1:]
+	}
+	digits := strings.TrimLeft(s, "0")
+	if digits == "" {
+		return 0, nil
+	}
+	if negative {
+		return 0, invalid
+	}
+	var exponent int64
+	if exponentText != "" {
+		var err error
+		exponent, err = strconv.ParseInt(exponentText, 10, 64)
+		if err != nil {
+			return 0, invalid
+		}
+	}
+	trailingZeroes := len(digits) - len(strings.TrimRight(digits, "0"))
+	if exponent < fractionalPlaces-int64(trailingZeroes) {
+		return 0, invalid
+	}
+	shift := exponent - fractionalPlaces
+	if shift < 0 {
+		digits = digits[:len(digits)+int(shift)]
+	} else {
+		maxDigits := len(strconv.Itoa(int(^uint(0) >> 1)))
+		if shift > int64(maxDigits-len(digits)) {
+			return 0, invalid
+		}
+		digits += strings.Repeat("0", int(shift))
+	}
+	return strconv.Atoi(digits)
 }
 
 // boolean preserves absent/null evidence instead of defaulting it to false.

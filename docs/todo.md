@@ -218,6 +218,18 @@ the current branch.
   apply and release still gate enablement; the storage migration is applied.
   Do not substitute priority settings, fuzzy matching or unrelated historical
   fixture entries. Old version-1 rehearsal inputs are historical, not apply-ready.
+- **November 20 resume:** Both old workers/source schedules remained stopped or
+  paused after migration; native bindings/release were not applied. Orlando–
+  Cincinnati and Seattle–RSL consequently passed through their scheduled times
+  without ingestion. They are now terminal source matches, not eligible for the
+  original never-played transfer. Fixture-result-only historical repair requires
+  explicit approval and does not recover their events/videos; a completed legacy
+  import will not do that automatically. The refreshed Seattle header exposed a
+  shared numeric-parser defect: integral JSON `shootoutScore` values `2.0/4.0`
+  were rejected by `strconv.Atoi`. Exact bounded integer normalization and both
+  decoder/refresh regressions are implemented locally; fractions/overflow remain
+  rejected and no source integer is rounded. Rebuild before release; retain
+  historical incident/video recovery as explicit remaining work.
 - **Writer-isolation slice:** Guarded legacy mutations, direct fixture/event
   writes and health receipts now reject native provenance/current authority
   before mutations, cached receipts and transition no-ops. Mixed health polls

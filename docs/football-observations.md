@@ -2,18 +2,26 @@
 
 **Implementation state:** pure contract and native rich-document decoder added
 November 6, 2026, under [`internal/domain/football`](../internal/domain/football/)
-and [`internal/infra/espn`](../internal/infra/espn/). Neither is
-wired into ingest, polling, storage, presentation or production. API-Football
-still supplies the live application. Follow the [ESPN migration decision](./decisions/2026-11-05-espn-becomes-primary-football-provider.md)
+and [`internal/infra/espn`](../internal/infra/espn/). The local default-off native
+runtime now connects these packages; its storage schema is migrated, but the
+native runtime is not enabled in production. Follow the [ESPN migration decision](./decisions/2026-11-05-espn-becomes-primary-football-provider.md)
 and [delivery plan](./design/proposals/espn-primary-provider.md) for the remaining
 delivery, identity-storage and cutover work.
-The [native acquisition reader](./espn.md) is now implemented and tested offline,
-but has no worker/persistence wiring. The
+The [native acquisition reader](./espn.md) is implemented and connected to the
+default-off [fixture owner](./orchestration/football-feed.md). The
 [native runtime follow-up](./design/proposals/espn-native-runtime.md) reviews
 confirmation timers independently of transport packet count; no confirmation
 policy is implemented by these packages.
 
 ## Boundary
+
+Numeric wire fields preserve exact nonnegative integers regardless of valid JSON
+spelling: `2`, `2.0` and `2e0` normalize to the same value. Fractions, overflow and
+non-numeric values remain invalid; normalization never rounds through `float64`
+or expands an untrusted exponent. Explicitly supported quoted score values retain
+their stricter integer-string contract. This fixes the November 20 Seattle/RSL
+header's numeric `shootoutScore: 2.0/4.0` through both rich decoding and schedule
+refresh without inventing a missing clock or conflating shootout and match score.
 
 The package contains football facts before source-to-canonical identity binding.
 It imports only the Go standard library. It has no HTTP decoder/client, database,

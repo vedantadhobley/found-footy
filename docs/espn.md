@@ -32,6 +32,13 @@ its recorded deadline; its retained evidence is unchanged.
 
 ## Delivery and readiness
 
+The common numeric decoder accepts only exact nonnegative integer values,
+including decimal/exponent JSON spellings. Fractional/overflow inputs fail;
+quoted numeric strings remain strict integers. Offline retained-shape tests cover
+the Seattle/RSL final header's `2.0/4.0` shootout totals, preserving its ordinary
+1–1 score, unknown clock and explicit penalty result through `ScheduleClient.Refresh`
+and the rich-document decoder. No domain tolerance or rounding policy is added.
+
 `ReaderState` is `catching_up`, `ready` or `unavailable`. Delivery separately
 identifies session start, checkpoint, replay, live data, no-op, heartbeat or
 failure. Every new connection starts with no document and no ready state.
