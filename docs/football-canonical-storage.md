@@ -3,8 +3,11 @@
 **State:** storage schema and legacy identity backfill applied in production on
 November 19, 2026; native runtime remains disabled. The
 [migration record](./operations/espn-schema-migration-2026-11-19.md) preserves the
-boundary: no ESPN bindings, authority or native events were created. The local
-default-off fixture owner calls these APIs.
+boundary: that migration created no ESPN bindings, authority or native events.
+The later [reviewed binding batch](./operations/espn-resume-preparation-2026-11-20.md#approved-production-binding-batch)
+applied ESPN crosswalks and never-played authorities without allocating canonical
+IDs, changing stored priorities or starting readers. The local default-off
+fixture owner calls these APIs; no native runtime is deployed yet.
 This extends
 [source storage](./football-source-storage.md), not the production reconciler.
 The later [reconciliation extension](./football-reconciliation.md) implements

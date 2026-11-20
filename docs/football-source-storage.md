@@ -2,13 +2,16 @@
 
 **State:** storage schema migrated to production on November 19, 2026; native
 worker integration remains disabled. The [migration record](./operations/espn-schema-migration-2026-11-19.md)
-separates the legacy identity backfill from still-unapplied ESPN bindings.
+separates the legacy identity backfill from the later
+[reviewed ESPN binding batch](./operations/espn-resume-preparation-2026-11-20.md#approved-production-binding-batch),
+applied November 20 without starting readers.
 This is the storage
 foundation for the [ESPN migration](./design/proposals/espn-primary-provider.md),
-not a completed provider cutover. API-Football still owns application ingestion
-and reconciliation in production. The local default-off
-[fixture owner](./orchestration/football-feed.md) now supplies a persistence
-caller, with no production authority change.
+not a completed provider cutover. Legacy source jobs/workers remain paused/stopped;
+reviewed unplayed fixtures have ESPN authority but no reader sessions. The
+default-off [fixture owner](./orchestration/football-feed.md) supplies the
+persistence caller; it remains disabled in production pending the coherent
+runtime release.
 
 ## Scope and identity
 

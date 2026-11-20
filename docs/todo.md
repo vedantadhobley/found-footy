@@ -173,12 +173,13 @@ the current branch.
   [atomic cutover operator](./operations/football-source-cutover.md#reviewed-identity-and-never-played-preparation)
   previews the complete bounded retained inventory and binds reviewed parents/
   completed fixtures plus eligible never-played transfers under one exact token
-  and operation UUID. It starts no readers, allocates no IDs and changes no
-  production state. Its receipt index/scope constraint add no table or column.
-- **Next:** Consumer old-client acceptance, current mapping
-  approval/application, destructive-cap enablement and explicitly approved
-  release/schedule enablement. The separately approved storage migration is
-  applied; this does not apply ESPN mappings or grant native ownership.
+  and operation UUID. It starts no readers and allocates no IDs. The reviewed
+  production apply is recorded below. Its receipt index/scope constraint add no
+  table or column.
+- **Next:** Consumer old-client acceptance, runtime configuration,
+  destructive-cap enablement and explicitly approved
+  release/schedule enablement. The separately approved storage migration and
+  reviewed bindings are applied; runtime delivery remains disabled.
   Remove retired paid composition and
   credentials after accepted cutover. Test safe
   cutover, not identical coverage or provider selection. Do not use timer Pending
@@ -214,16 +215,16 @@ the current branch.
   now records available crosswalk review, rebuilt candidates and successful
   projected preview/apply/retry. All tracked teams/current fixture parents are
   covered, not all historical opponents; three retained competitions remain
-  explicitly unmapped. Fresh production evidence/token and separately approved
-  apply and release still gate enablement; the storage migration is applied.
+  explicitly unmapped. The separately approved production apply is recorded
+  below; runtime release still gates enablement.
   Do not substitute priority settings, fuzzy matching or unrelated historical
   fixture entries. Old version-1 rehearsal inputs are historical, not apply-ready.
 - **November 20 resume:** Both old workers/source schedules remained stopped or
   paused after migration; native bindings/release were not applied. Orlando–
   Cincinnati and Seattle–RSL consequently passed through their scheduled times
   without ingestion. They are now terminal source matches, not eligible for the
-  original never-played transfer. Fixture-result-only historical repair requires
-  explicit approval and does not recover their events/videos; a completed legacy
+  original never-played transfer. Their separately approved fixture-result-only
+  historical repair does not recover events/videos; a completed legacy
   import will not do that automatically. The refreshed Seattle header exposed a
   shared numeric-parser defect: integral JSON `shootoutScore` values `2.0/4.0`
   were rejected by `strconv.Atoi`. Exact bounded integer normalization and both
@@ -233,9 +234,12 @@ the current branch.
   checked replacement images at `cc977031` and a successful full-database
   result-repair/retry rehearsal. The separately approved two-fixture result repair
   committed at 16:23:07 UTC, with unchanged other fixture/event/media fingerprints
-  and correct API results. Refreshed bindings and runtime enablement remain
-  separately approval-gated; historical incident/video recovery remains explicit
-  work, not an automatic completed-import effect.
+  and correct API results. The separately approved binding batch then committed
+  at 16:33:06 UTC: 216 teams, 27 competitions, 64 fixtures and 36 pristine unplayed
+  authorities. Historical rows, canonical registries, priorities and allocators
+  are unchanged; no readers or native events exist. Runtime configuration,
+  release and schedule enablement remain separately approval-gated. Historical
+  incident/video recovery remains explicit work, not an automatic import effect.
 - **Writer-isolation slice:** Guarded legacy mutations, direct fixture/event
   writes and health receipts now reject native provenance/current authority
   before mutations, cached receipts and transition no-ops. Mixed health polls

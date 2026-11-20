@@ -2,7 +2,8 @@
 
 **Disposition:** parser fix committed, replacement images checked and the
 separately approved two-row historical result repair applied at 16:23:07 UTC.
-No ESPN binding, runtime release or source enablement has occurred.
+The separately approved binding batch committed at 16:33:06 UTC; runtime release
+and source enablement have not occurred.
 The [cutover ledger](./football-source-cutover.md#current-production-rollout)
 owns the current runtime state and separate approval gates. Earlier candidates
 and manifests remain historical evidence, not current apply instructions.
@@ -10,8 +11,9 @@ and manifests remain historical evidence, not current apply instructions.
 ## Production and today's fixtures
 
 Read-only checks found both legacy workers still stopped and all three legacy
-source schedules still paused. The schema migration is already applied, but no
-ESPN reference, authority, native schedule or runtime setting has been applied.
+source schedules still paused. The schema migration and reviewed ESPN references/
+never-played authorities are applied; native schedules and runtime settings are
+not enabled. No reader session has been claimed.
 The old API and Twitter service remain online at `4a45e2a`; restarting these old
 binaries against the migrated schema is not a safe resumption.
 
@@ -94,8 +96,39 @@ The real immutable candidate's **production read-only preview** is eligible:
 with no blocked item or missing fixture. Parent declarations and all other
 manifest settings are byte-for-byte equivalent as JSON to the reviewed version-2
 proposal. Production before/after snapshots are identical across that preview.
-Its exact manifest and token are retained privately; neither has been applied.
-Refresh expired transfer evidence and review the resulting plan before apply.
+The exact manifest and token were retained privately, revalidated unchanged and
+then applied under the separate approval below. The earlier never-played proposal
+with two now-finished MLS transfers must not be reused.
+
+## Approved production binding batch
+
+After explicit approval of the 216-team/27-competition/64-fixture batch, the real
+candidate operator revalidated the **same** approved manifest/token at 16:33 UTC.
+All source observations remained within the transfer TTL; no token or input was
+substituted. Both workers remained stopped and old source schedules remained
+paused, unbuffered and without running actions. The only running workflow was
+the known shared maintenance execution, still with no executed task.
+
+The atomic apply committed at `2026-11-20T16:33:06.647587Z` and postchecks passed:
+
+- All 216 team, 27 competition and 64 fixture mappings match the manifest exactly.
+- The 36 unplayed fixtures have epoch-one ESPN authorities and pristine state
+  rows: no session, reader generation or lease. The 28 completed bindings grant
+  no authority. No occurrence or native event was created.
+- All fixture/event/asset/share fingerprints, canonical registries and competition
+  priorities, legacy references and four allocator states are unchanged.
+- Exactly one `football.cutover_applied` receipt was added. Its retained operation
+  UUID makes any lost-response retry return the same receipt, not repeat transfers.
+- API health, the two repaired results and today's three staged fixture reads pass.
+  Workers stay stopped; old source schedules stay paused. No source runtime,
+  ingestion, reader, public notification, new native schedule or deployment ran.
+
+The exact request, before/after fingerprints, same-token final preview, committed
+receipt and terminal success are retained with verified hashes under
+`data/found-footy/provider-cutover-review-2026-11-18/binding-apply-2026-11-20/`.
+Its referenced raw source evidence remains in the historical-repair preview
+directory above. Production configuration and schedule enablement still require
+separate approval; this assignment is not permission to restart legacy workers.
 
 **Recovery boundary:** these matches contain six goals that were not ingested.
 Completing/binding their fixture rows will not recover those events or videos.
@@ -129,14 +162,13 @@ runtime release target. No production inference, browser search or reader ran.
 
 ## Remaining explicit actions
 
-1. Review refreshed evidence and approve the revised atomic binding batch.
-2. Confirm existing browser/installed-app sessions load the deployed compatible
+1. Confirm existing browser/installed-app sessions load the deployed compatible
    consumer. Approve the native runtime block in the production dotenv, including
    health enforcement and native mutation permission; preserve all other values.
-3. Approve coherent no-build recreation of only both workers, API and Twitter at
+2. Approve coherent no-build recreation of only both workers, API and Twitter at
    the exact replacement image tag. Inspect startup and initially paused native
    schedule definitions; leave dependencies, VNC and old schedules unchanged.
-4. Approve first native ingestion/acceptance and subsequent native schedule
+3. Approve first native ingestion/acceptance and subsequent native schedule
    enablement. Verify today's fixture onboarding and source/public delivery.
 
 Approval of one step is not approval of the adjacent steps. No paid credential

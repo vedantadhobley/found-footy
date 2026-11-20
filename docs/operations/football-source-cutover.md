@@ -3,7 +3,7 @@
 **State:** native storage schema migrated; native runtime not deployed/enabled.
 Production still serves the API-Football release. Its three source schedules are
 now explicitly paused and both legacy workers are stopped as recorded below;
-the approved schema/backfill is applied, but no reviewed ESPN binding, production
+the approved schema/backfill and reviewed ESPN bindings are applied. No production
 dotenv or credential changed and no application container was recreated. The
 [decision](../decisions/2026-11-16-source-cutover-requires-paused-and-drained-work.md)
 defines the boundary; [native ingestion](../orchestration/football-ingest.md)
@@ -48,8 +48,8 @@ it was inspected, not canceled or altered.
 The API and existing media remain available. New source polling/ingestion stays
 paused and workers are stopped until the approved ESPN cutover or an explicit
 resumption; do not leave this preparation state past the next match. No workflow
-was canceled, application container recreated, binding transferred or provider
-enabled. Reviewed binding apply and release/enablement still require
+was canceled, application container recreated or provider enabled. The separately
+approved binding batch is recorded below; release/enablement still require
 their separate approvals. Private before/after and latest-execution evidence
 is retained under `data/found-footy/provider-cutover-review-2026-11-18/` in
 `source-pause-2026-11-19/`, with its own hashes; earlier evidence is unchanged.
@@ -66,26 +66,36 @@ parents. Mutation permission off is not an allocation hold. The images are
 historical candidates, not the source-switch release. The
 [version-2 parent-catalog preparation](./espn-parent-catalog-preparation-2026-11-19.md)
 now records reviewed available identities, rebuilt candidates at `483ed7fb` and
-an isolated real-operator rehearsal. Fresh transfer
-evidence/token, approved apply and runtime enablement still remain. The reviewed
+an isolated real-operator rehearsal. The later approved production apply is
+recorded below; runtime enablement still remains. The reviewed
 crosswalk covers current membership and fixtures, not every historical opponent.
 
 The [November 20 resume preparation](./espn-resume-preparation-2026-11-20.md)
 found that two staged MLS fixtures played while processing remained stopped.
 They require completed bindings, not the original never-played transfers. Their
-six goals/videos were
-not ingested; binding or importing completed legacy rows will not recover them.
+six goals/videos were not ingested; binding or importing completed legacy rows
+will not recover them.
 A real header exposed an integral-decimal parser defect, now fixed and rebuilt
 at `cc977031`. Replacement-image checks and full-database repair/retry rehearsal
 pass. The separately approved result-only repair committed at 16:23:07 UTC:
 Orlando 1–3 Cincinnati and Seattle 1–1 RSL, with RSL winning penalties 4–2.
 Only those two fixture rows and four lifecycle audit entries changed; all other
 fixture/event/media fingerprints match and API health/results pass. There are
-now 36 staged and 1,275 completed fixtures, with no active fixture or native
-authority. Both workers remain stopped. No binding, runtime change, release or
-source enablement has been applied; today's first independently verified kickoff
-is 19:30 UTC. Binding preview/apply must use the revised 28-completed/36-unplayed
-dispositions and fresh evidence, not the old manifest unchanged.
+now 36 staged and 1,275 completed fixtures, with no active fixture. Today's first
+independently verified kickoff is 19:30 UTC.
+
+At 16:33:06 UTC, the separately approved version-2 binding batch committed using
+the exact retained preview token and still-fresh header evidence: 216 team,
+27 competition and 64 fixture references, including 28 completed bindings and
+36 never-played authority assignments. All assignments are epoch one with no
+reader session/lease. The single global cutover receipt is durable. Fixture,
+event, media, registry/priority, legacy-reference and allocator fingerprints are
+unchanged. No reader, source call, workflow or public message was started by
+apply; both workers and all three old source schedules remain stopped/paused.
+The [resume record](./espn-resume-preparation-2026-11-20.md#approved-production-binding-batch)
+links the exact manifest, operation receipt and postchecks. Runtime configuration,
+coherent candidate release and native schedule enablement remain unapplied.
+Do not start a legacy writer against the prepared ESPN authorities.
 
 ## One selected runtime
 
@@ -108,7 +118,8 @@ fixture-regression and retirement paths; it bypasses none of their SQL evidence,
 health, identity, lease, timer or downstream-settlement checks. Source selection
 alone does not enable mutations. Production flags remain unchanged; the legacy
 source schedule pauses, approved legacy-worker stop, schema/backfill and exact
-two-fixture historical result repair above are the only applied rollout actions.
+two-fixture historical result repair and reviewed binding batch above are the
+only applied rollout actions.
 With permission off, removals/corrections and tracked terminal retirement remain
 held even after their time windows; that is bounded acceptance mode, not a
 finished routine-production cutover.
@@ -216,7 +227,8 @@ schema, identity and Temporal state, not merely an older image or selector.
 
 ## Reviewed identity and never-played preparation
 
-`prepare-football-cutover` is implemented locally, not applied to production.
+`prepare-football-cutover` is implemented and its reviewed version-2 batch was
+applied to production on November 20, as recorded above.
 It loads PostgreSQL configuration only and verifies the migration ledger. It
 makes no source, Temporal, NATS, Firefox or inference calls and changes no runtime
 selector or schedule. Migration `20261117_02_reviewed_football_cutover` adds one
