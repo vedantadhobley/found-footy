@@ -231,9 +231,11 @@ the current branch.
   rejected and no source integer is rounded. The
   [resume preparation](./operations/espn-resume-preparation-2026-11-20.md) records
   checked replacement images at `cc977031` and a successful full-database
-  result-repair/retry rehearsal. Production repair, refreshed bindings and runtime
-  enablement remain separately approval-gated; historical incident/video recovery
-  remains explicit work, not an automatic completed-import effect.
+  result-repair/retry rehearsal. The separately approved two-fixture result repair
+  committed at 16:23:07 UTC, with unchanged other fixture/event/media fingerprints
+  and correct API results. Refreshed bindings and runtime enablement remain
+  separately approval-gated; historical incident/video recovery remains explicit
+  work, not an automatic completed-import effect.
 - **Writer-isolation slice:** Guarded legacy mutations, direct fixture/event
   writes and health receipts now reject native provenance/current authority
   before mutations, cached receipts and transition no-ops. Mixed health polls

@@ -1,7 +1,8 @@
-# ESPN resume preparation — November 20, 2026
+# ESPN resume preparation and result repair — November 20, 2026
 
-**Disposition:** parser fix committed, replacement images checked and a two-row
-historical repair rehearsed. Nothing in this preparation changed production.
+**Disposition:** parser fix committed, replacement images checked and the
+separately approved two-row historical result repair applied at 16:23:07 UTC.
+No ESPN binding, runtime release or source enablement has occurred.
 The [cutover ledger](./football-source-cutover.md#current-production-rollout)
 owns the current runtime state and separate approval gates. Earlier candidates
 and manifests remain historical evidence, not current apply instructions.
@@ -14,8 +15,10 @@ ESPN reference, authority, native schedule or runtime setting has been applied.
 The old API and Twitter service remain online at `4a45e2a`; restarting these old
 binaries against the migrated schema is not a safe resumption.
 
-Production retains 38 staged fixtures, no active fixtures and 1,273 completed
-fixtures. A finite ESPN scoreboard GET independently corroborates today's three
+Before the approved repair, production retained 38 staged fixtures, no active
+fixtures and 1,273 completed fixtures. The repair leaves 36 staged and 1,275
+completed fixtures, still with no active fixture. A finite ESPN scoreboard GET
+independently corroborates today's three
 tracked-team kickoffs:
 
 | Fixture | Canonical ID | November 20 kickoff, UTC | New York |
@@ -30,15 +33,15 @@ unchanged so compatible workers can drain it. It is not competing source work.
 
 ## Missed MLS matches need a different disposition
 
-Two fixtures played while processing was stopped. Their production rows remain
-staged, not started and event-free:
+Two fixtures played while processing was stopped. Before repair their production
+rows remained staged, not started and event-free:
 
 - `1649491` / ESPN `401933535`: Orlando City SC 1–3 FC Cincinnati.
 - `1649492` / ESPN `401933555`: Seattle 1–1 Real Salt Lake; RSL won penalties
   4–2, with Seattle/RSL shootout values 2/4.
 
 Both are finished in freshly retained source headers. Never transfer them using
-the original manifest's `transfer_unplayed` actions. The proposed repair writes
+the original manifest's `transfer_unplayed` actions. The approved repair writes
 only their verified results and completion history, preserving canonical IDs,
 kickoffs, parents, names and API-Football origin. It grants no native authority
 and creates no incident, event, share or video.
@@ -53,13 +56,46 @@ disposable clone and its private volume/network were removed.
 The proposed SQL fences the exact two fixtures, current staged/event-free state,
 source identities, oriented results, actual kickoff, fresh evidence and a stable
 operation UUID. It uses actual repair/observation timestamps, not an invented
-historical final whistle. Production repair still requires explicit approval.
+historical final whistle.
 
-After approved repair, the revised manifest must have 28 `bind_completed` and
+## Approved production result repair
+
+After explicit approval for these two results only, two fresh bounded ESPN GETs
+at 16:21:56 UTC corroborated the same oriented identities, kickoff times and
+final results through the corrected application decoder. Both workers were
+still stopped and the exact migrated schema hash matched. The applied SQL is
+byte-identical to the successfully rehearsed SQL.
+
+The transaction committed at 16:23:07 UTC. The production API returns both rows
+as completed with the verified scores, RSL's shootout result and correct winners.
+API health passes; neither application container nor schedule changed.
+
+Before/after fingerprints prove all other fixture rows and all event, asset and
+share rows are unchanged. Exactly four lifecycle audit entries were added. No
+ESPN fixture reference, authority, occurrence or reader state was created. Both
+workers remain stopped. No public NATS message was published, goal inserted,
+workflow triggered, video stored or credential changed. Existing clients may
+need their normal snapshot refresh to observe this direct repair.
+
+Production evidence, including the stable operation UUID, exact SQL/input,
+source bodies/receipts, before/after fingerprints and explicit terminal success,
+is retained with hashes under
+`data/found-footy/provider-cutover-review-2026-11-18/historical-result-repair-2026-11-20/`.
+
+After this repair, the revised manifest must have 28 `bind_completed` and
 36 `transfer_unplayed` entries, retaining the reviewed 216-team/27-competition
 parent catalog. Refresh transfer observations within their fifteen-minute TTL
 and obtain a new production preview token; neither an old token nor this
 rehearsal authorizes apply.
+
+The corrected decoder refreshed all 64 reviewed fixture headers after repair.
+The real immutable candidate's **production read-only preview** is eligible:
+216 teams, 27 competitions, 28 completed bindings and 36 never-played transfers,
+with no blocked item or missing fixture. Parent declarations and all other
+manifest settings are byte-for-byte equivalent as JSON to the reviewed version-2
+proposal. Production before/after snapshots are identical across that preview.
+Its exact manifest and token are retained privately; neither has been applied.
+Refresh expired transfer evidence and review the resulting plan before apply.
 
 **Recovery boundary:** these matches contain six goals that were not ingested.
 Completing/binding their fixture rows will not recover those events or videos.
@@ -93,15 +129,14 @@ runtime release target. No production inference, browser search or reader ran.
 
 ## Remaining explicit actions
 
-1. Approve and apply the exact two-fixture results-only historical repair.
-2. Review refreshed evidence and approve the revised atomic binding batch.
-3. Confirm existing browser/installed-app sessions load the deployed compatible
+1. Review refreshed evidence and approve the revised atomic binding batch.
+2. Confirm existing browser/installed-app sessions load the deployed compatible
    consumer. Approve the native runtime block in the production dotenv, including
    health enforcement and native mutation permission; preserve all other values.
-4. Approve coherent no-build recreation of only both workers, API and Twitter at
+3. Approve coherent no-build recreation of only both workers, API and Twitter at
    the exact replacement image tag. Inspect startup and initially paused native
    schedule definitions; leave dependencies, VNC and old schedules unchanged.
-5. Approve first native ingestion/acceptance and subsequent native schedule
+4. Approve first native ingestion/acceptance and subsequent native schedule
    enablement. Verify today's fixture onboarding and source/public delivery.
 
 Approval of one step is not approval of the adjacent steps. No paid credential

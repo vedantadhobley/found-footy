@@ -72,13 +72,20 @@ crosswalk covers current membership and fixtures, not every historical opponent.
 
 The [November 20 resume preparation](./espn-resume-preparation-2026-11-20.md)
 found that two staged MLS fixtures played while processing remained stopped.
-They now require a separately approved historical result repair and completed
-bindings, not the original never-played transfers. Their six goals/videos were
+They require completed bindings, not the original never-played transfers. Their
+six goals/videos were
 not ingested; binding or importing completed legacy rows will not recover them.
 A real header exposed an integral-decimal parser defect, now fixed and rebuilt
 at `cc977031`. Replacement-image checks and full-database repair/retry rehearsal
-pass. No repair, binding, runtime change, release or source enablement has been
-applied; today's first independently verified kickoff is 19:30 UTC.
+pass. The separately approved result-only repair committed at 16:23:07 UTC:
+Orlando 1–3 Cincinnati and Seattle 1–1 RSL, with RSL winning penalties 4–2.
+Only those two fixture rows and four lifecycle audit entries changed; all other
+fixture/event/media fingerprints match and API health/results pass. There are
+now 36 staged and 1,275 completed fixtures, with no active fixture or native
+authority. Both workers remain stopped. No binding, runtime change, release or
+source enablement has been applied; today's first independently verified kickoff
+is 19:30 UTC. Binding preview/apply must use the revised 28-completed/36-unplayed
+dispositions and fresh evidence, not the old manifest unchanged.
 
 ## One selected runtime
 
@@ -100,8 +107,8 @@ same resolved permission. This permits the existing guarded correction/removal,
 fixture-regression and retirement paths; it bypasses none of their SQL evidence,
 health, identity, lease, timer or downstream-settlement checks. Source selection
 alone does not enable mutations. Production flags remain unchanged; the legacy
-source schedule pauses, approved legacy-worker stop and schema/backfill above
-are the only applied rollout actions.
+source schedule pauses, approved legacy-worker stop, schema/backfill and exact
+two-fixture historical result repair above are the only applied rollout actions.
 With permission off, removals/corrections and tracked terminal retirement remain
 held even after their time windows; that is bounded acceptance mode, not a
 finished routine-production cutover.
