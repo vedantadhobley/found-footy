@@ -62,3 +62,21 @@ Fresh-cookie capture, static verification and usable-search recovery are
 separate acceptance facts. This startup is not proof of them. A forced static
 `/auth/verify`, discovery replay or terminal removal still needs its own
 approval.
+
+### Fresh-capture acceptance and failed search
+
+After operator login and normal Firefox closure, the backup was replaced at
+21:10:39 UTC. The capture service reported `ready`, a non-empty fingerprint,
+18 cookies and an auth-token expiry in the future. The JSON parsed, retained
+mode `0600` and UID/GID `1001`, and was readable by the unchanged production
+search user. This validates the credential-owner correction across both images.
+
+The operator also reported X's explicit permanent-suspension/read-only notice.
+An isolated deployed-image browser loaded the fresh backup read-only and made
+one ordinary initial search at 21:12:29–21:12:32 UTC: login indicator present,
+`SearchTimeline` HTTP 404 with zero body bytes, zero tweets and 49/50 quota
+remaining. No scroll, shared-cookie write, Found Footy production endpoint call
+or replay ran.
+Fresh credentials did not restore search. The suspension is confirmed by the
+operator's notice; its causal relationship to the 404s is not proven. Do not
+treat capture success or read-only account mode as search acceptance.

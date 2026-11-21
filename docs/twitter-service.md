@@ -233,8 +233,9 @@ headless build assertion awaits its next image release. The previous raw-login
 UID `1000` could not read a private
 snapshot written by Playwright. Existing UID-1000 raw profiles need a separately
 approved migration or replacement; no mounted data is changed automatically.
-Terminal readiness does not restore upstream search or prove fresh capture.
-See the scoped rollout and remaining acceptance checks in the
+Fresh capture and cross-image private-file access passed; the isolated
+fresh-session search still failed. Capture success is not search recovery.
+See the scoped rollout and acceptance evidence in the
 [credential-owner decision](./decisions/2026-11-21-twitter-cookie-writers-share-numeric-owner.md).
 
 ### Raw-Firefox recovery

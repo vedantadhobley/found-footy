@@ -303,7 +303,9 @@ the current branch.
 - **Status:** `confirmed` — November 21 outage and retry/health coordination gap;
   operation recognition and independent search-health audits are implemented
   locally, not deployed. The upstream rejection remains `triage`; no tested
-  compatibility workaround or recovery replay is deployed.
+  compatibility workaround or recovery replay is deployed. The operator has
+  now confirmed an explicit permanent-suspension/read-only notice; its causal
+  relationship to the search rejection remains unproven.
 - **Severity:** P1
 - **Impact:** At 19:16:42 UTC, today's 70 detected/triggered events across 22
   fixtures included 66 goals and one removed event. There were zero stored
@@ -360,13 +362,24 @@ the current branch.
   sole cause, not all session/account/network-specific failures. Earlier raw
   captures with startup/profile/rendering problems were invalid controls;
   the final launcher and seeded renderer passed an offline HTTP-page check.
-  A fresh operator login remains a recovery test, not an established remedy.
+  The later fresh-login control below also failed; login is not a remedy proven
+  by this raw-browser control.
 - **Separate credential fix:** The
   [numeric-owner correction](./decisions/2026-11-21-twitter-cookie-writers-share-numeric-owner.md)
   makes raw/headless writers interoperable without widening `0600` permissions.
-  The corrected production login terminal is deployed and awaiting operator
-  login/capture acceptance; this does not repair the reproduced search error.
+  The corrected production login terminal is deployed; fresh capture and
+  cross-image private-file access pass. This does not repair the search error.
   Application containers and the local search-health changes remain unchanged.
+- **Fresh login, 21:10–21:12 UTC:** After login, the operator reported X's
+  explicit permanent-suspension/read-only notice. The new backup captured at
+  21:10:39 contained 18 cookies, a future token expiry and private `0600`
+  ownership at UID/GID `1001`; the production search user could read it. One
+  isolated deployed-image search using that backup still returned the same
+  empty `SearchTimeline` 404, with the login indicator present, zero tweets and
+  49/50 quota remaining. No scroll, Found Footy endpoint call or shared-cookie
+  write ran. Credential capture is repaired; source usability is not. Do not
+  infer that suspension began today, that it caused every failure, or that
+  read-only mode guarantees search access.
 - **Primary research:** Other clients have fixed
   [GET-versus-POST search failures](https://github.com/the-convocation/twitter-scraper/pull/191)
   and reported [empty 404s despite valid cookies/quota](https://github.com/vladkens/twscrape/issues/306).
@@ -398,7 +411,11 @@ the current branch.
   This adds observability, not a shared gate, automatic retry or source repair.
   Unit, handler and race tests pass; release and production acceptance remain.
 - **Next:** Establish a request contract that returns real usable results
-  before any compatibility deployment or batch replay. Keep the tested passive
+  before any compatibility deployment or batch replay. Resolve the confirmed
+  restriction through X's [official appeal path](https://help.x.com/en/forms/account-access/appeals)
+  rather than rotating accounts or creating replacements; no appeal was filed
+  by the agent. A successful appeal or another login is not search acceptance.
+  Keep the tested passive
   corrections separate from source recovery; never infer success from
   authentication or HTTP status alone. Reuse FF-038's proposed shared admission
   authority for a shared outage gate, bounded recovery probe and durable queued
