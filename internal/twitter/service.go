@@ -105,10 +105,12 @@ type ServiceOptions struct {
 	// any-state → StateUnauthenticated as `twitter.auth_expired` and
 	// any-state → StateFailed as `twitter.browser_failed`. Nil
 	// (default) makes it a no-op.
+	// Classified search observations also emit `twitter.search_unavailable`
+	// and `twitter.search_recovered`; authentication alone cannot recover search.
 	// Also emits one bounded twitter_timeline_measured diagnostic per search,
 	// before page cleanup. It does not publish a semantic event or NATS message.
 	//
-	// Contract: called synchronously from SetState after s.mu is released.
+	// Contract: transition emitters run synchronously after s.mu is released.
 	// Implementations still should not block the state transition.
 	AuditEmit func(action string, fields map[string]any)
 }
@@ -157,7 +159,8 @@ type Service struct {
 	lastAuthCheck   time.Time // last VerifySession attempt (success or fail)
 	lastLoadedMtime time.Time // mtime of cookie file at last successful reload
 	lastFingerprint CookieFingerprint
-	busyCount       int // in-flight auth/search operations (surface as bool via /status)
+	busyCount       int                     // in-flight auth/search operations (surface as bool via /status)
+	searchHealth    searchHealthObservation // separate search evidence; auth success cannot clear an outage
 
 	lastCookieBackupAttempt time.Time
 	lastCookieBackupSuccess time.Time

@@ -151,10 +151,33 @@ func classifyMissingFeed(evidence twittercontract.SearchEvidence) twittercontrac
 // timelineStatusFailed shares the scan-failure boundary with missing-feed classification.
 func timelineStatusFailed(status int) bool { return status >= 400 && status <= 599 }
 
+// isSearchTimelineURL recognizes reviewed search operations, not operation names
+// embedded in an unrelated URL's host, query, fragment or path segment.
 func isSearchTimelineURL(raw string) bool {
-	lower := strings.ToLower(raw)
-	return strings.Contains(lower, "searchtimeline") ||
-		strings.Contains(lower, "/search/adaptive.json")
+	parsed, err := url.Parse(raw)
+	if err != nil || !strings.EqualFold(parsed.Scheme, "https") || parsed.User != nil ||
+		(parsed.Port() != "" && parsed.Port() != "443") {
+		return false
+	}
+	switch strings.ToLower(parsed.Hostname()) {
+	case "x.com", "www.x.com", "api.x.com", "twitter.com", "www.twitter.com", "api.twitter.com":
+	default:
+		return false
+	}
+	path := parsed.EscapedPath()
+	switch path {
+	case "/i/search/adaptive.json", "/i/api/2/search/adaptive.json", "/2/search/adaptive.json":
+		return true
+	}
+	parts := strings.Split(strings.TrimPrefix(path, "/"), "/")
+	var operation string
+	switch {
+	case len(parts) == 5 && parts[0] == "i" && parts[1] == "api" && parts[2] == "graphql" && parts[3] != "":
+		operation = parts[4]
+	case len(parts) == 3 && parts[0] == "graphql" && parts[1] != "":
+		operation = parts[2]
+	}
+	return operation == "SearchTimeline" || operation == "SearchByRawQuery"
 }
 
 func boundedPageURL(raw string) string {

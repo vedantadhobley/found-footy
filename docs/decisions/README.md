@@ -14,6 +14,9 @@ its historical heading anchors valid.
 
 New decisions after the frozen archive:
 
+- [Search recovery requires a usable feed](./2026-11-21-search-recovery-requires-usable-feed.md)
+  — separates search-health audits from login success and recognises reviewed
+  legacy/new search operations without deploying a protocol workaround or queue.
 - [Native optional metadata preserves known facts](./2026-11-20-native-optional-metadata-preserves-known-facts.md)
   — shares partial schedule merge, acquires bounded optional country metadata
   and permits authority-checked country-only blank fills without lifecycle writes.

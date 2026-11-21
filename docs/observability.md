@@ -194,6 +194,13 @@ come from `cmd/twitter` rather than the application emitter and therefore are
 not vocabulary constants or call metrics. `/status` retains the corresponding
 last attempt, success, and error evidence in memory.
 
+The November 21 local follow-up adds `twitter.search_unavailable` and
+`twitter.search_recovered` through that same standalone sink. It deduplicates
+classified search-health transitions per process and emits bounded result state,
+valid timeline status, observation time and outage duration. Successful login
+verification cannot emit search recovery. These audits are not a durable shared
+availability gate, an installed external alert rule, or a deployed source fix.
+
 FF-059's opt-in raw-login process is outside the shared application emitter. It
 writes JSON startup/server errors and exposes the durable operator evidence on
 read-only `/status`: capture attempt and success times, auth expiry, cookie

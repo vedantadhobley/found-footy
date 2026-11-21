@@ -298,6 +298,107 @@ the current branch.
 
 ## Confirmed issues
 
+### AUD-TWITTER-SEARCH-OUTAGE — unusable search exhausts every event independently
+
+- **Status:** `confirmed` — November 21 outage and retry/health coordination gap;
+  operation recognition and independent search-health audits are implemented
+  locally, not deployed. The upstream rejection remains `triage`; no tested
+  compatibility workaround or recovery replay is deployed.
+- **Severity:** P1
+- **Impact:** At 19:16:42 UTC, today's 70 detected/triggered events across 22
+  fixtures included 66 goals and one removed event. There were zero stored
+  video candidates, 68 completed `twitter_unavailable` discoveries and one
+  open discovery. No candidate reached downloads/OCR. This is not evidence
+  that every event would otherwise have a source clip.
+- **Corrected canary timeline (UTC):** 00:17 passed with 16 tweets/10 videos.
+  06:17 failed with a rendered error and zero tweets despite timeline HTTP 200;
+  do not call that a successful search. 12:17 and 18:17 failed with HTTP 404.
+  Authentication verification succeeded before each failed canary. Existing
+  event browsers independently return unavailable searches with quota left.
+- **Bounded reproduction:** At 18:49:52–18:49:56 UTC, a disposable browser
+  using the deployed Firefox/settings made one initial search, without scroll
+  or shared-cookie writes. Its own frontend generated
+  `vLHjqbDv7TPFMBkIIO1nOA/SearchTimeline`; response was 404, zero bytes,
+  16/50 allowance remaining, login indicator present and no tweet articles.
+  The earlier read-only-root diagnostic could not start Firefox; its timeout
+  is not upstream search evidence.
+- **Protocol research:** Public X documents use the new `x-web` frontend;
+  this account's home/search HTML still serves legacy `responsive-web`
+  assets. Its current `main.9ee9fca0f8949e1ca.js` declares the exact failed
+  operation. Changing the HTTP user-agent to Chromium or omitting ancillary
+  cookies in memory did not change that document; no shared cookie was edited.
+  Locally fulfilled retained HTML, with all API requests aborted before send,
+  generated GET search with a 94-character transaction header, no encoded
+  generator error and no script error in the successful blocked replay.
+  Header presence is not proof of server-side validity.
+- **Read-only protocol controls:** At 19:09 UTC, one browser-signed GET still
+  returned 404/zero bytes; one POST returned HTTP 200 but only 198 bytes,
+  `Internal server error`, and zero tweet markers. At 19:15 UTC, one Chromium
+  GET also returned 404/zero bytes. Other API calls in those local-page controls
+  were blocked; their resulting HTTP-0 console errors are synthetic, not an
+  explanation for production. POST's HTTP 200 is **not** recovery. No restart,
+  re-authentication, account restriction or universal X outage is established
+  as the cause or remedy by these controls.
+- **Follow-up controls, 19:47–20:12 UTC:** Matching the documented modern
+  client's HTML request headers still selected the old frontend. Both standard
+  and mixed POST (variables in URL, features in body), including a fresh real
+  document/signature, returned the same 198-byte GraphQL internal error. A
+  plain `football` query also failed. The native REST branch selected by X's
+  own `search_timelines_graphql_enabled=false` flag returned HTTP 200 with zero
+  body bytes, not a feed. A visible Firefox without custom preferences/stealth
+  also returned empty 404. By contrast, an exact page-derived public-profile
+  lookup succeeded with a concrete `User` result and no errors. These are
+  search-specific failures, not proof of expired authentication. An HTML GET
+  to `/account/access` was blocked with 403 and no explicit account notice;
+  it does not establish that the account is locked. Only disposable diagnostic
+  state changed; no shared cookie, production setting or event was changed.
+- **Primary research:** Other clients have fixed
+  [GET-versus-POST search failures](https://github.com/the-convocation/twitter-scraper/pull/191)
+  and reported [empty 404s despite valid cookies/quota](https://github.com/vladkens/twscrape/issues/306).
+  The [November 17 migration report](https://git.nite07.com/nite/x-mcp/commit/9657d6feb8ec29e9385c2141469ce87b2d6e1d74)
+  describes `SearchByRawQuery` with page-derived IDs and full Relay variable
+  templates. That report is not proof of this account's accepted contract;
+  its synthetic test IDs must never become guessed live replacements.
+- **Independent incident:** A separate provider's own
+  [November 21 Twitter search incident](https://www.socialcrawl.dev/status/incidents/qdjbsx9p2n)
+  began at 06:07 UTC, reported recurring search failures, and resolved at
+  16:26 UTC in that provider's fresh status document. Our later failure persists;
+  do not describe their incident as ongoing or assume identical remediation. This
+  corroborates broader degradation near our first failed canary, not an
+  official X-wide outage or proof of a shared technical cause.
+- **Confirmed local gaps:** Maintenance retains failure in Temporal but writes
+  no shared searchable-health state that discovery reads. Each EventWorkflow
+  independently spends 15 unavailable probes, then completes; re-running its
+  exhausted identity restores that spent budget. `StateDegraded` has no
+  actionable transition audit emission. External alert configuration was not
+  inspected. `isSearchTimelineURL` matches only `SearchTimeline` and legacy
+  adaptive URLs, so a new `SearchByRawQuery` frontend would escape its failure,
+  quota and interrupted-scan evidence.
+- **Implemented local corrections:** Match only reviewed HTTPS X/Twitter
+  search routes, including `SearchByRawQuery`; preserve sticky failure/quota
+  evidence and partial candidates. Record `twitter.search_unavailable` and
+  `twitter.search_recovered` transitions independently of authentication.
+  Only the final classified usable feed can report recovery; partial rendering
+  or successful auth cannot. Repeated failures are deduplicated per process.
+  This adds observability, not a shared gate, automatic retry or source repair.
+  Unit, handler and race tests pass; release and production acceptance remain.
+- **Next:** Establish a request contract that returns real usable results
+  before any compatibility deployment or batch replay. Keep the tested passive
+  corrections separate from source recovery; never infer success from
+  authentication or HTTP status alone. Reuse FF-038's proposed shared admission
+  authority for a shared outage gate, bounded recovery probe and durable queued
+  demand, rather than adding another per-event timer. Waiting on that shared
+  outage must not spend every event's unavailable budget. This is a proposed
+  contract change, not permission to enable it silently.
+- **Recovery:** Once search works, review exact named, non-removed events for
+  [FF-101 fresh-search/recover replay](./operations.md#completed-discovery-recovery).
+  Preserve original UUIDs/history and use stable per-event operation identities;
+  do not reset completed histories or delete failed evidence. Production
+  compatibility rollout and replay remain separately approved actions.
+  Raw account documents and diagnostic artifacts remain outside Git; only
+  secret-free findings belong here. ESPN's separate final-reader catch-up
+  stalls are not the cause of this outage.
+
 ### FF-105 — failed browser recovery snapshots are not retried on healthy SSE
 
 - **Status:** `implemented` — consumer reports commit `c2807d5`; production

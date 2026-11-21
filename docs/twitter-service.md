@@ -325,6 +325,24 @@ semantic state.
 
 ## Known gaps
 
+- **Local correction, not deployed:** Reviewed HTTPS search routes now include
+  `SearchTimeline`, `SearchByRawQuery` and legacy adaptive search. Unrelated
+  URLs containing those strings do not affect quota/failure accounting.
+  Classified search results emit deduplicated `twitter.search_unavailable`
+  and `twitter.search_recovered` audits. The search outage survives an auth
+  success in memory; recovery requires the final usable feed, not partial
+  rendering, login verification or an HTTP status alone. This changes neither
+  requests nor discovery budgets and implements no shared admission policy.
+- **November 21 search outage:** Auth verification and a positive allowance
+  did not imply usable search. Current account frontend GET searches returned
+  empty HTTP 404s across Firefox and a Chromium control; a POST control returned
+  a GraphQL error despite HTTP 200. Maintenance detects failure, but discovery
+  has no shared outage gate and exhausts each event independently. The passive
+  deployed matcher also does not recognise `SearchByRawQuery`; the local
+  correction above has not rolled out. See
+  [the incident and research record](./todo.md#aud-twitter-search-outage--unusable-search-exhausts-every-event-independently)
+  for tested exclusions, acceptance criteria and separate replay scope. No
+  protocol workaround or shared-admission enforcement is deployed.
 - **FF-059 rollout proof.** Raw Firefox and cookie capture are implemented, but
   the deliberately logged-out dev login → capture → static verify → fresh
   headless reload exercise remains the acceptance gate. See

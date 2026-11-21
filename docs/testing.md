@@ -374,6 +374,15 @@ checkpoint overwrite.
 The maintenance activity retains classified rendered evidence in Temporal and
 rejects every unavailable state as a failed canary.
 
+The November 21 Twitter regressions cover reviewed `SearchByRawQuery` routes,
+origin/path lookalikes, quota/header accounting, sticky transport/HTTP failures
+and candidate preservation after interrupted pagination. Search-health unit and
+handler tests require deduplicated outage/recovery, reject auth-only recovery,
+ignore unknown/legacy classifications, preserve interrupted-scan candidates and
+keep late page results from reviving a dead browser. Concurrent transition tests
+also run under the race detector. No fixture contains live account documents,
+cookies or authentication headers.
+
 FF-091 adds runtime fixed-window tests beside the offline experiment. The real
 scroll loop recovers the synthetic capped-prefix and outage cases; handler/client
 tests verify the applied-window echo, reject mismatches/mixed bounds, preserve

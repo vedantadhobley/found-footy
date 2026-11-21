@@ -158,6 +158,7 @@ func (s *Service) handleSearch(w http.ResponseWriter, r *http.Request) {
 		s.SetState(StateDegraded, "search navigation failed")
 		evidence := evidenceCollector.networkSnapshot()
 		evidence.TimelineFailure = "navigation_failed"
+		s.RecordSearchObservation(twittercontract.ResultUnknownTimeout, evidence.TimelineStatus)
 		writeSearchClassifiedError(w, http.StatusBadGateway, errClassNavigation,
 			"navigate: "+err.Error(), twittercontract.ResultUnknownTimeout,
 			evidence)
@@ -170,8 +171,10 @@ func (s *Service) handleSearch(w http.ResponseWriter, r *http.Request) {
 	// dealing with a slow page or an auth redirect.
 	if !verifyOnSearchPage(page) {
 		s.SetState(StateUnauthenticated, "search navigation redirected to login/flow")
+		evidence := evidenceCollector.snapshot(page)
+		s.RecordSearchObservation(twittercontract.ResultLogin, evidence.TimelineStatus)
 		writeSearchClassifiedError(w, http.StatusServiceUnavailable, errClassAuthExpired,
-			"session unauthenticated", twittercontract.ResultLogin, evidenceCollector.snapshot(page))
+			"session unauthenticated", twittercontract.ResultLogin, evidence)
 		return
 	}
 	articles := page.Locator(`article[data-testid='tweet']`)
@@ -206,6 +209,7 @@ func (s *Service) handleSearch(w http.ResponseWriter, r *http.Request) {
 		} else {
 			s.SetState(StateDegraded, "search feed unavailable: "+string(resultState))
 		}
+		s.RecordSearchObservation(resultState, evidence.TimelineStatus)
 		writeSearchOK(w, SearchResponse{
 			Window:      req.Window,
 			Status:      status,
@@ -255,6 +259,7 @@ func (s *Service) handleSearch(w http.ResponseWriter, r *http.Request) {
 		stopReason = stopUpstreamError
 		s.SetState(StateDegraded, "search scan interrupted by upstream failure")
 	}
+	s.RecordSearchObservation(resultState, evidence.TimelineStatus)
 
 	writeSearchOK(w, SearchResponse{
 		Window:          req.Window,
