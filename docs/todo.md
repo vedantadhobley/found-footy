@@ -380,6 +380,11 @@ the current branch.
   write ran. Credential capture is repaired; source usability is not. Do not
   infer that suspension began today, that it caused every failure, or that
   read-only mode guarantees search access.
+- **Manual fresh-session check:** The operator reopened raw Firefox in the
+  same logged-in VNC profile and manually searched the normal latest-search
+  page. X again displayed “Something went wrong. Try reloading.” The failure
+  therefore also exists outside our scraper after fresh login; it still does
+  not isolate account enforcement from network or X-side service failures.
 - **Primary research:** Other clients have fixed
   [GET-versus-POST search failures](https://github.com/the-convocation/twitter-scraper/pull/191)
   and reported [empty 404s despite valid cookies/quota](https://github.com/vladkens/twscrape/issues/306).
