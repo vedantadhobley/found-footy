@@ -361,10 +361,12 @@ the current branch.
   captures with startup/profile/rendering problems were invalid controls;
   the final launcher and seeded renderer passed an offline HTTP-page check.
   A fresh operator login remains a recovery test, not an established remedy.
-- **Separate credential fix:** The local
+- **Separate credential fix:** The
   [numeric-owner correction](./decisions/2026-11-21-twitter-cookie-writers-share-numeric-owner.md)
   makes raw/headless writers interoperable without widening `0600` permissions.
-  It is not deployed and does not repair the reproduced upstream search error.
+  The corrected production login terminal is deployed and awaiting operator
+  login/capture acceptance; this does not repair the reproduced search error.
+  Application containers and the local search-health changes remain unchanged.
 - **Primary research:** Other clients have fixed
   [GET-versus-POST search failures](https://github.com/the-convocation/twitter-scraper/pull/191)
   and reported [empty 404s despite valid cookies/quota](https://github.com/vladkens/twscrape/issues/306).

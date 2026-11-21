@@ -227,13 +227,14 @@ The raw-Firefox capture service publishes new credentials through the same file
 contract. Search combines verification inline with search navigation (T/c) to
 save ~3–4s per warm call.
 
-**November 21 ownership fix (local, not deployed):** raw login and headless
-search now share numeric UID/GID `1001`; the headless build rejects base-image
-identity drift. The previous raw-login UID `1000` could not read a private
+**November 21 ownership fix:** raw login and headless search share numeric
+UID/GID `1001`. The corrected production login terminal is deployed; the
+headless build assertion awaits its next image release. The previous raw-login
+UID `1000` could not read a private
 snapshot written by Playwright. Existing UID-1000 raw profiles need a separately
 approved migration or replacement; no mounted data is changed automatically.
-The local raw-auth diagnostic image builds successfully. This does not restore
-upstream search or prove live login. See the
+Terminal readiness does not restore upstream search or prove fresh capture.
+See the scoped rollout and remaining acceptance checks in the
 [credential-owner decision](./decisions/2026-11-21-twitter-cookie-writers-share-numeric-owner.md).
 
 ### Raw-Firefox recovery

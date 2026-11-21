@@ -1,7 +1,8 @@
 # Twitter cookie writers share one numeric owner
 
-**State:** implemented and tested locally; a diagnostic raw-auth image built
-successfully. Not deployed. This fixes credential-file interoperability, not
+**State:** implemented and tested; the corrected raw-login image was deployed
+on November 21. The headless build assertion awaits its next release. This
+fixes credential-file interoperability, not
 the separate [upstream search outage](../todo.md#aud-twitter-search-outage--unusable-search-exhausts-every-event-independently).
 
 ## Context
@@ -40,3 +41,24 @@ migration or replacement requires separate approval. Preserve the old profile
 until that operation is reviewed. Do not add startup `chown`, broad `chmod`,
 volume deletion or production recreation to this fix. After approved rollout,
 verify capture, read/write interoperability and a usable search separately.
+
+## Scoped production rollout — November 21
+
+The user approved starting only the corrected production login terminal and
+capturing fresh cookies after operator login. Compose built and started
+`found-footy-prod-twitter-vnc:0abefa087ed8ee16e4664978b1bbb3a13cca52e0`, image
+identity `sha256:1ee7ffc848e7817aa5f1ea0083beb7dc7c83a78630c08179ae7c636179efb8af`.
+The production profile volume did not exist; Compose created it. No existing
+profile was migrated, removed or reused. The UID-1000 dev profile is untouched.
+
+Readiness checks at 20:56 UTC confirmed UID/GID `1001`, access to the private
+backup and writable parent, an 8 GiB container cap, no published host ports,
+HTTP 200 for noVNC, and a WebSocket 101 with an RFB banner. The capture service
+reported the expected release and `waiting_for_login`; no fresh capture was
+yet established. All four application containers retained their exact IDs,
+start times and `c1794f5` images. Search-health changes were not deployed.
+
+Fresh-cookie capture, static verification and usable-search recovery are
+separate acceptance facts. This startup is not proof of them. A forced static
+`/auth/verify`, discovery replay or terminal removal still needs its own
+approval.

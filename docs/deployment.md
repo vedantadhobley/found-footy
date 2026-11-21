@@ -239,9 +239,10 @@ failures surface in `/status`; the raw capture service reports `degraded`:
 3. **Both browser images must use the same numeric credential owner.** The
    November 21 local fix pins UID/GID `1001` in raw login and checks Playwright's
    identity at build time. Snapshots stay `0600`; do not widen their permissions.
-   This fix is not deployed. Existing UID-1000 raw profiles need separately
-   approved migration or replacement before reuse; neither a build nor startup
-   migrates mounted data. See the
+   The corrected production login terminal is deployed; the headless build
+   assertion awaits its next image release. Existing UID-1000 raw profiles need
+   separately approved migration or replacement before reuse; neither a build
+   nor startup migrates mounted data. See the
    [credential-owner decision](./decisions/2026-11-21-twitter-cookie-writers-share-numeric-owner.md).
 
 Cross-project external networks that must exist before either stack
