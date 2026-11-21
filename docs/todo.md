@@ -352,6 +352,19 @@ the current branch.
   to `/account/access` was blocked with 403 and no explicit account notice;
   it does not establish that the account is locked. Only disposable diagnostic
   state changed; no shared cookie, production setting or event was changed.
+- **Raw-browser control, 20:50 UTC:** Uninstrumented Firefox ESR 140.14 with
+  an ephemeral profile and read-only imported credentials visibly logged in
+  as the existing account, then rendered “Something went wrong. Try reloading”
+  on the ordinary latest-search page. No Playwright, remote automation, stealth,
+  capture service or shared-cookie writes ran. This excludes automation as the
+  sole cause, not all session/account/network-specific failures. Earlier raw
+  captures with startup/profile/rendering problems were invalid controls;
+  the final launcher and seeded renderer passed an offline HTTP-page check.
+  A fresh operator login remains a recovery test, not an established remedy.
+- **Separate credential fix:** The local
+  [numeric-owner correction](./decisions/2026-11-21-twitter-cookie-writers-share-numeric-owner.md)
+  makes raw/headless writers interoperable without widening `0600` permissions.
+  It is not deployed and does not repair the reproduced upstream search error.
 - **Primary research:** Other clients have fixed
   [GET-versus-POST search failures](https://github.com/the-convocation/twitter-scraper/pull/191)
   and reported [empty 404s despite valid cookies/quota](https://github.com/vladkens/twscrape/issues/306).
