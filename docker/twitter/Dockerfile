@@ -44,6 +44,11 @@ RUN mkdir -p /root/.cache && /out/playwright-install install firefox
 # matched to driver v1.61.1. Operator login uses docker/twitter-auth instead.
 FROM mcr.microsoft.com/playwright:v1.61.1-noble
 
+# Cookie snapshots remain mode 0600. Raw login and headless search therefore
+# require the same numeric owner; fail the build if a future base changes it.
+RUN test "$(id -u pwuser)" -eq 1001 \
+    && test "$(id -g pwuser)" -eq 1001
+
 WORKDIR /app
 
 # Search-service binary.

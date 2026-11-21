@@ -3,14 +3,93 @@ package test_test
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
 	"text/template"
+	"time"
 
+	"github.com/vedantadhobley/found-footy/internal/twitter"
+	"github.com/vedantadhobley/found-footy/internal/twitterauth"
 	"gopkg.in/yaml.v3"
 )
+
+// TestTwitterCookieWritersShareNumericOwner pins private credential ownership
+// across independent browser images instead of granting group/world read access.
+func TestTwitterCookieWritersShareNumericOwner(t *testing.T) {
+	root := repositoryRoot(t)
+	headless := readToolingFile(t, root, "docker/twitter/Dockerfile")
+	login := readToolingFile(t, root, "docker/twitter-auth/Dockerfile")
+	for _, expected := range []string{
+		`test "$(id -u pwuser)" -eq 1001`,
+		`test "$(id -g pwuser)" -eq 1001`,
+		"USER pwuser",
+	} {
+		if !strings.Contains(headless, expected) {
+			t.Fatalf("headless image must enforce shared cookie owner: missing %q", expected)
+		}
+	}
+	for _, expected := range []string{
+		"addgroup --gid 1001 auth",
+		`adduser --disabled-password --gecos "" --uid 1001 --gid 1001 auth`,
+		"USER auth",
+	} {
+		if !strings.Contains(login, expected) {
+			t.Fatalf("login image must enforce shared cookie owner: missing %q", expected)
+		}
+	}
+}
+
+// privateCookieSource provides a synthetic raw-login snapshot without starting
+// Firefox, opening a real profile or reading production credentials.
+type privateCookieSource struct {
+	cookies []twitter.Cookie
+	expires time.Time
+}
+
+// Read implements the capture boundary using only test-owned fixture values.
+func (s privateCookieSource) Read(context.Context) ([]twitter.Cookie, time.Time, error) {
+	return s.cookies, s.expires, nil
+}
+
+// TestTwitterCookieWritersKeepPrivateSnapshots proves raw capture and headless
+// replacement both retain 0600 rather than solving ownership with wider access.
+func TestTwitterCookieWritersKeepPrivateSnapshots(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "twitter_cookies.json")
+	if err := os.WriteFile(path, []byte("replace this test fixture"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	expires := time.Now().UTC().Add(24 * time.Hour)
+	cookies := []twitter.Cookie{{Name: "auth_token", Value: "fixture-session", Domain: ".x.com", Path: "/", Expires: float64(expires.Unix())}}
+	capture := twitterauth.NewCapturer(privateCookieSource{cookies: cookies, expires: expires}, path, time.Second, twitterauth.BuildInfo{})
+	for _, writer := range []struct {
+		name  string
+		write func() error
+	}{
+		{name: "raw capture", write: func() error { return capture.CaptureOnce(context.Background()) }},
+		{name: "headless replacement", write: func() error { return twitter.WriteBackup(path, cookies, time.Now().UTC()) }},
+	} {
+		t.Run(writer.name, func(t *testing.T) {
+			if err := writer.write(); err != nil {
+				t.Fatal(err)
+			}
+			info, err := os.Stat(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := info.Mode().Perm(); got != 0o600 {
+				t.Fatalf("cookie mode = %04o, want 0600", got)
+			}
+			if _, _, err := twitter.ReadBackup(path); err != nil {
+				t.Fatalf("shared snapshot unreadable: %v", err)
+			}
+		})
+	}
+}
 
 // TestStorageSmokeVolumeMetadata exercises the script's actual Docker template
 // with strict missing-key handling; absent volumes are valid, absent config is not.

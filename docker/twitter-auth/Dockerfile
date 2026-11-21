@@ -31,7 +31,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         xvfb \
     && rm -rf /var/lib/apt/lists/*
 
-RUN adduser --disabled-password --gecos "" --uid 1000 auth \
+# Match Playwright's numeric owner so both images can replace and read the same
+# private 0600 cookie snapshot without widening credential permissions.
+RUN addgroup --gid 1001 auth \
+    && adduser --disabled-password --gecos "" --uid 1001 --gid 1001 auth \
     && mkdir -p /config /data/firefox-profile \
     && chown -R auth:auth /config /data /home/auth \
     && printf '%s\n' '<html><head><meta http-equiv="refresh" content="0;url=/vnc.html"></head></html>' \

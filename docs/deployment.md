@@ -226,20 +226,23 @@ repository deliberately has no default Compose file (FF-018).
 **Cookie storage + host perms (load-bearing — host state, NOT in the repo).**
 The shared Twitter cookie file lives on the host at `FIREFOXFLEET_COOKIE_HOST_PATH`
 (default `~/.config/found-footy/twitter_cookies.json`), bind-mounted into `twitter`,
-`twitter-vnc`, and the per-event fleet containers. Two requirements — get either
+`twitter-vnc`, and the per-event fleet containers. Three requirements — get any
 wrong and cookie write-back or VNC capture fails to persist. Search-service
 failures surface in `/status`; the raw capture service reports `degraded`:
 
 1. **Mount the parent DIR, not the file:** `~/.config/found-footy:/config`. `rename(2)`
    onto a single-file bind mountpoint returns EBUSY, and the backup writes atomically
    (temp + rename).
-2. **The dir must be writable by the container users.** The Playwright and raw
-   capture images both run unprivileged. On this host the shared `users` group
-   owns the directory:
-   ```bash
-   chgrp users ~/.config/found-footy && chmod 775 ~/.config/found-footy
-   ```
-   A host re-provision MUST redo this, or refreshes + re-auths never persist.
+2. **The directory must permit the cookie writer to create and replace files.**
+   Inspect numeric ownership and access on the actual bind mount; a writable
+   directory alone does not make its existing private snapshots readable.
+3. **Both browser images must use the same numeric credential owner.** The
+   November 21 local fix pins UID/GID `1001` in raw login and checks Playwright's
+   identity at build time. Snapshots stay `0600`; do not widen their permissions.
+   This fix is not deployed. Existing UID-1000 raw profiles need separately
+   approved migration or replacement before reuse; neither a build nor startup
+   migrates mounted data. See the
+   [credential-owner decision](./decisions/2026-11-21-twitter-cookie-writers-share-numeric-owner.md).
 
 Cross-project external networks that must exist before either stack
 comes up (created once at workspace bootstrap):

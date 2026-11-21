@@ -314,6 +314,12 @@ Contract tests reject Dockerfile `VOLUME` in the headless image and require
 explicit cookie/VNC ownership in both inert Compose models. Build contexts
 exclude `scratch-audit-*/` forensic artifacts.
 
+`test/twitter_storage_contract_test.go` also pins the raw/headless numeric
+cookie owner and the headless base-image identity assertions. Synthetic raw
+capture and headless backup replacement both retain readable mode-`0600`
+snapshots. These offline tests migrate no profile and do not prove live login
+or upstream search; see the [ownership decision](./decisions/2026-11-21-twitter-cookie-writers-share-numeric-owner.md).
+
 For a built headless image, run
 `bash scripts/smoke_twitter_storage.sh <test-image>`. This separately tests the
 final image metadata and a legacy-mount-to-writable-layer Compose transition.
