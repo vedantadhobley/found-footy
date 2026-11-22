@@ -83,7 +83,7 @@ decision supersedes an older target design).
 - [`temporal.md`](./temporal.md) — Client/Worker adapter + registration flow
 - [`twitter-service.md`](./twitter-service.md) — Playwright search, raw-Firefox login, maintenance, and shared-cookie fleet contract
 - [Media discovery](./media-discovery.md) — stable candidate provenance and
-  optional ESPN media; locally implemented, default-off, not deployed.
+  optional ESPN media; deployed and enabled, awaiting natural-event acceptance.
 - [`testing.md`](./testing.md) — test tiers and git test gates
 - [Public repository security](./security.md) — staged/outgoing secret gates,
   scanner isolation, historical credential limits and third-party references
@@ -98,6 +98,9 @@ decision supersedes an older target design).
 
 ## Historical evidence
 
+- [ESPN media rollout](./operations/espn-media-rollout-2026-11-22.md) — approved
+  additive migration and scoped application release, US/desktop enablement,
+  preserved login/stateful services and remaining natural-event acceptance.
 - [Reddit media access](./design/audits/reddit-media-access-2026-11-22.md) — bounded
   feed refusal, approval/provider constraints and external-host metadata evidence;
   no working Reddit feed or adapter.

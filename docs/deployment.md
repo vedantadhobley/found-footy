@@ -126,6 +126,13 @@ enough, and the template or Compose route when operators must supply or
 override them. Unknown legacy keys in a private `.env` are ignored; remove them
 through a separately approved environment edit.
 
+ESPN media is deployed at `39e94571` and enabled with explicit US/desktop
+context. The [media ledger](./media-discovery.md) describes its worker-owned
+settings and in-flight dependencies. The
+[November 22 rollout](./operations/espn-media-rollout-2026-11-22.md) records the
+additive migration and scoped Compose release that preserved an open VNC session;
+it does not change the default release script's VNC behavior below.
+
 The API starts from Postgres and S3 only. It does not connect to NATS or
 Temporal: workers publish live-feed events and `vedanta-systems` subscribes to
 them directly. The API retains `luv-dev` / `luv-prod` because the BFF calls

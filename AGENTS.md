@@ -21,7 +21,8 @@
 Real-time football event video discovery and curation. ESPN membership/schedule
 HTTP discovery tracks configured clubs and national teams; per-fixture Fastcast
 readers deliver live football data. Qualified incidents confirm over a full
-continuous minute before starting the existing Twitter video-search workflow.
+continuous minute before starting event discovery. ESPN native-bound clips and
+the retained Twitter search path feed the same candidate pipeline.
 Downloads candidate clips, AI-validates the broadcast clock against the reported
 match minute (`gemma-4-12b` through Control on `joi`),
 perceptually deduplicates against the existing S3 corpus, and surfaces

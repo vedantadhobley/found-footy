@@ -3,10 +3,11 @@
 Current behavior for per-event discovery and video processing. See the
 [orchestration index](./README.md) for the complete workflow map.
 
-The local, default-off [ESPN media producer](../media-discovery.md) adds
-independent intake/progress and joined completion. It is not deployed and does
-not change the X budget or public contract. Historical nil-reference commands
-retain X resolution.
+The deployed [ESPN media producer](../media-discovery.md) adds independent
+intake/progress and joined completion. It is enabled for new production event
+histories without changing the X budget or public contract. Historical
+nil-reference commands retain X resolution; completed events are not replayed
+by deployment.
 
 ## EventWorkflow
 

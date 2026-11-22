@@ -1,6 +1,7 @@
 # ESPN acquisition adapter
 
-**Implementation state:** native runtime now runs `c1794f5f` on November 20;
+**Implementation state:** native runtime runs `39e94571` after the
+[November 22 media rollout](./operations/espn-media-rollout-2026-11-22.md);
 initial production ingestion passed and native source schedules are enabled.
 The [fixture owner](./orchestration/football-feed.md) connects acquisition,
 storage, timers and the existing pipeline. Reviewed legacy bindings are applied,
@@ -12,11 +13,11 @@ remaining integration and cutover gates.
 
 ## Boundaries
 
-The local [media integration](./media-discovery.md) separately adds
+The deployed [media integration](./media-discovery.md) separately adds
 `ScheduleClient.Media`, `MediaDetail` and `MediaClient`: pinned summary inventory,
 exact game/play-bound resolution and policy-gated bounded MP4 delivery. It shares HTTP instrumentation but never writes football
-state. Default-off enablement and media acceptance are separate from the
-deployed football reader.
+state. Media is enabled in production with US/desktop context; its code default
+remains off. Natural media acceptance is separate from football-reader health.
 
 [`internal/infra/espn`](../internal/infra/espn/) contains separate entry points:
 

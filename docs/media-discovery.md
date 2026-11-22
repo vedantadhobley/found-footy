@@ -1,9 +1,11 @@
 # Media discovery
 
-**State:** source references and optional ESPN discovery are implemented
-locally, default-off, **not deployed**. Production still uses the existing X
-media path. Reddit and replacement-X access remain unaccepted; neither adapter
-is implemented by this slice. See [FF-106](./todo.md#ff-106--add-espn-video-candidates-with-durable-source-provenance).
+**State:** source references and ESPN discovery are deployed at `39e94571` and
+enabled in production with US/desktop context. The code default remains off.
+Natural-event acceptance is pending. The existing X path remains; Reddit and
+replacement-X access are unaccepted and neither adapter is implemented.
+See [FF-106](./todo.md#ff-106--add-espn-video-candidates-with-durable-source-provenance)
+and the [rollout record](./operations/espn-media-rollout-2026-11-22.md).
 
 ## One candidate lifecycle
 
@@ -103,13 +105,16 @@ ESPN's own counter and pending source references without repeated-scan credit.
 
 ## Media access and failures
 
-Worker-owned configuration:
+Worker-owned configuration defaults remain:
 
 ```dotenv
 MEDIA_ESPN_ENABLED=false
 MEDIA_COUNTRY=
 MEDIA_DEVICE=desktop
 ```
+
+Production explicitly sets `MEDIA_ESPN_ENABLED=true`, `MEDIA_COUNTRY=US` and
+`MEDIA_DEVICE=desktop`; both deployed workers were checked after recreation.
 
 Enablement requires reviewed ESPN football bindings and explicit acquisition
 country/device context. Never infer country from timezone or change it to evade
@@ -162,8 +167,8 @@ MP4 playback acceptance or deployment was performed by these gates.
 [November 22 live acceptance](./operations/espn-media-acceptance-2026-11-22.md)
 subsequently downloaded/probed/decoded the Copete and Valiente MP4s in confirmed
 US context, and rejected Valiente's 53′ clip for his 55′ play before bytes.
-The native binding and missing-policy follow-up is implemented locally, not
-deployed. Pipeline regressions require normal hashing, vision, atomic placement
+The native binding and missing-policy follow-up is now deployed. Pipeline
+regressions require normal hashing, vision, atomic placement
 and publication; a vision rejection still cannot reach placement.
 
 The final native-binding pass also passed `make check-short`, the full
@@ -173,14 +178,15 @@ removed generations and replay-only discovery suppression with ESPN disabled.
 The live probes did not call the model; real-event end-to-end acceptance remains
 part of the rollout gates below.
 
-Production gates remain:
+The approved [November 22 rollout](./operations/espn-media-rollout-2026-11-22.md)
+applied the additive migration, verified application identity/health and enabled
+the source. Candidate/event/asset/share counts were unchanged; no replay or
+manual repair was started. Existing histories retain recorded configuration.
 
-1. Retain the confirmed acquisition context and positive/negative live evidence.
-   Successful samples do not establish universal coverage or distribution rights.
-2. Obtain separate approval for the additive schema migration and immutable
-   application rollout. Do not enable media against old workers.
-3. Obtain source/config enablement approval, then observe a natural event through
-   storage, normal processing and existing `event.update`. No frontend cutover.
+Remaining acceptance: observe a natural event through ESPN discovery, durable
+candidate storage, normal processing and existing `event.update`. No frontend
+cutover is required. Successful samples do not establish universal coverage or
+distribution rights.
 
 ## Remaining sources
 

@@ -53,10 +53,10 @@ the current branch.
 
 ### FF-106 — add ESPN video candidates with durable source provenance
 
-- **Status:** `implemented` locally; default-off, not deployed. Copete/Valiente
-  US MP4s pass download/probe/decode; exact match/play gates and ordinary-fetch
-  semantics for omitted policies are implemented. Migration, rollout and
-  natural-event acceptance remain outstanding.
+- **Status:** `validating`; migration and production rollout completed at
+  `39e94571`, with ESPN media enabled for US/desktop on both workers. Code
+  default remains off. Copete/Valiente real-media probes pass; natural-event
+  acceptance remains outstanding.
 - **Scope:** optional ESPN discovery feeds the existing processing pipeline.
   Stable references survive PostgreSQL/Temporal recovery; independent source
   progress cannot block other intake or count repeated polls as popularity.
@@ -65,8 +65,9 @@ the current branch.
   replay-scope tests. Existing nil-reference X commands remain compatible.
 - **Authority:** [media ledger](./media-discovery.md) and
   [decision](./decisions/2026-11-21-media-candidates-have-source-provenance.md).
-- **Remaining:** separately approve migration/deployment/enablement, then obtain
-  natural event proof. The [live acceptance](./operations/espn-media-acceptance-2026-11-22.md)
+- **Remaining:** obtain natural event proof after the
+  [production rollout](./operations/espn-media-rollout-2026-11-22.md).
+  The [live acceptance](./operations/espn-media-acceptance-2026-11-22.md)
   records positive MP4 evidence and the Valiente 53′/55′ routing distinction.
   Reddit and replacement-X access/implementation are separate follow-ups, not
   delivered adapters. A strict wall-clock discovery policy is also undecided.

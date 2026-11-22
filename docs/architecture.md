@@ -6,10 +6,10 @@ which are stubs, which adapters are live, which domain packages have
 what. It's the ledger against which [`../rebuild-plan.md`](design/rebuild-plan.md)
 is the intent.
 
-Local follow-up: [media discovery](./media-discovery.md) adds stable candidate
+The deployed [media discovery](./media-discovery.md) adds stable candidate
 references, optional ESPN intake and source-aware resolution inside existing
-discovery/video packages. It is tested locally, default-off and not deployed;
-no new service, workflow type or public endpoint is introduced.
+discovery/video packages. ESPN media is enabled in production; the code default
+remains off. No new service, workflow type or public endpoint is introduced.
 
 If code and plan diverge, the divergence is logged in
 [`../decisions.md`](decisions.md) with a date and reason. If code

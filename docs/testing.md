@@ -13,7 +13,7 @@ updates this doc if it introduces a new test tier or pattern.
 
 ## Test tiers
 
-The local [media source tests](./media-discovery.md#validation-and-rollout)
+The [media source tests](./media-discovery.md#validation-and-rollout)
 extend the existing HTTP, workflow and real-PostgreSQL tiers. They cover old
 payload compatibility, restricted/forged media, repeat polls, native identity,
 joined producers during X failure, and source-independent retry-only replay.
