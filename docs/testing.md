@@ -13,6 +13,23 @@ updates this doc if it introduces a new test tier or pattern.
 
 ## Test tiers
 
+The local [media source tests](./media-discovery.md#validation-and-rollout)
+extend the existing HTTP, workflow and real-PostgreSQL tiers. They cover old
+payload compatibility, restricted/forged media, repeat polls, native identity,
+joined producers during X failure, and source-independent retry-only replay.
+No live provider, production data or inference call is required by normal gates.
+
+The `live`-tagged `TestMediaLiveAcceptance` requires explicit fixture/country
+environment and optionally one exact clip/match/play tuple. The separately
+enabled `TestMediaLiveWrongPlay` verifies the retained Valiente 53′/55′ mismatch
+using detail metadata without CDN bytes. Run the compiled test binary in a
+disposable worker-runtime image for real ffprobe/frame decoding, without any
+production mounts or inference. Normal gates never fetch provider/media URLs;
+the [first acceptance record](./operations/espn-media-acceptance-2026-11-22.md)
+separates actual bytes from mocked transport tests and production enablement.
+Workflow regressions also require hashing, vision and normal atomic placement/
+publication for ESPN; a rejected vision result cannot be promoted.
+
 | Tier | Location | Boundary |
 |---|---|---|
 | Pure domain and activity tests | `internal/domain`, `internal/activity`, `internal/config`, `internal/observability` | Table tests and in-memory fakes; no external services. |

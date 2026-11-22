@@ -82,6 +82,8 @@ decision supersedes an older target design).
 - [`logging.md`](./logging.md) — Emit reference (how to add a Module/Action)
 - [`temporal.md`](./temporal.md) — Client/Worker adapter + registration flow
 - [`twitter-service.md`](./twitter-service.md) — Playwright search, raw-Firefox login, maintenance, and shared-cookie fleet contract
+- [Media discovery](./media-discovery.md) — stable candidate provenance and
+  optional ESPN media; locally implemented, default-off, not deployed.
 - [`testing.md`](./testing.md) — test tiers and git test gates
 - [Public repository security](./security.md) — staged/outgoing secret gates,
   scanner isolation, historical credential limits and third-party references
@@ -95,6 +97,14 @@ decision supersedes an older target design).
 - [`decisions/`](./decisions/) — **the "why" authority**; individual new records plus the frozen pre-normalization archive
 
 ## Historical evidence
+
+- [Reddit media access](./design/audits/reddit-media-access-2026-11-22.md) — bounded
+  feed refusal, approval/provider constraints and external-host metadata evidence;
+  no working Reddit feed or adapter.
+
+- [ESPN real-media acceptance](./operations/espn-media-acceptance-2026-11-22.md)
+  — isolated 1080p MP4 success, new MLS/X failures, verified clip-detail play
+  bindings, missing-policy semantics and terminal-reader follow-up; no rollout.
 
 - [ESPN public metadata audit](./design/audits/espn-public-metadata-2026-11-20.md)
   — field-by-field source/derivation coverage, country/matchweek acquisition,

@@ -7,9 +7,11 @@ import (
 
 	"go.temporal.io/sdk/worker"
 
+	discoveryactivity "github.com/vedantadhobley/found-footy/internal/activity/discovery"
 	feedactivity "github.com/vedantadhobley/found-footy/internal/activity/footballfeed"
 	ingestactivity "github.com/vedantadhobley/found-footy/internal/activity/footballingest"
 	monitoractivity "github.com/vedantadhobley/found-footy/internal/activity/monitor"
+	videoactivity "github.com/vedantadhobley/found-footy/internal/activity/video"
 	"github.com/vedantadhobley/found-footy/internal/bootstrap"
 	feedcontract "github.com/vedantadhobley/found-footy/internal/contract/footballfeed"
 	"github.com/vedantadhobley/found-footy/internal/domain/providerintegrity"
@@ -21,7 +23,7 @@ import (
 
 // newFootballFeedWorker registers native callers only when ESPN is selected.
 // Schedule installation belongs to the separate guarded startup path.
-func newFootballFeedWorker(deps *bootstrap.Deps, client *temporal.Client, instruments *temporal.Instruments, pool *pg.Pool, general *temporal.Worker, spawner monitoractivity.DownstreamSpawner) (*temporal.Worker, error) {
+func newFootballFeedWorker(deps *bootstrap.Deps, client *temporal.Client, instruments *temporal.Instruments, pool *pg.Pool, general *temporal.Worker, spawner monitoractivity.DownstreamSpawner, mediaConsumer *videoactivity.Activities) (*temporal.Worker, error) {
 	if !deps.Cfg.Football.IsESPN() {
 		return nil, nil
 	}
@@ -51,6 +53,22 @@ func newFootballFeedWorker(deps *bootstrap.Deps, client *temporal.Client, instru
 		return nil, err
 	}
 	deps.RegisterCloser("espn-schedule", func(_ context.Context) error { schedule.Close(); return nil })
+	// Registration survives disabling new discovery. Retain the configured media
+	// context until histories and pending ESPN candidates drain.
+	general.RegisterActivity(&discoveryactivity.ESPNActivities{
+		Pool: pool, Source: schedule, Country: deps.Cfg.MediaDiscovery.Country, Device: deps.Cfg.MediaDiscovery.Device,
+	})
+	if deps.Cfg.MediaDiscovery.Country != "" {
+		if mediaConsumer == nil {
+			return nil, fmt.Errorf("ESPN media requires a candidate download consumer")
+		}
+		media, err := espn.NewMediaClient(schedule, deps.Cfg.MediaDiscovery.Country, deps.Cfg.MediaDiscovery.Device, nil)
+		if err != nil {
+			return nil, err
+		}
+		deps.RegisterCloser("espn-media", func(_ context.Context) error { media.Close(); return nil })
+		mediaConsumer.ESPN = media
+	}
 	sources, err := pg.NewFootballSourceRepoWithHealth(pool, providerintegrity.EnforcementMode(deps.Cfg.ProviderIntegrity.Mode))
 	if err != nil {
 		return nil, err

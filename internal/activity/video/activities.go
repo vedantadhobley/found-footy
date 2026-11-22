@@ -29,7 +29,9 @@ import (
 
 	"github.com/vedantadhobley/found-footy/internal/activity/heartbeat"
 	"github.com/vedantadhobley/found-footy/internal/config"
+	"github.com/vedantadhobley/found-footy/internal/domain/football"
 	dvideo "github.com/vedantadhobley/found-footy/internal/domain/video"
+	"github.com/vedantadhobley/found-footy/internal/infra/espn"
 	"github.com/vedantadhobley/found-footy/internal/infra/ffmpeg"
 	"github.com/vedantadhobley/found-footy/internal/infra/syndication"
 )
@@ -39,6 +41,12 @@ import (
 type syndicationClient interface {
 	ResolveVideo(ctx context.Context, tweetURL string) (*syndication.ResolvedVideo, error)
 	Download(ctx context.Context, variantURL string, w io.Writer) (int64, error)
+}
+
+// espnMediaClient re-resolves native identity and policy before delivering bytes.
+type espnMediaClient interface {
+	ResolveMedia(context.Context, football.MatchID, string, football.PlayID) (espn.MediaClip, error)
+	DownloadMedia(context.Context, espn.MediaClip, io.Writer) (int64, error)
 }
 
 type ffmpegClient interface {
@@ -55,6 +63,7 @@ type s3Client interface {
 // Activities bundles the per-candidate video activities and dependencies.
 type Activities struct {
 	Syndication syndicationClient
+	ESPN        espnMediaClient
 	FFmpeg      ffmpegClient
 	S3          s3Client
 
@@ -87,29 +96,29 @@ func (a *Activities) DownloadAndStage(ctx context.Context, in DownloadAndStageIn
 	// 30s HeartbeatTimeout (#184).
 	defer heartbeat.Keepalive(ctx, heartbeat.Interval)()
 
-	rv, err := a.Syndication.ResolveVideo(ctx, in.TweetURL)
+	rv, err := a.resolveCandidate(ctx, in)
 	if err != nil {
-		if reason, terminal := classifySyndication(err); terminal {
+		if reason, terminal := classifyMediaSource(err); terminal {
 			return rejected(reason), nil
 		}
 		return out, downloadFailure(DownloadFailureResolve, classifyTransient(err), err)
 	}
 
 	// Pre-download filter — reject portrait / compilation with 0 bytes fetched.
-	if reason, ok := dvideo.PreFilter(rv.Width, rv.Height, float64(rv.DurationMS)/1000, a.Thresholds); !ok {
+	if reason, ok := dvideo.PreFilter(rv.width, rv.height, float64(rv.durationMS)/1000, a.Thresholds); !ok {
 		return rejected(reason), nil
 	}
 
-	dir := filepath.Join(a.ScratchDir, fmt.Sprint(in.FixtureID), in.EventID.String(), rv.TweetID)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	dir, err := a.candidateScratchDir(in, rv)
+	if err != nil {
 		return out, downloadFailure(DownloadFailureScratch, DownloadFailureFilesystem, err)
 	}
 	defer func() { _ = os.RemoveAll(dir) }()
 	srcPath := filepath.Join(dir, "source.mp4")
 
-	md5hex, size, failureClass, derr := a.downloadTo(ctx, rv.VariantURL, srcPath)
+	md5hex, size, failureClass, derr := a.downloadTo(ctx, rv.download, srcPath)
 	if derr != nil {
-		if reason, terminal := classifySyndication(derr); terminal {
+		if reason, terminal := classifyMediaSource(derr); terminal {
 			return rejected(reason), nil
 		}
 		return out, downloadFailure(DownloadFailureCDNDownload, failureClass, derr)
@@ -139,7 +148,7 @@ func (a *Activities) DownloadAndStage(ctx context.Context, in DownloadAndStageIn
 		}
 	}
 
-	key := a.stagingKey(in.FixtureID, in.EventID, rv.TweetID)
+	key := a.stagingKey(in.FixtureID, in.EventID, rv.storageID)
 	if err := a.uploadFile(ctx, srcPath, key, size); err != nil {
 		return out, downloadFailure(DownloadFailureStagingUpload, DownloadFailureStorage, err)
 	}
@@ -204,7 +213,7 @@ func (a *Activities) HashVideo(ctx context.Context, in HashVideoInput) (HashVide
 // downloadTo streams the variant into dstPath, computing md5 inline.
 func (a *Activities) downloadTo(
 	ctx context.Context,
-	variantURL string,
+	download func(context.Context, io.Writer) (int64, error),
 	dstPath string,
 ) (md5hex string, size int64, failureClass DownloadFailureClass, err error) {
 	f, err := os.Create(dstPath)
@@ -212,7 +221,7 @@ func (a *Activities) downloadTo(
 		return "", 0, DownloadFailureFilesystem, err
 	}
 	h := md5.New() //nolint:gosec // Existing storage identity is intentionally MD5-based.
-	n, derr := a.Syndication.Download(ctx, variantURL, io.MultiWriter(f, h))
+	n, derr := download(ctx, io.MultiWriter(f, h))
 	cerr := f.Close()
 	if derr != nil {
 		return "", 0, classifyTransient(derr), derr
@@ -294,6 +303,9 @@ func classifySyndication(err error) (reason string, terminal bool) {
 // caller supplies the stage, so the same timeout or transport class remains
 // actionable without encoding adapter error strings into Postgres.
 func classifyTransient(err error) DownloadFailureClass {
+	if class, ok := classifyMediaTransient(err); ok {
+		return class
+	}
 	switch {
 	case errors.Is(err, syndication.ErrCDNForbidden):
 		return DownloadFailureForbidden

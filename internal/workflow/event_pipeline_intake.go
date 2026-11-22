@@ -46,6 +46,7 @@ func (p *pipeline) spawnCandidate(gctx workflow.Context, evidence discoverycontr
 			(*videoactivity.Activities).DownloadAndStage,
 			videoactivity.DownloadAndStageInput{
 				EventID: p.in.EventID, FixtureID: p.in.FixtureID, TweetURL: tweetURL,
+				Reference:               evidence.Reference,
 				ComputeMediaFingerprint: p.mediaIdentity,
 			})
 		p.inFlight++

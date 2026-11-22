@@ -508,13 +508,18 @@ CREATE TABLE event_search_candidates (
     search_attempt INT NOT NULL CHECK (search_attempt BETWEEN 1 AND 20),
     query TEXT NOT NULL,                                    -- the exact query string; useful for observability + query-tuning audits
 
-    -- Candidate tweet payload (from Twitter service's VideoRef).
+    -- Historical field names retain Temporal and audit compatibility. The
+    -- page URL is stable public identity, never the media resolver selector.
     tweet_url TEXT NOT NULL,
     tweet_text TEXT NOT NULL DEFAULT '',
     video_page_url TEXT NOT NULL,
     duration_seconds DOUBLE PRECISION NOT NULL DEFAULT 0,
     username TEXT NOT NULL DEFAULT '',
     age_minutes_at_discovery DOUBLE PRECISION,              -- extracted from time[datetime] at scrape time; NULL if Twitter didn't render it
+    -- NULL preserves the historical Twitter resolver. Explicit references
+    -- retain only source-native identity; fresh signed media URLs are resolved
+    -- at download time and never become durable candidate identity.
+    source_ref JSONB,
 
     discovered_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
 
@@ -554,6 +559,29 @@ CREATE TABLE event_search_candidates (
     CONSTRAINT event_search_candidates_duration_nonnegative CHECK (duration_seconds >= 0),
     CONSTRAINT event_search_candidates_age_nonnegative CHECK (
         age_minutes_at_discovery IS NULL OR age_minutes_at_discovery >= 0
+    ),
+    CONSTRAINT event_search_candidates_source_reference CHECK (
+        source_ref IS NULL OR ((
+            jsonb_typeof(source_ref) = 'object'
+            AND source_ref - ARRAY['source', 'id', 'match_id', 'play_id']::text[] = '{}'::jsonb
+            AND jsonb_typeof(source_ref->'source') = 'string'
+            AND source_ref->>'source' IN ('twitter', 'espn')
+            AND jsonb_typeof(source_ref->'id') = 'string'
+            AND source_ref->>'id' ~ '^[1-9][0-9]{0,31}$'
+            AND CASE source_ref->>'source'
+                WHEN 'espn' THEN
+                    jsonb_typeof(source_ref->'match_id') = 'string'
+                    AND source_ref->>'match_id' ~ '^[1-9][0-9]{0,31}$'
+                    AND jsonb_typeof(source_ref->'play_id') = 'string'
+                    AND source_ref->>'play_id' ~ '^[1-9][0-9]{0,31}$'
+                    AND tweet_url = 'https://www.espn.com/video/clip/_/id/' || (source_ref->>'id')
+                WHEN 'twitter' THEN
+                    NOT source_ref ? 'match_id'
+                    AND NOT source_ref ? 'play_id'
+                    AND tweet_url ~ ('^https://(x|twitter)[.]com/[^/?#]+/status/' || (source_ref->>'id') || '$')
+                ELSE false
+            END
+        ) IS TRUE)
     )
 );
 

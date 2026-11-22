@@ -74,4 +74,8 @@ type CandidateEvidence struct {
 	DurationSeconds       float64
 	Username              string
 	AgeMinutesAtDiscovery float64
+	// Reference chooses the source resolver. Nil retains historical Twitter
+	// payloads. TweetURL remains the stable public URL in the compatibility
+	// wire/storage shape; it is never an ESPN download locator.
+	Reference *CandidateReference `json:"Reference,omitempty"`
 }

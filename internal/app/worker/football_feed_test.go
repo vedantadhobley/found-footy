@@ -12,7 +12,7 @@ import (
 
 // TestFootballFeedDisabledTouchesNoDependencies keeps the production default disconnected.
 func TestFootballFeedDisabledTouchesNoDependencies(t *testing.T) {
-	w, err := newFootballFeedWorker(&bootstrap.Deps{Cfg: &config.Config{}}, nil, nil, nil, nil, nil)
+	w, err := newFootballFeedWorker(&bootstrap.Deps{Cfg: &config.Config{}}, nil, nil, nil, nil, nil, nil)
 	require.NoError(t, err)
 	require.Nil(t, w)
 }
@@ -28,7 +28,7 @@ func TestFootballReaderAdmissionAndInvalidCap(t *testing.T) {
 	for _, cap := range []int{0, 65} {
 		_, err := newFootballFeedWorker(&bootstrap.Deps{Cfg: &config.Config{
 			Football: config.FootballConfig{Provider: config.FootballProviderESPN}, ESPN: config.ESPNConfig{ReaderConcurrency: cap},
-		}}, nil, nil, nil, nil, nil)
+		}}, nil, nil, nil, nil, nil, nil)
 		require.Error(t, err)
 	}
 }
@@ -40,7 +40,7 @@ func TestFootballMutationPermissionFailsBeforeDependencies(t *testing.T) {
 			Football:          config.FootballConfig{Provider: config.FootballProviderESPN},
 			ESPN:              config.ESPNConfig{MutationsEnabled: true},
 			ProviderIntegrity: config.ProviderIntegrityConfig{Mode: mode},
-		}}, nil, nil, nil, nil, nil)
+		}}, nil, nil, nil, nil, nil, nil)
 		require.ErrorContains(t, err, "ESPN_MUTATIONS_ENABLED requires PROVIDER_INTEGRITY_MODE=enforce")
 	}
 }

@@ -36,7 +36,7 @@ var binarySections = map[Binary][]string{
 	BinaryWorker: {
 		"Observability", "Postgres", "NATS", "S3", "Temporal", "LLM",
 		"Football", "APIFootball", "ESPN", "ProviderIntegrity", "Syndication", "Twitter", "FirefoxFleet", "FFmpeg",
-		"Workflows", "History", "Discovery", "Dedup", "Video", "Vision", "Event",
+		"Workflows", "History", "Discovery", "MediaDiscovery", "Dedup", "Video", "Vision", "Event",
 	},
 	BinaryAPI:         {"Observability", "Postgres", "S3", "API", "History"},
 	BinaryTwitter:     {"TwitterService"},
@@ -78,7 +78,8 @@ type Config struct {
 	// EventWorkflow tuning (attempts, spacing, age filter, per-
 	// attempt timeout). Not folded into Workflows because these are
 	// Discovery-specific rather than cross-workflow orchestration.
-	Discovery DiscoveryConfig
+	Discovery      DiscoveryConfig
+	MediaDiscovery MediaDiscoveryConfig
 
 	// Perceptual video-dedup tuning (dense-frame interval + dHash match
 	// thresholds). Consumed by the ffmpeg adapter (interval) + the video

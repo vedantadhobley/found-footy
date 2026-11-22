@@ -201,6 +201,7 @@ func (s *CandidateReplayStore) PrepareCandidateReplay(
 			$1, 'discovery', $2,
 			jsonb_build_object(
 				'attempts_completed', $3::int,
+				'suppress_discovery', true,
 				'replay_kind', $4::text,
 				'replay_selector', jsonb_build_object(
 					'outcome_class', 'rejected',

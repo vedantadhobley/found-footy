@@ -9,6 +9,12 @@ Per-workflow specs (retry policies, signal contracts, spawn patterns)
 live in the [orchestration ledger](./orchestration/); this doc covers the
 substrate.
 
+The local [ESPN media follow-up](./media-discovery.md) adds `SearchESPN` and
+`RecordESPNProgress` on the general worker, not another queue or schedule.
+`source-neutral-espn-candidates` joins an independent producer for newly enabled
+event histories; recorded disabled/old histories retain their command sequence.
+Optional source-reference fields omit nil values in historical activity inputs.
+
 The local FF-075 protection adds no schedule or workflow type. Worker bootstrap
 injects `pg.ProviderHealthRepo` and one shared `pg.ProviderMutationRepo` into
 Monitor/ingest activities; struct registration exposes `CollectProviderHealth`.

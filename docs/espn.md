@@ -12,6 +12,12 @@ remaining integration and cutover gates.
 
 ## Boundaries
 
+The local [media integration](./media-discovery.md) separately adds
+`ScheduleClient.Media`, `MediaDetail` and `MediaClient`: pinned summary inventory,
+exact game/play-bound resolution and policy-gated bounded MP4 delivery. It shares HTTP instrumentation but never writes football
+state. Default-off enablement and media acceptance are separate from the
+deployed football reader.
+
 [`internal/infra/espn`](../internal/infra/espn/) contains separate entry points:
 
 - `Decode`: pure materialized-document conversion under the

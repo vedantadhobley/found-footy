@@ -74,6 +74,7 @@ type Activities struct {
 	// the workflow decides deterministically whether to use a per-event
 	// instance address.
 	FleetEnabled bool
+	ESPNEnabled  bool
 }
 
 // ── GetDiscoveryConfig ─────────────────────────────────────────
@@ -105,6 +106,7 @@ type GetDiscoveryConfigOutput struct {
 	// it to SearchTweets; when false it leaves InstanceAddr empty and
 	// SearchTweets uses the shared twitter service.
 	FleetEnabled bool
+	ESPNEnabled  bool `json:"ESPNEnabled,omitempty"`
 }
 
 // Fallbacks used when config isn't populated on Activities (test
@@ -145,6 +147,7 @@ func (a *Activities) GetDiscoveryConfig(
 		LongMinRunFrames:       a.LongMinRunFrames,
 		LongMaxGapFrames:       a.LongMaxGapFrames,
 		FleetEnabled:           a.FleetEnabled,
+		ESPNEnabled:            a.ESPNEnabled,
 	}
 	if out.MaxAttempts == 0 {
 		out.MaxAttempts = fallbackMaxAttempts

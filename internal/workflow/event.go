@@ -245,8 +245,10 @@ func EventWorkflow(ctx workflow.Context, in EventWorkflowInput) (EventWorkflowOu
 		log.Warn("query builder rejected input", "err", err,
 			"player", in.PlayerName, "canonical", canonicalName,
 			"alias_count", len(aliasesOut.Aliases))
-		out.OutcomeClass = "empty_query"
-		return finalizeEvent(ctx, in, out, log, cfgOut.FleetEnabled, eventUpdateContract, startedAt)
+		if !cfgOut.ESPNEnabled {
+			out.OutcomeClass = "empty_query"
+			return finalizeEvent(ctx, in, out, log, cfgOut.FleetEnabled, eventUpdateContract, startedAt)
+		}
 	}
 	log.Info("query built", "query", query, "length", len(query))
 
@@ -455,11 +457,43 @@ func EventWorkflow(ctx workflow.Context, in EventWorkflowInput) (EventWorkflowOu
 	out.UnavailableAttempts = recoveryOut.UnavailableAttempts
 	out.LastSearchState = recoveryOut.LastSearchState
 
+	// The recorded config and version marker leave older histories on exactly
+	// their original X-only command sequence. Each producer owns a separate
+	// budget; neither source's failure closes intake while the other is active.
+	espnEnabled := cfgOut.ESPNEnabled && workflow.GetVersion(ctx,
+		"source-neutral-espn-candidates", workflow.DefaultVersion, 1) != workflow.DefaultVersion
+	producersRemaining := 1
+	if espnEnabled {
+		producersRemaining++
+	}
+	var discoveryErr error
+	finishProducer := func(err error) {
+		if discoveryErr == nil {
+			discoveryErr = err
+		}
+		producersRemaining--
+		if producersRemaining == 0 {
+			p.finishSearch(discoveryErr)
+		}
+	}
+	if espnEnabled {
+		workflow.Go(ctx, func(gctx workflow.Context) {
+			if recoveryOut.SuppressDiscovery {
+				finishProducer(nil)
+				return
+			}
+			finishProducer(p.discoverESPN(gctx, cfgOut, recoveryOut.ESPNPollsCompleted, seenTweetIDs, &out))
+		})
+	}
+
 	workflow.Go(ctx, func(gctx workflow.Context) {
 		var producerErr error
 		defer func() {
-			p.finishSearch(producerErr)
+			finishProducer(producerErr)
 		}()
+		if query == "" || recoveryOut.SuppressDiscovery {
+			return
+		}
 
 		searchRetry := &temporal.RetryPolicy{
 			InitialInterval:    2 * time.Second,

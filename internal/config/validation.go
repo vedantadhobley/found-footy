@@ -55,6 +55,8 @@ func (c *Config) ValidateFor(binary Binary) error {
 		validateWorkflows(v, c.Workflows)
 		validateHistory(v, c.History)
 		validateDiscovery(v, c.Discovery)
+		validateMediaDiscovery(v, c.MediaDiscovery)
+		v.check(!c.MediaDiscovery.ESPNEnabled || c.Football.IsESPN(), "MEDIA_ESPN_ENABLED requires reviewed ESPN football bindings")
 		validateDedup(v, c.Dedup)
 		validateVideo(v, c.Video)
 		validateVision(v, c.Vision)

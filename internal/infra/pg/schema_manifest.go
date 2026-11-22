@@ -56,6 +56,7 @@ var requiredConstraints = []string{
 	"event_search_candidates_event_fixture_fkey", "event_search_candidates_credited_identity_fkey",
 	"event_search_candidates_observed_identity_fkey",
 	"event_search_candidates_duration_nonnegative", "event_search_candidates_age_nonnegative",
+	"event_search_candidates_source_reference",
 }
 
 func verifyBaselineSchema(ctx context.Context, tx pgx.Tx) error {
@@ -216,6 +217,7 @@ func verifyCurrentSchema(ctx context.Context, tx pgx.Tx) error {
 		{"fixtures", "terminal_observed_at"},
 		{"event_search_candidates", "credited_asset_id"},
 		{"event_search_candidates", "observed_asset_id"},
+		{"event_search_candidates", "source_ref"},
 		{"video_assets", "object_reclaimed_at"},
 		{"video_assets", "frame_rate"},
 		{"video_asset_validations", "evidence"},

@@ -180,6 +180,37 @@ func insertCandidateObservation(
 	tx pgx.Tx,
 	evidence discoverycontract.CandidateEvidence,
 ) (bool, error) {
+	var referenceJSON []byte
+	if evidence.Reference != nil {
+		if err := evidence.Reference.Validate(evidence.TweetURL); err != nil {
+			return false, fmt.Errorf("candidate source reference: %w", err)
+		}
+		if evidence.Reference.Source == discoverycontract.CandidateSourceESPN {
+			// The locked event's historical occurrence is immutable. Do not
+			// require its current pointer: late outcomes for removed/older
+			// generations still belong in their original event's audit trail.
+			var bound bool
+			if err := tx.QueryRow(ctx, `
+				SELECT EXISTS (
+					SELECT 1 FROM events e
+					JOIN source_occurrences o
+					  ON o.id=e.source_occurrence_id AND o.fixture_id=e.fixture_id
+					WHERE e.id=$1 AND e.fixture_id=$2 AND o.source='espn'
+					  AND o.external_match_id=$3 AND o.play_id=$4
+				)
+			`, evidence.EventID, evidence.FixtureID, evidence.Reference.MatchID, evidence.Reference.PlayID).Scan(&bound); err != nil {
+				return false, fmt.Errorf("read candidate occurrence binding: %w", err)
+			}
+			if !bound {
+				return false, fmt.Errorf("candidate ESPN reference does not match immutable event occurrence")
+			}
+		}
+		var err error
+		referenceJSON, err = json.Marshal(evidence.Reference)
+		if err != nil {
+			return false, fmt.Errorf("encode candidate source reference: %w", err)
+		}
+	}
 	var age *float64
 	if evidence.AgeMinutesAtDiscovery > 0 {
 		age = &evidence.AgeMinutesAtDiscovery
@@ -188,16 +219,35 @@ func insertCandidateObservation(
 		INSERT INTO event_search_candidates (
 			event_id, fixture_id, search_attempt, query,
 			tweet_url, tweet_text, video_page_url, duration_seconds,
-			username, age_minutes_at_discovery
-		) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+			username, age_minutes_at_discovery, source_ref
+		) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
 		ON CONFLICT (event_id, tweet_url) DO NOTHING
 	`, evidence.EventID, evidence.FixtureID, evidence.SearchAttempt, evidence.Query,
 		evidence.TweetURL, evidence.TweetText, evidence.VideoPageURL,
-		evidence.DurationSeconds, evidence.Username, age)
+		evidence.DurationSeconds, evidence.Username, age, referenceJSON)
 	if err != nil {
 		return false, fmt.Errorf("insert candidate %s: %w", evidence.TweetURL, err)
 	}
-	return tag.RowsAffected() == 1, nil
+	if tag.RowsAffected() == 1 {
+		return true, nil
+	}
+	// A source-native reference is immutable once present. Historical payloads
+	// without one remain retry-compatible; they never erase a newer reference.
+	// Only explicit Twitter references agree with the historical nil resolver.
+	if evidence.Reference != nil {
+		var compatible bool
+		if err := tx.QueryRow(ctx, `
+			SELECT CASE WHEN source_ref IS NULL THEN $4::text = 'twitter'
+			            ELSE source_ref = $3::jsonb END
+			FROM event_search_candidates WHERE event_id = $1 AND tweet_url = $2
+		`, evidence.EventID, evidence.TweetURL, referenceJSON, string(evidence.Reference.Source)).Scan(&compatible); err != nil {
+			return false, fmt.Errorf("read candidate source reference: %w", err)
+		}
+		if !compatible {
+			return false, fmt.Errorf("candidate source reference conflicts with durable observation")
+		}
+	}
+	return false, nil
 }
 
 // updateCandidateTerminalOutcome applies the FF-034 idempotent terminal

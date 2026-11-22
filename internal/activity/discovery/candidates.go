@@ -68,6 +68,8 @@ type LoadEventRecoveryStateInput struct {
 type LoadEventRecoveryStateOutput struct {
 	AttemptsCompleted   int
 	UnavailableAttempts int
+	ESPNPollsCompleted  int  `json:"ESPNPollsCompleted,omitempty"`
+	SuppressDiscovery   bool `json:"SuppressDiscovery,omitempty"`
 	LastSearchState     twittercontract.ResultState
 	LastSearchEvidence  twittercontract.SearchEvidence
 	Candidates          []RecoveryCandidate
@@ -78,7 +80,9 @@ type LoadEventRecoveryStateOutput struct {
 // candidate URL already owned by the event. The checklist row must exist before
 // spawn; failing closed here prevents an untracked recovery run from repeating
 // side effects without durable ownership state. FF-091 inputs also initialize
-// an absent fixed search window before returning recovery data.
+// an absent fixed search window before returning recovery data. Historical
+// retry-only operator/candidate replays derive source-independent suppression
+// from their retained mode/selector, never from exhausted Twitter counters.
 func (a *Activities) LoadEventRecoveryState(
 	ctx context.Context,
 	in LoadEventRecoveryStateInput,
@@ -98,6 +102,18 @@ func (a *Activities) LoadEventRecoveryState(
 	if err := a.Pool.QueryRow(callCtx, `
 		SELECT COALESCE((metadata->>'attempts_completed')::int, 0),
 		       COALESCE((metadata->>'unavailable_attempts')::int, 0),
+		       COALESCE((metadata#>>'{sources,espn,polls_completed}')::int, 0),
+		       COALESCE((metadata->>'suppress_discovery')::boolean,
+		           CASE
+		               WHEN metadata->>'replay_kind' = 'operator-event-recovery-v1'
+		               THEN metadata->>'replay_mode' = 'retry-transient'
+		                    AND metadata->>'replay_selector' = 'transient-failure-v1'
+		               WHEN COALESCE(metadata->>'replay_kind', '') <> ''
+		                    AND jsonb_typeof(metadata->'replay_selector') = 'object'
+		               THEN metadata#>>'{replay_selector,outcome_class}' = 'rejected'
+		                    AND COALESCE(metadata#>>'{replay_selector,reject_reason}', '') <> ''
+		               ELSE false
+		           END, false),
 		       COALESCE(metadata->>'last_search_state', ''),
 		       COALESCE(metadata->'last_search_evidence', '{}'::jsonb)
 		FROM event_downstream_workflows
@@ -105,6 +121,8 @@ func (a *Activities) LoadEventRecoveryState(
 	`, in.EventID, in.WorkflowType, in.WorkflowID).Scan(
 		&out.AttemptsCompleted,
 		&out.UnavailableAttempts,
+		&out.ESPNPollsCompleted,
+		&out.SuppressDiscovery,
 		&out.LastSearchState,
 		&evidenceJSON,
 	); err != nil {
@@ -119,7 +137,7 @@ func (a *Activities) LoadEventRecoveryState(
 	rows, err := a.Pool.Query(callCtx, `
 		SELECT fixture_id, search_attempt, query,
 		       tweet_url, tweet_text, video_page_url, duration_seconds,
-		       username, age_minutes_at_discovery, outcome_class
+		       username, age_minutes_at_discovery, outcome_class, source_ref
 		FROM event_search_candidates
 		WHERE event_id = $1
 		ORDER BY discovered_at, tweet_url
@@ -132,6 +150,7 @@ func (a *Activities) LoadEventRecoveryState(
 		var candidate RecoveryCandidate
 		var age *float64
 		var outcome CandidateOutcome
+		var referenceJSON []byte
 		candidate.Evidence.EventID = in.EventID
 		if err := rows.Scan(
 			&candidate.Evidence.FixtureID,
@@ -144,11 +163,22 @@ func (a *Activities) LoadEventRecoveryState(
 			&candidate.Evidence.Username,
 			&age,
 			&outcome,
+			&referenceJSON,
 		); err != nil {
 			return out, fmt.Errorf("discovery.LoadEventRecoveryState: scan event=%s: %w", in.EventID, err)
 		}
 		if age != nil {
 			candidate.Evidence.AgeMinutesAtDiscovery = *age
+		}
+		if referenceJSON != nil {
+			var reference discoverycontract.CandidateReference
+			if err := json.Unmarshal(referenceJSON, &reference); err != nil {
+				return out, fmt.Errorf("discovery.LoadEventRecoveryState: source reference event=%s: %w", in.EventID, err)
+			}
+			if err := reference.Validate(candidate.Evidence.TweetURL); err != nil {
+				return out, fmt.Errorf("discovery.LoadEventRecoveryState: source reference event=%s: %w", in.EventID, err)
+			}
+			candidate.Evidence.Reference = &reference
 		}
 		candidate.TweetURL = candidate.Evidence.TweetURL
 		candidate.Pending = outcome == "pending"

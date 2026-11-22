@@ -178,6 +178,7 @@ func Run(ctx context.Context, deps *bootstrap.Deps) error {
 		LongMinRunFrames: deps.Cfg.Dedup.LongMinRunFrames,
 		LongMaxGapFrames: deps.Cfg.Dedup.LongMaxGapFrames,
 		FleetEnabled:     deps.Cfg.FirefoxFleet.Enabled,
+		ESPNEnabled:      deps.Cfg.MediaDiscovery.ESPNEnabled,
 	}
 	discoveryActs.Twitter = twitterClient
 
@@ -270,7 +271,7 @@ func Run(ctx context.Context, deps *bootstrap.Deps) error {
 	w.RegisterActivity(livefeedActs)
 	w.RegisterActivity(twitterMaintenanceActs)
 
-	readerWorker, err := newFootballFeedWorker(deps, tempClient, tempIns, pool, w, spawner)
+	readerWorker, err := newFootballFeedWorker(deps, tempClient, tempIns, pool, w, spawner, videoActs)
 	if err != nil {
 		return err
 	}

@@ -418,6 +418,11 @@ func creditPlacementCandidate(
 	candidate video.PlacementCandidate,
 ) (bool, error) {
 	e := candidate.Evidence
+	// Placement may arrive before the observation activity. Reuse the same
+	// immutable source/occurrence boundary instead of a second insert path.
+	if _, err := insertCandidateObservation(ctx, tx, e); err != nil {
+		return false, fmt.Errorf("pg.PlacementRepo.CommitClipPlacement: observe candidate: %w", err)
+	}
 	var priorFixtureID int64
 	var priorOutcome string
 	var priorObserved *uuid.UUID
@@ -438,31 +443,11 @@ func creditPlacementCandidate(
 		FOR UPDATE
 	`, in.EventID, e.TweetURL).Scan(&priorFixtureID, &priorOutcome, &priorObserved, &priorCredit, &priorRawMD5)
 
-	var age *float64
-	if e.AgeMinutesAtDiscovery > 0 {
-		age = &e.AgeMinutesAtDiscovery
-	}
 	detail := []byte(candidate.Detail)
 	if len(detail) == 0 {
 		detail = nil
 	}
 
-	if errors.Is(err, pgx.ErrNoRows) {
-		if _, err := tx.Exec(ctx, `
-			INSERT INTO event_search_candidates (
-				event_id, fixture_id, search_attempt, query,
-				tweet_url, tweet_text, video_page_url, duration_seconds,
-				username, age_minutes_at_discovery,
-				outcome_class, reject_reason, outcome_detail, outcome_at,
-				observed_asset_id, credited_asset_id, raw_md5
-			) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,NULL,$12,NOW(),$13,$14,$15)
-		`, e.EventID, e.FixtureID, e.SearchAttempt, e.Query, e.TweetURL,
-			e.TweetText, e.VideoPageURL, e.DurationSeconds, e.Username, age,
-			string(candidate.Outcome), detail, nullableUUID(in.ObservedAssetID), winnerID, rawMD5); err != nil {
-			return false, fmt.Errorf("pg.PlacementRepo.CommitClipPlacement: insert candidate %s: %w", e.TweetURL, err)
-		}
-		return true, nil
-	}
 	if err != nil {
 		return false, fmt.Errorf("pg.PlacementRepo.CommitClipPlacement: lock candidate %s: %w", e.TweetURL, err)
 	}

@@ -19,11 +19,11 @@ import (
 type EventReplayMode string
 
 const (
-	// EventReplayFreshSearch repeats the bounded Twitter search but never resets
-	// a terminal candidate. Existing URLs remain exclusions.
+	// EventReplayFreshSearch repeats bounded source discovery but never resets
+	// a terminal candidate. Existing identities remain exclusions.
 	EventReplayFreshSearch EventReplayMode = "fresh-search"
-	// EventReplayRetryTransient re-drives only allowlisted transient failures and
-	// checkpoints search at its configured maximum.
+	// EventReplayRetryTransient re-drives only allowlisted transient failures.
+	// Source-independent suppression supplements the legacy Twitter checkpoint.
 	EventReplayRetryTransient EventReplayMode = "retry-transient"
 	// EventReplayRecover combines both paths in one EventWorkflow execution.
 	EventReplayRecover EventReplayMode = "recover"
@@ -161,6 +161,7 @@ func (s *EventReplayStore) PrepareEventReplay(
 	}
 	metadata, err := json.Marshal(map[string]any{
 		"attempts_completed":  attemptsCompleted,
+		"suppress_discovery":  !in.Mode.Searches(),
 		"replay_kind":         eventReplayKind,
 		"replay_operation":    in.Operation,
 		"replay_mode":         in.Mode,

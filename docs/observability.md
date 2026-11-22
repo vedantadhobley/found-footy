@@ -15,6 +15,12 @@ commit. Per the [2026-07-07 working rule](decisions.md).
 
 ## Four pillars — status
 
+The local [ESPN media integration](./media-discovery.md) reuses
+`event_search_measured` with `source=espn`, availability, candidate count and
+duration and bounded context/inventory diagnostics, plus adapter stages
+`media`/`media_detail`/`media_download`. It introduces no public
+event subject, high-cardinality metric label or signed-URL logging.
+
 Plan §11 defines four pillars (logs, metrics, traces, semantic events).
 Shipped state:
 

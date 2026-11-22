@@ -29,6 +29,10 @@ tree. See the [Python working-tree retirement decision](../decisions/2026-10-21-
 
 ## Point-in-time audits
 
+The [Reddit access investigation](./audits/reddit-media-access-2026-11-22.md)
+records direct feed refusal, approval requirements, third-party outage and one
+successful Streamable metadata probe; no Reddit source is enabled.
+
 [`audits/`](./audits/) contains the routed archive from the pre-rebuild analysis
 through the 2026-08-15 cutover audit. Audits preserve evidence; they are not
 backlogs. Surviving findings resolve through [`../todo.md`](../todo.md).

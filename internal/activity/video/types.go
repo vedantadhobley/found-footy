@@ -4,6 +4,7 @@ package video
 import (
 	"github.com/google/uuid"
 
+	discoverycontract "github.com/vedantadhobley/found-footy/internal/contract/discovery"
 	dvideo "github.com/vedantadhobley/found-footy/internal/domain/video"
 )
 
@@ -92,6 +93,9 @@ type DownloadAndStageInput struct {
 	EventID   uuid.UUID
 	FixtureID int64
 	TweetURL  string
+	// Reference selects an explicit source without persisting a signed locator.
+	// Nil preserves existing Twitter histories and activity payloads exactly.
+	Reference *discoverycontract.CandidateReference `json:"Reference,omitempty"`
 	// New Temporal histories may request the versioned encoded-media identity.
 	// Omitempty preserves old activity command payloads on replay.
 	ComputeMediaFingerprint bool `json:"ComputeMediaFingerprint,omitempty"`

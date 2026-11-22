@@ -14,6 +14,9 @@ its historical heading anchors valid.
 
 New decisions after the frozen archive:
 
+- [Media candidates have source provenance](./2026-11-21-media-candidates-have-source-provenance.md)
+  — independent ESPN discovery into the existing pipeline, durable references
+  and explicit media-access/rollout gates; no production enablement.
 - [Twitter cookie writers share one numeric owner](./2026-11-21-twitter-cookie-writers-share-numeric-owner.md)
   — aligns raw/headless UID/GID at 1001 while keeping private snapshots; old
   profile migration and production rollout remain separately approved actions.
