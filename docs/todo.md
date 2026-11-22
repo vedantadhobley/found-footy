@@ -53,10 +53,10 @@ the current branch.
 
 ### FF-106 — add ESPN video candidates with durable source provenance
 
-- **Status:** `validating`; migration and production rollout completed at
-  `39e94571`, with ESPN media enabled for US/desktop on both workers. Code
-  default remains off. Copete/Valiente real-media probes pass; natural-event
-  acceptance remains outstanding.
+- **Status:** `closed`; production `39e94571` is enabled for US/desktop and
+  [natural processing/publication](./operations/video-coverage-2026-11-22.md)
+  passed for nine ESPN clips. Code default remains off; browser receipt was
+  not inspected by that producer-side acceptance.
 - **Scope:** optional ESPN discovery feeds the existing processing pipeline.
   Stable references survive PostgreSQL/Temporal recovery; independent source
   progress cannot block other intake or count repeated polls as popularity.
@@ -65,8 +65,8 @@ the current branch.
   replay-scope tests. Existing nil-reference X commands remain compatible.
 - **Authority:** [media ledger](./media-discovery.md) and
   [decision](./decisions/2026-11-21-media-candidates-have-source-provenance.md).
-- **Remaining:** obtain natural event proof after the
-  [production rollout](./operations/espn-media-rollout-2026-11-22.md).
+- **Release:** the [production rollout](./operations/espn-media-rollout-2026-11-22.md)
+  passed; inventory gaps and late publication are separate from this adapter.
   The [live acceptance](./operations/espn-media-acceptance-2026-11-22.md)
   records positive MP4 evidence and the Valiente 53′/55′ routing distinction.
   Reddit and replacement-X access/implementation are separate follow-ups, not
@@ -83,6 +83,29 @@ the current branch.
   removal/native-video samples, then implement one shared durable feed with
   host-specific resolution into the same candidate pipeline. No per-event
   subreddit polling, proxy/account workaround or paid signup is authorized.
+
+### FF-108 — ESPN clips can arrive after event discovery completes
+
+- **Status:** `confirmed`, P2. Yamal's 23′ missed-penalty clip was published
+  65 minutes after his discovery workflow completed. Native match/play binding
+  and US/desktop eligibility are verified in the
+  [coverage review](./operations/video-coverage-2026-11-22.md#confirmed-late-publication-miss).
+- **Next:** separately approve the exact existing replay, then design a bounded
+  fixture-shared late sweep. Do not extend every X/ESPN event search to hours or
+  claim that an absent source inventory can be recovered.
+
+### FF-109 — restore broad video discovery after X search suspension
+
+- **Status:** `blocked`, P1, on accepted replacement-source access. Today's
+  [coverage review](./operations/video-coverage-2026-11-22.md) distinguishes
+  working ESPN processing from empty inventories across most other leagues.
+- **Next:** choose and provision a legitimate read provider, retain a bounded
+  live search/pagination/media sample, then replace only the search boundary
+  while keeping the existing candidate pipeline. No purchase, Google-coupled
+  signup or production provider change is authorized by this investigation.
+- **Acceptance:** repeated IDs cannot add support, provider failures cannot
+  become empty searches, pagination/rate/spend are bounded, and at least one
+  real discovered candidate must resolve/download through the retained path.
 
 ### AUD-PROVIDER-ESPN — migrate the primary football provider
 

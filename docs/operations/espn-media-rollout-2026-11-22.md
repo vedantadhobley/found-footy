@@ -111,3 +111,7 @@ Next proof is a natural ESPN candidate through native play binding, storage,
 normal content/clock/hash/selection, share placement and existing `event.update`.
 No production OCR/replay was invented solely to mark that gate complete.
 Reddit and replacement-X access remain separate follow-ups.
+
+The later [November 22 coverage review](./video-coverage-2026-11-22.md) closes
+the natural producer-path gate and separates real inventory/late-publication
+gaps from the now-verified processing and publication implementation.

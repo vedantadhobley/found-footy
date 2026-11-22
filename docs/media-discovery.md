@@ -2,7 +2,8 @@
 
 **State:** source references and ESPN discovery are deployed at `39e94571` and
 enabled in production with US/desktop context. The code default remains off.
-Natural-event acceptance is pending. The existing X path remains; Reddit and
+Natural processing/publication has passed; browser receipt was not inspected.
+The existing X path remains; Reddit and
 replacement-X access are unaccepted and neither adapter is implemented.
 See [FF-106](./todo.md#ff-106--add-espn-video-candidates-with-durable-source-provenance)
 and the [rollout record](./operations/espn-media-rollout-2026-11-22.md).
@@ -183,9 +184,12 @@ applied the additive migration, verified application identity/health and enabled
 the source. Candidate/event/asset/share counts were unchanged; no replay or
 manual repair was started. Existing histories retain recorded configuration.
 
-Remaining acceptance: observe a natural event through ESPN discovery, durable
-candidate storage, normal processing and existing `event.update`. No frontend
-cutover is required. Successful samples do not establish universal coverage or
+The [November 22 coverage review](./operations/video-coverage-2026-11-22.md)
+records nine natural promotions and complete download/hash/vision/placement/
+publication evidence for three Racing clips. This is producer acceptance, not
+proof of a particular browser's receipt. No frontend cutover is required.
+Empty league inventories, late publication and replacement X access remain
+separate work. Successful samples do not establish universal coverage or
 distribution rights.
 
 ## Remaining sources
