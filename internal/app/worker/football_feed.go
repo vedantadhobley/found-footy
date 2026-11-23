@@ -77,7 +77,7 @@ func newFootballFeedWorker(deps *bootstrap.Deps, client *temporal.Client, instru
 	general.RegisterWorkflow(ffwf.FootballFeedWorkflow)
 	general.RegisterActivity(&feedactivity.ReconcileActivities{
 		Sources: sources, Health: sources, Management: sources, Fixtures: fixtures, Events: pg.NewEventRepo(pool), Spawner: spawner,
-		FleetEnabled: deps.Cfg.FirefoxFleet.Enabled,
+		FleetEnabled: browserDiscoveryFleetEnabled(deps.Cfg),
 		// Config permission is default-off and enforcement-only. SQL also requires
 		// stored permission, trusted current health and qualified source evidence.
 		Options: pg.NativeReconcileOptions{DestructiveAllowed: allowMutations, LifecycleEnabled: true,

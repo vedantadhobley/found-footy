@@ -260,6 +260,12 @@ status process running; a capture-process failure ends the incomplete unit.
 
 ### Fixture-independent maintenance
 
+The local default-off [Twitter API mode](./twitter-api.md) does not create this
+browser-maintenance schedule. An existing scheduled activity returns an explicit
+skipped result before authentication/search when that mode is enabled. Browser
+activities, cleanup and service containers remain for recorded legacy work;
+this implementation is not deployed and does not stop any container.
+
 `TwitterMaintenanceWorkflow` runs on the independent
 `twitter-maintenance-scheduled` Temporal schedule at minute 17 every six hours
 by default (`WORKFLOWS_TWITTER_MAINTENANCE_CRON`). It uses the always-running

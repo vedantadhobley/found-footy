@@ -82,6 +82,8 @@ decision supersedes an older target design).
 - [`logging.md`](./logging.md) — Emit reference (how to add a Module/Action)
 - [`temporal.md`](./temporal.md) — Client/Worker adapter + registration flow
 - [`twitter-service.md`](./twitter-service.md) — Playwright search, raw-Firefox login, maintenance, and shared-cookie fleet contract
+- [Twitter API discovery](./twitter-api.md) — default-off Latest pages, shared
+  admission, durable receipts/recovery and pending live acceptance; not deployed.
 - [Media discovery](./media-discovery.md) — stable candidate provenance and
   optional ESPN media; deployed, enabled and naturally verified through publication.
 - [`testing.md`](./testing.md) — test tiers and git test gates
@@ -98,9 +100,26 @@ decision supersedes an older target design).
 
 ## Historical evidence
 
+- [TwitterAPI.io release preparation](./operations/twitterapi-release-preparation-2026-11-23.md)
+  — reviewed default-off integration, single-event selection gap and remaining
+  credential, migration and production trial approvals.
+- [Twitter query-time filter comparison](./operations/twitter-time-filter-comparison-2026-11-22.md)
+  — eight capped requests per vendor, supported Unix-time filters, one interior
+  known-ID absence and incomplete continuation coverage; no query-policy change.
+- [Paired Twitter provider comparison](./operations/twitter-provider-comparison-2026-11-22.md)
+  — six capped searches each, trial-credit limits, recovered SocialData errors,
+  unordered TwitterAPI.io pagination and unchanged production.
+- [SocialData bounded acceptance](./operations/socialdata-acceptance-2026-11-22.md)
+  — working Latest/cursors, four successful pages and two upstream errors,
+  permitted media bytes and a metadata-pass sample; no application integration.
+- [TwitterAPI.io implementation acceptance](./operations/twitterapi-acceptance-2026-11-22.md)
+  — bounded real-adapter Latest/cursor recovery and three ordinary MP4 downloads;
+  portrait filters held, intermittent 503s remain, production unchanged.
 - [November 22 video coverage](./operations/video-coverage-2026-11-22.md) —
   natural ESPN processing/publication, empty league inventories, a verified
   late-publication miss and replacement-X access/acceptance gates.
+- [TwitterAPI.io search support request](./operations/twitterapi-search-support-2026-11-22.md)
+  — redacted reproductions and client-source research; provider contact is on hold.
 - [ESPN media rollout](./operations/espn-media-rollout-2026-11-22.md) — approved
   additive migration and scoped application release, US/desktop enablement,
   preserved login/stateful services and remaining natural-event acceptance.

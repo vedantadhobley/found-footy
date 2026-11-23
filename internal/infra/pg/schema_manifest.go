@@ -130,6 +130,9 @@ func verifyCurrentSchema(ctx context.Context, tx pgx.Tx) error {
 	if err := requireRelation(ctx, tx, "video_selection_commits"); err != nil {
 		return err
 	}
+	if err := requireRelation(ctx, tx, "twitter_api_request_gates"); err != nil {
+		return err
+	}
 	for _, name := range requiredIndexes {
 		if err := requireRelation(ctx, tx, name); err != nil {
 			return err
@@ -218,6 +221,8 @@ func verifyCurrentSchema(ctx context.Context, tx pgx.Tx) error {
 		{"event_search_candidates", "credited_asset_id"},
 		{"event_search_candidates", "observed_asset_id"},
 		{"event_search_candidates", "source_ref"},
+		{"twitter_api_request_gates", "account"},
+		{"twitter_api_request_gates", "next_allowed_at"},
 		{"video_assets", "object_reclaimed_at"},
 		{"video_assets", "frame_rate"},
 		{"video_asset_validations", "evidence"},
@@ -277,6 +282,8 @@ func verifyCurrentSchema(ctx context.Context, tx pgx.Tx) error {
 		"video_assets_hash_version_check", "provider_health_evidence_check",
 		"provider_fixture_health_evidence_check", "provider_fixture_health_times_check",
 		"provider_fixture_health_fixture_id_fkey", "provider_health_poll_evidence_check",
+		"twitter_api_request_gates_pkey", "twitter_api_request_gates_account_check",
+		"twitter_api_request_gates_next_allowed_at_check",
 	}, requiredConstraints...) {
 		var exists bool
 		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = $1)`, name).Scan(&exists); err != nil {

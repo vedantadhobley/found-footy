@@ -19,6 +19,24 @@ payload compatibility, restricted/forged media, repeat polls, native identity,
 joined producers during X failure, and source-independent retry-only replay.
 No live provider, production data or inference call is required by normal gates.
 
+The local, default-off [TwitterAPI.io implementation](./twitter-api.md) uses
+these same tiers and is not deployed. Offline HTTP/activity tests cover explicit
+Latest pagination, bounded failures, cancellation, Retry-After and secret-free
+telemetry. Disposable PostgreSQL tests cover shared-account pacing, monotonic
+cooldowns, migration verification, strict request reservations, owner/revision
+CAS, durable receipts and uncertain-send recovery. Workflow tests cover paid
+receipt recovery, candidate ownership before acknowledgement, within-burst
+cursor retries, fresh-head recovery after burst exhaustion, timer-based quota
+waits and the retained browser replay branch. FF-110 regressions cover known
+failures, same-owner uncertain sends, replacement-run recovery, pending-receipt
+preservation, unchanged cumulative bounds, cancellation and finite exhaustion.
+API candidate workflow regressions also require normal hashing, vision, atomic
+placement and publication; rejected vision never reaches placement.
+Normal tests use no provider key, live TwitterAPI.io request or production data;
+they do not prove real-source cursor recovery or media-download acceptance.
+The separately approved [bounded live run](./operations/twitterapi-acceptance-2026-11-22.md)
+records actual cursor retry and permitted media bytes, without OCR or placement.
+
 The `live`-tagged `TestMediaLiveAcceptance` requires explicit fixture/country
 environment and optionally one exact clip/match/play tuple. The separately
 enabled `TestMediaLiveWrongPlay` verifies the retained Valiente 53′/55′ mismatch

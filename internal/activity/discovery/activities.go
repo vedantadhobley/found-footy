@@ -33,6 +33,7 @@ import (
 	"github.com/vedantadhobley/found-footy/internal/domain/event"
 	"github.com/vedantadhobley/found-footy/internal/infra/pg"
 	"github.com/vedantadhobley/found-footy/internal/infra/twitter"
+	"github.com/vedantadhobley/found-footy/internal/infra/twitterapi"
 )
 
 // Activities bundles Discovery's activity implementations. Held on
@@ -46,6 +47,7 @@ import (
 type Activities struct {
 	Pool       *pg.Pool
 	Twitter    twitterClient
+	TwitterAPI twitterAPIClient
 	Downstream event.DownstreamCompletionRepo
 
 	// EventWorkflow tuning knobs, mirrored from
@@ -73,8 +75,13 @@ type Activities struct {
 	// at worker init; surfaced to EventWorkflow via GetDiscoveryConfig so
 	// the workflow decides deterministically whether to use a per-event
 	// instance address.
-	FleetEnabled bool
-	ESPNEnabled  bool
+	FleetEnabled              bool
+	ESPNEnabled               bool
+	TwitterAPIEnabled         bool
+	TwitterAPIMaxPages        int
+	TwitterAPIMaxPageAttempts int
+	TwitterAPIRequestTimeout  time.Duration
+	TwitterAPIInterval        time.Duration
 }
 
 // ── GetDiscoveryConfig ─────────────────────────────────────────
@@ -105,8 +112,13 @@ type GetDiscoveryConfigOutput struct {
 	// the EventWorkflow derives its per-event instance address and passes
 	// it to SearchTweets; when false it leaves InstanceAddr empty and
 	// SearchTweets uses the shared twitter service.
-	FleetEnabled bool
-	ESPNEnabled  bool `json:"ESPNEnabled,omitempty"`
+	FleetEnabled              bool
+	ESPNEnabled               bool          `json:"ESPNEnabled,omitempty"`
+	TwitterAPIEnabled         bool          `json:"TwitterAPIEnabled,omitempty"`
+	TwitterAPIMaxPages        int           `json:"TwitterAPIMaxPages,omitempty"`
+	TwitterAPIMaxPageAttempts int           `json:"TwitterAPIMaxPageAttempts,omitempty"`
+	TwitterAPIRequestTimeout  time.Duration `json:"TwitterAPIRequestTimeout,omitempty"`
+	TwitterAPIInterval        time.Duration `json:"TwitterAPIInterval,omitempty"`
 }
 
 // Fallbacks used when config isn't populated on Activities (test
@@ -135,19 +147,24 @@ func (a *Activities) GetDiscoveryConfig(
 	_ context.Context, _ GetDiscoveryConfigInput,
 ) (GetDiscoveryConfigOutput, error) {
 	out := GetDiscoveryConfigOutput{
-		MaxAttempts:            a.MaxAttempts,
-		MaxUnavailableAttempts: a.MaxUnavailableAttempts,
-		AttemptSpacing:         a.AttemptSpacing,
-		MaxAgeMinutes:          a.MaxAgeMinutes,
-		QueryTimeout:           a.QueryTimeout,
-		MaxHamming:             a.MaxHamming,
-		MinRunFrames:           a.MinRunFrames,
-		MaxGapFrames:           a.MaxGapFrames,
-		LongMaxHamming:         a.LongMaxHamming,
-		LongMinRunFrames:       a.LongMinRunFrames,
-		LongMaxGapFrames:       a.LongMaxGapFrames,
-		FleetEnabled:           a.FleetEnabled,
-		ESPNEnabled:            a.ESPNEnabled,
+		MaxAttempts:               a.MaxAttempts,
+		MaxUnavailableAttempts:    a.MaxUnavailableAttempts,
+		AttemptSpacing:            a.AttemptSpacing,
+		MaxAgeMinutes:             a.MaxAgeMinutes,
+		QueryTimeout:              a.QueryTimeout,
+		MaxHamming:                a.MaxHamming,
+		MinRunFrames:              a.MinRunFrames,
+		MaxGapFrames:              a.MaxGapFrames,
+		LongMaxHamming:            a.LongMaxHamming,
+		LongMinRunFrames:          a.LongMinRunFrames,
+		LongMaxGapFrames:          a.LongMaxGapFrames,
+		FleetEnabled:              a.FleetEnabled,
+		ESPNEnabled:               a.ESPNEnabled,
+		TwitterAPIEnabled:         a.TwitterAPIEnabled,
+		TwitterAPIMaxPages:        a.TwitterAPIMaxPages,
+		TwitterAPIMaxPageAttempts: a.TwitterAPIMaxPageAttempts,
+		TwitterAPIRequestTimeout:  a.TwitterAPIRequestTimeout,
+		TwitterAPIInterval:        a.TwitterAPIInterval,
 	}
 	if out.MaxAttempts == 0 {
 		out.MaxAttempts = fallbackMaxAttempts
@@ -190,6 +207,12 @@ func (a *Activities) GetDiscoveryConfig(
 // wires the concrete *twitter.Client from S7.
 type twitterClient interface {
 	Search(ctx context.Context, addr string, req twitter.SearchRequest) (*twitter.SearchResponse, error)
+}
+
+// twitterAPIClient leaves pacing and retry ownership at the durable activity boundary.
+type twitterAPIClient interface {
+	SearchPage(context.Context, string, string) (twitterapi.Page, error)
+	AccountID() string
 }
 
 // FetchTeamAliasesInput identifies the team whose alias set we need.

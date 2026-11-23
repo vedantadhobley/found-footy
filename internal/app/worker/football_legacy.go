@@ -53,6 +53,6 @@ func registerLegacyFootball(reg footballRegistrar, cfg *config.Config, pool *pg.
 		APIFootball: client, FixtureRepo: fixtures, EventRepo: events, Spawner: spawner,
 		ProviderHealth: pg.NewProviderHealthRepo(pool), ProviderMutations: mutations,
 		ActivationWindow: cfg.Workflows.ActivationWindow, TerminalGracePeriod: cfg.Workflows.TerminalGracePeriod,
-		FleetEnabled: cfg.FirefoxFleet.Enabled,
+		FleetEnabled: browserDiscoveryFleetEnabled(cfg),
 	})
 }

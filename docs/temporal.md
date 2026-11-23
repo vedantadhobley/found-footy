@@ -131,6 +131,27 @@ occurs within execution and can time out. The general worker retains vision
 registration only for histories on the old routing contract. See the
 [decision and rollback boundary](./decisions/2026-10-15-vision-capacity-waits-in-temporal.md).
 
+### TwitterAPI.io page search (FF-109; local, not deployed)
+
+FF-110 keeps retry and normal-cadence waits in the same durable timer path.
+After a bounded unavailable-page burst, activities clear incomplete pagination
+so the next cadence starts fresh Latest. This adds no workflow command or
+version marker; it changes the shared activity/repository state transition.
+Saved receipts and cumulative budgets survive both recovery paths. See the
+[freshness decision](./decisions/2026-11-22-failed-api-pages-yield-to-fresh-searches.md).
+
+The default-off [API search lane](./twitter-api.md) adds
+`StartTwitterAPISearch`, `FetchTwitterAPIPage` and `AckTwitterAPIPage` to the
+existing discovery activity registration and general queue. It adds no service,
+queue, schedule or workflow type. The `ff-109-twitterapi-page-search` version
+branch preserves browser commands for old EventWorkflow histories.
+Each fetch has one activity attempt and at most one explicit HTTP client call;
+this is not an exactly-once network-delivery or billing guarantee.
+Postgres commits strict reservation before sending and stores a successful
+page's sanitized receipt before the activity returns.
+Candidate ownership precedes acknowledgement. Quota/backoff waits use workflow
+timers, while pinned budgets, deadline and owner/revision CAS survive recovery.
+
 ## Registration flow (as-shipped in worker binary)
 
 The local [native feed owner](./orchestration/football-feed.md) is selected through

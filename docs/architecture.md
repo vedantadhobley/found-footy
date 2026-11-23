@@ -11,6 +11,13 @@ references, optional ESPN intake and source-aware resolution inside existing
 discovery/video packages. ESPN media is enabled in production; the code default
 remains off. No new service, workflow type or public endpoint is introduced.
 
+FF-109's [TwitterAPI.io search](./twitter-api.md) is implemented locally,
+default-off and not deployed. `internal/infra/twitterapi` performs one explicit
+Latest page request. Postgres shares per-account admission/cooldowns and keeps
+page receipts, pinned budgets and owner/revision CAS in downstream JSON metadata.
+The existing EventWorkflow and candidate pipeline consume these pages; no new
+service, queue or workflow type is introduced.
+
 If code and plan diverge, the divergence is logged in
 [`../decisions.md`](decisions.md) with a date and reason. If code
 and plan match, no entry — silence == alignment.
@@ -67,6 +74,7 @@ found-footy/
 │   │   ├── apifootball/                 ✓ S7 + O1a + FF-075: /status + typed /fixtures contract, exact by-ID coverage, and missing/null/empty event distinction
 │   │   ├── espn/                        ✓ native decoder, bounded schedule discovery and Fastcast reader; opt-in worker bridge, not production
 │   │   ├── twitter/                     ✓ classified HTTP Search + forced-Verify client for the Go Twitter service + mock-backed tests
+│   │   ├── twitterapi/                  ✓ local default-off FF-109: fixed-origin single-page HTTP client, bounded typed failures and secret-free instruments; not deployed
 │   │   ├── syndication/                 ✓ S7 + T/f: FetchJSON + ResolveVideo/Download (cookieless mp4) + typed taxonomy + tests
 │   │   ├── event/                       ✓ N1+N5+FF-077/FF-085 NatsPublisher — 3-subject live-feed (fixture.status/update, event.update) + Envelope + source config + golden tests
 │   │   ├── ffmpeg/                      ✓ V/1 + FF-005: probe + bounded-grayscale single-pass dense extraction + faststart + semaphore + typed taxonomy + tests
@@ -79,6 +87,7 @@ found-footy/
 │   │   ├── football_feed*.go            ✓ local opt-in fixture owner: precise deadlines, durable acquisition recovery and independent existing effects
 │   │   ├── football_ingest*.go          ✓ local opt-in ingestion + fast/slow tracking controllers; no native schedules
 │   │   ├── event.go                     ✓ #164c + FF-022 + FF-034 + FF-061: per-goal producer, classified usable/outage budgets, immediate candidate launch, durable recovery
+│   │   ├── event_twitter_api.go         ✓ local default-off FF-109: replay-gated page producer, durable receipts and workflow-owned waits; not deployed
 │   │   ├── event_pipeline.go            ✓ shared Selector state, deterministic contexts, live-asset/canonical-exact restoration, and construction
 │   │   ├── event_pipeline_intake.go     ✓ candidate launch, event-scoped exact-media ownership, hash claimant failover, and consumer loop
 │   │   ├── event_pipeline_validation.go ✓ vision, category-scoped perceptual dedup, winner selection, and legacy replay dispatch

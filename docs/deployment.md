@@ -133,6 +133,18 @@ settings and in-flight dependencies. The
 additive migration and scoped Compose release that preserved an open VNC session;
 it does not change the default release script's VNC behavior below.
 
+[Twitter API discovery](./twitter-api.md) is implemented locally but defaults
+off. Its worker-owned `TWITTERAPI_IO_*` settings are in `.env.example`; no
+production Compose or loaded environment was changed. Migration
+`20261122_01_twitter_api_request_gate` adds one credential-scoped admission
+table; page progress uses existing checklist metadata. Applying that migration,
+rolling out images and enabling the source are separate production approvals.
+The bounded [Latest/cursor and media acceptance](./operations/twitterapi-acceptance-2026-11-22.md)
+passed basic access; sustained reliability and natural promotion remain unproven.
+Keep the private key configured until recorded API histories drain, even after
+disabling new producers. API mode suppresses new browser provisioning and
+maintenance traffic, not legacy activities or container cleanup dependencies.
+
 The API starts from Postgres and S3 only. It does not connect to NATS or
 Temporal: workers publish live-feed events and `vedanta-systems` subscribes to
 them directly. The API retains `luv-dev` / `luv-prod` because the BFF calls

@@ -14,6 +14,12 @@ its historical heading anchors valid.
 
 New decisions after the frozen archive:
 
+- [Failed API pages yield to fresh searches](./2026-11-22-failed-api-pages-yield-to-fresh-searches.md)
+  — abandon only incomplete pagination after bounded retries; preserve owned
+  candidates, committed receipts, fixed bounds and cumulative request budgets.
+- [Twitter search uses durable API pages](./2026-11-22-twitter-search-uses-durable-api-pages.md)
+  — default-off API acquisition, account-scoped admission and acknowledged page
+  receipts retain paid progress without changing the candidate pipeline.
 - [Media candidates have source provenance](./2026-11-21-media-candidates-have-source-provenance.md)
   — independent ESPN discovery into the existing pipeline, durable references
   and explicit media-access/rollout gates; no production enablement.

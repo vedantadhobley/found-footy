@@ -167,6 +167,14 @@ browser and returned snapshots may differ in observation time; join by
 Prometheus counter claims these observations are proven upstream quota debits.
 See the [accounting decision](./decisions/2026-10-16-twitter-admission-starts-with-passive-accounting.md).
 
+The local, default-off [TwitterAPI.io adapter](./twitter-api.md) is not deployed.
+It adds `found_footy_twitterapi_calls_total{outcome}` with bounded HTTP outcome
+classes and `found_footy_twitterapi_call_duration_seconds`. Adapter logs reuse
+InfraTwitter search actions with provider, outcome, status and elapsed time.
+EventWorkflow page measurements record page/request/outage counters, deferral
+and elapsed duration. These new adapter/page measurements exclude API keys,
+queries, cursors and account fingerprints from logs and metric labels.
+
 FF-091 adds the applied `search_window` object and calculated
 `next_allow_seen_stop` to the existing workflow search measurement. The window
 contains the absolute timestamp and the permission used for that probe;

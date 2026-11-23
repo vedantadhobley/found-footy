@@ -115,6 +115,7 @@ const (
 	ff081ReversibleSelectionVersion   = workflow.Version(1)
 	mediaIdentityChangeID             = "event-scoped-media-identity-v1"
 	mediaIdentityVersion              = workflow.Version(1)
+	twitterAPIPageSearchChangeID      = "ff-109-twitterapi-page-search"
 
 	// Pre-FF-061 histories retain FF-017's roughly 0/10/30/60 activity retry
 	// chain for replay compatibility. New histories use one activity attempt
@@ -185,6 +186,13 @@ func EventWorkflow(ctx workflow.Context, in EventWorkflowInput) (EventWorkflowOu
 		"max_age_minutes", cfgOut.MaxAgeMinutes,
 		"query_timeout", cfgOut.QueryTimeout,
 	)
+	// Source selection and new page commands are history-owned. A recorded
+	// browser activity must never silently become a paid API request on retry.
+	twitterAPIPageSearch := workflow.GetVersion(ctx, twitterAPIPageSearchChangeID,
+		workflow.DefaultVersion, workflow.Version(1)) != workflow.DefaultVersion
+	if twitterAPIPageSearch && cfgOut.TwitterAPIEnabled {
+		cfgOut.FleetEnabled = false
+	}
 
 	// #160: when the Firefox fleet is enabled, the monitor provisioned a
 	// dedicated per-event instance at debounce count=1 (warm by now).
@@ -396,6 +404,9 @@ func EventWorkflow(ctx workflow.Context, in EventWorkflowInput) (EventWorkflowOu
 		recoveryInput := discoveryactivity.LoadEventRecoveryStateInput{
 			EventID: in.EventID, WorkflowType: "discovery", WorkflowID: workflowID,
 		}
+		if twitterAPIPageSearch {
+			recoveryInput.LoadTwitterAPIState = true
+		}
 		if fixedSearchWindow {
 			recoveryInput.SearchLookbackMinutes = cfgOut.MaxAgeMinutes
 			if recoveryInput.SearchLookbackMinutes <= 0 {
@@ -420,6 +431,11 @@ func EventWorkflow(ctx workflow.Context, in EventWorkflowInput) (EventWorkflowOu
 		window := *recoveryOut.Window
 		window.AllowSeenStop = false // Failed-run recovery never trusts partial-scan exclusions.
 		searchWindow = &window
+	}
+	useTwitterAPI := twitterAPIPageSearch && (cfgOut.TwitterAPIEnabled || recoveryOut.TwitterAPI != nil)
+	if useTwitterAPI {
+		cfgOut.FleetEnabled = false
+		instanceAddr = ""
 	}
 
 	// Exclusions are now durable across failed executions, not only replay of
@@ -492,6 +508,10 @@ func EventWorkflow(ctx workflow.Context, in EventWorkflowInput) (EventWorkflowOu
 			finishProducer(producerErr)
 		}()
 		if query == "" || recoveryOut.SuppressDiscovery {
+			return
+		}
+		if useTwitterAPI {
+			producerErr = p.discoverTwitterAPI(gctx, cfgOut, recoveryOut, query, searchWindow, seenTweetIDs, &out)
 			return
 		}
 

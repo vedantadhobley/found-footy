@@ -35,7 +35,7 @@ const (
 var binarySections = map[Binary][]string{
 	BinaryWorker: {
 		"Observability", "Postgres", "NATS", "S3", "Temporal", "LLM",
-		"Football", "APIFootball", "ESPN", "ProviderIntegrity", "Syndication", "Twitter", "FirefoxFleet", "FFmpeg",
+		"Football", "APIFootball", "ESPN", "ProviderIntegrity", "Syndication", "Twitter", "TwitterAPI", "FirefoxFleet", "FFmpeg",
 		"Workflows", "History", "Discovery", "MediaDiscovery", "Dedup", "Video", "Vision", "Event",
 	},
 	BinaryAPI:         {"Observability", "Postgres", "S3", "API", "History"},
@@ -64,6 +64,7 @@ type Config struct {
 	ProviderIntegrity ProviderIntegrityConfig
 	Syndication       SyndicationConfig
 	Twitter           TwitterConfig
+	TwitterAPI        TwitterAPIConfig
 	FirefoxFleet      FirefoxFleetConfig
 	FFmpeg            FFmpegConfig
 

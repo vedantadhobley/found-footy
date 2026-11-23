@@ -22,9 +22,10 @@ type twitterClient interface {
 	Search(context.Context, string, twitterinfra.SearchRequest) (*twitterinfra.SearchResponse, error)
 }
 
-// Activities bundles the static Twitter client.
+// Activities retains the static Twitter client for browser-mode histories.
 type Activities struct {
-	Twitter twitterClient
+	Twitter           twitterClient
+	TwitterAPIEnabled bool
 }
 
 // RunTwitterMaintenanceInput configures one authentication and DOM probe.
@@ -37,6 +38,7 @@ type RunTwitterMaintenanceInput struct {
 
 // RunTwitterMaintenanceOutput records the canary evidence retained in Temporal.
 type RunTwitterMaintenanceOutput struct {
+	Skipped         bool `json:"Skipped,omitempty"`
 	ResultState     twittercontract.ResultState
 	Evidence        twittercontract.SearchEvidence
 	StopReason      string
@@ -58,6 +60,11 @@ func (a *Activities) RunTwitterMaintenance(
 	ctx context.Context,
 	in RunTwitterMaintenanceInput,
 ) (RunTwitterMaintenanceOutput, error) {
+	// An existing create-only schedule may outlive a discovery source change.
+	// Keep the activity registered but stop before authentication or DOM work.
+	if a.TwitterAPIEnabled {
+		return RunTwitterMaintenanceOutput{Skipped: true, StopReason: "twitterapi_enabled"}, nil
+	}
 	if a.Twitter == nil {
 		return RunTwitterMaintenanceOutput{}, fmt.Errorf("twitter maintenance: client not wired")
 	}

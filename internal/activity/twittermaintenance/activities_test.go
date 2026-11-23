@@ -14,16 +14,40 @@ import (
 )
 
 type fakeTwitter struct {
-	verifyErr error
-	searchOut *twitterinfra.SearchResponse
-	searchErr error
+	verifyErr   error
+	searchOut   *twitterinfra.SearchResponse
+	searchErr   error
+	verifyCalls int
+	searchCalls int
 }
 
-func (f *fakeTwitter) Verify(context.Context) error { return f.verifyErr }
+func (f *fakeTwitter) Verify(context.Context) error {
+	f.verifyCalls++
+	return f.verifyErr
+}
 func (f *fakeTwitter) Search(
 	context.Context, string, twitterinfra.SearchRequest,
 ) (*twitterinfra.SearchResponse, error) {
+	f.searchCalls++
 	return f.searchOut, f.searchErr
+}
+
+// TestRunTwitterMaintenanceSkipsAPIMode keeps retained schedules browser-free.
+func TestRunTwitterMaintenanceSkipsAPIMode(t *testing.T) {
+	for _, wired := range []bool{false, true} {
+		fake := &fakeTwitter{verifyErr: errors.New("must not verify")}
+		acts := &Activities{TwitterAPIEnabled: true}
+		if wired {
+			acts.Twitter = fake
+		}
+		out, err := acts.RunTwitterMaintenance(context.Background(), RunTwitterMaintenanceInput{})
+		if err != nil || !out.Skipped || out.StopReason != "twitterapi_enabled" {
+			t.Fatalf("RunTwitterMaintenance = %+v, %v; want explicit API-mode skip", out, err)
+		}
+		if fake.verifyCalls != 0 || fake.searchCalls != 0 {
+			t.Fatalf("browser calls = verify:%d search:%d, want none", fake.verifyCalls, fake.searchCalls)
+		}
+	}
 }
 
 func TestRunTwitterMaintenancePassesWithAuthAndDOMEvidence(t *testing.T) {

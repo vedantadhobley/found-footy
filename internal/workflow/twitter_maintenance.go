@@ -63,7 +63,12 @@ func TwitterMaintenanceWorkflow(
 	if err != nil {
 		return out, fmt.Errorf("TwitterMaintenanceWorkflow: %w", err)
 	}
-	workflow.GetLogger(ctx).Info("Twitter maintenance passed",
+	message := "Twitter maintenance passed"
+	if out.Skipped {
+		message = "Twitter maintenance skipped"
+	}
+	workflow.GetLogger(ctx).Info(message,
+		"skipped", out.Skipped,
 		"result_state", out.ResultState,
 		"stop_reason", out.StopReason,
 		"initial_articles", out.InitialArticles,

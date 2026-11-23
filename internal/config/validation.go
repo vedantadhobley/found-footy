@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 )
 
 const maxRecordedSearchAttempt = 20
@@ -50,6 +51,7 @@ func (c *Config) ValidateFor(binary Binary) error {
 		v.check(c.ProviderIntegrity.Mode == "shadow" || c.ProviderIntegrity.Mode == "enforce", "PROVIDER_INTEGRITY_MODE must be shadow or enforce")
 		validateSyndication(v, c.Syndication)
 		validateTwitterClient(v, c.Twitter)
+		validateTwitterAPI(v, c.TwitterAPI)
 		validateFirefoxFleet(v, c.FirefoxFleet)
 		validateFFmpeg(v, c.FFmpeg)
 		validateWorkflows(v, c.Workflows)
@@ -196,6 +198,25 @@ func validateSyndication(v *validator, cfg SyndicationConfig) {
 func validateTwitterClient(v *validator, cfg TwitterConfig) {
 	validateHTTPURL(v, "TWITTER_SERVICE_URL", cfg.BaseURL)
 	positiveDuration(v, "TWITTER_SEARCH_TIMEOUT", cfg.SearchTimeout)
+}
+
+// validateTwitterAPI keeps disabled defaults inert while requiring bounded
+// execution settings for retained API histories as well as new discoveries.
+func validateTwitterAPI(v *validator, cfg TwitterAPIConfig) {
+	if !cfg.Enabled && strings.TrimSpace(cfg.APIKey) == "" {
+		return
+	}
+	if cfg.Enabled {
+		required(v, "TWITTERAPI_IO_API_KEY", cfg.APIKey)
+	}
+	v.check(len(cfg.APIKey) <= 4096 && strings.TrimSpace(cfg.APIKey) == cfg.APIKey &&
+		strings.IndexFunc(cfg.APIKey, unicode.IsControl) < 0,
+		"TWITTERAPI_IO_API_KEY must be a valid header credential")
+	positiveDuration(v, "TWITTERAPI_IO_REQUEST_TIMEOUT", cfg.RequestTimeout)
+	v.check(cfg.RequestTimeout <= time.Minute, "TWITTERAPI_IO_REQUEST_TIMEOUT must be <= 1m")
+	positiveDuration(v, "TWITTERAPI_IO_MIN_REQUEST_INTERVAL", cfg.MinRequestInterval)
+	v.check(cfg.MaxPages >= 1 && cfg.MaxPages <= 10, "TWITTERAPI_IO_MAX_PAGES must be between 1 and 10")
+	v.check(cfg.MaxPageAttempts >= 1 && cfg.MaxPageAttempts <= 3, "TWITTERAPI_IO_MAX_PAGE_ATTEMPTS must be between 1 and 3")
 }
 
 func validateFirefoxFleet(v *validator, cfg FirefoxFleetConfig) {

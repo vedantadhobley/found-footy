@@ -416,9 +416,11 @@ func TestMediaCandidateReferenceMigration(t *testing.T) {
 	`, eventID, fixtureID); err != nil {
 		t.Fatalf("seed legacy candidate: %v", err)
 	}
+	// Rewind the whole ledger suffix so later migrations cannot create an
+	// artificial gap ahead of the historical source-column upgrade under test.
 	if _, err := pool.Exec(ctx, `
 		ALTER TABLE event_search_candidates DROP COLUMN source_ref CASCADE;
-		DELETE FROM schema_migrations WHERE version = '20261121_01_media_candidates'
+		DELETE FROM schema_migrations WHERE version >= '20261121_01_media_candidates'
 	`); err != nil {
 		t.Fatalf("model old durable schema: %v", err)
 	}

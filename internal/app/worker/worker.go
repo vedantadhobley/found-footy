@@ -111,6 +111,10 @@ func Run(ctx context.Context, deps *bootstrap.Deps) error {
 	if err != nil {
 		return err
 	}
+	twitterAPIClient, err := newTwitterAPIClient(deps)
+	if err != nil {
+		return err
+	}
 
 	tempIns := temporal.RegisterMetrics(deps.Metrics, deps.Log)
 	tempClient, err := temporal.NewClient(ctx, deps.Cfg.Temporal, tempIns)
@@ -177,10 +181,9 @@ func Run(ctx context.Context, deps *bootstrap.Deps) error {
 		LongMaxHamming:   deps.Cfg.Dedup.LongMaxHamming,
 		LongMinRunFrames: deps.Cfg.Dedup.LongMinRunFrames,
 		LongMaxGapFrames: deps.Cfg.Dedup.LongMaxGapFrames,
-		FleetEnabled:     deps.Cfg.FirefoxFleet.Enabled,
 		ESPNEnabled:      deps.Cfg.MediaDiscovery.ESPNEnabled,
 	}
-	discoveryActs.Twitter = twitterClient
+	configureTwitterDiscovery(discoveryActs, deps.Cfg, twitterClient, twitterAPIClient)
 
 	// Per-candidate video activities run DownloadAndStage and
 	// HashVideo. The ffmpeg client is constructed here,
@@ -230,10 +233,9 @@ func Run(ctx context.Context, deps *bootstrap.Deps) error {
 		AssetsPrefix: deps.Cfg.Video.AssetsPrefix,
 	}
 
-	// #160 — per-event Firefox fleet. Constructed only when enabled;
-	// disabled → nil Fleet → Provision/ReleaseFirefox no-op and the
-	// workflows' FleetEnabled guards keep the path dark. Requires the
-	// Docker socket mounted into the worker (compose).
+	// Retain the configured real fleet even in API mode: recorded browser
+	// histories may still need cleanup. New API discoveries receive effective
+	// FleetEnabled=false and cannot provision a new browser.
 	var firefoxFleet *firefoxfleet.Fleet
 	if deps.Cfg.FirefoxFleet.Enabled {
 		firefoxFleet, err = firefoxfleet.New(deps.Cfg.FirefoxFleet)
@@ -257,7 +259,9 @@ func Run(ctx context.Context, deps *bootstrap.Deps) error {
 		return fmt.Errorf("nats publisher: %w", err)
 	}
 	livefeedActs := &livefeedactivity.Activities{Pub: natsPub}
-	twitterMaintenanceActs := &twittermaintenanceactivity.Activities{Twitter: twitterClient}
+	twitterMaintenanceActs := &twittermaintenanceactivity.Activities{
+		Twitter: twitterClient, TwitterAPIEnabled: deps.Cfg.TwitterAPI.Enabled,
+	}
 
 	registerLegacyFootball(w, deps.Cfg, pool, afClient, spawner)
 	w.RegisterWorkflow(ffwf.TwitterMaintenanceWorkflow)
@@ -324,12 +328,16 @@ func ensureSelectedFootballSchedules(ctx context.Context, tempClient *temporal.C
 
 // ensureTwitterMaintenanceSchedule registers the fixture-independent auth and
 // live-search DOM canary. The static fallback browser owns this traffic; the
-// per-event fleet remains zero-warm.
+// per-event fleet remains zero-warm. API mode installs no new canary schedule;
+// the retained activity also skips any already-installed schedule's browser work.
 func ensureTwitterMaintenanceSchedule(
 	ctx context.Context,
 	tempClient *temporal.Client,
 	deps *bootstrap.Deps,
 ) error {
+	if deps.Cfg.TwitterAPI.Enabled {
+		return nil
+	}
 	const scheduleID = "twitter-maintenance-scheduled"
 	cronExpr := deps.Cfg.Workflows.TwitterMaintenanceCron
 

@@ -687,6 +687,15 @@ CREATE TRIGGER trg_twitter_sessions_updated_at
     BEFORE UPDATE ON twitter_sessions
     FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 
+-- Provider request admission and Retry-After holds use one durable gate per
+-- private key fingerprint. No raw credential or per-event reservation lives here.
+CREATE TABLE twitter_api_request_gates (
+    account TEXT PRIMARY KEY
+        CONSTRAINT twitter_api_request_gates_account_check CHECK (account ~ '^[0-9a-f]{64}$'),
+    next_allowed_at TIMESTAMPTZ NOT NULL
+        CONSTRAINT twitter_api_request_gates_next_allowed_at_check CHECK (isfinite(next_allowed_at))
+);
+
 -- 11. event_log — durable audit trail + SSE-reconnect backfill source
 CREATE TABLE event_log (
     id BIGSERIAL PRIMARY KEY,

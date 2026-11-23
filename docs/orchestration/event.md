@@ -9,6 +9,22 @@ histories without changing the X budget or public contract. Historical
 nil-reference commands retain X resolution; completed events are not replayed
 by deployment.
 
+The local default-off [Twitter API branch](../twitter-api.md) uses
+`ff-109-twitterapi-page-search` and three separately registered activities:
+`StartTwitterAPISearch`, `FetchTwitterAPIPage` and `AckTwitterAPIPage`. It keeps
+the existing query and fixed search window, restores owner-fenced page state
+from downstream metadata, and defers account/cadence/retry waits to workflow
+timers. A saved page launches all new candidates before concurrent observation
+writes; acknowledgement advances the cursor only after those writes succeed.
+Later-page failures retain their cursor within a bounded retry burst. Exhaustion
+abandons the incomplete scan, then returns to fresh Latest at normal cadence
+without counting a usable scan or refunding spent budgets. Owned candidates and
+saved receipts remain intact; saved receipts need no repeat request. API mode
+provisions no new browsers. Historical browser
+commands, independent ESPN production and joined candidate completion remain.
+This branch is not deployed. Bounded live cursor/download access passed;
+production migration/rollout approvals and natural promotion remain outstanding.
+
 ## EventWorkflow
 
 The per-goal orchestrator (renamed from DiscoveryWorkflow, decisions.md

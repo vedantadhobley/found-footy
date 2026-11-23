@@ -96,16 +96,109 @@ the current branch.
 
 ### FF-109 — restore broad video discovery after X search suspension
 
-- **Status:** `blocked`, P1, on accepted replacement-source access. Today's
+- **Status:** `validating`, P1; replacement integration is implemented locally,
+  default off and not deployed. The user
+  initially tried TwitterAPI.io and supplied a private trial credential;
+  the user approved TwitterAPI.io for the first controlled trial on November 23,
+  without production enablement. SocialData remains an alternative. Account
+  authentication passed on retry, reporting bonus credits. Three representative
+  queries and two simple controls (with and without the video filter) returned
+  HTTP 503 with explicit non-charge responses. A sixth search using the vendor's
+  exact homepage example returned twenty tweets and a cursor. A separately
+  approved batch obtained forty distinct videos across two default-mode curl
+  pages. Initial explicit Latest/Top probes returned 503; a later approved
+  three-call run produced 503, then twenty correctly ordered explicit Latest
+  tweets on an identical retry, then 503 on the cursor page. Latest exists;
+  reliable cursor recovery remained unverified at that point. One selected clip
+  resolved but its CDN returned explicit geographic denial. The subsequent
+  [implementation acceptance](./operations/twitterapi-acceptance-2026-11-22.md)
+  recovered an explicit-Latest cursor after 503 and downloaded/probed three
+  discovered MP4s; all three correctly failed the portrait filter. Three of six
+  calls still returned 503. Today's
   [coverage review](./operations/video-coverage-2026-11-22.md) distinguishes
   working ESPN processing from empty inventories across most other leagues.
-- **Next:** choose and provision a legitimate read provider, retain a bounded
-  live search/pagination/media sample, then replace only the search boundary
-  while keeping the existing candidate pipeline. No purchase, Google-coupled
-  signup or production provider change is authorized by this investigation.
+- **Next:** the user requested online investigation before provider contact. The
+  [support/research record](./operations/twitterapi-search-support-2026-11-22.md)
+  confirms our format against the published SDK and now retains the approved
+  retry's explicit Latest success. The [local API ledger](./twitter-api.md)
+  records shared account admission, finite request/cadence/retry bounds,
+  durable paid-page receipts and owner-fenced recovery into the unchanged
+  candidate pipeline. Fast gates, builds and affected offline/real-PG/workflow
+  race tests passed. The full run exposed one historical migration-fixture
+  ledger-gap assumption; its correction passed a targeted real-PG rerun, with
+  unaffected results reused as recorded in the acceptance report. The fresh
+  November 23 [full test/build run](./operations/twitterapi-release-preparation-2026-11-23.md#fresh-local-validation)
+  now passes across all modules, including the corrected migration fixture.
+  Keep support on
+  hold. The separately approved six-search/three-download live allowance is now
+  spent; its basic access gates passed, not sustained reliability or promotion.
+  Next: keep the existing unbounded query, add the narrow single-event rollout
+  control described in the [trial preparation](./operations/twitterapi-release-preparation-2026-11-23.md),
+  rotate the selected chat-disclosed key, then approve the required migration
+  and exact production rollout/enablement. No purchase, signup,
+  production mutation or further paid probe is authorized by this implementation.
 - **Acceptance:** repeated IDs cannot add support, provider failures cannot
   become empty searches, pagination/rate/spend are bounded, and at least one
   real discovered candidate must resolve/download through the retained path.
+  The later [SocialData trial](./operations/socialdata-acceptance-2026-11-22.md)
+  used the newly supplied key: four successful pages, two upstream 500s, eighty
+  distinct native-video posts and two downloads, including one metadata pass.
+  It is not an implemented application adapter or a proven reliability winner.
+  FF-110 is now fixed/tested locally. The approved
+  [paired follow-up](./operations/twitter-provider-comparison-2026-11-22.md)
+  used six search calls each: TwitterAPI.io succeeded six times, SocialData four
+  with two recovered upstream errors. One TwitterAPI.io page was unordered;
+  existing chronology guards remain required. Its immediate balance read still
+  reports zero purchased credits; SocialData's trial grant/balance is unverified.
+  No purchase or production change occurred. The comparison allowance is spent;
+  sustained reliability and natural publication remain unproven.
+- **Query-time comparison:** a separately approved
+  [eight-call-per-vendor run](./operations/twitter-time-filter-comparison-2026-11-22.md)
+  returned 5/8 TwitterAPI.io and 4/8 SocialData successes. Both accepted the
+  documented `since_time:` operator. One known Milan native-video ID was absent
+  inside both filtered pages' returned clock range; unvisited continuations
+  prevent declaring permanent suppression or complete recall. No query-policy
+  change is cleared. That allowance is spent. The user subsequently approved
+  TwitterAPI.io for the first controlled trial; broad enablement remains gated.
+
+### FF-110 — failed API continuations can starve fresh searches
+
+- **Status:** `validating`, P1; fixed and tested locally, not deployed and not a
+  current-production bug.
+- **Cause:** the new page producer retains a continuation across failed retry
+  bursts and normal-cadence yields. Every later request retries that cursor,
+  so newer first-page posts cannot be discovered until it works or the total
+  request/unavailable/deadline budget stops the source. Already-owned candidates
+  still process, and ESPN remains independent. The old browser path starts a
+  fresh Latest search on each outer retry.
+- **Local fix:** one shared pure transition retains pagination within the burst,
+  then abandons only the incomplete scan and resumes fresh Latest at normal
+  cadence. Candidates, committed receipts, fixed floor, cumulative budgets,
+  ownership fences and deadline survive. No request refunds or usable-scan
+  increments occur. Fresh scans may reread billable results; no extra cursor
+  queue or schema is added. See the
+  [decision](./decisions/2026-11-22-failed-api-pages-yield-to-fresh-searches.md).
+- **Validation:** pure/activity and real disposable-PG race regressions pass for
+  normal failures, same-owner uncertain sends and replacement-run recovery.
+  Workflow race coverage proves fresh-head discovery, one-time old candidate
+  ownership, cadence timers, cancellation and finite unavailable-budget stops.
+- **Next:** production remains unchanged. Complete the scoped trial control and the
+  separately approved FF-109 migration/enablement and natural-event acceptance.
+
+### FF-111 — replay retries mistake search progress for operation identity
+
+- **Status:** `confirmed`, P2; existing browser replay path, also relevant to
+  the undeployed API integration. Production incidence has not been measured.
+- **Cause:** `validateStoredReplayMetadata` requires `attempts_completed = 0`
+  for search modes. Normal browser/API progress increments that same mutable
+  field. Retrying an identical operation after a usable scan therefore fails
+  identity validation instead of resuming or returning its completed result.
+- **Next:** compare immutable operation/mode/selector identity separately from
+  mutable progress; preserve source identity when adding the scoped API replay
+  control. Test retries after partial progress and completion, changed-source
+  rejection and retained retry-transient behavior. Do not reset spent counters
+  or weaken actual operation/source identity checks. See the
+  [trial preparation](./operations/twitterapi-release-preparation-2026-11-23.md).
 
 ### AUD-PROVIDER-ESPN — migrate the primary football provider
 

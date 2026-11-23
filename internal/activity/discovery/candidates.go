@@ -61,6 +61,8 @@ type LoadEventRecoveryStateInput struct {
 	// Positive only for FF-091 histories; initialize the fixed floor from the
 	// stored event observation, never execution time. Zero retains legacy reads.
 	SearchLookbackMinutes int `json:"search_lookback_minutes,omitempty"`
+	// New API histories restore their page receipt without changing legacy reads.
+	LoadTwitterAPIState bool `json:"load_twitter_api_state,omitempty"`
 }
 
 // LoadEventRecoveryStateOutput is the durable progress a replacement
@@ -73,7 +75,8 @@ type LoadEventRecoveryStateOutput struct {
 	LastSearchState     twittercontract.ResultState
 	LastSearchEvidence  twittercontract.SearchEvidence
 	Candidates          []RecoveryCandidate
-	Window              *twittercontract.SearchWindow `json:"window,omitempty"`
+	Window              *twittercontract.SearchWindow            `json:"window,omitempty"`
+	TwitterAPI          *discoverycontract.TwitterAPISearchState `json:"twitter_api,omitempty"`
 }
 
 // LoadEventRecoveryState reads the monotonic attempt checkpoint and every
@@ -191,6 +194,13 @@ func (a *Activities) LoadEventRecoveryState(
 	}
 	if err := rows.Err(); err != nil {
 		return out, fmt.Errorf("discovery.LoadEventRecoveryState: rows event=%s: %w", in.EventID, err)
+	}
+	if in.LoadTwitterAPIState {
+		state, err := a.Pool.LoadTwitterAPISearch(callCtx, in.EventID, in.WorkflowID)
+		if err != nil {
+			return out, fmt.Errorf("load Twitter API recovery state: %w", err)
+		}
+		out.TwitterAPI = state
 	}
 	return out, nil
 }

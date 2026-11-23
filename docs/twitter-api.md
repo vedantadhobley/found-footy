@@ -1,0 +1,206 @@
+# Twitter API discovery
+
+**State:** implemented locally and default off; not deployed or enabled.
+TwitterAPI.io replaces only X search. It does not replace the existing media
+resolver, validation, selection, storage or public update path. Live explicit
+Latest succeeded after an unchanged retry; its cursor request returned 503.
+The subsequent [bounded live run](./operations/twitterapi-acceptance-2026-11-22.md)
+passed cursor recovery and three ordinary MP4 downloads. All three were portrait
+and correctly rejected by the existing filter; sustained reliability and natural
+promotion remain unproven. See [FF-109](./todo.md#ff-109--restore-broad-video-discovery-after-x-search-suspension)
+and the [probe evidence](./operations/twitterapi-search-support-2026-11-22.md).
+
+[FF-110](./todo.md#ff-110--failed-api-continuations-can-starve-fresh-searches)
+is fixed locally: an exhausted unavailable-page burst abandons its incomplete
+scan and returns to fresh Latest after normal cadence. Owned candidates,
+committed receipts and spent budgets remain intact. The
+[decision](./decisions/2026-11-22-failed-api-pages-yield-to-fresh-searches.md)
+records the reread/billing tradeoff. Both providers have returned upstream
+search failures; changing providers alone would not have fixed this flaw. A
+[paired follow-up](./operations/twitter-provider-comparison-2026-11-22.md)
+returned six successful TwitterAPI.io pages and four SocialData pages with two
+recoverable errors; this small sample does not establish long-term reliability.
+The subsequent [time-filter comparison](./operations/twitter-time-filter-comparison-2026-11-22.md)
+used eight calls each and recovered upstream errors on unchanged retries.
+Both accepted `since_time:`, but incomplete continuations and one interior
+known-ID absence do not clear filtered recall. The application query remains
+unbounded; final provider selection is still open.
+
+On November 23 the user approved TwitterAPI.io for the first controlled trial,
+local review and commit, not production enablement. SocialData remains an
+alternative. The [trial preparation](./operations/twitterapi-release-preparation-2026-11-23.md)
+records the missing one-event selector and production approval boundaries.
+
+## Request boundary
+
+`internal/infra/twitterapi` calls only the fixed official HTTPS origin and
+`/twitter/tweet/advanced_search`. Each activity issues one `SearchPage` call
+with `queryType=Latest`, the unchanged query builder output and an opaque cursor;
+the first cursor is explicitly empty. The credential goes only in `X-API-Key`.
+Redirects are refused. The client has no retry loop, quota semaphore or sleeps.
+Errors omit response bodies, request URLs, cursors and credentials.
+
+The parser requires explicit tweet inventory and pagination shape. Malformed
+pages, semantic error objects, invalid timestamps and cursor loops are failures,
+not empty searches. Non-video tweets remain available for chronology checks.
+Duplicate tweet IDs merge native-video evidence only when their timestamps
+agree; conflicting timestamps reject the page. Page bodies are capped at
+4 MiB, parsed tweets at 100 and opaque cursors at 8 KiB.
+
+Only native root video metadata nominates a candidate. Quoted/retweet nested
+videos are not a new resolver feature. API candidates use the existing nil
+source-reference Twitter envelope and canonical `https://x.com/i/status/<id>`
+identity. Historical author/domain URLs collapse by native tweet ID. Repeated
+results cannot add another candidate or support credit within the event.
+Signed delivery URLs are never stored in receipts or Temporal payloads.
+
+The normal Syndication resolver obtains fresh delivery metadata, followed by
+download, probe/filter, encoded-media fingerprint, dHash, OCR, graph selection
+and placement. API search metadata proves neither media access nor that the
+clip depicts the event. Existing content and clock gates remain mandatory.
+
+## Account admission and durable pages
+
+The two existing workers share one PostgreSQL gate keyed by a private SHA-256
+credential fingerprint. `twitter_api_request_gates` contains only that scope
+and the next admission time. A transaction admits a caller now or returns a
+future time; it does not reserve a future turn. The workflow waits with a
+durable Temporal timer instead of holding an activity or sleeping in a worker.
+Admissions are spaced; this is not a fair FIFO queue or an atomic network-send
+transaction. Unusual process pauses can separate admission from dispatch.
+
+A valid provider `Retry-After` extends the shared hold monotonically. An event's
+deadline may stop that event before the hold expires, but cannot shorten the
+hold for other callers. The gate coordinates only callers sharing this database
+and credential. Manual probes or a separate environment using the same key are
+outside it and must not run concurrently during acceptance.
+
+Search progress lives in the existing downstream checklist metadata under
+`sources.twitterapi`, beside independent ESPN progress. It retains the owner
+run, revision, immutable query/window/policy, current cursor, counters, deadline
+and at most one sanitized page receipt.
+
+The page lifecycle is:
+
+1. Commit account admission and a strict, revision-fenced request reservation.
+2. Make one page call. Persist its receipt or classified failure before returning.
+3. Launch every new candidate immediately, then await concurrent observation
+   inserts. Existing candidate processing runs alongside the next page/scan.
+4. Acknowledge the receipt only after durable candidate ownership. Only that
+   acknowledgement advances the cursor or completes the scan.
+
+Repeated reservation delivery cannot authorize another request. Checkpoint and
+acknowledgement retries are idempotent. A replacement run claims the exact prior
+owner/revision, preserves budgets and pending receipts, and fences stale writes.
+Saved receipts replay without another API call. A crash after dispatch but before
+receipt commit leaves an uncertain request: its budget stays spent. This does
+not promise exactly-once paid HTTP or recovery of an uncommitted response.
+
+## Bounds and stopping rules
+
+The initial policy retains fifteen usable scans and fifteen unavailable
+requests, not a new fifteen-minute discovery window. Successful later pages
+continue the same scan; a failed later page retains its cursor only within its
+bounded retry burst. Already-owned candidates survive every failure. Ordinary
+completed scans wait the existing one-minute spacing.
+
+The fixed lower boundary remains event `first_seen_at` minus the configured
+lookback, normally three minutes. It never slides forward, and no timestamp
+operator is added to the query. An ordered page reaching that boundary may end
+the scan. Three consecutive already-owned video IDs may stop later scans only
+after trustworthy prior boundary coverage. Unordered pages cannot establish
+either shortcut. The whole paid page is processed before a permitted stop.
+
+Defaults cap each scan at ten pages and each fast retry burst at three calls.
+Retryable transport, timeout, upstream, rate and response failures consume the
+cumulative unavailable budget. Within a burst, bounded workflow delays retain
+the cursor. Exhaustion clears only the cursor, cursor history, page count and
+burst count, disables the already-seen shortcut, then waits normal cadence for
+a fresh Latest scan. The incomplete scan does not count as usable. Cumulative
+budgets, fixed floor, deadline and candidate ownership never reset. One shared
+pure transition enforces this in normal failures and uncertain-send recovery
+under either the same owner or a replacement run. Committed receipts replay
+before any abandonment. Authentication,
+credit, redirect and invalid-request failures stop this source. Quota deferrals
+consume no request or unavailable allowance.
+
+The database pins a finite source deadline from the existing search-loop budget:
+`(usable + unavailable) × (browser query timeout + scan spacing)`. This prevents
+quota-only waits from leaving discovery open indefinitely. It does not cancel
+already-owned clip processing. A pending saved receipt is processed before
+budget/deadline completion.
+
+The request-reservation allowance is remaining usable scans × page cap plus remaining
+unavailable requests: at defaults, at most 165 page reservations for a fresh
+event. Requests are counted before dispatch and never refunded. This is a call
+bound, not a dollar cap: the vendor charges returned tweets, including repeats.
+It does not deduplicate billing across scans, events or separate clients.
+Abandoning a failed continuation may therefore reread and bill earlier results;
+the existing finite request allowance still applies without refunds.
+
+## Configuration and history compatibility
+
+These worker-only settings are recorded in [`.env.example`](../.env.example):
+
+```dotenv
+TWITTERAPI_IO_ENABLED=false
+TWITTERAPI_IO_API_KEY=
+TWITTERAPI_IO_REQUEST_TIMEOUT=35s
+TWITTERAPI_IO_MIN_REQUEST_INTERVAL=6s
+TWITTERAPI_IO_MAX_PAGES=10
+TWITTERAPI_IO_MAX_PAGE_ATTEMPTS=3
+```
+
+The six-second interval is conservative for the observed trial limit of one
+request per five seconds; it is not a paid-plan throughput claim. Approved
+operator tuning may change it after allowance acceptance. Construction does
+not call the vendor. The key never enters workflow configuration/history.
+Disabling new API discovery retains the client when a key is configured so
+recorded API work can finish. Keep that credential until such work drains;
+changing credentials mid-search fails the pinned account check.
+
+`ff-109-twitterapi-page-search` preserves old browser command histories. New
+enabled histories use `StartTwitterAPISearch`, `FetchTwitterAPIPage` and
+`AckTwitterAPIPage` inside the existing `EventWorkflow`. No service, task queue,
+workflow type, public endpoint, NATS subject or frontend cutover is added.
+ESPN remains an independent producer, and completion still joins both sources
+and owned candidate work. Scoped replays continue to suppress fresh discovery.
+
+API mode suppresses new event-browser provisioning and browser maintenance
+traffic. Already-scheduled maintenance returns an explicit skipped result.
+Legacy activities and fleet cleanup dependencies remain for historical work;
+this change neither removes nor stops the Twitter/VNC containers.
+
+## Validation and release gates
+
+Offline adapter tests cover exact request shape, refusal/redaction, bounded
+parsing, native video metadata and Retry-After. Real PostgreSQL tests cover
+shared-worker admission, migration/reapply, owner fencing, strict reservation,
+receipt/ack retry, uncertainty, cancellation, cursor progress and long holds.
+Workflow tests cover immediate processing before acknowledgement, later-page
+recovery, lost completions, quota timers, legacy histories, ESPN joining and
+observation-write failure without premature completion. Accepted/rejected API
+candidates also traverse the normal hashing, vision, placement and publication
+workflow checks; vision rejection cannot place a clip.
+
+Release remains separately approved:
+
+- Complete repository gates and review the exact source/diff.
+- The approved [bounded live test](./operations/twitterapi-acceptance-2026-11-22.md)
+  passed explicit-Latest cursor recovery and discovered MP4 downloads. Three of
+  six searches still returned 503; passing this access gate is not a sustained
+  reliability or promotion claim. No denial was bypassed.
+- Rotate the chat-disclosed trial key before persistent use; keep it private.
+- Approve migration `20261122_01_twitter_api_request_gate`, then the exact image
+  rollout and production environment enablement. No Compose change was made
+  in this implementation.
+- Verify source selection, request/candidate accounting and natural downstream
+  publication. Keep old-browser dependencies until their histories drain.
+- A true single-event trial needs a narrow selection control first. The current
+  worker-wide enable flag, one enabled replica, or an alternate task queue does
+  not isolate one event. The existing replay command also provisions Firefox
+  from its independent fleet setting. Do not enable the source globally and
+  label it a single-event canary; see the trial preparation above.
+
+The account gate and finite request budget do not prove vendor reliability,
+coverage, redistribution rights or a particular browser's receipt of updates.

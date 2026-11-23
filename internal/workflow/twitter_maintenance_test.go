@@ -37,3 +37,20 @@ func TestTwitterMaintenanceWorkflowUsesSafeDefaults(t *testing.T) {
 	require.True(t, env.IsWorkflowCompleted())
 	require.NoError(t, env.GetWorkflowError())
 }
+
+// TestTwitterMaintenanceWorkflowPreservesAPISkip keeps a scheduled no-op
+// distinguishable from a successful browser authentication/search canary.
+func TestTwitterMaintenanceWorkflowPreservesAPISkip(t *testing.T) {
+	var suite testsuite.WorkflowTestSuite
+	env := suite.NewTestWorkflowEnvironment()
+	env.RegisterWorkflow(TwitterMaintenanceWorkflow)
+	env.RegisterActivity(&twittermaintenance.Activities{TwitterAPIEnabled: true})
+	env.ExecuteWorkflow(TwitterMaintenanceWorkflow, TwitterMaintenanceWorkflowInput{})
+	require.True(t, env.IsWorkflowCompleted())
+	require.NoError(t, env.GetWorkflowError())
+	var out twittermaintenance.RunTwitterMaintenanceOutput
+	require.NoError(t, env.GetWorkflowResult(&out))
+	require.True(t, out.Skipped)
+	require.Equal(t, "twitterapi_enabled", out.StopReason)
+	require.Empty(t, out.ResultState)
+}
