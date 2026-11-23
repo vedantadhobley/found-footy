@@ -18,6 +18,7 @@ import (
 	"go.temporal.io/sdk/client"
 
 	"github.com/vedantadhobley/found-footy/internal/config"
+	discoverycontract "github.com/vedantadhobley/found-footy/internal/contract/discovery"
 	"github.com/vedantadhobley/found-footy/internal/infra/firefoxfleet"
 	pginfra "github.com/vedantadhobley/found-footy/internal/infra/pg"
 )
@@ -59,32 +60,69 @@ func run(args []string) error {
 
 // usageError returns the complete bounded command surface.
 func usageError() error {
-	return fmt.Errorf("use replay-event --event-id <uuid> --operation <slug> --mode <fresh-search|retry-transient|recover> [--apply], recover-football-access --fixture-id <id> [--expected-token <sha256> --operation <uuid> --access-reviewed --apply], prepare-football-cutover --manifest <file> [--expected-token <sha256> --operation <uuid> --mappings-reviewed --writers-drained --apply], or version")
+	return fmt.Errorf("use replay-event --event-id <uuid> --operation <slug> --mode <fresh-search|retry-transient|recover> [--search-source twitterapi] [--apply], recover-football-access --fixture-id <id> [--expected-token <sha256> --operation <uuid> --access-reviewed --apply], prepare-football-cutover --manifest <file> [--expected-token <sha256> --operation <uuid> --mappings-reviewed --writers-drained --apply], or version")
 }
 
-// replayEvent plans or applies one idempotent completed-event recovery.
-func replayEvent(args []string) error {
+// eventReplayOptions separates argument validation from configuration and external effects.
+type eventReplayOptions struct {
+	request pginfra.EventReplayRequest
+	apply   bool
+}
+
+// parseEventReplayOptions rejects unsupported source overrides before any configuration or network access.
+func parseEventReplayOptions(args []string) (eventReplayOptions, error) {
+	var options eventReplayOptions
 	flags := flag.NewFlagSet("replay-event", flag.ContinueOnError)
 	flags.SetOutput(os.Stderr)
 	rawEventID := flags.String("event-id", "", "existing event UUID")
 	operation := flags.String("operation", "", "stable lowercase operation slug")
 	rawMode := flags.String("mode", string(pginfra.EventReplayRecover), "fresh-search, retry-transient, or recover")
-	apply := flags.Bool("apply", false, "commit preparation and start Temporal")
+	rawSource := flags.String("search-source", "", "optional twitterapi override for this prepared search replay")
+	flags.BoolVar(&options.apply, "apply", false, "commit preparation and start Temporal")
 	if err := flags.Parse(args); err != nil {
-		return err
+		return options, err
 	}
 	if flags.NArg() != 0 {
-		return fmt.Errorf("unexpected positional arguments: %v", flags.Args())
+		return options, fmt.Errorf("unexpected positional arguments: %v", flags.Args())
 	}
 	eventID, err := uuid.Parse(*rawEventID)
 	if err != nil {
-		return fmt.Errorf("parse --event-id: %w", err)
+		return options, fmt.Errorf("parse --event-id: %w", err)
 	}
 	mode := pginfra.EventReplayMode(*rawMode)
+	if !mode.Valid() {
+		return options, fmt.Errorf("--mode must be fresh-search, retry-transient, or recover")
+	}
+	source := discoverycontract.ReplaySearchSource(*rawSource)
+	if !source.Valid() {
+		return options, fmt.Errorf("--search-source must be empty or twitterapi")
+	}
+	if source != discoverycontract.ReplaySearchSourceConfigured && !mode.Searches() {
+		return options, fmt.Errorf("--search-source requires fresh-search or recover mode")
+	}
 	workflowID, err := pginfra.StableEventReplayWorkflowID(eventID, *operation)
+	if err != nil {
+		return options, err
+	}
+	options.request = pginfra.EventReplayRequest{
+		EventID: eventID, WorkflowID: workflowID, Operation: *operation,
+		Mode: mode, SearchSource: source,
+	}
+	return options, nil
+}
+
+// replayNeedsFirefox preserves the historical browser choice only when no replay override is prepared.
+func replayNeedsFirefox(fleetEnabled bool, source discoverycontract.ReplaySearchSource) bool {
+	return fleetEnabled && source == discoverycontract.ReplaySearchSourceConfigured
+}
+
+// replayEvent plans or applies one idempotent completed-event recovery.
+func replayEvent(args []string) error {
+	options, err := parseEventReplayOptions(args)
 	if err != nil {
 		return err
 	}
+	request := options.request
 
 	cfg, err := config.LoadFor(config.BinaryOps)
 	if err != nil {
@@ -103,10 +141,6 @@ func replayEvent(args []string) error {
 	}
 	defer func() { _ = conn.Close(context.Background()) }()
 
-	request := pginfra.EventReplayRequest{
-		EventID: eventID, WorkflowID: workflowID, Operation: *operation,
-		Mode: mode,
-	}
 	store := pginfra.NewEventReplayStore(conn)
 	plan, err := store.PlanEventReplay(ctx, request)
 	if err != nil {
@@ -115,7 +149,7 @@ func replayEvent(args []string) error {
 	if err := printJSON("EVENT_REPLAY_PLAN", plan); err != nil {
 		return err
 	}
-	if !*apply {
+	if !options.apply {
 		fmt.Println("EVENT_REPLAY_DRY_RUN: pass --apply to register and start this exact operation")
 		return nil
 	}
@@ -128,7 +162,7 @@ func replayEvent(args []string) error {
 		return err
 	}
 	if prepared.Completed {
-		result, err := store.ReadEventReplayResult(ctx, eventID, workflowID)
+		result, err := store.ReadEventReplayResult(ctx, request.EventID, request.WorkflowID)
 		if err != nil {
 			return err
 		}
@@ -138,20 +172,20 @@ func replayEvent(args []string) error {
 		return verifyReplayResult(result)
 	}
 
-	if cfg.FirefoxFleet.Enabled {
+	if replayNeedsFirefox(cfg.FirefoxFleet.Enabled, prepared.Input.ReplaySearchSource) {
 		fleet, err := firefoxfleet.New(cfg.FirefoxFleet)
 		if err != nil {
 			return err
 		}
 		defer func() { _ = fleet.Close() }()
-		addr, err := fleet.Provision(ctx, eventID)
+		addr, err := fleet.Provision(ctx, request.EventID)
 		if err != nil {
 			return fmt.Errorf("provision Firefox: %w", err)
 		}
 		if err := waitBrowser(ctx, addr); err != nil {
 			return err
 		}
-		fmt.Printf("EVENT_REPLAY_BROWSER_READY event=%s address=%s\n", eventID, addr)
+		fmt.Printf("EVENT_REPLAY_BROWSER_READY event=%s address=%s\n", request.EventID, addr)
 	}
 
 	temporalClient, err := client.Dial(client.Options{
@@ -162,7 +196,7 @@ func replayEvent(args []string) error {
 	}
 	defer temporalClient.Close()
 	run, err := temporalClient.ExecuteWorkflow(ctx, client.StartWorkflowOptions{
-		ID:                    workflowID,
+		ID:                    request.WorkflowID,
 		TaskQueue:             cfg.Temporal.TaskQueue,
 		WorkflowIDReusePolicy: enums.WORKFLOW_ID_REUSE_POLICY_ALLOW_DUPLICATE_FAILED_ONLY,
 	}, "EventWorkflow", prepared.Input)
@@ -171,13 +205,13 @@ func replayEvent(args []string) error {
 		if !errors.As(err, &alreadyStarted) {
 			return fmt.Errorf("start EventWorkflow: %w", err)
 		}
-		run = temporalClient.GetWorkflow(ctx, workflowID, "")
+		run = temporalClient.GetWorkflow(ctx, request.WorkflowID, "")
 	}
-	fmt.Printf("EVENT_REPLAY_STARTED workflow=%s run=%s\n", workflowID, run.GetRunID())
+	fmt.Printf("EVENT_REPLAY_STARTED workflow=%s run=%s\n", request.WorkflowID, run.GetRunID())
 	if err := run.Get(ctx, nil); err != nil {
-		return fmt.Errorf("workflow %s: %w", workflowID, err)
+		return fmt.Errorf("workflow %s: %w", request.WorkflowID, err)
 	}
-	result, err := store.ReadEventReplayResult(ctx, eventID, workflowID)
+	result, err := store.ReadEventReplayResult(ctx, request.EventID, request.WorkflowID)
 	if err != nil {
 		return err
 	}

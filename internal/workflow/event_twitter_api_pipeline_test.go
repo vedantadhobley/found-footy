@@ -26,13 +26,31 @@ import (
 // TestEventTwitterAPIRetainsNormalPipeline requires API evidence to survive the
 // same hash/vision gates as browser or ESPN evidence before public placement.
 func TestEventTwitterAPIRetainsNormalPipeline(t *testing.T) {
-	for _, verdict := range []string{"verified", "rejected"} {
-		t.Run(verdict, func(t *testing.T) {
+	for _, tc := range []struct {
+		name, verdict string
+		replay        bool
+	}{
+		{"global-verified", "verified", false},
+		{"global-rejected", "rejected", false},
+		{"scoped-replay-verified", "verified", true},
+		{"scoped-replay-rejected", "rejected", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			verdict := tc.verdict
 			var suite testsuite.WorkflowTestSuite
-			env := baseEventEnvWithOptions(&suite, discoveryactivity.LoadEventRecoveryStateOutput{}, videoactivity.LoadEventAssetsOutput{},
-				true, true, true, true, true, true, twitterAPIWorkflowConfig())
+			cfg := twitterAPIWorkflowConfig()
+			recovery := discoveryactivity.LoadEventRecoveryStateOutput{}
+			if tc.replay {
+				cfg.TwitterAPIEnabled = false
+				recovery.ReplaySearchSource = discoverycontract.ReplaySearchSourceTwitterAPI
+			}
+			env := baseEventEnvWithOptions(&suite, recovery, videoactivity.LoadEventAssetsOutput{},
+				true, true, true, true, true, true, cfg)
 			env.OnGetVersion(twitterAPIPageChangeIDForTest, sdkworkflow.DefaultVersion, sdkworkflow.Version(1)).Return(sdkworkflow.Version(1)).Once()
 			in := stdDiscoveryInput()
+			if tc.replay {
+				in.ReplaySearchSource = discoverycontract.ReplaySearchSourceTwitterAPI
+			}
 			const tweetID = "7777777777777777777"
 			tweetURL := discoverycontract.TwitterTweetURL(tweetID)
 			evidence := discoverycontract.CandidateEvidence{

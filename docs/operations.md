@@ -514,6 +514,16 @@ Modes are explicit:
   outage. It is not “retry everything”: deterministic rejects, untyped failures
   and candidates attached to an asset stay terminal.
 
+The local source-pinning extension adds optional `--search-source=twitterapi`
+for `fresh-search` and `recover`. It selects only this prepared replay while
+global API enablement remains off. Omission retains worker-configured behavior.
+The explicit source is immutable under the same operation slug: retries must
+repeat the flag, not change or omit it. Worker input must match the verified
+pending checklist before paid discovery starts. The CLI neither parses the
+provider key nor provisions Firefox for an explicitly prepared API replay.
+This extension is **not deployed**; use it only after the separately approved
+release. See the [API trial preparation](./operations/twitterapi-release-preparation-2026-11-23.md).
+
 The command fails closed unless the fixture is active or completed, the named
 event is not removed, original discovery is complete, there are no pending
 candidates, and no other discovery checklist is open. Active replay uses the
@@ -534,7 +544,7 @@ is read-only:
 ```
 
 Applying the same plan inserts a production checklist row, can reset the shown
-transient candidates, provisions an event Firefox container and starts
+transient candidates, provisions Firefox for the configured browser path and starts
 Temporal. It requires explicit approval for that exact operation:
 
 ```bash
@@ -549,6 +559,11 @@ does not lose ownership: rerun the same operation. Do not invent a new slug to
 escape a failed run. EventWorkflow releases Firefox on normal completion; an
 exhausted abnormal run keeps its checklist and browser recoverable under the
 existing failed-run contract.
+
+FF-111 is fixed locally: completed-search counters are runtime progress, not
+immutable operation identity. Repeating an operation after partial or completed
+work preserves counters, paid receipts, candidate outcomes and sibling source
+metadata. It does not reset a completed replay or authorize a new source.
 
 ## Recovery boundaries
 

@@ -132,8 +132,8 @@ the current branch.
   Keep support on
   hold. The separately approved six-search/three-download live allowance is now
   spent; its basic access gates passed, not sustained reliability or promotion.
-  Next: keep the existing unbounded query, add the narrow single-event rollout
-  control described in the [trial preparation](./operations/twitterapi-release-preparation-2026-11-23.md),
+  Next: keep the existing unbounded query, use the locally implemented
+  source-pinned replay control described in the [trial preparation](./operations/twitterapi-release-preparation-2026-11-23.md),
   rotate the selected chat-disclosed key, then approve the required migration
   and exact production rollout/enablement. No purchase, signup,
   production mutation or further paid probe is authorized by this implementation.
@@ -182,22 +182,26 @@ the current branch.
   normal failures, same-owner uncertain sends and replacement-run recovery.
   Workflow race coverage proves fresh-head discovery, one-time old candidate
   ownership, cadence timers, cancellation and finite unavailable-budget stops.
-- **Next:** production remains unchanged. Complete the scoped trial control and the
-  separately approved FF-109 migration/enablement and natural-event acceptance.
+- **Next:** production remains unchanged. Approve the required API gate migration,
+  compatible worker/operator release and exact scoped trial, then validate the
+  FF-109 natural-event acceptance path.
 
 ### FF-111 — replay retries mistake search progress for operation identity
 
-- **Status:** `confirmed`, P2; existing browser replay path, also relevant to
-  the undeployed API integration. Production incidence has not been measured.
+- **Status:** `validating`, P2; fixed and tested locally, not deployed. The
+  existing browser replay path is affected; production incidence was not measured.
 - **Cause:** `validateStoredReplayMetadata` requires `attempts_completed = 0`
   for search modes. Normal browser/API progress increments that same mutable
   field. Retrying an identical operation after a usable scan therefore fails
   identity validation instead of resuming or returning its completed result.
-- **Next:** compare immutable operation/mode/selector identity separately from
-  mutable progress; preserve source identity when adding the scoped API replay
-  control. Test retries after partial progress and completion, changed-source
-  rejection and retained retry-transient behavior. Do not reset spent counters
-  or weaken actual operation/source identity checks. See the
+- **Local fix:** shared metadata validation compares immutable operation/mode/
+  selector/source identity separately from nonnegative mutable progress. Real-PG
+  regressions preserve partial API receipts, counters, candidate outcomes and
+  ESPN progress across retries and completion; changed-source/mode requests fail.
+  Source-less legacy and candidate-only operations stay compatible. See the
+  [decision](./decisions/2026-11-23-replays-pin-search-source.md).
+- **Next:** deploy the compatible operator/worker release under explicit
+  approval before exercising the source-pinned trial. See the
   [trial preparation](./operations/twitterapi-release-preparation-2026-11-23.md).
 
 ### AUD-PROVIDER-ESPN — migrate the primary football provider

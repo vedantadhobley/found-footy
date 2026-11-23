@@ -63,6 +63,8 @@ type LoadEventRecoveryStateInput struct {
 	SearchLookbackMinutes int `json:"search_lookback_minutes,omitempty"`
 	// New API histories restore their page receipt without changing legacy reads.
 	LoadTwitterAPIState bool `json:"load_twitter_api_state,omitempty"`
+	// New histories verify an override against the exact prepared replay row.
+	LoadReplaySearchSource bool `json:"load_replay_search_source,omitempty"`
 }
 
 // LoadEventRecoveryStateOutput is the durable progress a replacement
@@ -77,6 +79,7 @@ type LoadEventRecoveryStateOutput struct {
 	Candidates          []RecoveryCandidate
 	Window              *twittercontract.SearchWindow            `json:"window,omitempty"`
 	TwitterAPI          *discoverycontract.TwitterAPISearchState `json:"twitter_api,omitempty"`
+	ReplaySearchSource  discoverycontract.ReplaySearchSource     `json:"replay_search_source,omitempty"`
 }
 
 // LoadEventRecoveryState reads the monotonic attempt checkpoint and every
@@ -102,6 +105,7 @@ func (a *Activities) LoadEventRecoveryState(
 		out.Window = &window
 	}
 	var evidenceJSON []byte
+	var replaySearchSource discoverycontract.ReplaySearchSource
 	if err := a.Pool.QueryRow(callCtx, `
 		SELECT COALESCE((metadata->>'attempts_completed')::int, 0),
 		       COALESCE((metadata->>'unavailable_attempts')::int, 0),
@@ -118,7 +122,8 @@ func (a *Activities) LoadEventRecoveryState(
 		               ELSE false
 		           END, false),
 		       COALESCE(metadata->>'last_search_state', ''),
-		       COALESCE(metadata->'last_search_evidence', '{}'::jsonb)
+		       COALESCE(metadata->'last_search_evidence', '{}'::jsonb),
+		       COALESCE(metadata->>'replay_search_source', '')
 		FROM event_downstream_workflows
 		WHERE event_id = $1 AND workflow_type = $2 AND workflow_id = $3
 	`, in.EventID, in.WorkflowType, in.WorkflowID).Scan(
@@ -128,6 +133,7 @@ func (a *Activities) LoadEventRecoveryState(
 		&out.SuppressDiscovery,
 		&out.LastSearchState,
 		&evidenceJSON,
+		&replaySearchSource,
 	); err != nil {
 		return out, fmt.Errorf("discovery.LoadEventRecoveryState: checklist event=%s workflow=%s: %w",
 			in.EventID, in.WorkflowID, err)
@@ -135,6 +141,18 @@ func (a *Activities) LoadEventRecoveryState(
 	if err := json.Unmarshal(evidenceJSON, &out.LastSearchEvidence); err != nil {
 		return out, fmt.Errorf("discovery.LoadEventRecoveryState: search evidence event=%s: %w",
 			in.EventID, err)
+	}
+	if in.LoadReplaySearchSource {
+		if !replaySearchSource.Valid() || in.WorkflowType != "discovery" {
+			return out, fmt.Errorf("invalid prepared replay search source")
+		}
+		if replaySearchSource != discoverycontract.ReplaySearchSourceConfigured {
+			var err error
+			out.ReplaySearchSource, err = a.Pool.LoadEventReplaySearchSource(callCtx, in.EventID, in.WorkflowID)
+			if err != nil {
+				return out, fmt.Errorf("load prepared replay source: %w", err)
+			}
+		}
 	}
 
 	rows, err := a.Pool.Query(callCtx, `

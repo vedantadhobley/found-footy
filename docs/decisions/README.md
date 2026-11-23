@@ -14,6 +14,9 @@ its historical heading anchors valid.
 
 New decisions after the frozen archive:
 
+- [Replays pin their explicit search source](./2026-11-23-replays-pin-search-source.md)
+  — one prepared API replay with global admission off; source identity stays
+  fixed while retryable runtime progress and receipts survive unchanged.
 - [Failed API pages yield to fresh searches](./2026-11-22-failed-api-pages-yield-to-fresh-searches.md)
   — abandon only incomplete pagination after bounded retries; preserve owned
   candidates, committed receipts, fixed bounds and cumulative request budgets.

@@ -116,6 +116,7 @@ const (
 	mediaIdentityChangeID             = "event-scoped-media-identity-v1"
 	mediaIdentityVersion              = workflow.Version(1)
 	twitterAPIPageSearchChangeID      = "ff-109-twitterapi-page-search"
+	replaySearchSourceChangeID        = "ff-109-replay-search-source-v1"
 
 	// Pre-FF-061 histories retain FF-017's roughly 0/10/30/60 activity retry
 	// chain for replay compatibility. New histories use one activity attempt
@@ -149,6 +150,12 @@ func EventWorkflow(ctx workflow.Context, in EventWorkflowInput) (EventWorkflowOu
 		"first_seen_to_workflow_ms", elapsedMilliseconds(in.FirstSeenAt, startedAt))
 
 	out := EventWorkflowOutput{EventID: in.EventID}
+	if !in.ReplaySearchSource.Valid() {
+		return out, fmt.Errorf("invalid replay search source")
+	}
+	if in.ReplaySearchSource != discoverycontract.ReplaySearchSourceConfigured && in.PlayerName == "" {
+		return out, fmt.Errorf("replay search override requires a named prepared event")
+	}
 	eventUpdateContract := workflow.GetVersion(ctx,
 		ff085EventUpdateChangeID,
 		workflow.DefaultVersion,
@@ -190,7 +197,9 @@ func EventWorkflow(ctx workflow.Context, in EventWorkflowInput) (EventWorkflowOu
 	// browser activity must never silently become a paid API request on retry.
 	twitterAPIPageSearch := workflow.GetVersion(ctx, twitterAPIPageSearchChangeID,
 		workflow.DefaultVersion, workflow.Version(1)) != workflow.DefaultVersion
-	if twitterAPIPageSearch && cfgOut.TwitterAPIEnabled {
+	replaySearchSourcePinned := workflow.GetVersion(ctx, replaySearchSourceChangeID,
+		workflow.DefaultVersion, workflow.Version(1)) != workflow.DefaultVersion
+	if twitterAPIPageSearch && (cfgOut.TwitterAPIEnabled || in.ReplaySearchSource == discoverycontract.ReplaySearchSourceTwitterAPI) {
 		cfgOut.FleetEnabled = false
 	}
 
@@ -407,6 +416,9 @@ func EventWorkflow(ctx workflow.Context, in EventWorkflowInput) (EventWorkflowOu
 		if twitterAPIPageSearch {
 			recoveryInput.LoadTwitterAPIState = true
 		}
+		if replaySearchSourcePinned {
+			recoveryInput.LoadReplaySearchSource = true
+		}
 		if fixedSearchWindow {
 			recoveryInput.SearchLookbackMinutes = cfgOut.MaxAgeMinutes
 			if recoveryInput.SearchLookbackMinutes <= 0 {
@@ -420,6 +432,17 @@ func EventWorkflow(ctx workflow.Context, in EventWorkflowInput) (EventWorkflowOu
 			return out, err
 		}
 	}
+	// A workflow input cannot authorize its own paid override. New histories
+	// must agree with the exact prepared operation, including an omitted input
+	// source when the stored operation has an explicit source. Old histories
+	// retain their original recovery commands and cannot acquire a new override.
+	if replaySearchSourcePinned && recoveryOut.ReplaySearchSource != in.ReplaySearchSource {
+		return out, fmt.Errorf("replay search source differs from prepared operation")
+	}
+	if in.ReplaySearchSource != discoverycontract.ReplaySearchSourceConfigured &&
+		(!replaySearchSourcePinned || !twitterAPIPageSearch || !recoveryEnabled || recoveryOut.SuppressDiscovery) {
+		return out, fmt.Errorf("replay search override requires prepared search recovery and API history support")
+	}
 	var searchWindow *twittercontract.SearchWindow
 	if fixedSearchWindow {
 		if recoveryOut.Window == nil {
@@ -432,7 +455,8 @@ func EventWorkflow(ctx workflow.Context, in EventWorkflowInput) (EventWorkflowOu
 		window.AllowSeenStop = false // Failed-run recovery never trusts partial-scan exclusions.
 		searchWindow = &window
 	}
-	useTwitterAPI := twitterAPIPageSearch && (cfgOut.TwitterAPIEnabled || recoveryOut.TwitterAPI != nil)
+	useTwitterAPI := twitterAPIPageSearch && (cfgOut.TwitterAPIEnabled || recoveryOut.TwitterAPI != nil ||
+		in.ReplaySearchSource == discoverycontract.ReplaySearchSourceTwitterAPI)
 	if useTwitterAPI {
 		cfgOut.FleetEnabled = false
 		instanceAddr = ""

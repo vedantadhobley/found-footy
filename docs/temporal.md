@@ -152,6 +152,13 @@ page's sanitized receipt before the activity returns.
 Candidate ownership precedes acknowledgement. Quota/backoff waits use workflow
 timers, while pinned budgets, deadline and owner/revision CAS survive recovery.
 
+`ff-109-replay-search-source-v1` separately gates a source-verified recovery read
+for new histories. The optional replay input and recovered source must agree
+before source/candidate work. Old histories omit the new recovery input/result
+field and preserve their commands. No key enters history; no activity, workflow
+type or queue is added for the scoped override. See the
+[replay source decision](./decisions/2026-11-23-replays-pin-search-source.md).
+
 ## Registration flow (as-shipped in worker binary)
 
 The local [native feed owner](./orchestration/football-feed.md) is selected through

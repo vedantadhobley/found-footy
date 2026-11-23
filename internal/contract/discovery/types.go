@@ -48,7 +48,7 @@ func (o CandidateOutcome) Credited() bool {
 }
 
 // EventWorkflowInput carries the immutable event context supplied by the
-// spawning monitor activity to EventWorkflow.
+// spawning monitor or prepared operator replay to EventWorkflow.
 type EventWorkflowInput struct {
 	EventID     uuid.UUID `json:"event_id"`
 	FixtureID   int64     `json:"fixture_id"`
@@ -58,6 +58,9 @@ type EventWorkflowInput struct {
 	Minute      int       `json:"minute"`        // API elapsed at the event.
 	Extra       *int      `json:"extra"`         // Stoppage extra; nil outside stoppage.
 	FirstSeenAt time.Time `json:"first_seen_at"` // Vendor observation time; zero in pre-FF-050 histories.
+	// Nonempty only for operator preparation; execution must verify the exact
+	// durable checklist before selecting an override. Old inputs omit this field.
+	ReplaySearchSource ReplaySearchSource `json:"replay_search_source,omitempty"`
 }
 
 // CandidateEvidence is the immutable search evidence required to process,

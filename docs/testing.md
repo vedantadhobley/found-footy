@@ -32,6 +32,11 @@ failures, same-owner uncertain sends, replacement-run recovery, pending-receipt
 preservation, unchanged cumulative bounds, cancellation and finite exhaustion.
 API candidate workflow regressions also require normal hashing, vision, atomic
 placement and publication; rejected vision never reaches placement.
+Scoped replay regressions repeat those verified/rejected pipeline checks with
+global API admission off. They also cover prepared/input source agreement,
+dropped or forged choices, old-marker payload shape, CLI argument rejection
+before dependencies, Firefox suppression, and real-PG partial/completed retries
+without resetting receipts, counters, candidate outcomes or sibling sources.
 Normal tests use no provider key, live TwitterAPI.io request or production data;
 they do not prove real-source cursor recovery or media-download acceptance.
 The separately approved [bounded live run](./operations/twitterapi-acceptance-2026-11-22.md)

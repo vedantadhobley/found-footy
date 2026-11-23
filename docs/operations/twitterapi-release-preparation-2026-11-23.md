@@ -1,6 +1,7 @@
 # TwitterAPI.io release preparation — November 23, 2026
 
-**State:** local integration reviewed; production not changed. The user approved
+**State:** local integration and source-pinned replay control implemented/tested;
+production not changed. The user approved
 TwitterAPI.io for the first controlled trial, local review and commit. Production
 migration, environment changes, deployment and trial execution remain separate
 per-action approvals. No key, cursor, signed media URL or production environment
@@ -37,57 +38,62 @@ this job did not rerun the full suite under the race detector. Only documentatio
 was updated after the full test/build result. The generated campaign build was
 moved into ignored private scratch instead of being staged as source.
 
-## Single-event control is still missing
+## Single-event replay control
 
-The existing `TWITTERAPI_IO_ENABLED` switch applies to all new event workflows
-served by enabled workers. `GetDiscoveryConfig` records worker configuration;
-it does not accept an event-specific source choice. A targeted `replay-event`
-selects event identity and replay mode, not the discovery provider.
+The local `replay-event --search-source=twitterapi` extension now selects one
+prepared operation while `TWITTERAPI_IO_ENABLED=false` remains global policy.
+It is legal only for `fresh-search` or `recover`; omitted source preserves the
+historical configured choice. It does not require a new schema or queue.
 
 Do not work around this by enabling only one replica on the shared queue:
 source choice would depend on which worker served the config activity. A full
 worker on an alternate queue also conflicts with native schedule validation
 and boot-time schedule assurance. Neither is a true one-event canary.
 
-The replay command independently provisions Firefox when its fleet setting is
-enabled and does not load API mode. A browser-free API trial must address that
-path too; do not claim the worker's API flag suppresses the operator's browser.
-
-The smallest proposed next slice is an exact, explicit event selection control
-shared by source selection and provisioning, with tests for selected and
-unselected events, replay, recorded history and recovery after disabling new
-admission. Keep broad enablement off. Reuse existing budgets, workflow, activity
-and candidate machinery; do not add a canary service, queue or scheduler merely
-to isolate a flag. This proposal is not implemented by the current commit.
-
-The preferred concrete design is an explicit `replay-event --search-source`
-override, pinned to the prepared operation rather than a global event allowlist.
-It can reuse the worker's retained API client while global admission stays off:
+The source-pinned operation uses the worker's retained API client:
 
 - The CLI selects the source, passes it to durable preparation, and provisions
-  no Firefox for a prepared API replay. It does not load the provider key.
+  no Firefox for a prepared API replay. It does not parse the provider key.
 - Replay storage pins `replay_search_source` alongside immutable operation/mode
   identity; an identical operation cannot silently change source on retry.
 - An optional typed workflow input and recovery output carry that choice;
   workflow execution checks both against the exact prepared checklist before
-  honoring it. Existing missing-source histories retain their old behavior.
+  honoring it, including rejecting a dropped input source. A new history marker
+  gates that recovery read; existing missing-source histories retain their old
+  behavior. Only pending, correctly identified operator search rows authorize
+  an override. All normal media validation and public update gates remain.
 
 An event allowlist would also select other executions for that event and still
 need durable source pinning. It is not the preferred first-trial control.
 
-The bounded replay design review also exposed
+The bounded replay design review exposed and this slice fixes
 [FF-111](../todo.md#ff-111--replay-retries-mistake-search-progress-for-operation-identity):
-the existing replay validator compares the mutable `attempts_completed` field
-with its initial value. Both browser and API progress change it, so an identical
-operator retry after a usable scan is rejected as an identity mismatch. The
-next slice must separate immutable replay identity/source from progress and
-add post-progress/post-completion retry regressions. This pre-existing defect
-is not fixed by the API integration or its normal workflow recovery tests.
+the old validator compared mutable `attempts_completed` with its initial value.
+The shared decoder now separates immutable replay identity/source from runtime
+progress. Partial and completed retries preserve counters, receipts, candidate
+outcomes and other source metadata instead of rejecting or resetting them.
+Unknown source, changed identity and malformed progress still fail closed.
+See the [decision](../decisions/2026-11-23-replays-pin-search-source.md).
+
+### Scoped-control validation
+
+`make check-short build` passed. The complete workflow short/race suite passed
+alongside contract/activity race tests; focused replay repository race tests
+passed in 32.381 seconds. A separate real-PG recovery/activity run passed in
+28.671 seconds, covering source authorization, marker-old/new output shape,
+legacy search-window/recovery, candidate-only replay suppression and independent
+ESPN progress. Read-only review found no additional blocker.
+
+This slice changed no schema or migrations. It did not rerun the full PostgreSQL
+package or make any live provider, model or production call. The full-suite
+result above applies to the earlier API integration; these focused tests and
+the fast gates validate the later source-control change.
 
 ## Required production stages
 
-1. Finish and review the narrow event control. Select an exact eligible event
-   and approved finite trial budget, without silently changing the normal
+1. Select an exact eligible event, stable operation slug and mode for the now
+   implemented source-pinned control. Review the dry-run plan and approve a
+   finite trial budget, without silently changing the normal
    fifteen-scan production policy. A real trial may publish or reject clips;
    it is not a read-only diagnostic.
 2. Rotate the chat-disclosed key before persistent use. Put it only in the

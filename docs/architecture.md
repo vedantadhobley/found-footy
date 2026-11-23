@@ -18,6 +18,13 @@ page receipts, pinned budgets and owner/revision CAS in downstream JSON metadata
 The existing EventWorkflow and candidate pipeline consume these pages; no new
 service, queue or workflow type is introduced.
 
+The local source-pinned operator replay selects one exact prepared operation
+with global API admission off. Shared `ReplaySearchSource` wire values and
+verified checklist recovery carry the choice; the operator does not parse an
+API credential or provision Firefox for that explicit source. Replay identity
+checks no longer confuse mutable search counters with immutable operation
+identity. See the [decision](./decisions/2026-11-23-replays-pin-search-source.md).
+
 If code and plan diverge, the divergence is logged in
 [`../decisions.md`](decisions.md) with a date and reason. If code
 and plan match, no entry — silence == alignment.

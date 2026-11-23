@@ -56,10 +56,11 @@ func (m EventReplayMode) RetriesTransient() bool {
 
 // EventReplayRequest is the complete idempotent identity of one operator run.
 type EventReplayRequest struct {
-	EventID    uuid.UUID
-	WorkflowID string
-	Operation  string
-	Mode       EventReplayMode
+	EventID      uuid.UUID
+	WorkflowID   string
+	Operation    string
+	Mode         EventReplayMode
+	SearchSource discoverycontract.ReplaySearchSource
 }
 
 // EventReplayCandidate is one terminal failure eligible for the v1 retry policy.
@@ -159,15 +160,19 @@ func (s *EventReplayStore) PrepareEventReplay(
 	if in.Mode.Searches() {
 		attemptsCompleted = 0
 	}
-	metadata, err := json.Marshal(map[string]any{
+	metadataFields := map[string]any{
 		"attempts_completed":  attemptsCompleted,
 		"suppress_discovery":  !in.Mode.Searches(),
 		"replay_kind":         eventReplayKind,
 		"replay_operation":    in.Operation,
 		"replay_mode":         in.Mode,
-		"replay_selector":     "transient-failure-v1",
+		"replay_selector":     eventReplayTransientSelector,
 		"selected_candidates": plan.SelectedCandidates,
-	})
+	}
+	if in.SearchSource != discoverycontract.ReplaySearchSourceConfigured {
+		metadataFields["replay_search_source"] = in.SearchSource
+	}
+	metadata, err := json.Marshal(metadataFields)
 	if err != nil {
 		return EventReplayPlan{}, fmt.Errorf("pg.EventReplayStore.Prepare: encode metadata: %w", err)
 	}
@@ -273,6 +278,10 @@ func validateEventReplayRequest(in EventReplayRequest) error {
 		return fmt.Errorf("pg.EventReplayStore: operation must match %s", eventReplayOperationPattern)
 	case !in.Mode.Valid():
 		return fmt.Errorf("pg.EventReplayStore: invalid mode %q", in.Mode)
+	case !in.SearchSource.Valid():
+		return fmt.Errorf("pg.EventReplayStore: invalid replay search source")
+	case in.SearchSource != discoverycontract.ReplaySearchSourceConfigured && !in.Mode.Searches():
+		return fmt.Errorf("pg.EventReplayStore: replay search source requires a search mode")
 	}
 	wantWorkflowID, err := StableEventReplayWorkflowID(in.EventID, in.Operation)
 	if err != nil {
@@ -292,6 +301,7 @@ func loadEventReplayPlan(
 	lock bool,
 ) (EventReplayPlan, error) {
 	plan := EventReplayPlan{WorkflowID: in.WorkflowID, Operation: in.Operation, Mode: in.Mode}
+	plan.Input.ReplaySearchSource = in.SearchSource
 	lockClause := ""
 	if lock {
 		lockClause = " FOR UPDATE OF e"
@@ -437,37 +447,6 @@ func loadEventReplayPlan(
 		return plan, fmt.Errorf("pg.EventReplayStore: no retryable transient candidates")
 	}
 	return plan, nil
-}
-
-// validateStoredReplayMetadata prevents an operation slug from changing meaning.
-func validateStoredReplayMetadata(raw []byte, in EventReplayRequest) (int, error) {
-	var metadata struct {
-		Kind               string          `json:"replay_kind"`
-		Operation          string          `json:"replay_operation"`
-		Mode               EventReplayMode `json:"replay_mode"`
-		Attempts           int             `json:"attempts_completed"`
-		SelectedCandidates int             `json:"selected_candidates"`
-		Selector           string          `json:"replay_selector"`
-	}
-	if err := json.Unmarshal(raw, &metadata); err != nil {
-		return 0, fmt.Errorf("pg.EventReplayStore: decode existing replay metadata: %w", err)
-	}
-	wantAttempts := eventReplaySearchSuppressedAttempts
-	if in.Mode.Searches() {
-		wantAttempts = 0
-	}
-	if metadata.Kind != eventReplayKind || metadata.Operation != in.Operation ||
-		metadata.Mode != in.Mode || metadata.Attempts != wantAttempts ||
-		metadata.Selector != "transient-failure-v1" {
-		return 0, fmt.Errorf(
-			"pg.EventReplayStore: workflow identity belongs to kind=%q operation=%q mode=%q attempts=%d selector=%q",
-			metadata.Kind, metadata.Operation, metadata.Mode, metadata.Attempts, metadata.Selector,
-		)
-	}
-	if metadata.SelectedCandidates < 0 {
-		return 0, fmt.Errorf("pg.EventReplayStore: stored selected candidate count is negative")
-	}
-	return metadata.SelectedCandidates, nil
 }
 
 // transientReplayPredicate is deliberately narrow. It excludes deterministic

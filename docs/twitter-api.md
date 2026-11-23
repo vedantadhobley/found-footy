@@ -29,7 +29,8 @@ unbounded; final provider selection is still open.
 On November 23 the user approved TwitterAPI.io for the first controlled trial,
 local review and commit, not production enablement. SocialData remains an
 alternative. The [trial preparation](./operations/twitterapi-release-preparation-2026-11-23.md)
-records the missing one-event selector and production approval boundaries.
+records the locally implemented replay-specific selector and production approval
+boundaries. Neither the selector nor the API integration is deployed.
 
 ## Request boundary
 
@@ -164,7 +165,16 @@ enabled histories use `StartTwitterAPISearch`, `FetchTwitterAPIPage` and
 `AckTwitterAPIPage` inside the existing `EventWorkflow`. No service, task queue,
 workflow type, public endpoint, NATS subject or frontend cutover is added.
 ESPN remains an independent producer, and completion still joins both sources
-and owned candidate work. Scoped replays continue to suppress fresh discovery.
+and owned candidate work. Candidate-only replays continue to suppress fresh discovery.
+
+An operator search replay may explicitly select `--search-source=twitterapi`
+while global enablement stays off. Preparation pins that choice to its exact
+operation; input alone cannot grant it. The `ff-109-replay-search-source-v1`
+marker enables recovery of the verified pending-row source and requires it to
+match input before discovery or candidate work. Missing-source historical rows
+retain worker-configured behavior. The CLI skips Firefox only for the prepared
+API source and does not parse its credential. See the
+[source-pinning decision](./decisions/2026-11-23-replays-pin-search-source.md).
 
 API mode suppresses new event-browser provisioning and browser maintenance
 traffic. Already-scheduled maintenance returns an explicit skipped result.
@@ -196,11 +206,10 @@ Release remains separately approved:
   in this implementation.
 - Verify source selection, request/candidate accounting and natural downstream
   publication. Keep old-browser dependencies until their histories drain.
-- A true single-event trial needs a narrow selection control first. The current
-  worker-wide enable flag, one enabled replica, or an alternate task queue does
-  not isolate one event. The existing replay command also provisions Firefox
-  from its independent fleet setting. Do not enable the source globally and
-  label it a single-event canary; see the trial preparation above.
+- A true single-event trial uses an explicitly prepared source-pinned replay.
+  The global enable flag, one enabled replica or an alternate task queue does
+  not isolate an event. Deploy the compatible operator/worker code before
+  attempting the new flag; see the trial preparation above.
 
 The account gate and finite request budget do not prove vendor reliability,
 coverage, redistribution rights or a particular browser's receipt of updates.

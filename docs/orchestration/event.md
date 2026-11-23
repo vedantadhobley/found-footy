@@ -25,6 +25,14 @@ commands, independent ESPN production and joined candidate completion remain.
 This branch is not deployed. Bounded live cursor/download access passed;
 production migration/rollout approvals and natural promotion remain outstanding.
 
+The local replay-source extension adds optional `replay_search_source` to
+prepared operator inputs. `ff-109-replay-search-source-v1` gates the recovery
+read and input/source agreement; old history inputs and results keep that field
+absent. Only a matching exact pending operator search row can authorize an API
+override while global enablement is off. This uses the same producers and
+consumer, not another workflow or queue. See the
+[decision](../decisions/2026-11-23-replays-pin-search-source.md).
+
 ## EventWorkflow
 
 The per-goal orchestrator (renamed from DiscoveryWorkflow, decisions.md
