@@ -91,6 +91,32 @@ The separately approved [existing-data repair](./operations/espn-resume-preparat
 restored retained rounds and filled verified countries; no ingestion was
 manually triggered. New-fixture matchweek coverage remains unresolved.
 
+### November 22 round-label follow-up
+
+Read-only production SQL, producer REST and public BFF checks found no renewed
+loss of repaired legacy metadata. Newcastle–Arsenal `1557475` and
+Troyes–Le Havre `1552827` still expose `Matchweek 11`; new native
+Liverpool–Manchester United `1649972` exposes an empty round label. The grouped
+fixture row renders only that label on its left subtitle, so the line disappears
+when the source round is unknown; season is delivered but not rendered there.
+
+Native round acquisition remains missing, but absence is not universal:
+
+- Liverpool's native summary/core event `401878755` and linked season type have
+  no explicit matchweek in the checked resources. Its group label names a stale
+  season and must not be substituted.
+- Nashville–Cincinnati `1649979`, native match `401933731`, carries explicit
+  `Eastern Conference Playoffs - Round One` stage text in the summary season
+  name and its exact core season-type resource
+  `usa.1/seasons/2026/types/8`. The decoder currently reads only season year;
+  this stage is an acquisition gap, not missing upstream data. Its country
+  remains genuinely absent in the checked league resource.
+
+Future work should acquire verified fixture-scoped stage metadata into the
+existing round projection. Domestic matchweek sourcing remains unresolved; do
+not infer it from dates, a season-type number or another fixture. No frontend
+workaround, application change or production repair was made by this check.
+
 `Discover` and `Refresh` enrich verified summaries from the fixed core league
 resource, requiring exact competition ID/slug. Optional enrichment uses a
 two-second deadline and 64 KiB body limit, never source `$ref` URLs or redirects.

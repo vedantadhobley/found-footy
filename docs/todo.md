@@ -348,6 +348,10 @@ manually completed or reader reset during that inspection.
   then published normal fixture updates. No ingestion was manually triggered.
   All 54 REST projections pass; the two unsupported MLS countries and 22 native
   matchweeks remain unknown. Any further repair/publication needs new approval.
+  The [November 22 follow-up](./espn.md#november-22-round-label-follow-up)
+  confirms preservation still holds and new native fixtures lack round
+  acquisition. MLS supplies a verified fixture-scoped Round One stage that the
+  decoder ignores; the checked EPL source still has no explicit matchweek.
 - **Writer-isolation slice:** Guarded legacy mutations, direct fixture/event
   writes and health receipts now reject native provenance/current authority
   before mutations, cached receipts and transition no-ops. Mixed health polls
