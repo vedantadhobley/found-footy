@@ -96,9 +96,16 @@ the current branch.
   query. `AcknowledgeTwitterAPIPage` counts a capped scan as usable but only
   enables the seen-ID shortcut after trustworthy floor coverage. Repeating
   capped scans can reread paid pages without ever reaching the desired date.
+- **Filter acceptance:** the approved November 24
+  [fixed-window comparison](./operations/twitter-fixed-window-comparison-2026-11-24.md)
+  recovered all 21 fresh known in-window tweets and both historical Milan IDs,
+  including the prior interior absence. It excluded all 19 known outside-window
+  controls. Seven searches returned HTTP 200 and both filtered chains ended
+  with explicit no-continuation. This supports both operators for a bounded
+  historical design; it does not prove exhaustive recall or change live queries.
 - **Next:** design a source-pinned, bounded historical window/coverage contract
-  and validate supported provider time filters against known interior results
-  before changing queries. Retain account/request/credit bounds and idempotency;
+  using the accepted sample before changing queries. Retain account/request/credit
+  bounds and idempotency;
   distinguish capped coverage from actual historical exhaustion. Do not raise
   page limits or launch more old-event replays to mask the failure. FF-003's
   semantic gate remains a separate issue; new near-live recall is not disproved

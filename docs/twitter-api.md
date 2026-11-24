@@ -41,8 +41,14 @@ recoverable errors; this small sample does not establish long-term reliability.
 The subsequent [time-filter comparison](./operations/twitter-time-filter-comparison-2026-11-22.md)
 used eight calls each and recovered upstream errors on unchanged retries.
 Both accepted `since_time:`, but incomplete continuations and one interior
-known-ID absence do not clear filtered recall. The application query remains
-unbounded. TwitterAPI.io is now the selected production X-search source;
+known-ID absence did not clear filtered recall. A November 24
+[both-bound follow-up](./operations/twitter-fixed-window-comparison-2026-11-24.md)
+recovered all 21 fresh known in-window tweets and both historical Milan IDs,
+including that prior absence; all 19 fresh outside-window controls were excluded.
+Seven searches returned HTTP 200, ending both filtered chains with explicit
+no-continuation. This supports bounded historical replay, not exhaustive recall
+or a live-query change. The application query remains unbounded.
+TwitterAPI.io is now the selected production X-search source;
 SocialData remains an alternative, not an automatic fallback.
 
 The [post-migration acquisition review](./design/proposals/source-acquisition-refresh.md)

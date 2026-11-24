@@ -105,6 +105,9 @@ decision supersedes an older target design).
 
 ## Historical evidence
 
+- [Twitter fixed-window comparison](./operations/twitter-fixed-window-comparison-2026-11-24.md)
+  — both Unix-time bounds recovered all sampled known IDs and excluded fresh
+  outside-window controls; historical-replay evidence, not a live-query change.
 - [Fixture freshness rollout](./operations/fixture-freshness-rollout-2026-11-24.md)
   — worker-only FF-113 release during API discovery, live reader/candidate
   recovery, unchanged dependencies/configuration and natural-refresh acceptance.

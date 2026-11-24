@@ -392,9 +392,9 @@ the desired collection horizon and spend ceiling.
 Historical search must freeze both time bounds and report whether it reached
 the floor, exhausted the provider, or stopped at a page cap, deadline, budget or
 failure. A successful capped page sequence is not proof of covered history.
-The [time-filter experiment](../../operations/twitter-time-filter-comparison-2026-11-22.md)
-does not establish lossless filtered recall. Require a bounded, approved
-known-ID/continuation acceptance before changing production query operators.
+The [both-bound acceptance](../../operations/twitter-fixed-window-comparison-2026-11-24.md)
+recovered all sampled known IDs and excluded outside-window controls. It supports
+bounded historical replay, not lossless recall or changing near-live queries.
 Do not reuse cursors across different windows or queries.
 
 Retain page receipt replay, immediate candidate launch, durable observation
