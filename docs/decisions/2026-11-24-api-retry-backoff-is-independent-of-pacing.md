@@ -1,7 +1,8 @@
 # API retry backoff is independent of account pacing
 
-**Date:** November 24, 2026. **State:** implemented locally; worker-only rollout
-approved, not yet applied.
+**Date:** November 24, 2026. **State:** deployed worker-only in `de256d0d` at
+18:04:24 UTC; [rollout and reader acceptance](../operations/twitterapi-paid-pacing-rollout-2026-11-24.md)
+passed. Natural paid-throughput acceptance remains pending.
 
 ## Decision
 

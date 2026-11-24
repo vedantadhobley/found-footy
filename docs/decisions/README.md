@@ -16,7 +16,7 @@ New decisions after the frozen archive:
 
 - [API retry backoff is independent of account pacing](./2026-11-24-api-retry-backoff-is-independent-of-pacing.md)
   — keeps seconds-scale failure retries when paid request admission increases;
-  approved worker-only rollout, no query or schema change.
+  worker-only rollout complete, no query or schema change.
 - [Native stage labels use explicit season titles](./2026-11-24-native-stage-labels-use-explicit-season-titles.md)
   — acquires verified fixture-scoped stage suffixes through shared decoding,
   without inventing matchweeks or adding upstream requests; locally tested.

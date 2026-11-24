@@ -1,7 +1,9 @@
 # Twitter API discovery
 
-**State:** deployed at `942f2a21` and enabled for new production events on both
-workers on November 24. Both workers loaded the retained key, and the separately
+**State:** workers run `de256d0d` after the separately approved
+[paid-pacing rollout](./operations/twitterapi-paid-pacing-rollout-2026-11-24.md);
+API remains on `942f2a21`. API discovery was enabled for new production events on
+both workers on November 24. Both workers loaded the retained key, and the separately
 approved Bouanga trial completed through a public clock-verified clip. The
 additive gate migration is also applied; static Twitter and VNC were not
 replaced. See the
@@ -172,8 +174,10 @@ Failure retries start at one second and double within the existing page retry
 burst, independently of this admission interval, capped by normal scan spacing.
 The account gate and provider Retry-After still apply before every send. The
 [paid-pacing decision](./decisions/2026-11-24-api-retry-backoff-is-independent-of-pacing.md)
-records the approved 100 ms production target after verified credit purchase;
-worker rollout is pending. Existing operations retain their pinned interval.
+records the deployed 100 ms production override after verified credit purchase.
+This allows roughly ten admissions/second across both workers, with headroom
+below the published twenty/second allowance. Existing operations retain their
+pinned interval; code/template defaults remain six seconds for trial use.
 
 The six-second interval is conservative for the observed trial limit of one
 request per five seconds; it is not a paid-plan throughput claim. Approved

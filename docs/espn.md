@@ -1,7 +1,8 @@
 # ESPN acquisition adapter
 
-**Implementation state:** production API and workers run `942f2a21` after the
-[November 24 scoped release](./operations/twitterapi-release-preparation-2026-11-23.md);
+**Implementation state:** production workers run `de256d0d` after the
+[November 24 paid-pacing release](./operations/twitterapi-paid-pacing-rollout-2026-11-24.md);
+API remains on `942f2a21`. Native source behaviour is unchanged by that retry fix;
 initial production ingestion passed and native source schedules are enabled.
 The stage-label acquisition below is implemented locally, not deployed.
 The [fixture owner](./orchestration/football-feed.md) connects acquisition,

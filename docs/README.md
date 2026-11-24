@@ -101,6 +101,9 @@ decision supersedes an older target design).
 
 ## Historical evidence
 
+- [TwitterAPI paid pacing rollout](./operations/twitterapi-paid-pacing-rollout-2026-11-24.md)
+  — isolated retry fix, verified credit purchase, 100 ms shared admission and
+  worker-only rollout with live ESPN reader recovery; no stage-label deployment.
 - [Liverpool–United single-event backfill](./operations/liverpool-united-backfill-2026-11-24.md)
   — approved Szoboszlai replay under existing API limits, candidate/public
   acceptance and separate local stage-label implementation.

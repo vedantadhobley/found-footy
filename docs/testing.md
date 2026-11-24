@@ -19,8 +19,8 @@ payload compatibility, restricted/forged media, repeat polls, native identity,
 joined producers during X failure, and source-independent retry-only replay.
 No live provider, production data or inference call is required by normal gates.
 
-The local, default-off [TwitterAPI.io implementation](./twitter-api.md) uses
-these same tiers and is not deployed. Offline HTTP/activity tests cover explicit
+The [TwitterAPI.io implementation](./twitter-api.md) uses these same tiers;
+production is enabled, while code/template defaults remain off. Offline HTTP/activity tests cover explicit
 Latest pagination, bounded failures, cancellation, Retry-After and secret-free
 telemetry. Disposable PostgreSQL tests cover shared-account pacing, monotonic
 cooldowns, migration verification, strict request reservations, owner/revision

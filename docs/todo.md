@@ -128,6 +128,14 @@ the current branch.
 
 ### FF-109 — restore broad video discovery after X search suspension
 
+- **Paid pacing follow-up:** verified purchase and approved
+  [worker-only rollout](./operations/twitterapi-paid-pacing-rollout-2026-11-24.md)
+  completed at 18:04:24 UTC. Workers run `de256d0d`, API remains `942f2a21`.
+  The shared production interval is 100 ms (roughly ten requests/second), with
+  one-/two-second failure backoff independent of throughput. Native reader
+  recovery passes; new natural multi-event throughput/reliability acceptance
+  remains. Queries, budgets and semantic gates are unchanged; FF-112/FF-003
+  remain open. Pending stage-label acquisition was not deployed.
 - **Status:** `validating`, P1; replacement integration is deployed in production
   API/workers at `942f2a21`, enabled for new events on both workers. Both loaded
   the retained key, and the approved source-pinned Bouanga trial completed with a public
