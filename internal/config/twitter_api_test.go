@@ -44,7 +44,7 @@ func TestTwitterAPIWorkerOverrides(t *testing.T) {
 	t.Setenv("TWITTERAPI_IO_ENABLED", "true")
 	t.Setenv("TWITTERAPI_IO_API_KEY", "unit-test-key")
 	t.Setenv("TWITTERAPI_IO_REQUEST_TIMEOUT", "45s")
-	t.Setenv("TWITTERAPI_IO_MIN_REQUEST_INTERVAL", "250ms")
+	t.Setenv("TWITTERAPI_IO_MIN_REQUEST_INTERVAL", "100ms")
 	t.Setenv("TWITTERAPI_IO_MAX_PAGES", "2")
 	t.Setenv("TWITTERAPI_IO_MAX_PAGE_ATTEMPTS", "2")
 	cfg, err := LoadFor(BinaryWorker)
@@ -52,7 +52,7 @@ func TestTwitterAPIWorkerOverrides(t *testing.T) {
 		t.Fatalf("LoadFor(worker): %v", err)
 	}
 	if !cfg.TwitterAPI.Enabled || cfg.TwitterAPI.RequestTimeout != 45*time.Second ||
-		cfg.TwitterAPI.MinRequestInterval != 250*time.Millisecond || cfg.TwitterAPI.MaxPages != 2 ||
+		cfg.TwitterAPI.MinRequestInterval != 100*time.Millisecond || cfg.TwitterAPI.MaxPages != 2 ||
 		cfg.TwitterAPI.MaxPageAttempts != 2 {
 		t.Fatal("worker did not retain explicit API settings")
 	}

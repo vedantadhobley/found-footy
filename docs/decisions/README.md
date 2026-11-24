@@ -14,6 +14,9 @@ its historical heading anchors valid.
 
 New decisions after the frozen archive:
 
+- [API retry backoff is independent of account pacing](./2026-11-24-api-retry-backoff-is-independent-of-pacing.md)
+  — keeps seconds-scale failure retries when paid request admission increases;
+  approved worker-only rollout, no query or schema change.
 - [Replays pin their explicit search source](./2026-11-23-replays-pin-search-source.md)
   — one prepared API replay with global admission off; source identity stays
   fixed while retryable runtime progress and receipts survive unchanged.

@@ -28,7 +28,7 @@ func TestTwitterAPIUnavailableYieldRetainsOnlyWithinBurst(t *testing.T) {
 		want := before
 		want.AllowSeenStop = false
 		if pageAttempts < state.Policy.MaxPageAttempts {
-			require.Equal(t, time.Duration(1<<(pageAttempts-1))*state.Policy.RequestInterval, delay)
+			require.Equal(t, time.Duration(1<<(pageAttempts-1))*time.Second, delay)
 		} else {
 			require.Equal(t, state.Policy.AttemptSpacing, delay)
 			want.Cursor, want.SeenCursors, want.PagesCompleted, want.PageAttempts = "", nil, 0, 0
@@ -56,8 +56,29 @@ func TestTwitterAPIUnavailableYieldPendingReceiptIsExactNoOp(t *testing.T) {
 func TestTwitterAPIUnavailableYieldCapsExponentialDelay(t *testing.T) {
 	state := twitterContractState()
 	state.PageAttempts = 2
-	state.Policy.RequestInterval = 40 * time.Second
-	require.Equal(t, time.Minute, state.YieldUnavailablePage())
-	state.Policy.RequestInterval = time.Duration(1<<63 - 1)
-	require.Equal(t, time.Minute, state.YieldUnavailablePage())
+	state.Policy.AttemptSpacing = 1500 * time.Millisecond
+	require.Equal(t, state.Policy.AttemptSpacing, state.YieldUnavailablePage())
+	// Synthetic future burst limits exercise overflow protection; production
+	// still permits at most three page attempts and preserves that policy.
+	state.Policy.AttemptSpacing = time.Duration(1<<63 - 1)
+	state.Policy.MaxPageAttempts = 65
+	state.PageAttempts = 64
+	require.Equal(t, state.Policy.AttemptSpacing, state.YieldUnavailablePage())
+}
+
+// TestTwitterAPIUnavailableYieldIgnoresAccountPacing separates faster paid
+// admission from recovery delays without changing the stored operation policy.
+func TestTwitterAPIUnavailableYieldIgnoresAccountPacing(t *testing.T) {
+	for _, interval := range []time.Duration{100 * time.Millisecond, 6 * time.Second, 40 * time.Second} {
+		t.Run(interval.String(), func(t *testing.T) {
+			for _, attempts := range []int{1, 2} {
+				state := twitterContractState()
+				state.Policy.RequestInterval = interval
+				state.PageAttempts = attempts
+				before := state
+				require.Equal(t, time.Second*time.Duration(1<<(attempts-1)), state.YieldUnavailablePage())
+				require.Equal(t, before, state, "retry backoff must not rewrite durable pacing or accounting")
+			}
+		})
+	}
 }

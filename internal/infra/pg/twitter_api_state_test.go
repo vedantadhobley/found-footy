@@ -287,8 +287,8 @@ func TestTwitterAPIStateUncertainBurstRecoveryYieldsBeforeNextReservation(t *tes
 		delay        time.Duration
 		remaining    int
 	}{
-		{name: "first", pageAttempts: 1, delay: 6 * time.Second, remaining: 1},
-		{name: "second", pageAttempts: 2, delay: 12 * time.Second, remaining: 2},
+		{name: "first", pageAttempts: 1, delay: time.Second, remaining: 1},
+		{name: "second", pageAttempts: 2, delay: 2 * time.Second, remaining: 2},
 		{name: "burst_cap", pageAttempts: 3, delay: time.Minute, remaining: 0},
 	} {
 		t.Run(test.name, func(t *testing.T) {
