@@ -156,6 +156,19 @@ and search, plus structural invalidation. This follow-up is deployed in
 `c1794f5f`; real-source acquisition and the bounded data repair are recorded
 separately in the [operation record](./operations/espn-resume-preparation-2026-11-20.md#metadata-data-repair).
 
+Local FF-113 real-Postgres regressions extend that coverage to country/round
+blank-fill on early-owned staging beyond 24 hours, leased active, completed and
+native-unowned fixtures. Both public schedule entry points are exercised against
+current/reference/authority/parent fences, independent partial fills, omitted or
+conflicting facts, unknown/mismatched/oversized seasons and idempotent retries.
+Complete fixture/source/reference/authority/history snapshots pin unchanged
+football and recency state; a same-route case preserves normal route timestamp
+maintenance. A row-lock/blocking-PID test proves that a concurrent newer live
+projection survives enrichment without a timing sleep. These use the existing
+disposable database harness, not production or a new test service. The
+[decision](./decisions/2026-11-24-native-metadata-fills-ignore-reader-lifecycle.md)
+records the local-only rollout boundary; no schema migration is needed.
+
 Source-storage tests use disposable PostgreSQL to prove reviewed binding
 conflicts, authority/claim compare-and-swap, idempotent delivery ordinals,
 database-time expiry, old-reader rejection and changed-only normalized revision.

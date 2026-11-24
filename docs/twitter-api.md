@@ -42,6 +42,19 @@ The [post-migration acquisition review](./design/proposals/source-acquisition-re
 proposes separate live/historical coverage and cost policies. The fifteen-scan
 policy, existing query and pinned running state below remain unchanged.
 
+On November 24 the user forwarded a provider incident notice: recent search
+503s were acknowledged, recent recovery was reported at 98–99% success, and
+failed requests were said not to be charged. Those are provider statements, not
+application success rates or a reconciled invoice. The notice recommends low
+necessary QPS and avoiding synchronized hourly/half-hourly batches; it links
+[search status](https://twitterapi.io/status/search) and
+[scheduling guidance](https://docs.twitterapi.io/scheduling). Our event-triggered
+searches do not create a fixed hourly batch. The existing shared admission cap
+is not continuous traffic; keep retries and observation rather than adding
+minute-scale delay or changing queries on this notice alone. No runtime
+setting changed in response. Independent live recovery and billing acceptance
+remain separate from this provider notice.
+
 On November 23 the user approved TwitterAPI.io for the first controlled trial,
 local review and commit, not production enablement. SocialData remains an
 alternative. The [trial preparation](./operations/twitterapi-release-preparation-2026-11-23.md)

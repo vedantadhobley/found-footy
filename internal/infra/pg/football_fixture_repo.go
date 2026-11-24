@@ -15,7 +15,7 @@ import (
 // ImportFixture creates or refreshes an unowned native staging fixture. A source
 // reference is the sole lookup key: reviewed BindFixture crosswalks preserve
 // existing numbers, while an unmapped ESPN match receives a local number.
-// The country-only metadata exception never transfers live ownership. Native
+// The descriptive-metadata blank-fill exception never transfers ownership. Native
 // allocation must not be enabled alongside raw-ID creation by a legacy writer.
 func (r *FootballSourceRepo) ImportFixture(ctx context.Context, in football.FixtureImport) (football.FixtureImportResult, error) {
 	var result football.FixtureImportResult
@@ -130,7 +130,7 @@ func importBoundFootballFixture(ctx context.Context, tx pgx.Tx, binding football
 	if home != current.Home.ID || away != current.Away.ID || competition != current.League.ID {
 		return "", football.ErrSourceConflict
 	}
-	countryFilled, err := fillFootballCountryTx(ctx, tx, binding, current, in.Match.Competition.Country)
+	metadataFilled, err := fillFootballMetadataTx(ctx, tx, binding, current, in.Match.Competition)
 	if err != nil {
 		return "", err
 	}
@@ -141,7 +141,7 @@ func importBoundFootballFixture(ctx context.Context, tx pgx.Tx, binding football
 	}
 	if current.OriginSource != football.SourceESPN || current.State != fixture.StateStaging || protected ||
 		(current.LastPolledAt != nil && !in.ObservedAt.After(*current.LastPolledAt)) {
-		if countryFilled {
+		if metadataFilled {
 			return football.ImportUpdated, nil
 		}
 		return football.ImportNoop, nil

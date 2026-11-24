@@ -72,7 +72,8 @@ func (r *FootballSourceRepo) listFixtureFeedBindings(ctx context.Context, query 
 // RefreshFixtureSchedule refreshes one known match after explicit parent and source validation.
 // It never replaces played/live-reader football facts, changes owner epochs,
 // imports incidents, or directly completes an already-tracked terminal fixture.
-// Independently acquired country may fill an authorized non-completed blank only.
+// Verified descriptive metadata may fill authorized blanks, including completed
+// rows, without relaxing any football-state or live-reader protection.
 func (r *FootballSourceRepo) RefreshFixtureSchedule(ctx context.Context, match football.Match, observedAt time.Time, policy football.FeedPolicy) (football.FixtureImportResult, error) {
 	result := football.FixtureImportResult{Binding: football.FixtureBinding{Match: match.Ref}, Outcome: football.ImportNoop}
 	if match.Validate() != nil || observedAt.IsZero() || policy.Validate() != nil || !football.ValidFeedRoute(match.Ref, match.Competition.Slug) {
@@ -110,7 +111,7 @@ func (r *FootballSourceRepo) RefreshFixtureSchedule(ctx context.Context, match f
 	if err := persistFixtureFeedRouteTx(ctx, tx, result.Binding, match, observedAt); err != nil {
 		return result, err
 	}
-	filled, err := fillFootballCountryTx(ctx, tx, result.Binding, current, match.Competition.Country)
+	filled, err := fillFootballMetadataTx(ctx, tx, result.Binding, current, match.Competition)
 	if err != nil {
 		return result, err
 	}

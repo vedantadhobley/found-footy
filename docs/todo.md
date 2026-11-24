@@ -53,7 +53,8 @@ the current branch.
 
 ### FF-113 — fixture metadata and schedule freshness are coupled to reader ownership
 
-- **Status:** `confirmed`, P2; design review only, no implementation approved.
+- **Status:** `confirmed`, P2; metadata blank-fill slice implemented locally,
+  not deployed. Owned-fixture schedule corrections and refresh policy remain.
 - **Evidence:** at 18:38 UTC on November 24, all 33 native-bound staging rows
   had source state; 24 lay outside slow refresh's 24-hour horizon and had blank
   rounds. `prepareFixtureFeedTx` assigns authority before reader eligibility;
@@ -61,13 +62,21 @@ the current branch.
   rows. Country has a narrow exception; stage and kickoff corrections do not.
   Re-ingestion can fetch newer facts but skip their application. Today's normal
   18:30 refresh filled all six remaining UCL stages, confirming the distinct path.
-- **Next:** settle the narrow metadata/schedule write split in the
-  [source-acquisition review](./design/proposals/source-acquisition-refresh.md),
-  with exact source/parent checks, protected football state and recoverable
-  notifications. Decide completed-row enrichment and the truthful byline when
-  round data is unavailable. A season fallback is proposed, not approved.
-  Initial blank-fill need not add a service or schema; wider freshness/correction
-  rules and any production repair require their own decision/approval.
+- **Local implementation:** the
+  [metadata decision](./decisions/2026-11-24-native-metadata-fills-ignore-reader-lifecycle.md)
+  accepts country and season-bound round blank-fill on staged, live and completed
+  fixtures under exact current source/parent/authority checks. Known conflicts
+  and all football/reader/recency state remain protected. Existing route
+  maintenance and recoverable fixture invalidations stay unchanged. No new
+  service, request, schema, API field, schedule or byline fallback is added.
+  Red regressions reproduced the old ownership/completion gaps; focused
+  disposable-PG race tests and offline projection/API/orchestration race suites
+  pass, including concurrent newer live writes and full unchanged-state checks.
+- **Next:** separately approve deployment and any verified existing-data repair.
+  The [acquisition review](./design/proposals/source-acquisition-refresh.md)
+  retains owned-fixture kickoff corrections and refresh-due policy as follow-ups,
+  along with the truthful byline when real round data is unavailable. A season
+  fallback and protected known-value correction are not approved.
 
 ### FF-112 — historical replay can exhaust pages before reaching the event window
 

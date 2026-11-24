@@ -1,9 +1,10 @@
 # Source acquisition after the ESPN and Twitter API migrations
 
-**Date:** November 24, 2026. **Status:** proposed; no runtime, schema, query,
-schedule or production-data change is authorized by this review. The user
-requested this design pass after confirming that some future fixtures still
-lacked bylines following the stage-label release.
+**Date:** November 24, 2026. **Status:** proposed except the subsequently accepted
+[FF-113 metadata slice](../../decisions/2026-11-24-native-metadata-fills-ignore-reader-lifecycle.md),
+now implemented locally, not deployed. No schedule, query, schema or production
+data changed. The user requested this design pass after confirming that some
+future fixtures still lacked bylines following the stage-label release.
 
 This is the current acquisition-policy review, not another provider migration.
 Track the metadata defect as FF-113 and the broader work under
@@ -151,6 +152,11 @@ There are efficiency opportunities, not grounds for unlimited requests:
 
 ### First slice: use facts we already acquired
 
+**Metadata portion implemented locally:** the shared country/round helper now
+fills authorized blanks on owned and completed fixtures. Its decision above
+owns the landed boundary. The following schedule-correction, acquisition-policy
+and known-value freshness recommendations remain proposed.
+
 Add one narrow, typed descriptive-metadata merge, initially country and round.
 Reuse the current country-fill pattern and existing fixture lock. Call it from
 the import and slow-refresh transactions after exact reference/parent validation
@@ -177,13 +183,12 @@ path. Preserve normal no-op effect recovery until an explicit durable change
 receipt can safely reduce invalidations. A successful metadata-only write emits
 `fixture.update`, never a synthetic event or recency bump.
 
-For existing completed fixtures, choose explicitly between automatic verified
-blank-fill and an operator-only repair. Recommendation: permit narrowly scoped
-metadata-only blank-fill under the current native reference/authority and parent
-checks, while keeping football-state freeze intact. This would extend the
+For existing completed fixtures, the accepted local rule permits narrowly
+scoped metadata-only blank-fill under current native reference/authority and
+parent checks, while keeping football-state freeze intact. This extends the
 [November 20 metadata decision](../../decisions/2026-11-20-native-optional-metadata-preserves-known-facts.md)
-and is not accepted or enabled by this document. Legacy history without current
-authority remains a separately reviewed repair.
+under the separate FF-113 decision; production enablement remains pending.
+Legacy history without current authority remains a separately reviewed repair.
 
 ### Discovery coverage and refresh frequency are separate
 
@@ -292,7 +297,7 @@ not repeated broad replay. No new scheduler/service is assumed here.
 
 | Decision | Recommendation and unresolved choice |
 |---|---|
-| Descriptive metadata writes | Separate blank-fill from football state now. Approve the exact fields and whether native completed rows qualify. |
+| Descriptive metadata writes | Accepted/implemented locally: country and season-bound round blank-fill under current authority, including completed rows. Production deployment/repair remain separate. |
 | Known-value corrections | Preserve existing permitted merges; new protected-row corrections wait for a freshness/conflict rule. |
 | Always-present byline | Prefer real round data. Decide the truthful display when it is genuinely unavailable; season fallback is not yet approved. |
 | Published fixture horizon | Choose the desired visible calendar and freshness, then size acquisition; do not equate lookahead with reader concurrency. |
@@ -306,8 +311,9 @@ Bring back a small number of concrete, measured options for each delivery slice.
 
 ## Delivery and verification
 
-1. **FF-113 first:** characterize create → early authority → rediscovery,
-   then implement the approved metadata/schedule write split. Pin staging beyond
+1. **FF-113 first:** metadata blank-fill is implemented locally after the
+   create → early authority → rediscovery regression. Owned-fixture schedule
+   corrections remain a follow-up. Pin staging beyond
    24 hours, active leased fixtures, completed/legacy authority, omissions,
    conflicts, concurrent live writes, retry after lost commit and full unchanged
    football/source-state snapshots. Use the existing disposable-PG suites.

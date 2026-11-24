@@ -9,6 +9,11 @@ and extends the narrow write boundary in
 
 ## Decision
 
+The local [FF-113 extension](./2026-11-24-native-metadata-fills-ignore-reader-lifecycle.md)
+supersedes the country-only/non-completed exception below with authorized
+country/season-bound round blank-fill, including completed fixtures. It is not
+yet deployed; the November 20 production record below remains historical.
+
 Missing optional schedule data is not an instruction to erase an existing fact.
 Both eligible existing-row schedule writers use the same merge before applying
 the existing constructor/lifecycle rules. Known round, country, names, season,

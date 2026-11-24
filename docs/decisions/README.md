@@ -14,6 +14,9 @@ its historical heading anchors valid.
 
 New decisions after the frozen archive:
 
+- [Native metadata fills ignore reader lifecycle](./2026-11-24-native-metadata-fills-ignore-reader-lifecycle.md)
+  — FF-113 country/season-bound round blank fills preserve football state on
+  owned and completed fixtures; local implementation, not deployed.
 - [API retry backoff is independent of account pacing](./2026-11-24-api-retry-backoff-is-independent-of-pacing.md)
   — keeps seconds-scale failure retries when paid request admission increases;
   worker-only rollout complete, no query or schema change.

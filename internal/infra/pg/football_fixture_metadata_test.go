@@ -41,7 +41,7 @@ func TestFootballCountryFillRequiresCreationOrCurrentAuthority(t *testing.T) {
 		{name: "transferred_legacy_reader", legacy: true, owned: true, incomingCountry: "England", expected: "England"},
 		{name: "old_authority_is_not_current", owned: true, replaced: true, incomingCountry: "England"},
 		{name: "different_owned_match", owned: true, differentRef: true, incomingCountry: "England"},
-		{name: "completed_history", owned: true, completed: true, incomingCountry: "England"},
+		{name: "completed_history", owned: true, completed: true, incomingCountry: "England", expected: "England"},
 		{name: "existing_country", owned: true, storedCountry: "England", incomingCountry: "France", expected: "England"},
 		{name: "missing_country", owned: true},
 		{name: "blank_country", owned: true, incomingCountry: "  "},
@@ -87,6 +87,7 @@ func TestFootballCountryFillRequiresCreationOrCurrentAuthority(t *testing.T) {
 			}
 			beforeFixture, beforeSource := countryMetadataSnapshot(t, ctx, pool, binding.FixtureID)
 			in.Match.Competition.Country = tc.incomingCountry
+			in.Match.Competition.Round = "" // This legacy matrix isolates country from the round-fill cases.
 			if tc.wrongParents {
 				in.Match.Home, in.Match.Away = in.Match.Away, in.Match.Home
 			}

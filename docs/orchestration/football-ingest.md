@@ -106,6 +106,17 @@ not clear acquisition holds, override health or enable destructive operations.
 
 ## Configuration and remaining cutover
 
+**Local FF-113 metadata extension, not deployed:** existing import/slow-refresh
+transactions can now retain acquired country and season-matching round on
+owned staging, leased active and completed fixtures under exact current source,
+parent and authority checks. Missing/conflicting known values are not overwritten
+by this blank-fill exception. Existing fixture-update/noop recovery is unchanged;
+no new activity, schedule, HTTP call or event replay is added. The
+[metadata decision](../decisions/2026-11-24-native-metadata-fills-ignore-reader-lifecycle.md)
+separates the helper from existing independent route/play maintenance. General
+schedule write guards and the 24-hour slow-acquisition horizon remain unchanged;
+ingestion does not yet apply owned-fixture kickoff corrections.
+
 Native composition uses `FOOTBALL_PROVIDER=espn`; the default is `api-football`.
 The old local runtime flag is removed. ESPN workers require explicit seeds and
 never parse/construct the paid adapter. `ESPN_READER_CONCURRENCY` controls the separate

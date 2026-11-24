@@ -166,7 +166,12 @@ one minute or a longer bounded Retry-After. Different competitions remain
 independent. This is a per-worker optimization, not another durable service.
 MLS/international absence does not
 invent a country label. The [import ledger](./football-fixture-import.md)
-describes partial-field preservation and country-only protected-row blank fills.
+describes partial-field preservation and the deployed country-only protected-row
+blank fill. The local, not-yet-deployed
+[FF-113 extension](./decisions/2026-11-24-native-metadata-fills-ignore-reader-lifecycle.md)
+retains country and season-bound round independently of reader lifecycle,
+including completed rows under exact source authority. It adds no HTTP call,
+schema, schedule or byline fallback and does not broaden acquisition horizons.
 
 ## Delivery and readiness
 

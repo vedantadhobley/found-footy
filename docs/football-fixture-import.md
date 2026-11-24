@@ -111,8 +111,8 @@ acquired; genuine absence remains unknown rather than an invented region label.
 For an already bound fixture, oriented canonical teams and competition must
 agree. A mismatch fails even when the row is otherwise protected. After that:
 
-- Legacy-origin rows are unchanged. Binding is not ownership transfer.
-- Active/completed rows are unchanged. Schedule imports are not reconciliation.
+- Legacy-origin football state is unchanged. Binding is not ownership transfer.
+- Active/completed football state is unchanged. Schedule imports are not reconciliation.
 - Native staging rows with source authority or events are unchanged.
 - Unowned native staging rows accept only newer observations, including date/
   kickoff corrections; the canonical fixture number remains stable.
@@ -123,13 +123,29 @@ scores, clock and shootout facts preserve prior values; explicit values,
 including zero, still replace them. A base-minute/half transition clears obsolete
 added time. Fresh creation and all existing eligibility gates remain unchanged.
 
-There is one narrow exception to protected-row noops: acquired country may
-fill a blank on an incomplete fixture under the fixture lock after canonical
-parent/current-reference checks. Native creation without an owner or the exact
-selected source authority must authorize it. A reviewed legacy binding alone
-cannot. This changes country only, never lifecycle, results, reader state or
-observation timestamps. Completed history and known countries remain untouched.
-The result is `ImportUpdated`, using the existing fixture invalidation path.
+**Local FF-113 extension, not deployed:**
+[descriptive metadata blank-fill](./decisions/2026-11-24-native-metadata-fills-ignore-reader-lifecycle.md)
+extends the existing country-only exception to country and round on staged,
+active and completed rows. Exact current source/parent checks and native
+creation without an owner or the exact selected authority must authorize it.
+A reviewed legacy binding alone cannot. Round additionally requires a positive
+incoming season equal to the stored season, checked in SQL. The two fields fill
+independently; omissions and conflicting known values remain untouched by this
+exception. Existing eligible full schedule/live corrections are unchanged.
+
+The narrow helper changes only those descriptions and normal `updated_at`;
+football facts, kickoff, lifecycle, recency, reader and health state remain
+protected. Both persisted fields update the locked in-memory snapshot before
+any later full-row projection. Existing import/refresh route maintenance still
+owns its independent route/play timestamps and verified route-change revocation;
+the metadata helper does not invoke it. A fill returns `ImportUpdated`; a retry
+returns the same binding/noop for existing recoverable fixture publication.
+The production `44a17fde` behavior still fills country only on non-completed
+rows until a separately approved deployment.
+
+This extension uses already-acquired headers. It does not change the 24-hour
+slow-acquisition horizon, permit owned kickoff corrections through ingestion,
+scan completed history, supply absent matchweeks or add a byline fallback.
 
 Fresh fixtures keep the existing lifecycle intent: future scheduled rows stage,
 imminent/live rows activate, and fresh terminal history directly completes.
