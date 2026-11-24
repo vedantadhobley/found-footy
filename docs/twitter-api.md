@@ -1,8 +1,9 @@
 # Twitter API discovery
 
 **State:** deployed in the production API/workers at `942f2a21` on November 24,
-but disabled and without an API credential. The additive gate migration is also
-applied; static Twitter and VNC were not replaced. See the
+but disabled. The existing key is saved privately, pending worker recreation to
+load it. The additive gate migration is also applied; static Twitter and VNC
+were not replaced. See the
 [deployment receipt](./operations/twitterapi-release-preparation-2026-11-23.md#production-application-deployment--november-24).
 TwitterAPI.io replaces only X search. It does not replace the existing media
 resolver, validation, selection, storage or public update path. Live explicit
@@ -33,7 +34,8 @@ On November 23 the user approved TwitterAPI.io for the first controlled trial,
 local review and commit, not production enablement. SocialData remains an
 alternative. The [trial preparation](./operations/twitterapi-release-preparation-2026-11-23.md)
 records the deployed replay-specific selector and remaining production approval
-boundaries. Credential configuration and trial execution are still pending.
+boundaries. The user chose to retain the current key on November 24; it is saved
+privately. Worker credential reload and trial execution are still pending.
 
 ## Request boundary
 
@@ -203,17 +205,19 @@ Release remains separately approved:
   passed explicit-Latest cursor recovery and discovered MP4 downloads. Three of
   six searches still returned 503; passing this access gate is not a sustained
   reliability or promotion claim. No denial was bypassed.
-- Rotate the chat-disclosed trial key before persistent use; keep it private.
+- Rotation was recommended for the chat-disclosed key; the user explicitly
+  chose to retain it on November 24. Keep it private; see the
+  [credential receipt](./operations/twitterapi-release-preparation-2026-11-23.md#private-credential-and-dry-run-preparation--november-24).
 - Migration `20261122_01_twitter_api_request_gate` and compatible API/worker
-  images are deployed and verified in production. Approve private credential
-  configuration and any resulting worker recreation separately; broad API
-  discovery stays off. No Compose file changed in this implementation.
+  images are deployed and verified in production. Private credential storage is
+  complete; approve worker recreation to load it separately. Broad API discovery
+  stays off. No Compose file changed in this implementation.
 - Verify source selection, request/candidate accounting and natural downstream
   publication. Keep old-browser dependencies until their histories drain.
 - A true single-event trial uses an explicitly prepared source-pinned replay.
   The global enable flag, one enabled replica or an alternate task queue does
   not isolate an event. The compatible operator/worker code is deployed, but the
-  worker client still needs an approved credential configuration before the
+  worker client still needs an approved credential reload before the
   trial; see the release preparation above.
 
 The account gate and finite request budget do not prove vendor reliability,

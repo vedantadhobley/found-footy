@@ -1,11 +1,13 @@
 # TwitterAPI.io release preparation — November 23, 2026
 
 **State:** API integration and source-pinned replay control are deployed in the
-production API and both workers at `942f2a21`, with discovery disabled and no
-API credential configured. The additive gate migration and scoped application
+production API and both workers at `942f2a21`, with discovery disabled. The
+existing API key is saved privately, but the workers have not reloaded it. The
+additive gate migration and scoped application
 release completed on November 24. The user approved TwitterAPI.io for the first
-controlled trial; credential configuration and trial execution still require
-separate per-action approvals. No key, cursor, signed media URL or production environment
+controlled trial and retaining/configuring the current key. Worker recreation
+and trial execution still require separate per-action approvals. No key, cursor,
+signed media URL or production environment
 value belongs in this document.
 
 ## Reviewed behavior
@@ -97,10 +99,12 @@ the fast gates validate the later source-control change.
    finite trial budget, without silently changing the normal
    fifteen-scan production policy. A real trial may publish or reject clips;
    it is not a read-only diagnostic.
-2. Rotate the chat-disclosed key before persistent use. Put it only in the
-   private production configuration through an approved mutation; never in Git,
-   workflow input, command arguments or logs. Verify remaining trial credits
-   and respect the trial's pacing; do not purchase or recharge implicitly.
+2. **Credential saved, November 24:** rotation was recommended because the key
+   appeared in chat, not because it was invalid or known compromised. The user
+   explicitly chose to retain it. It is saved only in private production
+   configuration, not Git, workflow input, command arguments or logs. Loading
+   it requires the separately approved worker recreation. Verify remaining trial
+   credits and respect pacing; do not purchase or recharge implicitly.
 3. **Complete, November 24:** the separately approved additive
    `20261122_01_twitter_api_request_gate` migration added one credential-fingerprint
    admission table. Receipts stay in existing downstream metadata. See the
@@ -196,5 +200,37 @@ the newly built `942f2a21` image through the workers' existing Compose setting.
 The private `.env` checksum was unchanged. Both workers still have API discovery
 disabled and no API key; the admission table remains empty. No paid API call,
 replay, manual fixture/media repair, frontend release or Git push was performed.
-Remaining acceptance is private rotated-key configuration and a separately
-approved source-pinned single-event trial, not broad discovery enablement.
+At release completion, private credential configuration and a separately
+approved source-pinned single-event trial remained pending, not broad discovery
+enablement. The next receipt records the user's decision to retain the key.
+
+## Private credential and dry-run preparation — November 24
+
+The user explicitly chose to retain the existing key after rotation was
+explained as a precaution. Only `TWITTERAPI_IO_API_KEY` and explicit
+`TWITTERAPI_IO_ENABLED=false`, with comments/spacing, were added to the private
+`.env`; all previous configuration lines were preserved. The file remains
+mode `0600`, Git-ignored and excluded from Docker build context. A private
+pre-change copy is retained in `/tmp/found-footy-twitter-key.ABU0E73g/`; this is
+temporary recovery evidence, not the durable backup system. No secret was
+printed or placed in command arguments.
+
+Compose validation passed. A read-only account-info GET accepted the current
+key and reported **94,015 bonus credits** and **zero purchased credits**. This
+did not issue a tweet search or purchase. The snapshot is not a future balance
+guarantee or sustained-provider-reliability proof.
+
+The deployed operator's read-only `fresh-search` dry run passed for Denis
+Bouanga's 85-minute goal, St. Louis CITY SC–LAFC, fixture `1649986`:
+
+- event: `677743e7-ca46-416a-ad49-300208b3196e`;
+- operation: `twitterapi-trial-20261124`;
+- source: explicit `twitterapi`;
+- existing and selected candidates: zero;
+- checklist: not prepared; no workflow started.
+
+The event retains its original observation time and normal validation pipeline.
+Both workers still run without the credential until their separately approved
+recreation. The global API switch stays off. Starting this exact replay and its
+finite paid-request allowance remain a separate approval; no search, replay or
+media mutation was made during preparation.

@@ -97,7 +97,8 @@ the current branch.
 ### FF-109 — restore broad video discovery after X search suspension
 
 - **Status:** `validating`, P1; replacement integration is deployed in production
-  API/workers at `942f2a21`, disabled and without an API credential. The user
+  API/workers at `942f2a21`, disabled. The current key is saved privately, pending
+  worker recreation to load it. The user
   initially tried TwitterAPI.io and supplied a private trial credential;
   the user approved TwitterAPI.io for the first controlled trial on November 23,
   without production enablement. SocialData remains an alternative. Account
@@ -134,11 +135,13 @@ the current branch.
   spent; its basic access gates passed, not sustained reliability or promotion.
   Next: keep the existing unbounded query, use the deployed
   source-pinned replay control described in the [trial preparation](./operations/twitterapi-release-preparation-2026-11-23.md),
-  rotate the selected chat-disclosed key, then approve private production
-  configuration and the scoped trial. The separately approved gate migration
+  reload the workers under explicit approval, then approve the scoped trial.
+  The user chose to retain the current key after rotation was explained as a
+  precaution; private credential storage and the Bouanga dry run are recorded
+  in the same preparation report. The separately approved gate migration
   and compatible API/worker rollout completed on November 24; static Twitter,
-  VNC and production configuration were preserved. No purchase, signup or
-  further paid probe is authorized by this implementation.
+  VNC and then-loaded production configuration were preserved. No purchase,
+  signup or further paid probe is authorized by this implementation.
 - **Acceptance:** repeated IDs cannot add support, provider failures cannot
   become empty searches, pagination/rate/spend are bounded, and at least one
   real discovered candidate must resolve/download through the retained path.
@@ -186,8 +189,8 @@ the current branch.
   Workflow race coverage proves fresh-head discovery, one-time old candidate
   ownership, cadence timers, cancellation and finite unavailable-budget stops.
 - **Next:** the gate migration and compatible worker/operator release are
-  deployed. Approve private credential configuration and the exact scoped trial,
-  then validate the FF-109 natural-event acceptance path.
+  deployed, and the key is saved privately. Approve worker credential reload and
+  the exact scoped trial, then validate the FF-109 natural-event acceptance path.
 
 ### FF-111 — replay retries mistake search progress for operation identity
 
@@ -203,8 +206,8 @@ the current branch.
   ESPN progress across retries and completion; changed-source/mode requests fail.
   Source-less legacy and candidate-only operations stay compatible. See the
   [decision](./decisions/2026-11-23-replays-pin-search-source.md).
-- **Next:** the compatible operator/worker release is deployed; private
-  credential configuration and the source-pinned trial remain gated. See the
+- **Next:** the compatible operator/worker release is deployed; worker credential
+  reload and the source-pinned trial remain gated. See the
   [trial preparation](./operations/twitterapi-release-preparation-2026-11-23.md).
 
 ### AUD-PROVIDER-ESPN — migrate the primary football provider
