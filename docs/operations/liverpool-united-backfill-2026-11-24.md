@@ -1,7 +1,8 @@
 # Liverpool–Manchester United backfill — November 24, 2026
 
-**State:** replay cancelled under separate user approval at 17:20:20 UTC after
-the historical-recall failure below. The exact
+**State:** replay cancelled under separate user approval at 17:20:20 UTC;
+separately approved four-share revocation and checklist closure completed at
+17:27:17 UTC. The historical-recall failure remains unresolved. The exact
 Szoboszlai 10′ event was empty before this operation. Do not treat a stored
 clock-unverified clip as confirmed visual evidence of the goal.
 
@@ -55,7 +56,7 @@ Read-only local media samples confirmed unrelated content in four shares:
 
 `s_291119d08cf3` shows Liverpool play, but the sampled frame does not prove the
 specific goal; its source post refers to Trey Nyoni. It needs fuller review,
-not rejection based on tweet text alone. No clip has been removed. Media was
+not rejection based on tweet text alone. At this review no clip had been removed. Media was
 read through existing endpoints into local temporary files; no model calls or
 production writes were used for this review.
 
@@ -67,7 +68,7 @@ is [FF-112](../todo.md#ff-112--historical-replay-can-exhaust-pages-before-reachi
 combined with the existing FF-003 clock-unverified semantic-admission weakness,
 not search HTTP failure or a stage-label defect. No policy changed silently.
 
-## Approved cancellation and final state
+## Approved cancellation
 
 The user explicitly approved stopping this replay only, without removing clips
 or affecting natural events. `tctl workflow cancel` targeted the exact workflow
@@ -78,14 +79,69 @@ requested stop, not an unexplained application crash.
 Final durable counters: 81 requests, eight completed scans, one unavailable
 request, no in-flight request or saved page receipt. Final outcomes: 222 Twitter
 rejects, one Twitter download failure, five promotions and one ESPN unbound-play
-reject. There are no pending candidates. All five public shares remain active,
-clock-unverified and support one; nothing was removed or purchased.
+reject. There were no pending candidates. At cancellation all five public shares
+remained active, clock-unverified and support one; nothing was removed or purchased.
 
-The replay checklist has no `completed_at`/outcome after cancellation. This is
+At cancellation the replay checklist had no `completed_at`/outcome; this was
 not a clean successful replay closure. Closing that exact cancelled checklist
-and removing any confirmed wrong shares require separately approved production
-repair. Do not rerun its command or start another historical event under the
-existing approval. Source query/semantic policy remains unchanged.
+and removing confirmed wrong shares required the separate approval recorded
+below. Do not rerun its command or start another historical event under the
+original approval. Source query/semantic policy remains unchanged.
+
+## Approved targeted cleanup
+
+The user then separately approved revoking only the four visually confirmed
+wrong shares listed above and closing this cancelled replay's exact checklist.
+At 17:27:17 UTC one guarded transaction applied `state=removed`, reason `policy`
+and `removed_at` to those four shares, and set the checklist's `completed_at`
+and outcome `canceled`. It did not remove the football event or report successful
+goal recovery.
+
+The operation rechecked the exact cancelled Temporal run before writing and
+used the placement path's event row lock. Transaction guards pinned fixture,
+event, share-to-asset identities, the fifth active share, replay operation/source/
+owner and drained counters. It refused another pending owner or candidate.
+Before/after fingerprints verified unchanged fixture/event, all asset rows,
+candidate evidence and other checklist rows; the fifth share's complete row was
+also unchanged. Replay metadata and its 81-request/eight-scan history remain
+intact. Explicit COMMIT and independent read-back passed.
+
+The bounded SQL and fixed-event helper are retained privately under
+`tmp/szoboszlai-cleanup-20261124/`. Applied SQL SHA-256:
+`bfe6a48d24cbdc0950bc0b90781a482ba51e77d7b1431a78d54d2d6bcc2b05cb`.
+The helper reuses the normal typed publisher and has no PostgreSQL or Garage
+access. Its offline build and existing producer contract tests passed; its
+check-only connection published nothing before the repair. After commit it
+published one `found-footy.prod.event.update` for this event/fixture, with broker
+receipt `2d0ab5c4-5e27-452b-a1cf-9cc7592536d4`. This proves broker publication,
+not receipt or rendering in a particular browser.
+
+Acceptance passed:
+
+- REST returns only `s_291119d08cf3`, rank one, with event phase `complete`.
+  That preserved clip is still not confirmed as the goal.
+- All four revoked media endpoints return **410**; the preserved endpoint
+  still returns **302**.
+- Zero open checklists and zero pending candidates remain for this event.
+- All five retained media assets, candidate outcomes and support values remain
+  unchanged. Media was not deleted; share rows retain the policy revocation.
+- No application restart/deploy, query change, model call, purchase or other
+  event repair was performed. This approval is consumed, not standing authority.
+
+## Pre-kickoff readiness
+
+Read-only checks after cleanup found API and both workers running `942f2a21`,
+healthy with zero restarts. Both workers have ESPN selection/native enforcement
+and Twitter API discovery enabled, with the credential present. Control reports
+ready and exposes `gemma-4-12b`; no inference was sent. The account endpoint
+reports 62,815 bonus credits and zero purchased credits.
+
+All seven upcoming November 24 fixtures retain native UCL routes. The first,
+Galatasaray–Aston Villa `1649987`, is staged for 17:45 UTC/12:45 New York; no
+reader lease before its activation window is expected. The three native source
+schedules are enabled and the three API-Football schedules remain paused.
+These checks are readiness evidence, not a guarantee of source coverage, clip
+relevance, model capacity at kickoff or natural goal-to-browser acceptance.
 
 ## Separate byline work
 

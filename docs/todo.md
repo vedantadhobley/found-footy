@@ -75,9 +75,13 @@ the current branch.
   semantic gate remains a separate issue; new near-live recall is not disproved
   by this historical test. The separately approved cancellation completed at
   17:20:20 UTC after 81 requests/eight scans/one unavailable request, with zero
-  pending candidates or in-flight request. Four confirmed wrong shares, the
-  fifth unconfirmed clip and the still-open cancelled checklist remain
-  untouched. Targeted share repair/checklist closure require separate approval.
+  pending candidates or in-flight request. A later separately approved cleanup
+  completed at 17:27:17 UTC: four visually confirmed wrong shares are policy-
+  removed, their endpoints return 410, and the exact cancelled checklist is
+  closed as `canceled`. The fifth unconfirmed clip and all retained media/audit
+  evidence remain unchanged; REST and one targeted event-update broker receipt
+  pass. This repairs the trial's public output, not the historical query or
+  semantic-admission policy. Further replays/repair need separate approval.
 
 ### FF-106 — add ESPN video candidates with durable source provenance
 
