@@ -1,12 +1,13 @@
 # TwitterAPI.io release preparation — November 23, 2026
 
 **State:** API integration and source-pinned replay control are deployed in the
-production API and both workers at `942f2a21`, with global discovery disabled.
+production API and both workers at `942f2a21`, enabled for new events on both workers.
 Both workers have loaded the retained key, and the separately approved Bouanga
 trial completed with a public clock-verified clip and no pending candidates.
 The additive gate migration, scoped application release and
-credential reload completed on November 24. Broader enablement and additional
-replays are not approved. No key, cursor,
+credential reload completed on November 24. The user separately approved
+new-event enablement, applied at 16:29:11 UTC. Additional historical replays,
+provider switches and purchases are not approved. No key, cursor,
 signed media URL or production environment
 value belongs in this document.
 
@@ -121,8 +122,9 @@ the fast gates validate the later source-control change.
    fifteen usable scans and no pending candidates. The normal pipeline produced
    a public clock-verified share and successful placement/completion updates.
 6. **Reported below:** latency, credit delta, candidate outcomes and public
-   projection are recorded. Broad enablement and further replays remain separate
-   approvals; the unused request allowance does not authorize another event.
+   projection are recorded. The user subsequently approved new-event enablement;
+   the receipt below distinguishes that action from the single-event trial.
+   Further historical replays and purchases remain separately gated.
 
 ## Read-only live check during preparation
 
@@ -337,6 +339,46 @@ individual browser receiving it were not measured.
 Both workers and API remained healthy with zero restarts. The sequential job's
 final preserved-container and private-configuration checks passed; its one-shot
 operator container removed itself, and no event browser was created. Global
-API discovery remains disabled, with the key loaded on both workers. Enabling
-new API discovery, further replay, provider switches and purchases remain outside
-this trial's approval.
+API discovery remained disabled at trial completion, with the key loaded on both
+workers. New-event enablement was outside the trial's approval and required the
+separate action below. Further replay, provider switches and purchases remain
+outside this trial's approval.
+
+## Production API enablement — November 24
+
+After reviewing acceptance, the user explicitly approved API search for new
+events and reloading only both workers. Preflight confirmed no running
+`EventWorkflow` or scoped browser, the completed `assets_surfaced` trial and
+the verified schema. The only private configuration changes were
+`TWITTERAPI_IO_ENABLED=false` to `true` and its explanatory comment. All other
+lines, including the existing key, were preserved; `.env` remains mode `0600`.
+A private pre-change copy is retained in
+`/tmp/found-footy-api-enable.Smw66TY8/` as temporary recovery evidence.
+
+The sequential enablement job started at **16:29:09 UTC** and returned explicit
+exit zero at **16:29:11 UTC**. Compose recreated only `worker`, without a build,
+pull or image change, at `942f2a212361689ad7d20ef7aea992302f821349`. Both workers
+verify `TWITTERAPI_IO_ENABLED=true`, a loaded credential, exact release identity,
+health, the schema ledger and three started poller lanes. NATS, Temporal, S3 and
+inference connected; there were no startup ERROR records or worker restarts.
+
+API, static Twitter, VNC, PostgreSQL, Garage, Temporal and its database/UI, and
+the operator UI retained their container identities, start times and restart
+counts. The REST snapshot passed. No frontend, source schedule, query, budget,
+model, validation gate, media object or existing event was manually changed.
+No historical replay, acceptance search or purchase was started by enablement.
+
+New eligible event workflows now select the API source; ESPN remains an
+independent producer into the same processing pipeline. New browser provisioning
+and browser maintenance work are suppressed by the enabled mode. Historical
+browser activities and cleanup dependencies remain available, and the running
+Twitter/VNC services were not stopped. Existing missed events are not
+automatically reopened by this flag.
+
+Startup inspection also saw ESPN acquisition warnings and already-started
+workflow conflicts. The inspected acquisition warnings concerned ten matches
+from November 21–22, all already `ft` but still `active`: protocol 404 or
+transport failures on retained readers. This is the previously recorded native
+retirement issue, not evidence that today's search-source change repaired or
+caused it; no fixture/reader repair was performed here. Ordinary new-event API
+acceptance and sustained behavior still need observation.

@@ -134,7 +134,8 @@ additive migration and scoped Compose release that preserved an open VNC session
 it does not change the default release script's VNC behavior below.
 
 [Twitter API discovery](./twitter-api.md) is deployed in API/both workers at
-`942f2a21`, but remains globally disabled. The existing API credential was saved
+`942f2a21` and enabled for new events on both workers. The existing API credential
+was saved
 privately and loaded through an approved worker-only recreation on November 24;
 its worker-owned
 `TWITTERAPI_IO_*` settings are in `.env.example`. No production Compose file
@@ -148,7 +149,10 @@ replaced only API and workers, preserving static Twitter, VNC and stateful servi
 It also built the matching future-fleet image referenced by the new workers.
 The separately approved [Bouanga trial](./operations/twitterapi-release-preparation-2026-11-23.md#final-acceptance)
 completed with a public clock-verified clip, successful update publication and
-no pending work. No broader source enablement or additional replay is approved.
+no pending work. Subsequent [new-event enablement](./operations/twitterapi-release-preparation-2026-11-23.md#production-api-enablement--november-24)
+changed only the private enable flag/comment and recreated both workers at the
+same image. API, static Twitter, VNC and stateful services remained untouched.
+Additional historical replays and purchases were not authorized.
 The bounded [Latest/cursor and media acceptance](./operations/twitterapi-acceptance-2026-11-22.md)
 passed basic access; sustained reliability and natural promotion remain unproven.
 Keep the private key configured until recorded API histories drain, even after

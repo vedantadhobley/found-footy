@@ -97,8 +97,8 @@ the current branch.
 ### FF-109 — restore broad video discovery after X search suspension
 
 - **Status:** `validating`, P1; replacement integration is deployed in production
-  API/workers at `942f2a21`, globally disabled. Both workers loaded the retained
-  key, and the approved source-pinned Bouanga trial completed with a public
+  API/workers at `942f2a21`, enabled for new events on both workers. Both loaded
+  the retained key, and the approved source-pinned Bouanga trial completed with a public
   clock-verified clip and no pending candidates. The user
   initially tried TwitterAPI.io and supplied a private trial credential;
   the user approved TwitterAPI.io for the first controlled trial on November 23,
@@ -137,7 +137,8 @@ the current branch.
   Next: keep the existing unbounded query, use the deployed
   source-pinned replay control described in the [trial preparation](./operations/twitterapi-release-preparation-2026-11-23.md),
   review the completed [Bouanga trial](./operations/twitterapi-release-preparation-2026-11-23.md#final-acceptance)
-  before separately approving broad API discovery. It finished fifteen usable
+  and monitor ordinary events following the separately approved new-event
+  enablement at 16:29:11 UTC. The trial finished fifteen usable
   scans with 25 requests, one recovered 503 and stable support seven on its
   public verified clip. No new query policy or purchase is approved.
   The user chose to retain the current key after rotation was explained as a
@@ -153,7 +154,8 @@ the current branch.
   used the newly supplied key: four successful pages, two upstream 500s, eighty
   distinct native-video posts and two downloads, including one metadata pass.
   It is not an implemented application adapter or a proven reliability winner.
-  FF-110 is fixed/tested and deployed, with API discovery still disabled. The
+  FF-110 is fixed/tested and deployed, with API discovery enabled for new events.
+  The
   approved
   [paired follow-up](./operations/twitter-provider-comparison-2026-11-22.md)
   used six search calls each: TwitterAPI.io succeeded six times, SocialData four
@@ -169,12 +171,13 @@ the current branch.
   inside both filtered pages' returned clock range; unvisited continuations
   prevent declaring permanent suppression or complete recall. No query-policy
   change is cleared. That allowance is spent. The user subsequently approved
-  TwitterAPI.io for the first controlled trial; broad enablement remains gated.
+  TwitterAPI.io for the first controlled trial, then separately approved and
+  applied new-event enablement on November 24. Query-time filtering stays unchanged.
 
 ### FF-110 — failed API continuations can starve fresh searches
 
 - **Status:** `validating`, P1; fixed, tested and deployed at `942f2a21`, with API
-  discovery still disabled. This flaw was found before API production enablement.
+  discovery enabled for new events. This flaw was found before production enablement.
 - **Cause:** the new page producer retains a continuation across failed retry
   bursts and normal-cadence yields. Every later request retries that cursor,
   so newer first-page posts cannot be discovered until it works or the total
@@ -225,6 +228,11 @@ found three terminal fixtures still active while readers repeat
 `catch_up_timeout`. Retirement/recovery remains an unresolved runtime symptom,
 separate from the suspended account's failed video searches. No fixture was
 manually completed or reader reset during that inspection.
+
+The November 24 [API enablement check](./operations/twitterapi-release-preparation-2026-11-23.md#production-api-enablement--november-24)
+also mapped protocol-404/transport warnings to ten November 21–22 matches still
+`active` despite `ft`. That rollout changed only Twitter source configuration;
+it did not repair native reader retirement or establish its root cause.
 
 - **Status:** `validating` — ESPN selected; pure observations, native decoder and
   bounded reader implemented/tested offline November 6; source-storage foundation

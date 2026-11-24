@@ -1,6 +1,6 @@
 # Twitter search uses durable API pages
 
-Date: 2026-11-22. Status: accepted for local implementation; production off.
+Date: 2026-11-22. Status: accepted; enabled for new production events on 2026-11-24.
 Issue: [FF-109](../todo.md#ff-109--restore-broad-video-discovery-after-x-search-suspension).
 
 ## Context
@@ -61,3 +61,11 @@ or authorize production writes. The
 [release preparation](../operations/twitterapi-release-preparation-2026-11-23.md)
 requires a narrow event selector before claiming one-event enablement; the
 existing global switch is not that control.
+
+On November 24 the separately approved source-pinned Bouanga trial completed
+with public placement, fifteen usable scans, one recovered 503 and no pending
+candidates. The user then explicitly approved new-event API enablement and a
+worker-only reload. That configuration-only action completed at 16:29:11 UTC;
+see the [enablement receipt](../operations/twitterapi-release-preparation-2026-11-23.md#production-api-enablement--november-24).
+The code/template default remains off. No automatic provider fallback, purchase
+or historical replay is authorized by enabling new-event discovery.

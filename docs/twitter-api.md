@@ -1,11 +1,11 @@
 # Twitter API discovery
 
-**State:** deployed in the production API/workers at `942f2a21` on November 24,
-but globally disabled. Both workers loaded the retained key, and the separately
+**State:** deployed at `942f2a21` and enabled for new production events on both
+workers on November 24. Both workers loaded the retained key, and the separately
 approved Bouanga trial completed through a public clock-verified clip. The
 additive gate migration is also applied; static Twitter and VNC were not
 replaced. See the
-[deployment receipt](./operations/twitterapi-release-preparation-2026-11-23.md#production-application-deployment--november-24).
+[enablement receipt](./operations/twitterapi-release-preparation-2026-11-23.md#production-api-enablement--november-24).
 TwitterAPI.io replaces only X search. It does not replace the existing media
 resolver, validation, selection, storage or public update path. Live explicit
 Latest succeeded after an unchanged retry; its cursor request returned 503.
@@ -32,7 +32,8 @@ The subsequent [time-filter comparison](./operations/twitter-time-filter-compari
 used eight calls each and recovered upstream errors on unchanged retries.
 Both accepted `since_time:`, but incomplete continuations and one interior
 known-ID absence do not clear filtered recall. The application query remains
-unbounded; final provider selection is still open.
+unbounded. TwitterAPI.io is now the selected production X-search source;
+SocialData remains an alternative, not an automatic fallback.
 
 On November 23 the user approved TwitterAPI.io for the first controlled trial,
 local review and commit, not production enablement. SocialData remains an
@@ -41,7 +42,8 @@ records the deployed replay-specific selector and remaining production approval
 boundaries. The user chose to retain the current key on November 24; it is saved
 privately. Both workers loaded it on November 24, and the first source-pinned
 production trial completed with `assets_surfaced` and no pending candidates.
-Broad enablement remains gated.
+The user then separately approved enablement for new events and a worker-only
+reload, completed at 16:29:11 UTC. This does not replay earlier missed events.
 
 ## Request boundary
 
@@ -163,6 +165,9 @@ TWITTERAPI_IO_MAX_PAGES=10
 TWITTERAPI_IO_MAX_PAGE_ATTEMPTS=3
 ```
 
+The checked template and code default remain off. The separately approved
+private production override is `TWITTERAPI_IO_ENABLED=true` on both workers.
+
 The six-second interval is conservative for the observed trial limit of one
 request per five seconds; it is not a paid-plan throughput claim. Approved
 operator tuning may change it after allowance acceptance. Construction does
@@ -204,7 +209,7 @@ observation-write failure without premature completion. Accepted/rejected API
 candidates also traverse the normal hashing, vision, placement and publication
 workflow checks; vision rejection cannot place a clip.
 
-Release remains separately approved:
+Release and acceptance boundaries:
 
 - Complete repository gates and review the exact source/diff.
 - The approved [bounded live test](./operations/twitterapi-acceptance-2026-11-22.md)
@@ -216,8 +221,8 @@ Release remains separately approved:
   [credential receipt](./operations/twitterapi-release-preparation-2026-11-23.md#private-credential-and-dry-run-preparation--november-24).
 - Migration `20261122_01_twitter_api_request_gate` and compatible API/worker
   images are deployed and verified in production. Private credential storage is
-  complete, and the separately approved worker recreation loaded it. Broad API
-  discovery stays off. No Compose file changed in this implementation.
+  complete. The separately approved worker-only recreation enabled API discovery
+  for new production events on November 24. No Compose file changed.
 - Verify source selection, request/candidate accounting and natural downstream
   publication. The controlled trial passed through public REST and measured
   placement/completion publication; ordinary-event acceptance remains pending.
@@ -225,8 +230,10 @@ Release remains separately approved:
 - A true single-event trial uses an explicitly prepared source-pinned replay.
   The global enable flag, one enabled replica or an alternate task queue does
   not isolate an event. The compatible operator/worker code and credential are
-  loaded. The exact approved Bouanga operation completed; no additional replay
-  or global enablement is approved. See the release preparation above.
+  loaded. The exact approved Bouanga operation completed; subsequent new-event
+  enablement was separately approved and applied. Additional historical replays,
+  purchases and provider switches still require their own authority. See the
+  release preparation above.
 
 The account gate and finite request budget do not prove vendor reliability,
 coverage, redistribution rights or a particular browser's receipt of updates.
