@@ -23,11 +23,13 @@ depend on API-Football's fixture list or canonical IDs:
 5. Optional country enrichment verifies the summary's competition ID/slug
    against the fixed core league resource. It does not supply a matchweek.
 
-The locally implemented, not-yet-deployed
+The worker-deployed
 [explicit-stage parser](./decisions/2026-11-24-native-stage-labels-use-explicit-season-titles.md)
 reads verified stage suffixes from that same summary header. It adds no request
 or import write exception. Existing protected/completed rows remain protected;
 missing generic-season matchweeks remain unknown.
+The [stage rollout](./operations/espn-stage-label-rollout-2026-11-24.md)
+records live acceptance separately from existing-row refresh and repair.
 
 **Deployed follow-up, `c1794f5f`:** the
 [optional-metadata decision](./decisions/2026-11-20-native-optional-metadata-preserves-known-facts.md)

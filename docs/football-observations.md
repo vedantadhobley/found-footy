@@ -189,7 +189,7 @@ The match decoder selects the competition whose ID matches `header.id`. It
 requires two different, explicitly identified home/away teams; array order does
 not supply orientation. It reads the league ID/slug/name and season year. It does
 not misread `season.type` as a year or `groups` as a round: the retained documents
-include stale group labels. The locally implemented, not-yet-deployed
+include stale group labels. The worker-deployed
 [stage-title parser](./decisions/2026-11-24-native-stage-labels-use-explicit-season-titles.md)
 accepts only an explicit bounded suffix after the exact header season and league
 name. Generic, malformed or ambiguous titles leave round unknown; this adds no

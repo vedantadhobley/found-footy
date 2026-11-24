@@ -1,10 +1,11 @@
 # ESPN acquisition adapter
 
-**Implementation state:** production workers run `de256d0d` after the
-[November 24 paid-pacing release](./operations/twitterapi-paid-pacing-rollout-2026-11-24.md);
-API remains on `942f2a21`. Native source behaviour is unchanged by that retry fix;
-initial production ingestion passed and native source schedules are enabled.
-The stage-label acquisition below is implemented locally, not deployed.
+**Implementation state:** production workers run `44a17fde` after the
+[November 24 stage-label release](./operations/espn-stage-label-rollout-2026-11-24.md);
+API remains on `942f2a21`. The release retains the
+[paid-pacing fix](./operations/twitterapi-paid-pacing-rollout-2026-11-24.md)
+and adds explicit-stage acquisition. Initial production ingestion passed and
+native source schedules are enabled.
 The [fixture owner](./orchestration/football-feed.md) connects acquisition,
 storage, timers and the existing pipeline. Reviewed legacy bindings are applied,
 with reader eligibility enforced separately. Follow the
@@ -110,15 +111,15 @@ Native round acquisition remains missing, but absence is not universal:
 - Nashville–Cincinnati `1649979`, native match `401933731`, carries explicit
   `Eastern Conference Playoffs - Round One` stage text in the summary season
   name and its exact core season-type resource
-  `usa.1/seasons/2026/types/8`. The decoder currently reads only season year;
-  this stage is an acquisition gap, not missing upstream data. Its country
+  `usa.1/seasons/2026/types/8`. At that inspection the decoder read only season
+  year; this was an acquisition gap, not missing upstream data. Its country
   remains genuinely absent in the checked league resource.
 
 This investigation made no application change or production repair. The
-following local slice acquires explicit stages; domestic matchweek sourcing
+following deployed slice acquires explicit stages; domestic matchweek sourcing
 remains unresolved.
 
-### Local explicit-stage acquisition — November 24
+### Explicit-stage acquisition — November 24
 
 The [stage-label decision](./decisions/2026-11-24-native-stage-labels-use-explicit-season-titles.md)
 adds a pure shared-header parser, with no extra upstream request. A positive
@@ -137,9 +138,14 @@ Unscoped groups and opaque stage IDs remain excluded.
 Rich observations, initial schedule decoding and exact refresh share this
 parser. Existing canonical merges and REST round fields need no new schema or
 consumer contract; offline tests cover the path through public reads and later
-live omission preservation. This code is **not deployed**. Existing protected
-or completed rows are not automatically repaired; that requires a separately
-approved metadata operation. META-04's domestic matchweek gap remains open.
+live omission preservation. Both workers run this code at `44a17fde` from
+18:18:32 UTC. Galatasaray–Villa `1649987` naturally acquired `League Phase`;
+reader readiness and the REST label pass. At 18:21 UTC the six upcoming UCL
+fixtures remained blank, awaiting the next normal 18:30 UTC schedule refresh.
+Existing protected or completed rows are not automatically repaired; that
+requires a separately approved metadata operation. META-04's domestic matchweek
+gap remains open. The [rollout receipt](./operations/espn-stage-label-rollout-2026-11-24.md)
+separates observed live acceptance from pending schedule/backfill coverage.
 
 ### Optional country enrichment
 

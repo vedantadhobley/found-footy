@@ -131,7 +131,9 @@ Fixture tests preserve acquired stage text through later live omissions; public
 tests pin the unchanged round/label/kind across snapshot, search and targeted
 reads. These tests use no live provider, model or production resource. The
 [stage acquisition](./decisions/2026-11-24-native-stage-labels-use-explicit-season-titles.md)
-is locally tested, not deployed.
+passed focused short race suites on the clean release source; its
+[worker rollout](./operations/espn-stage-label-rollout-2026-11-24.md)
+also verified natural live projection, not a completed-history backfill.
 
 Native reader tests use actual localhost HTTP/WebSocket peers, not public
 subscriptions: C/S ordering/SID correlation, H/R/P/I continuity, replay-end versus

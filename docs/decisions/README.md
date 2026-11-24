@@ -19,7 +19,7 @@ New decisions after the frozen archive:
   worker-only rollout complete, no query or schema change.
 - [Native stage labels use explicit season titles](./2026-11-24-native-stage-labels-use-explicit-season-titles.md)
   — acquires verified fixture-scoped stage suffixes through shared decoding,
-  without inventing matchweeks or adding upstream requests; locally tested.
+  without inventing matchweeks or adding upstream requests; deployed to workers.
 - [Replays pin their explicit search source](./2026-11-23-replays-pin-search-source.md)
   — one prepared API replay with global admission off; source identity stays
   fixed while retryable runtime progress and receipts survive unchanged.

@@ -101,6 +101,9 @@ decision supersedes an older target design).
 
 ## Historical evidence
 
+- [ESPN stage-label rollout](./operations/espn-stage-label-rollout-2026-11-24.md)
+  — worker-only deployment, verified natural live byline and separate pending
+  scheduled refresh, completed-row repair and domestic-matchweek limits.
 - [TwitterAPI paid pacing rollout](./operations/twitterapi-paid-pacing-rollout-2026-11-24.md)
   — isolated retry fix, verified credit purchase, 100 ms shared admission and
   worker-only rollout with live ESPN reader recovery; no stage-label deployment.

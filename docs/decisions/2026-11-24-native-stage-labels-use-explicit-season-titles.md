@@ -1,7 +1,8 @@
 # Native stage labels use explicit season titles
 
-**Date:** November 24, 2026. **State:** implemented and tested locally; not
-deployed. Extends the [optional-metadata decision](./2026-11-20-native-optional-metadata-preserves-known-facts.md)
+**Date:** November 24, 2026. **State:** deployed to both workers at `44a17fde`;
+live UCL stage verified in the [rollout receipt](../operations/espn-stage-label-rollout-2026-11-24.md).
+Extends the [optional-metadata decision](./2026-11-20-native-optional-metadata-preserves-known-facts.md)
 and the [round-label investigation](../espn.md#november-22-round-label-follow-up).
 
 ## Decision
@@ -52,5 +53,5 @@ remains open under META-04 in the [issue register](../todo.md).
 
 Offline regressions cover strict title parsing, rich/schedule/refresh decoding,
 live omission preservation and snapshot/search/targeted API projection. No
-provider or inference calls are required by these tests. Production rollout and
-historical repair remain separate approvals.
+provider or inference calls are required by these tests. The approved worker
+rollout completed at 18:18:32 UTC; historical repair remains a separate approval.

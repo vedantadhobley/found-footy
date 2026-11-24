@@ -130,12 +130,14 @@ the current branch.
 
 - **Paid pacing follow-up:** verified purchase and approved
   [worker-only rollout](./operations/twitterapi-paid-pacing-rollout-2026-11-24.md)
-  completed at 18:04:24 UTC. Workers run `de256d0d`, API remains `942f2a21`.
+  completed at 18:04:24 UTC with worker `de256d0d`. The later
+  [stage release](./operations/espn-stage-label-rollout-2026-11-24.md) moves
+  workers to `44a17fde` and retains that fix; API remains `942f2a21`.
   The shared production interval is 100 ms (roughly ten requests/second), with
   one-/two-second failure backoff independent of throughput. Native reader
   recovery passes; new natural multi-event throughput/reliability acceptance
   remains. Queries, budgets and semantic gates are unchanged; FF-112/FF-003
-  remain open. Pending stage-label acquisition was not deployed.
+  remain open. Stage acquisition shipped separately at 18:18:32 UTC.
 - **Status:** `validating`, P1; replacement integration is deployed in production
   API/workers at `942f2a21`, enabled for new events on both workers. Both loaded
   the retained key, and the approved source-pinned Bouanga trial completed with a public
@@ -495,10 +497,14 @@ it did not repair native reader retirement or establish its root cause.
   consumer contract.
   Matchweek/stage coverage (META-04) remains partly unresolved. The
   [explicit-stage slice](./decisions/2026-11-24-native-stage-labels-use-explicit-season-titles.md)
-  is implemented and tested locally, **not deployed**: exact season/league
+  is deployed to both workers at `44a17fde`: exact season/league
   title suffixes supply UCL/MLS stage labels through schedule and live decoding,
   with no extra HTTP request, migration or consumer change. Wrong/ambiguous
   titles stay unknown; protected/completed rows need a separately approved repair.
+  The [stage rollout](./operations/espn-stage-label-rollout-2026-11-24.md)
+  verifies `League Phase` on live Galatasaray–Villa. At 18:21 UTC the six
+  upcoming UCL rows awaited their first post-release scheduled refresh;
+  completed Nashville remains a separate verified metadata repair.
   New-fixture domestic matchweeks remain unsourced. Six checked European
   domestic league resources expose country; four checked MLS/international
   resources do not.
@@ -514,8 +520,8 @@ it did not repair native reader retirement or establish its root cause.
   All 54 REST projections pass; the two unsupported MLS countries and 22 native
   matchweeks remain unknown. Any further repair/publication needs new approval.
   The [November 22 follow-up](./espn.md#november-22-round-label-follow-up)
-  confirms preservation still holds and the deployed decoder lacks round
-  acquisition. The local slice now acquires MLS's verified fixture-scoped Round
+  confirmed preservation still held while round acquisition was missing.
+  The deployed slice now acquires MLS's verified fixture-scoped Round
   One and UCL's League Phase; the checked EPL source still has no explicit matchweek.
 - **Writer-isolation slice:** Guarded legacy mutations, direct fixture/event
   writes and health receipts now reject native provenance/current authority
