@@ -1,11 +1,11 @@
 # TwitterAPI.io release preparation — November 23, 2026
 
-**State:** local integration and source-pinned replay control implemented/tested;
-the additive production gate migration was applied on November 24. Application
-images, configuration and discovery enablement are unchanged. The user approved
-TwitterAPI.io for the first controlled trial, local review and commit. Production
-environment changes, deployment and trial execution still require separate
-per-action approvals. No key, cursor, signed media URL or production environment
+**State:** API integration and source-pinned replay control are deployed in the
+production API and both workers at `942f2a21`, with discovery disabled and no
+API credential configured. The additive gate migration and scoped application
+release completed on November 24. The user approved TwitterAPI.io for the first
+controlled trial; credential configuration and trial execution still require
+separate per-action approvals. No key, cursor, signed media URL or production environment
 value belongs in this document.
 
 ## Reviewed behavior
@@ -104,11 +104,13 @@ the fast gates validate the later source-control change.
 3. **Complete, November 24:** the separately approved additive
    `20261122_01_twitter_api_request_gate` migration added one credential-fingerprint
    admission table. Receipts stay in existing downstream metadata. See the
-   migration receipt below; application rollout is still pending.
-4. Approve the exact clean immutable release and scoped configuration changes.
-   Keep global API admission off and preserve stateful services, source readers,
-   old workflow dependencies and the existing VNC session unless explicitly
-   approved otherwise. Verify the current deployment window, not an old count.
+   migration receipt below.
+4. **Application release complete, November 24:** the separately approved
+   `942f2a21` rollout replaced only API and both workers. Global API discovery
+   remains off, and no private configuration changed. Static Twitter, VNC and
+   stateful services were preserved; see the deployment receipt below.
+   Credential configuration and any resulting worker recreation remain separate
+   approvals. Verify the current deployment window, not an old count.
 5. Approve starting the exact single-event trial. Observe the recorded source,
    request/error counters, fixed boundary, candidate ownership, normal download,
    filters, OCR, hashing/selection, placement and public event update. A terminal
@@ -150,9 +152,49 @@ and restart counts were unchanged. API and both worker health endpoints returned
 No provider/model request, replay, application deployment or environment edit
 was made.
 
-**Restart boundary:** running images remain at `39e94571`. Their startup gate
-rejects this newer migration ledger, even though the additive table does not
-affect their running queries. Deploy compatible images before a planned worker
-or API restart; do not describe the old image as a schema-compatible rollback.
-That deployment and private credential configuration remain separately approved
-next stages. The existing VNC session must remain untouched.
+**Restart boundary at migration:** API and workers still ran `39e94571`, whose
+startup gate rejects the newer migration ledger even though the additive table
+does not affect running queries. The compatible deployment below closes this
+restart gap; the old image remains unsuitable for schema-compatible rollback.
+
+## Production application deployment — November 24
+
+The user separately approved compatible API/worker images while keeping API
+discovery disabled and VNC untouched. A tracked sequential job started at
+**07:56:12 UTC**; replacement processes started at **07:56:39 UTC**, and the job
+then returned explicit success after release checks.
+Its exact clean source and image tag were
+`942f2a212361689ad7d20ef7aea992302f821349`; all binaries embed build time
+`2026-11-24T07:56:12Z`.
+
+Preflight confirmed no running `EventWorkflow` or scoped event browser, the
+applied gate schema and unchanged configured environment values apart from the
+expected image identities. The job built worker, API and a matching future-fleet
+Twitter image. The non-root Docker socket/scratch permission smoke passed, and
+the headless image declares no implicit volumes. No new live browser search was
+tested.
+
+The scoped Compose action was:
+
+```bash
+docker compose -f docker-compose.prod.yml up -d \
+  --no-deps --no-build --pull never --force-recreate --timeout 75 worker api
+```
+
+Only API and both workers were recreated. Their metrics verify exact source,
+tag, binary role and build time; health and REST snapshot checks passed, with
+zero restarts or startup ERROR records. Both workers connected to NATS, Temporal,
+storage and inference, and the operator binary reports the same source/build.
+Two watchdog start warnings were confirmed already-started conflicts for
+existing `FootballFeedWorkflow` executions, not new startup failures.
+
+Static Twitter remains at `39e94571`, and VNC at `0abefa08`. Their identities,
+start times and restart counts, plus those of PostgreSQL, Garage, Temporal and
+its database/UI, and the operator UI, were unchanged. Future event browsers use
+the newly built `942f2a21` image through the workers' existing Compose setting.
+
+The private `.env` checksum was unchanged. Both workers still have API discovery
+disabled and no API key; the admission table remains empty. No paid API call,
+replay, manual fixture/media repair, frontend release or Git push was performed.
+Remaining acceptance is private rotated-key configuration and a separately
+approved source-pinned single-event trial, not broad discovery enablement.

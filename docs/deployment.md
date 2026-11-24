@@ -133,14 +133,18 @@ settings and in-flight dependencies. The
 additive migration and scoped Compose release that preserved an open VNC session;
 it does not change the default release script's VNC behavior below.
 
-[Twitter API discovery](./twitter-api.md) is implemented locally but defaults
-off. Its worker-owned `TWITTERAPI_IO_*` settings are in `.env.example`; no
-production Compose or loaded environment was changed. Migration
+[Twitter API discovery](./twitter-api.md) is deployed in API/both workers at
+`942f2a21`, but remains disabled with no API credential. Its worker-owned
+`TWITTERAPI_IO_*` settings are in `.env.example`; no production Compose or loaded
+environment was changed. Migration
 `20261122_01_twitter_api_request_gate` adds one credential-scoped admission
 table; page progress uses existing checklist metadata. The separately approved
 migration was applied and verified on November 24; see the
-[receipt and old-image restart boundary](./operations/twitterapi-release-preparation-2026-11-23.md#production-migration-receipt--november-24).
-Compatible image rollout and source enablement still require separate approvals.
+[migration receipt](./operations/twitterapi-release-preparation-2026-11-23.md#production-migration-receipt--november-24).
+The separately approved [application rollout](./operations/twitterapi-release-preparation-2026-11-23.md#production-application-deployment--november-24)
+replaced only API and workers, preserving static Twitter, VNC and stateful services.
+It also built the matching future-fleet image referenced by the new workers.
+Credential configuration and the scoped trial still need separate approvals.
 The bounded [Latest/cursor and media acceptance](./operations/twitterapi-acceptance-2026-11-22.md)
 passed basic access; sustained reliability and natural promotion remain unproven.
 Keep the private key configured until recorded API histories drain, even after

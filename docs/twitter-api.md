@@ -1,9 +1,9 @@
 # Twitter API discovery
 
-**State:** implemented locally and default off; not deployed or enabled.
-The additive gate migration was applied in production on November 24; application
-images and configuration remain unchanged. See the
-[migration receipt](./operations/twitterapi-release-preparation-2026-11-23.md#production-migration-receipt--november-24).
+**State:** deployed in the production API/workers at `942f2a21` on November 24,
+but disabled and without an API credential. The additive gate migration is also
+applied; static Twitter and VNC were not replaced. See the
+[deployment receipt](./operations/twitterapi-release-preparation-2026-11-23.md#production-application-deployment--november-24).
 TwitterAPI.io replaces only X search. It does not replace the existing media
 resolver, validation, selection, storage or public update path. Live explicit
 Latest succeeded after an unchanged retry; its cursor request returned 503.
@@ -14,8 +14,8 @@ promotion remain unproven. See [FF-109](./todo.md#ff-109--restore-broad-video-di
 and the [probe evidence](./operations/twitterapi-search-support-2026-11-22.md).
 
 [FF-110](./todo.md#ff-110--failed-api-continuations-can-starve-fresh-searches)
-is fixed locally: an exhausted unavailable-page burst abandons its incomplete
-scan and returns to fresh Latest after normal cadence. Owned candidates,
+is fixed in the deployed code: an exhausted unavailable-page burst abandons its
+incomplete scan and returns to fresh Latest after normal cadence. Owned candidates,
 committed receipts and spent budgets remain intact. The
 [decision](./decisions/2026-11-22-failed-api-pages-yield-to-fresh-searches.md)
 records the reread/billing tradeoff. Both providers have returned upstream
@@ -32,8 +32,8 @@ unbounded; final provider selection is still open.
 On November 23 the user approved TwitterAPI.io for the first controlled trial,
 local review and commit, not production enablement. SocialData remains an
 alternative. The [trial preparation](./operations/twitterapi-release-preparation-2026-11-23.md)
-records the locally implemented replay-specific selector and production approval
-boundaries. Neither the selector nor the API integration is deployed.
+records the deployed replay-specific selector and remaining production approval
+boundaries. Credential configuration and trial execution are still pending.
 
 ## Request boundary
 
@@ -204,16 +204,17 @@ Release remains separately approved:
   six searches still returned 503; passing this access gate is not a sustained
   reliability or promotion claim. No denial was bypassed.
 - Rotate the chat-disclosed trial key before persistent use; keep it private.
-- Migration `20261122_01_twitter_api_request_gate` is applied and verified in
-  production. Approve the compatible image rollout and production environment
-  changes separately; the old running images cannot restart against the newer
-  schema ledger. No Compose change was made in this implementation.
+- Migration `20261122_01_twitter_api_request_gate` and compatible API/worker
+  images are deployed and verified in production. Approve private credential
+  configuration and any resulting worker recreation separately; broad API
+  discovery stays off. No Compose file changed in this implementation.
 - Verify source selection, request/candidate accounting and natural downstream
   publication. Keep old-browser dependencies until their histories drain.
 - A true single-event trial uses an explicitly prepared source-pinned replay.
   The global enable flag, one enabled replica or an alternate task queue does
-  not isolate an event. Deploy the compatible operator/worker code before
-  attempting the new flag; see the trial preparation above.
+  not isolate an event. The compatible operator/worker code is deployed, but the
+  worker client still needs an approved credential configuration before the
+  trial; see the release preparation above.
 
 The account gate and finite request budget do not prove vendor reliability,
 coverage, redistribution rights or a particular browser's receipt of updates.

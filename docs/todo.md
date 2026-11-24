@@ -96,8 +96,8 @@ the current branch.
 
 ### FF-109 — restore broad video discovery after X search suspension
 
-- **Status:** `validating`, P1; replacement integration is implemented locally,
-  default off and not deployed. The user
+- **Status:** `validating`, P1; replacement integration is deployed in production
+  API/workers at `942f2a21`, disabled and without an API credential. The user
   initially tried TwitterAPI.io and supplied a private trial credential;
   the user approved TwitterAPI.io for the first controlled trial on November 23,
   without production enablement. SocialData remains an alternative. Account
@@ -120,7 +120,7 @@ the current branch.
 - **Next:** the user requested online investigation before provider contact. The
   [support/research record](./operations/twitterapi-search-support-2026-11-22.md)
   confirms our format against the published SDK and now retains the approved
-  retry's explicit Latest success. The [local API ledger](./twitter-api.md)
+  retry's explicit Latest success. The [API ledger](./twitter-api.md)
   records shared account admission, finite request/cadence/retry bounds,
   durable paid-page receipts and owner-fenced recovery into the unchanged
   candidate pipeline. Fast gates, builds and affected offline/real-PG/workflow
@@ -132,13 +132,13 @@ the current branch.
   Keep support on
   hold. The separately approved six-search/three-download live allowance is now
   spent; its basic access gates passed, not sustained reliability or promotion.
-  Next: keep the existing unbounded query, use the locally implemented
+  Next: keep the existing unbounded query, use the deployed
   source-pinned replay control described in the [trial preparation](./operations/twitterapi-release-preparation-2026-11-23.md),
-  rotate the selected chat-disclosed key, then approve the exact production
-  configuration/rollout and scoped trial. The separately approved gate migration
-  was applied and verified on November 24; no application image or configuration
-  changed. No purchase, signup or further paid probe is authorized by this
-  implementation.
+  rotate the selected chat-disclosed key, then approve private production
+  configuration and the scoped trial. The separately approved gate migration
+  and compatible API/worker rollout completed on November 24; static Twitter,
+  VNC and production configuration were preserved. No purchase, signup or
+  further paid probe is authorized by this implementation.
 - **Acceptance:** repeated IDs cannot add support, provider failures cannot
   become empty searches, pagination/rate/spend are bounded, and at least one
   real discovered candidate must resolve/download through the retained path.
@@ -146,7 +146,8 @@ the current branch.
   used the newly supplied key: four successful pages, two upstream 500s, eighty
   distinct native-video posts and two downloads, including one metadata pass.
   It is not an implemented application adapter or a proven reliability winner.
-  FF-110 is now fixed/tested locally. The approved
+  FF-110 is fixed/tested and deployed, with API discovery still disabled. The
+  approved
   [paired follow-up](./operations/twitter-provider-comparison-2026-11-22.md)
   used six search calls each: TwitterAPI.io succeeded six times, SocialData four
   with two recovered upstream errors. One TwitterAPI.io page was unordered;
@@ -165,8 +166,8 @@ the current branch.
 
 ### FF-110 — failed API continuations can starve fresh searches
 
-- **Status:** `validating`, P1; fixed and tested locally, not deployed and not a
-  current-production bug.
+- **Status:** `validating`, P1; fixed, tested and deployed at `942f2a21`, with API
+  discovery still disabled. This flaw was found before API production enablement.
 - **Cause:** the new page producer retains a continuation across failed retry
   bursts and normal-cadence yields. Every later request retries that cursor,
   so newer first-page posts cannot be discovered until it works or the total
@@ -184,14 +185,13 @@ the current branch.
   normal failures, same-owner uncertain sends and replacement-run recovery.
   Workflow race coverage proves fresh-head discovery, one-time old candidate
   ownership, cadence timers, cancellation and finite unavailable-budget stops.
-- **Next:** the API gate migration is applied, but production application images
-  and configuration remain unchanged. Approve the compatible worker/operator
-  release and exact scoped trial, then validate the FF-109 natural-event
-  acceptance path.
+- **Next:** the gate migration and compatible worker/operator release are
+  deployed. Approve private credential configuration and the exact scoped trial,
+  then validate the FF-109 natural-event acceptance path.
 
 ### FF-111 — replay retries mistake search progress for operation identity
 
-- **Status:** `validating`, P2; fixed and tested locally, not deployed. The
+- **Status:** `validating`, P2; fixed, tested and deployed at `942f2a21`. The
   existing browser replay path is affected; production incidence was not measured.
 - **Cause:** `validateStoredReplayMetadata` requires `attempts_completed = 0`
   for search modes. Normal browser/API progress increments that same mutable
@@ -203,8 +203,8 @@ the current branch.
   ESPN progress across retries and completion; changed-source/mode requests fail.
   Source-less legacy and candidate-only operations stay compatible. See the
   [decision](./decisions/2026-11-23-replays-pin-search-source.md).
-- **Next:** deploy the compatible operator/worker release under explicit
-  approval before exercising the source-pinned trial. See the
+- **Next:** the compatible operator/worker release is deployed; private
+  credential configuration and the source-pinned trial remain gated. See the
   [trial preparation](./operations/twitterapi-release-preparation-2026-11-23.md).
 
 ### AUD-PROVIDER-ESPN — migrate the primary football provider
