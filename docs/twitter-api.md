@@ -52,8 +52,11 @@ TwitterAPI.io is now the selected production X-search source;
 SocialData remains an alternative, not an automatic fallback.
 
 The [post-migration acquisition review](./design/proposals/source-acquisition-refresh.md)
-proposes separate live/historical coverage and cost policies. The fifteen-scan
-policy, existing query and pinned running state below remain unchanged.
+proposes separate live/historical coverage and cost policies. The user selected
+the focused [live-media design](./design/proposals/live-media-discovery.md) next:
+paid live search, processing reuse and support/visibility; historical backfill
+is deferred. The fifteen-scan policy, existing query and pinned running state
+below remain unchanged.
 
 On November 24 the user forwarded a provider incident notice: recent search
 503s were acknowledged, recent recovery was reported at 98–99% success, and

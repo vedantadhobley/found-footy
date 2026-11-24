@@ -71,8 +71,9 @@ the current branch.
   40 validations and five public clips; first placement took 81.457 seconds,
   including the deliberate confirmation minute. Provider/processing success
   does not prove exact-event relevance, invoiced cost or React delivery.
-- **Next:** FF-113 is closed; settle the next acquisition/media policy.
-  Prioritize duplicated work and discarded inputs before
+- **Next:** FF-113 is closed; the user selected FF-114's live acquisition,
+  processing reuse and support/visibility design. Historical backfill is
+  deferred. Prioritize duplicated work and discarded inputs before
   speculative CPU/graph rewrites. Preserve proven invariants and test equivalent
   behavior; request/spend bounds and production operations remain explicit.
   Daily retention currently follows successful acquisition/effects, so early
@@ -80,9 +81,39 @@ the current branch.
   not an observed cleanup outage. Oversized ledgers and unverified historical
   acceptance claims remain documentation debt; this is not a full archive audit.
 
+### FF-114 — redesign live media acquisition, processing reuse and visibility
+
+- **Status:** `confirmed`, P2 improvement/design scope. Read-only measurement
+  and documentation are approved; no runtime policy, schema or rollout approved.
+- **Plan:** the focused [live-media design](./design/proposals/live-media-discovery.md)
+  separates paid live-window acquisition, exact-input OCR observation reuse,
+  source support and public eligibility. It owns the current design detail;
+  this register owns delivery status. Preserve sixty-second confirmation and
+  the existing pipeline rather than implementing a new source migration.
+- **Evidence:** the first natural API goal used 44 provider requests,
+  880 parsed observations including 183 repeats and forty validations. At the
+  21:53 UTC November 24 inspection, workers completed 92 successful calls over
+  ten minutes with no model-call failures; Control had two occupied 12B slots
+  and two waiters. Code permits repeated inference for later exact copies of
+  rejected media and repeats event-independent extraction across events.
+  Frequency and savings from fixing those paths are not yet measured.
+- **Visibility concern:** current popularity includes direct dHash support, not
+  exact-MD5 frequency alone. At 21:59 UTC, two unverified true singletons were
+  visible for Lucas Da Cunha's 29′ goal because no support-three clip existed
+  in that event. Forty-eight cohort singletons were hidden. This confirms the
+  policy distinction, not a proven filter defect. Review exact/media identity,
+  source types, direct support and the public projection before selecting a new
+  minimum. No blanket minimum-two rule or clip deletion is approved.
+- **Next:** finish the retained-evidence baseline and file/schema/recovery/test
+  plan, then review concrete policies before implementation. Keep paid search,
+  GPU demand and publication measurable separately; no new live paid/model
+  probe is included in the read-only design scope. Weighted graph quality,
+  query aliases, fixture lifecycle and historical repair remain separate work.
+
 ### FF-112 — historical replay can exhaust pages before reaching the event window
 
-- **Status:** `confirmed`, P2; no runtime fix or query-policy change approved.
+- **Status:** `confirmed`, P2; deferred while FF-114 prioritizes live media.
+  No runtime fix or query-policy change approved.
 - **Evidence:** the approved
   [Szoboszlai backfill](./operations/liverpool-united-backfill-2026-11-24.md)
   started November 24 for November 22's event

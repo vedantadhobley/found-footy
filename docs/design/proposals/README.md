@@ -7,6 +7,10 @@ work.
 
 ## Active proposals
 
+- [Live media discovery and reuse](./live-media-discovery.md) — FF-114's focused
+  live-search cost, reusable OCR observations, source-support semantics and
+  singleton-visibility design; historical backfill is deferred, with no runtime
+  policy, migration or deployment approved.
 - [Whole-application target review](./source-acquisition-refresh.md) — current
   November 24 review from football acquisition through public delivery, including
   discovery coverage/cost, validation, selection, storage and operations. It

@@ -37,6 +37,9 @@ decision supersedes an older target design).
   is the current target-model proposal from calendar discovery through processing,
   selection, retention and public updates. It distinguishes proposed policies,
   deployed behavior, the shipped FF-113 metadata/schedule slice and wider proposals.
+  Its focused next slice is the [live-media design](./design/proposals/live-media-discovery.md)
+  — paid live search, OCR reuse, support semantics and singleton visibility;
+  historical backfill is deferred and no runtime policy has changed.
 - **Retired Python source and docs — Git history.** The old `archive/` tree
   is preserved at revision `bfcbc42`; use the retrieval guide above. The frozen
   behavioral specification remains under `docs/design/`. Neither is a supported

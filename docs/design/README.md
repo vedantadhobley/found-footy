@@ -55,6 +55,9 @@ maps deployed ESPN/Twitter API paths through processing, selection, storage,
 retention and public delivery. It distinguishes confirmed gaps, performance
 hypotheses and undecided policies. The accepted FF-113 metadata and
 fixture-freshness slices are deployed; wider proposals authorize no runtime rollout.
+The current focused [live-media design](./proposals/live-media-discovery.md)
+records FF-114's paid acquisition, OCR demand/reuse and support/visibility review.
+Design and read-only measurement are approved; historical replay is deferred.
 
 [`proposals/README.md`](./proposals/README.md) classifies every proposal as an
 active design, shipped rationale, superseded topology, or a retired subsystem.

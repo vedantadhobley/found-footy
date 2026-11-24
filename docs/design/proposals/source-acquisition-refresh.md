@@ -12,6 +12,8 @@ The user explicitly broadened it after the FF-113 metadata slice: examine
 implemented and implicit source assumptions, concurrency, performance, recovery,
 storage, cleanup and public updates before continuing isolated patches. The
 subsequently approved fixture-freshness slice is deployed; wider changes remain proposals.
+The focused [live-media design](./live-media-discovery.md) now owns FF-114's
+paid search, OCR reuse and support/visibility review; backfill is deferred.
 
 This is the current architecture/policy review, not another provider migration.
 Track the metadata defect as FF-113 and this review as AUD-APPLICATION-SOURCES,
@@ -469,10 +471,10 @@ Bring back a small number of concrete, measured options for each delivery slice.
 4. **Refresh policy:** decide the visible horizon/freshness targets; deduplicate
    acquisition and test due selection, postponed resumption, shared Retry-After,
    controller caps and request ceilings. No unconditional full-season polling.
-5. **Media policy:** prioritize FF-112 historical coverage and FF-108 late native
-   intake separately from the live X lifetime choice. Preserve old Temporal
-   histories/version markers and pinned running policies. One policy change per
-   measured release; approved bounded provider acceptance precedes activation.
+5. **Media policy:** prioritize FF-114's live acquisition, OCR reuse and public
+   eligibility design; FF-112 backfill is deferred. FF-108 late native intake
+   remains separate. Preserve old histories/version markers and pinned running
+   policies; stage measured releases and source acceptance independently.
 6. **Processing/maintenance improvements:** measure the hypotheses above, then
    choose one equivalent-behavior improvement at a time. Keep quality-policy
    changes separate from throughput, storage and cleanup work.
