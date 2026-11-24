@@ -3,7 +3,7 @@
 **State:** the approved worker-only rollout completed at 18:18:32 UTC with
 explicit exit zero. Both workers run
 `44a17fde33831501b8d627d4b36bfc6bf732c7dd`. Natural live stage acquisition passes;
-upcoming-row refresh and historical repair are separate acceptance surfaces.
+scheduled refresh also passed at 18:30 UTC. Historical repair remains separate.
 
 ## Scope and validation
 
@@ -47,7 +47,7 @@ valid lease, fresh delivery at 18:21:25 UTC, first-half minute 36 and no recorde
 failure. The user also confirmed the visible byline. This is natural production
 decoding, not a SQL fill or a synthetic test.
 
-## Existing-row limits and next acceptance
+## Scheduled refresh acceptance and existing-row limits
 
 At that inspection, the six 20:00 UTC UCL fixtures remained in staging with blank
 rounds: `1649988`–`1649993` (Arsenal–Dortmund, Como–AEK, Slovan–Betis,
@@ -56,11 +56,19 @@ reader yet. Their exact fixture summaries supply `League Phase`; a fresh
 `all/summary?event=401915295` check also verifies the actual schedule-refresh
 route for Arsenal–Dortmund.
 
-Temporal's last slow refresh started at 18:15 UTC, before deployment. Its next
-normal execution is 18:30 UTC (13:30 Eastern). These rows are eligible for that
-refresh. Recheck stored and REST labels afterward rather than claiming that
-deploying code instantly backfilled all fixtures. Normal refresh publishes the
-existing fixture invalidation; no consumer change is required.
+The normal slow refresh ran from 18:30:00 to 18:30:01 UTC (13:30 Eastern).
+Independent SQL and targeted REST checks then confirmed `League Phase` on all
+six rows, in addition to the live fixture. Tomorrow's 17:45 UTC fixtures also
+refreshed. Its 20:00 UTC fixtures remained outside the existing 24-hour cutoff;
+this is not missing stage evidence. The user observed the visible updates.
+Normal refresh uses the existing fixture invalidation; no consumer change was
+required. These are natural writes, not a manually triggered refresh or repair.
+
+The later [acquisition review](../design/proposals/source-acquisition-refresh.md)
+records FF-113: ingestion assigns source state to future staged fixtures, then
+declines their general rediscovery merge. At 18:38 UTC all 33 native-bound staged
+rows had source state; 24 had blank rounds outside the slow-refresh horizon.
+Changing that metadata/schedule boundary is proposed, not part of this release.
 
 Completed Nashville–Cincinnati `1649979`, native `401933731`, has verified
 `Eastern Conference Playoffs - Round One` source text, but completed-row

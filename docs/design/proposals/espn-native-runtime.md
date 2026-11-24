@@ -1,5 +1,11 @@
 # ESPN-native runtime and cutover
 
+**Historical November 6–17 planning snapshot:** the source is now deployed.
+Current authority is the [source-cutover ledger](../../operations/football-source-cutover.md)
+and focused as-built ledgers. The [November 24 acquisition review](./source-acquisition-refresh.md)
+proposes the next metadata/freshness/media-policy changes without replacing the
+native reader architecture or authorizing a rollout.
+
 **Date:** November 6, 2026; updated November 17. **Status:** partially implemented
 runtime plan, not a shipped runtime or production authorization. Focused ledgers
 and decisions below define the accepted schema and timing increments.

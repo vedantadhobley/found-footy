@@ -33,6 +33,9 @@ decision supersedes an older target design).
   API-Football; [native runtime follow-up](./design/proposals/espn-native-runtime.md)
   covers feed ownership, recovery and remaining cutover gates. The missed
   November 9 target is historical; neither proposal describes deployed behavior.
+  The [post-migration acquisition review](./design/proposals/source-acquisition-refresh.md)
+  is the current proposal for metadata/write ownership, discovery freshness and
+  API-native media coverage/cost policy; it makes no runtime change.
 - **Retired Python source and docs — Git history.** The old `archive/` tree
   is preserved at revision `bfcbc42`; use the retrieval guide above. The frozen
   behavioral specification remains under `docs/design/`. Neither is a supported
@@ -102,8 +105,8 @@ decision supersedes an older target design).
 ## Historical evidence
 
 - [ESPN stage-label rollout](./operations/espn-stage-label-rollout-2026-11-24.md)
-  — worker-only deployment, verified natural live byline and separate pending
-  scheduled refresh, completed-row repair and domestic-matchweek limits.
+  — worker-only deployment, verified natural live and scheduled bylines,
+  and separate completed-row repair and domestic-matchweek limits.
 - [TwitterAPI paid pacing rollout](./operations/twitterapi-paid-pacing-rollout-2026-11-24.md)
   — isolated retry fix, verified credit purchase, 100 ms shared admission and
   worker-only rollout with live ESPN reader recovery; no stage-label deployment.

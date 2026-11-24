@@ -1,20 +1,13 @@
 # Media discovery
 
-**State:** source references and ESPN discovery are deployed at `39e94571` and
-enabled in production with US/desktop context. The code default remains off.
-Natural processing/publication has passed; browser receipt was not inspected.
-The existing X path remains. Reddit access is unaccepted. The user-selected
-TwitterAPI.io authentication, video metadata and a two-page cursor sample passed.
-An identical explicit Latest retry now passed after 503, but its cursor request
-failed with 503; a default-mode Go page was unordered. One selected clip received
-an explicit CDN geographic denial. The later
-[bounded implementation run](./operations/twitterapi-acceptance-2026-11-22.md)
-recovered an explicit-Latest cursor after 503 and downloaded three MP4s, all
-correctly rejected as portrait. Sustained reliability and natural promotion
-remain unaccepted. The
-[Twitter API adapter](./twitter-api.md) is implemented locally, default off and
-not deployed; Reddit has no implemented adapter. See the
-[coverage review](./operations/video-coverage-2026-11-22.md#replacement-x-access).
+**State:** source references and ESPN discovery shipped at `39e94571`, enabled
+in production with US/desktop context. Natural ESPN processing/publication has
+passed; browser receipt was not inspected. TwitterAPI.io search is now deployed
+and enabled for new events; its approved trial produced a public clock-verified
+clip. Current workers are `44a17fde`; the [Twitter API ledger](./twitter-api.md)
+owns release identity, shared pacing and remaining sustained-load acceptance.
+Both sources use the same candidate pipeline. Browser commands remain for
+retained histories; Reddit has no accepted feed or implemented adapter.
 See [FF-106](./todo.md#ff-106--add-espn-video-candidates-with-durable-source-provenance)
 and the [rollout record](./operations/espn-media-rollout-2026-11-22.md).
 
@@ -23,10 +16,14 @@ returned four successful pages and two upstream HTTP-500 errors; two clips
 downloaded and one passed metadata filtering. It is not an implemented adapter
 or a production provider change. Neither small, nonconcurrent vendor sample
 establishes sustained reliability. [FF-110](./todo.md#ff-110--failed-api-continuations-can-starve-fresh-searches)
-is fixed and tested locally: bounded continuation failure yields to fresh Latest
+is fixed in the deployed code: bounded continuation failure yields to fresh Latest
 without losing candidates or refunding request budgets. The user approved
-TwitterAPI.io for the first controlled trial on November 23; production remains
-unchanged and the required single-event selector is not implemented yet.
+TwitterAPI.io for the first controlled trial on November 23; the later
+[production enablement](./operations/twitterapi-release-preparation-2026-11-23.md#production-api-enablement--november-24)
+is complete, including the replay selector. The
+[acquisition review](./design/proposals/source-acquisition-refresh.md)
+proposes fixture-level late media and explicit source coverage policy; neither
+is implemented or enabled by that review.
 
 ## One candidate lifecycle
 

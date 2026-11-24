@@ -7,15 +7,20 @@ work.
 
 ## Active proposals
 
+- [Post-migration source acquisition](./source-acquisition-refresh.md) — current
+  November 24 review of deployed ESPN/Twitter API acquisition, FF-113's metadata
+  ownership gap, discovery/refresh policy, FF-112 historical coverage and FF-108
+  late media. Concrete delivery slices and unresolved choices; no runtime change.
 - [ESPN primary provider](./espn-primary-provider.md) — `AUD-PROVIDER-ESPN`
-  accepted provider choice with implementation design in progress: source/identity
-  separation, native semantics, delivery ownership and removal of API-Football.
-  [Native runtime and cutover](./espn-native-runtime.md) narrows the owned-reader,
-  identity-storage and timing-policy recommendations and conditional November 9
-  release gates; no live integration is shipped.
-  [Consumer nullability](./espn-consumer-nullability.md) records the local native
-  event minute/player-ID contract, state-only confirmation and verified
-  BFF/browser compatibility gaps; consumer implementation remains pending.
+  accepted and now deployed provider choice. The migration and
+  [native runtime/cutover](./espn-native-runtime.md) documents preserve planning
+  rationale, including the missed November 9 target; their historical local-only
+  statements are not current rollout status. Use the
+  [source-cutover ledger](../../operations/football-source-cutover.md) and focused
+  as-built ledgers for deployed behavior and remaining validation. The
+  [consumer-nullability proposal](./espn-consumer-nullability.md) preserves that
+  coordinated contract design; the current wire shape is in the
+  [API ledger](../../api.md).
 - [Shared Twitter request admission](./twitter-shared-admission.md) — FF-038
   existing-pattern research, verified Temporal 1.24 Signal/receipt and Firefox
   seams, partial-scan defects, and proposed first-release policy;

@@ -1,7 +1,8 @@
 # Twitter API discovery
 
-**State:** workers run `de256d0d` after the separately approved
-[paid-pacing rollout](./operations/twitterapi-paid-pacing-rollout-2026-11-24.md);
+**State:** workers run `44a17fde` after the separately approved
+[stage release](./operations/espn-stage-label-rollout-2026-11-24.md), retaining the
+[paid-pacing fix](./operations/twitterapi-paid-pacing-rollout-2026-11-24.md);
 API remains on `942f2a21`. API discovery was enabled for new production events on
 both workers on November 24. Both workers loaded the retained key, and the separately
 approved Bouanga trial completed through a public clock-verified clip. The
@@ -36,6 +37,10 @@ Both accepted `since_time:`, but incomplete continuations and one interior
 known-ID absence do not clear filtered recall. The application query remains
 unbounded. TwitterAPI.io is now the selected production X-search source;
 SocialData remains an alternative, not an automatic fallback.
+
+The [post-migration acquisition review](./design/proposals/source-acquisition-refresh.md)
+proposes separate live/historical coverage and cost policies. The fifteen-scan
+policy, existing query and pinned running state below remain unchanged.
 
 On November 23 the user approved TwitterAPI.io for the first controlled trial,
 local review and commit, not production enablement. SocialData remains an

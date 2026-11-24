@@ -1,5 +1,10 @@
 # ESPN as the primary football data provider
 
+**Historical migration design:** the planning status below predates production
+cutover. Use the [source-cutover ledger](../../operations/football-source-cutover.md)
+for shipped behavior and the [November 24 acquisition review](./source-acquisition-refresh.md)
+for current metadata, refresh and video-source policy proposals.
+
 **Status:** [provider choice accepted](../../decisions/2026-11-05-espn-becomes-primary-football-provider.md),
 November 5, 2026. The [pure observation contract](../../football-observations.md)
 and pure native rich-document decoding were implemented locally November 6;

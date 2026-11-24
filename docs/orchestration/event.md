@@ -9,7 +9,7 @@ histories without changing the X budget or public contract. Historical
 nil-reference commands retain X resolution; completed events are not replayed
 by deployment.
 
-The local default-off [Twitter API branch](../twitter-api.md) uses
+The deployed [Twitter API branch](../twitter-api.md), enabled for new events, uses
 `ff-109-twitterapi-page-search` and three separately registered activities:
 `StartTwitterAPISearch`, `FetchTwitterAPIPage` and `AckTwitterAPIPage`. It keeps
 the existing query and fixed search window, restores owner-fenced page state
@@ -22,10 +22,11 @@ without counting a usable scan or refunding spent budgets. Owned candidates and
 saved receipts remain intact; saved receipts need no repeat request. API mode
 provisions no new browsers. Historical browser
 commands, independent ESPN production and joined candidate completion remain.
-This branch is not deployed. Bounded live cursor/download access passed;
-production migration/rollout approvals and natural promotion remain outstanding.
+The controlled production trial passed through public promotion; natural
+multi-event reliability remains validating. Source-policy changes remain proposed
+in the [acquisition review](../design/proposals/source-acquisition-refresh.md).
 
-The local replay-source extension adds optional `replay_search_source` to
+The deployed replay-source extension adds optional `replay_search_source` to
 prepared operator inputs. `ff-109-replay-search-source-v1` gates the recovery
 read and input/source agreement; old history inputs and results keep that field
 absent. Only a matching exact pending operator search row can authorize an API
@@ -50,7 +51,8 @@ Runs a **producer + consumer concurrently** (`workflow.Go` + a
 consumer returns when search is done AND nothing is in flight (no idle
 timeout):
 
-**Producer** (the discovery search loop). `GetDiscoveryConfig` →
+**Retained browser producer** (historical discovery search loop).
+`GetDiscoveryConfig` →
 `FetchTeamAliases` (canonical name only; resolved aliases are disconnected) →
 `querybuilder.Build(player, canonical, nil)` → N usable observations × M
 spacing (`config.DiscoveryConfig`, default 15 × 60s) of

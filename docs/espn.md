@@ -140,12 +140,15 @@ parser. Existing canonical merges and REST round fields need no new schema or
 consumer contract; offline tests cover the path through public reads and later
 live omission preservation. Both workers run this code at `44a17fde` from
 18:18:32 UTC. Galatasaray–Villa `1649987` naturally acquired `League Phase`;
-reader readiness and the REST label pass. At 18:21 UTC the six upcoming UCL
-fixtures remained blank, awaiting the next normal 18:30 UTC schedule refresh.
+reader readiness and the REST label pass. The normal 18:30 UTC refresh then
+filled the six remaining UCL fixtures; targeted REST labels also pass. Tomorrow's
+later kickoffs remain outside slow refresh's 24-hour horizon. The
+[acquisition review](./design/proposals/source-acquisition-refresh.md) records
+FF-113's interaction between early ownership and metadata refresh eligibility.
 Existing protected or completed rows are not automatically repaired; that
 requires a separately approved metadata operation. META-04's domestic matchweek
 gap remains open. The [rollout receipt](./operations/espn-stage-label-rollout-2026-11-24.md)
-separates observed live acceptance from pending schedule/backfill coverage.
+separates observed live/scheduled acceptance from pending backfill coverage.
 
 ### Optional country enrichment
 

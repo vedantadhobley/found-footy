@@ -51,6 +51,24 @@ the current branch.
 
 ## Accepted provider migration
 
+### FF-113 — fixture metadata and schedule freshness are coupled to reader ownership
+
+- **Status:** `confirmed`, P2; design review only, no implementation approved.
+- **Evidence:** at 18:38 UTC on November 24, all 33 native-bound staging rows
+  had source state; 24 lay outside slow refresh's 24-hour horizon and had blank
+  rounds. `prepareFixtureFeedTx` assigns authority before reader eligibility;
+  `importBoundFootballFixture` then refuses general updates even on these staged
+  rows. Country has a narrow exception; stage and kickoff corrections do not.
+  Re-ingestion can fetch newer facts but skip their application. Today's normal
+  18:30 refresh filled all six remaining UCL stages, confirming the distinct path.
+- **Next:** settle the narrow metadata/schedule write split in the
+  [source-acquisition review](./design/proposals/source-acquisition-refresh.md),
+  with exact source/parent checks, protected football state and recoverable
+  notifications. Decide completed-row enrichment and the truthful byline when
+  round data is unavailable. A season fallback is proposed, not approved.
+  Initial blank-fill need not add a service or schema; wider freshness/correction
+  rules and any production repair require their own decision/approval.
+
 ### FF-112 — historical replay can exhaust pages before reaching the event window
 
 - **Status:** `confirmed`, P2; no runtime fix or query-policy change approved.
@@ -125,6 +143,9 @@ the current branch.
 - **Next:** separately approve the exact existing replay, then design a bounded
   fixture-shared late sweep. Do not extend every X/ESPN event search to hours or
   claim that an absent source inventory can be recovered.
+  The [acquisition review](./design/proposals/source-acquisition-refresh.md)
+  separates source-bound late intake from broad fresh-search replay and live X
+  collection policy; it does not approve a sweep or numerical cadence.
 
 ### FF-109 — restore broad video discovery after X search suspension
 
@@ -294,6 +315,10 @@ it did not repair native reader retirement or establish its root cause.
   Preserve public identities and media; replace provider-shaped inputs and
   heuristic ESPN event matching with source-native identity and explicit
   application generations.
+- **Post-cutover design:** [Source acquisition](./design/proposals/source-acquisition-refresh.md)
+  maps current metadata ownership, discovery/refresh horizons and source-specific
+  media coverage/cost policy. The user requested this focused design pass; it
+  does not approve new cadences, query operators or production mutations.
 - **Runtime recommendation:** [Owned feed and cutover plan](./design/proposals/espn-native-runtime.md)
   records the November 6 HTTP findings, per-fixture reader/queue ownership,
   replay-end readiness, typed identity storage, stale receipt-effect fencing and
@@ -502,9 +527,10 @@ it did not repair native reader retirement or establish its root cause.
   with no extra HTTP request, migration or consumer change. Wrong/ambiguous
   titles stay unknown; protected/completed rows need a separately approved repair.
   The [stage rollout](./operations/espn-stage-label-rollout-2026-11-24.md)
-  verifies `League Phase` on live Galatasaray–Villa. At 18:21 UTC the six
-  upcoming UCL rows awaited their first post-release scheduled refresh;
-  completed Nashville remains a separate verified metadata repair.
+  verifies `League Phase` on live Galatasaray–Villa and all six remaining UCL
+  fixtures after the normal 18:30 refresh. FF-113 records why farther-ahead
+  owned staging rows still wait for the refresh horizon; completed MLS metadata
+  remains a separate verified repair unless a new enrichment rule is approved.
   New-fixture domestic matchweeks remain unsourced. Six checked European
   domestic league resources expose country; four checked MLS/international
   resources do not.
