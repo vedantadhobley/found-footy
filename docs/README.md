@@ -108,6 +108,9 @@ decision supersedes an older target design).
 
 ## Historical evidence
 
+- [Live media processing baseline](./operations/live-media-baseline-2026-11-24.md)
+  — completed-event search repetition, repeated identical-file OCR, queue delays
+  and support-threshold counterfactuals; informs FF-114 without a runtime change.
 - [Twitter fixed-window comparison](./operations/twitter-fixed-window-comparison-2026-11-24.md)
   — both Unix-time bounds recovered all sampled known IDs and excluded fresh
   outside-window controls; historical-replay evidence, not a live-query change.

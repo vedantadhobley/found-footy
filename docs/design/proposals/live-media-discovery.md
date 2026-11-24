@@ -1,7 +1,9 @@
 # Live media discovery, processing reuse and visibility
 
 **Date:** November 24, 2026. **Status:** design and read-only measurement approved;
-no runtime policy, schema change or deployment approved. Track delivery in
+the [retained-data baseline](../../operations/live-media-baseline-2026-11-24.md)
+is complete and the implementation proposal below is ready for review. No runtime policy,
+schema change or deployment approved. Track delivery in
 [FF-114](../../todo.md#ff-114--redesign-live-media-acquisition-processing-reuse-and-visibility).
 This is the focused next slice of the
 [application review](./source-acquisition-refresh.md), not another provider
@@ -224,3 +226,236 @@ Use current unit/workflow/HTTP/disposable-PG suites; no new test framework or
 infrastructure is assumed. Implementation must update the affected ledgers and
 record accepted policy decisions. Approve and verify each production release
 separately; old running policies and retained public URLs remain compatible.
+
+## Measured recommendation and release order
+
+The seven-history baseline found 525 successful vision completions for 314 raw
+files, including 31 same-event repeats after rejection and 116 cross-event file
+groups. Shared observations are now a measured processing opportunity, not just
+a hypothesis. They do not change which event a clip may be accepted for.
+
+Recommended order, subject to implementation approval:
+
+1. **Reusable observations:** remove repeat inference without changing search,
+   visibility, quality, sampling or caller/model concurrency.
+2. **Explicit acquisition timing and outcomes:** separate API lifetime from the
+   browser timeout and distinguish enumeration from capped/seen-ID completion.
+   Pin an independent reservation ceiling; do not lower it arbitrarily.
+3. **Windowed live acceptance:** compare actual cost and known-ID recovery before
+   enabling advancing bounds. Do not add permanent paired paid traffic.
+4. **Public eligibility decision:** keep direct support distinct from exact
+   sightings. In today's snapshot an exact-media minimum of two removes all
+   clips from three goals; it is not an acceptable automatic replacement.
+
+### First implementation: share observations, not event decisions
+
+Retain `ValidateClip` unchanged for old histories. Add two typed activities:
+
+- `ObserveClip` runs on the existing capped vision queue. Fetch/probe/sample
+  exactly as today, construct the effective request, and hash its ordered image
+  bytes plus contract. Return ready evidence, join a live claim, or acquire a
+  fenced claim before one model attempt. Never hold a slot waiting on another
+  owner. A valid result commits before the activity returns.
+- `ReadClipObservation` runs on the general activity queue. It reads one exact
+  observation generation without S3, ffmpeg or inference. Ready observations
+  pass through the existing evaluator for this event and produce the normal
+  validation output; pending state returns a bounded next-check time.
+
+Both ready paths share a small evaluator/evidence helper. The recorded event
+minute/extra and tolerance remain event-specific. Maintain pending exact
+followers and `inFlight` until the final evaluation or exhausted infrastructure
+failure, not merely until a waiting activity returns. Workflow timers own joins;
+a proposed two-second polling interval adds at most that normal polling delay
+after observation completion, plus queue/runtime delays. No NATS waiter bus,
+new workflow type or model-admission controller is needed.
+
+Keep the caller's own clip identity, sampling positions and evaluation context
+in its prepared receipt. Shared observations do not establish another video's
+duration, asset identity, sample positions or full-content equivalence.
+
+The first version intentionally still repeats some download/hash/frame work.
+Removing all preparation would require a separate ownership/artifact design;
+do not mix that with the measured inference reuse.
+
+### Input identity and the Control boundary
+
+Hash a canonical versioned manifest containing ordered image SHA-256 digests
+and MIME types, effective model ID/revision, prompt/messages, schema/name/
+strictness, sampler/decoder version and request controls. Include omitted versus
+explicit defaults. Set the request's model before key construction; the adapter
+currently fills it later. Compare the bounded manifest on a hit.
+
+Do not key by event, URL, expected clock, output observations or dHash. Raw MD5
+and encoded-media fingerprint remain content identities, not sufficient proof
+of identical sampled requests. Evaluator/tolerance versions belong to each
+event evaluation, not the generic observation.
+
+On November 24, `/v1/models` exposed real ID `gemma-4-12b` and
+`contract_version=5`, but no immutable effective-model/runtime revision. Source
+inspection confirms five is the gateway contract-schema version, not a weights
+or runtime digest. This is the one cross-project activation dependency: Control
+must define an immutable revision or explicitly own a coordinated reuse epoch
+that changes when effective inference changes. A worker Git SHA, arbitrary TTL
+or locally invented global convention cannot substitute for that agreement.
+
+Keep observation reuse off until that boundary is agreed and qualified. This
+does not require changing model capacity, prompts or scheduling. Implementation
+and offline tests can proceed before production activation.
+
+### Minimal storage and failure protocol
+
+Add one `vision_observations` table in the existing PostgreSQL database:
+
+| Fields | Responsibility |
+|---|---|
+| Input key, generation UUID, bounded contract/input manifest | Exact observation identity, no images or credentials |
+| State: pending, ready or failed | Computation outcome, never a football verdict |
+| Owner token and lease deadline | Fenced compute ownership and takeover |
+| Reserved attempts, next eligible time, bounded failure detail | Shared finite retries and backoff |
+| Frame observations, real-call origin/model/request correlation, completion time | Validated reusable result and provenance |
+| Creation and reuse-expiry timestamps | Bounded reuse and indexed cleanup |
+
+Enforce state shape, key lengths, JSON types/sizes, three complete observations,
+counter bounds and timestamp relationships in SQL and domain validation. Do not
+add event/asset ownership foreign keys to generic observations.
+
+Use short transactions/CAS to read ready state, join a live lease or acquire a
+new owner. Reserve each attempt before HTTP; commit only under the exact owner
+and generation. An identical completion retry succeeds; stale completions do
+not. A process loss after inference but before commit can still repeat work:
+this is not exactly-once inference.
+
+Acquire after sampling, so Temporal queue time does not consume a lease. Lease
+length must cover the pinned model request deadline and bounded commit margin.
+On takeover, callers reprepare their own existing staging and verify the same
+key. Cancellation releases only owned work when possible; lease expiry is the
+fallback. It never cancels another event's shared observation or grants placement.
+
+Propose sharing the current three-request retry allowance per observation
+generation, not multiplying it by waiter count. Joins, polls and replacement
+runs do not reset it. A failed generation returns infrastructure failure to
+joined callers; a later operation may retry after a defined cooldown with a
+new generation. It must not become a cached content rejection. Keep preparation
+failure accounting separate from reserved model attempts. These retry semantics
+need acceptance before implementation.
+
+Proposed initial reuse lifetime is four hours from completion, not sliding on
+hits; it spans the sample's repeated footage. Physically purge small expired,
+unleased, unreferenced batches during acquisition, with an indexed bounded query,
+rather than adding another scheduler or relying on successful ESPN acquisition.
+No new writes means no continuing cache growth. Existing pending bindings keep
+their generation readable after reuse expiry. Never replace or purge a referenced
+generation. A missing bound generation is a typed invariant failure, not permission
+to reset its retry unit. TTL, cooldown and lease numbers remain review choices.
+
+Validate the full current response shape before writing ready state. Existing
+`DecodeResponse` rejects unknown fields/trailing JSON but does not independently
+require every field or exactly three frames. Strict cached-result validation
+must not interpret absent booleans or frames as clean negative evidence.
+
+### Provenance and compatibility
+
+Introduce accepted-evidence version two, retaining version-one reads. Embed
+observation identity, input/contract manifest, original extraction time/origin
+and fresh-versus-reused mode alongside each new event-specific evaluation.
+Rejected candidate details need the same self-contained provenance; do not put
+rejections in the accepted-asset ledger or seed old incomplete evidence as cache
+entries. Cache expiry must not erase audit. Do not fabricate a new model request
+ID for a hit or attach another event's final verdict.
+
+Gate new activity commands with a Temporal version marker and a recorded reuse
+policy. Preserve legacy `ValidateClip` registration and command attributes.
+That marker protects replay, not a new run after failure. Persist and restore:
+
+- A typed, immutable `metadata.vision_reuse` policy on the exact downstream
+  checklist before candidate compute. Retain effective request/evaluation inputs,
+  not only hashes that a replacement cannot reconstruct from changed config.
+- A bounded `event_search_candidates.vision_processing` receipt containing its
+  policy binding, input key, generation, own clip/staging/hash/sampling context
+  and evaluation inputs. No image bytes or signed URLs enter this receipt.
+- A nullable `vision_observation_id` foreign key protecting only a pending
+  candidate's generic observation generation. Acquire/join, ensure candidate
+  ownership and bind that generation atomically before any model dispatch.
+
+The existing `RecoveryCandidate` lacks those fields. Extend its load and the
+pre-respawn recovery branch so replacement uses the stored policy/generation
+and remaining attempt budget, not new config or a fresh cache miss. A late
+`StoreCandidate` cannot reset processing state. Terminal outcome/evidence commits
+release the pending reference atomically; audit embeds provenance independently
+of cache lifetime. Cancellation must terminalize/release its own reference.
+
+An exhausted shared generation settles its bound callers before a fresh
+generation can replace it. Missing/stale bindings fail explicitly rather than
+reviving exhausted work. Test replacement after config changes, lost ready
+results, expiry and cleanup; same-run replay alone is insufficient proof.
+
+The current SQL evidence CHECK hardcodes version one. Add a new immutable
+migration and fresh-install schema for the observation table, pending-candidate
+bindings and dual-version evidence; no old migration edits or historical rescoring. The verifier
+rejects unknown newer ledger entries, so additive SQL is not sufficient rollback
+compatibility. Prepare API, worker and rollback images that know the ledger
+before approved migration/deployment. Do not promise a worker-only release.
+
+### Concrete code and test map
+
+| Surface | Proposed change |
+|---|---|
+| `internal/domain/vision/observation.go` (new) | Canonical exact-input key, strict observations and provenance |
+| `internal/domain/vision/evidence.go` | Dual-version accepted evidence; keep v1 interpretation |
+| `internal/activity/vision/observations.go` (new), existing types/evidence/failure helpers | Observe/read/evaluate; typed ready/wait/failure results |
+| `internal/infra/pg/vision_observations.go` (new), schema and immutable migration | Fenced claim/commit/read/retry/expiry operations |
+| Candidate/checklist storage, `RecoveryCandidate` and terminal outcome writes | Durable policy/generation/context, protected pending references and failed-run recovery |
+| Vision/config composition and worker registration | Default-off recorded policy and explicit contract identity; existing queues/caps |
+| `event_pipeline_validation.go`, pipeline state and versioned event config | Join lifecycle, pending followers, timers and unchanged final placement |
+| Existing observation/logging vocabulary and ledgers | Real sends versus hits/joins, queue time and failure origin; bounded labels |
+
+Use current pure, HTTP, workflow and disposable-PG tests. Cover parallel workers,
+different event clocks, rejected observations, exact key misses, malformed
+responses, shared retry exhaustion, cancellation/takeover/stale writes, expired
+generations, lost completions, self-contained audit and no duplicate source
+credit. Require old-history command replay, unchanged public projections and
+real migration/full-suite tests. No inference calls enter ordinary gates.
+
+### Subsequent live policy: specified separately
+
+Candidate policy: first scan at activation, minute-spaced starts through a
+final start at minute fifteen, and two minutes of bounded acquisition grace.
+That is up to sixteen starts, not fifteen successful scans. Coalesce missed
+ticks; never burst catch-up scans. Leave already-owned processing and ESPN
+intake independent. This changes collection behavior and needs approval.
+
+Retain the 165 reservation ceiling initially as an independently pinned safety
+bound. A 50-call alternative would truncate seven actual events. Keep shared
+admission and Retry-After; report estimated returned-item cost separately from
+actual billing. A strict physical-send ceiling additionally requires reviewing
+the production HTTP transport's transparent GET retries.
+
+Add explicit state version two under the existing JSONB source lane: immutable
+live purpose, original anchor/deadlines/base query/policy, active scan ordinal/
+query/bounds/cursor/chronology and terminal reason. Existing state/query checks
+freeze one query for the whole event and must be split before per-scan bounds
+are possible. Receipt acknowledgement remains after candidate ownership.
+
+Only a complete, acknowledged, ordered bounded enumeration advances its frontier.
+Capped, seen-ID, failed or expired scans do not. Retain FF-110 fresh-head recovery
+without skipping an unresolved interval; no extra continuation queue is required.
+Expose typed natural/operator purpose from the checklist: an empty source
+override is not proof that an operation is a natural live event. Existing state
+version one and operator replay policies must remain unchanged on replacement.
+
+Files: current Twitter API contract/config and worker wiring, event producer,
+discovery config/recovery activities, `twitter_api_state.go`, receipt validation
+and their existing suites. No new table is needed for live policy state.
+Pin numerical timing/outcome behavior first; enable query-bound advancement
+only after a separately approved bounded live cost/known-ID comparison. The
+offline sixty-/120-second checks are not sufficient recall acceptance.
+
+### Public policy remains an explicit decision
+
+The baseline's extra direct-support minimum of two and unverified-singleton
+filter both leave 66 of 68 clips and no empty event, but this sample has no
+power to settle all low-volume or trusted-source cases. Recommend retaining
+current FF-078 in the first processing release. If stricter eligibility is
+chosen next, prefer direct support over exact-upload frequency and test each
+source/verification tier. Public filtering happens after processing and is not
+itself an OCR-work saving. No quality comparator or graph rewrite is included.

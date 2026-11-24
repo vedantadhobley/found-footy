@@ -104,11 +104,19 @@ the current branch.
   policy distinction, not a proven filter defect. Review exact/media identity,
   source types, direct support and the public projection before selecting a new
   minimum. No blanket minimum-two rule or clip deletion is approved.
-- **Next:** finish the retained-evidence baseline and file/schema/recovery/test
-  plan, then review concrete policies before implementation. Keep paid search,
-  GPU demand and publication measurable separately; no new live paid/model
-  probe is included in the read-only design scope. Weighted graph quality,
-  query aliases, fixture lifecycle and historical repair remain separate work.
+- **Measured follow-up:** the [completed-history baseline](./operations/live-media-baseline-2026-11-24.md)
+  covers 21 completed natural events and seven detailed histories: 525 vision
+  completions for 314 raw files, including 31 same-event repeats after rejection.
+  The sample had 6,309 repeated video observations within events; queue median
+  was 657.352 s. These are measured duplication/delay, not guaranteed savings.
+  An exact-media minimum of two would remove all clips from three cohort events.
+- **Next:** review the concrete design, then implement observation reuse first
+  after approval, without changing queries or visibility. Control's immutable
+  inference-contract/reuse-epoch boundary must be agreed before activation;
+  its public version five is a schema version, not a runtime revision. Live
+  elapsed timing, bounded-query acceptance and stricter singleton policy remain
+  separate switches. No new paid/model acceptance is included. Weighted graph
+  quality, query aliases, fixture lifecycle and historical repair remain separate.
 
 ### FF-112 — historical replay can exhaust pages before reaching the event window
 
