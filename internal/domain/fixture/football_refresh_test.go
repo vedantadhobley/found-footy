@@ -92,6 +92,25 @@ func TestRefreshFootballCountryPreservesOmissions(t *testing.T) {
 	}
 }
 
+// TestRefreshFootballStagePreservesOmissions keeps explicit stage acquisition
+// independent of clock/result changes and retains it through sparse live updates.
+func TestRefreshFootballStagePreservesOmissions(t *testing.T) {
+	f, m, at := activeFootballProjection(t)
+	m.Competition.Round = "League Phase"
+	next, err := RefreshFootballMatch(f, m, at.Add(time.Second), false)
+	if err != nil || next.League.Round != "League Phase" {
+		t.Fatalf("explicit stage was not projected: %+v, %v", next, err)
+	}
+	m.Competition.Round = ""
+	retained, err := RefreshFootballMatch(next, m, at.Add(2*time.Second), false)
+	if err != nil || retained.League.Round != "League Phase" {
+		t.Fatalf("missing live stage erased known metadata: %+v, %v", retained, err)
+	}
+	if f.League.Round != "Known Round" || !retained.ActivatedAt.Equal(*f.ActivatedAt) || retained.TerminalObservedAt != nil {
+		t.Fatal("stage projection mutated prior state or changed fixture recency")
+	}
+}
+
 // TestRefreshFootballExceptionalResultPreservesOmittedWinner distinguishes
 // unavailable native attribution from an explicit same-outcome correction.
 func TestRefreshFootballExceptionalResultPreservesOmittedWinner(t *testing.T) {

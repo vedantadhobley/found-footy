@@ -44,8 +44,9 @@ func (d *decoder) decodeMatch() (football.Match, error) {
 		if m.Competition.Season, err = number(season["year"], false); err != nil {
 			return m, err
 		}
+		m.Competition.Round = decodeSeasonStage(season["name"], m.Competition.Season, m.Competition.Name)
 	}
-	// groups and season.type are not round or year metadata in the retained feed.
+	// groups and season.type cannot establish a fixture's round or season year.
 	competition, err := matchingCompetition(header["competitions"], id)
 	if err != nil {
 		return m, err

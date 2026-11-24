@@ -453,7 +453,13 @@ it did not repair native reader retirement or establish its root cause.
   writes. The [decision](./decisions/2026-11-20-native-optional-metadata-preserves-known-facts.md)
   preserves existing identities, old empty-country delivery JSON, schema and
   consumer contract.
-  Matchweek/stage coverage (META-04) remains unresolved. Six checked European
+  Matchweek/stage coverage (META-04) remains partly unresolved. The
+  [explicit-stage slice](./decisions/2026-11-24-native-stage-labels-use-explicit-season-titles.md)
+  is implemented and tested locally, **not deployed**: exact season/league
+  title suffixes supply UCL/MLS stage labels through schedule and live decoding,
+  with no extra HTTP request, migration or consumer change. Wrong/ambiguous
+  titles stay unknown; protected/completed rows need a separately approved repair.
+  New-fixture domestic matchweeks remain unsourced. Six checked European
   domestic league resources expose country; four checked MLS/international
   resources do not.
   All 22 native-origin staging fixtures had blank country/round at 20:38 UTC.
@@ -468,9 +474,9 @@ it did not repair native reader retirement or establish its root cause.
   All 54 REST projections pass; the two unsupported MLS countries and 22 native
   matchweeks remain unknown. Any further repair/publication needs new approval.
   The [November 22 follow-up](./espn.md#november-22-round-label-follow-up)
-  confirms preservation still holds and new native fixtures lack round
-  acquisition. MLS supplies a verified fixture-scoped Round One stage that the
-  decoder ignores; the checked EPL source still has no explicit matchweek.
+  confirms preservation still holds and the deployed decoder lacks round
+  acquisition. The local slice now acquires MLS's verified fixture-scoped Round
+  One and UCL's League Phase; the checked EPL source still has no explicit matchweek.
 - **Writer-isolation slice:** Guarded legacy mutations, direct fixture/event
   writes and health receipts now reject native provenance/current authority
   before mutations, cached receipts and transition no-ops. Mixed health polls

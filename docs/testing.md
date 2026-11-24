@@ -118,6 +118,15 @@ normal gates skip it and require no private data. These decoder tests do not
 fetch ESPN or mutate production. See the
 [decoder ledger](./football-observations.md#native-espn-decoder).
 
+Explicit-stage tests pin the narrow season-title grammar, UCL/MLS rich and
+schedule/refresh propagation, malformed optional title tolerance, and safe
+omission for generic seasons, mismatched years/league aliases and stale groups.
+Fixture tests preserve acquired stage text through later live omissions; public
+tests pin the unchanged round/label/kind across snapshot, search and targeted
+reads. These tests use no live provider, model or production resource. The
+[stage acquisition](./decisions/2026-11-24-native-stage-labels-use-explicit-season-titles.md)
+is locally tested, not deployed.
+
 Native reader tests use actual localhost HTTP/WebSocket peers, not public
 subscriptions: C/S ordering/SID correlation, H/R/P/I continuity, replay-end versus
 readiness, control-only quiet state, absolute catch-up bounds, duplicates, gaps,

@@ -17,6 +17,8 @@ func TestPresentRound(t *testing.T) {
 		{"regular season-12", "Matchweek 12", RoundKindRegularSeason},
 		{" Final ", "Final", RoundKindFinal},
 		{"Round of 16", "Round of 16", RoundKindOther},
+		{"League Phase", "League Phase", RoundKindOther},
+		{"Eastern Conference Playoffs - Round One", "Eastern Conference Playoffs - Round One", RoundKindOther},
 		{"", "", RoundKindUnknown},
 	}
 	for _, tc := range cases {

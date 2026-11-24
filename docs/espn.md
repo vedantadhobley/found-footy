@@ -1,8 +1,9 @@
 # ESPN acquisition adapter
 
-**Implementation state:** native runtime runs `39e94571` after the
-[November 22 media rollout](./operations/espn-media-rollout-2026-11-22.md);
+**Implementation state:** production API and workers run `942f2a21` after the
+[November 24 scoped release](./operations/twitterapi-release-preparation-2026-11-23.md);
 initial production ingestion passed and native source schedules are enabled.
+The stage-label acquisition below is implemented locally, not deployed.
 The [fixture owner](./orchestration/football-feed.md) connects acquisition,
 storage, timers and the existing pipeline. Reviewed legacy bindings are applied,
 with reader eligibility enforced separately. Follow the
@@ -112,10 +113,34 @@ Native round acquisition remains missing, but absence is not universal:
   this stage is an acquisition gap, not missing upstream data. Its country
   remains genuinely absent in the checked league resource.
 
-Future work should acquire verified fixture-scoped stage metadata into the
-existing round projection. Domestic matchweek sourcing remains unresolved; do
-not infer it from dates, a season-type number or another fixture. No frontend
-workaround, application change or production repair was made by this check.
+This investigation made no application change or production repair. The
+following local slice acquires explicit stages; domestic matchweek sourcing
+remains unresolved.
+
+### Local explicit-stage acquisition — November 24
+
+The [stage-label decision](./decisions/2026-11-24-native-stage-labels-use-explicit-season-titles.md)
+adds a pure shared-header parser, with no extra upstream request. A positive
+header season and exact validated league name must prefix `season.name` as
+`YYYY <league>, <stage>` or consecutive `YYYY-YY <league>, <stage>`.
+The nonempty, unpadded stage retains source wording and is capped at 256 bytes;
+controls and additional commas are rejected. Missing/malformed optional titles,
+wrong years and league aliases leave round unknown without rejecting the match.
+
+Fresh summary/core checks confirm UCL `401915300` carries `League Phase` and
+MLS `401933731` carries `Eastern Conference Playoffs - Round One`. EPL
+`401878755` still supplies no explicit matchweek. Retained AFCON year mismatch
+and Ligue 1/LaLiga title aliases remain safe omissions, not inferred metadata.
+Unscoped groups and opaque stage IDs remain excluded.
+
+Rich observations, initial schedule decoding and exact refresh share this
+parser. Existing canonical merges and REST round fields need no new schema or
+consumer contract; offline tests cover the path through public reads and later
+live omission preservation. This code is **not deployed**. Existing protected
+or completed rows are not automatically repaired; that requires a separately
+approved metadata operation. META-04's domestic matchweek gap remains open.
+
+### Optional country enrichment
 
 `Discover` and `Refresh` enrich verified summaries from the fixed core league
 resource, requiring exact competition ID/slug. Optional enrichment uses a
