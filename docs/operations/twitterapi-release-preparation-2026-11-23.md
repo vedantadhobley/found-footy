@@ -1,12 +1,12 @@
 # TwitterAPI.io release preparation — November 23, 2026
 
 **State:** API integration and source-pinned replay control are deployed in the
-production API and both workers at `942f2a21`, with discovery disabled. The
-existing API key is saved privately, but the workers have not reloaded it. The
-additive gate migration and scoped application
-release completed on November 24. The user approved TwitterAPI.io for the first
-controlled trial and retaining/configuring the current key. Worker recreation
-and trial execution still require separate per-action approvals. No key, cursor,
+production API and both workers at `942f2a21`, with global discovery disabled.
+Both workers have loaded the retained key, and the separately approved Bouanga
+trial completed with a public clock-verified clip and no pending candidates.
+The additive gate migration, scoped application release and
+credential reload completed on November 24. Broader enablement and additional
+replays are not approved. No key, cursor,
 signed media URL or production environment
 value belongs in this document.
 
@@ -94,16 +94,17 @@ the fast gates validate the later source-control change.
 
 ## Required production stages
 
-1. Select an exact eligible event, stable operation slug and mode for the now
-   implemented source-pinned control. Review the dry-run plan and approve a
-   finite trial budget, without silently changing the normal
-   fifteen-scan production policy. A real trial may publish or reject clips;
-   it is not a read-only diagnostic.
-2. **Credential saved, November 24:** rotation was recommended because the key
+1. **Approved, November 24:** Bouanga 85-minute event
+   `677743e7-ca46-416a-ad49-300208b3196e`, `fresh-search`, operation
+   `twitterapi-trial-20261124`, explicit API source. The trial retains fifteen
+   usable scans, fifteen unavailable calls and ten pages per scan: at most
+   165 request reservations. It may publish validated clips; no purchases or
+   broader enablement are approved.
+2. **Credential loaded, November 24:** rotation was recommended because the key
    appeared in chat, not because it was invalid or known compromised. The user
    explicitly chose to retain it. It is saved only in private production
-   configuration, not Git, workflow input, command arguments or logs. Loading
-   it requires the separately approved worker recreation. Verify remaining trial
+   configuration, not Git, workflow input, command arguments or logs. The
+   separately approved worker-only recreation loaded it. Verify remaining trial
    credits and respect pacing; do not purchase or recharge implicitly.
 3. **Complete, November 24:** the separately approved additive
    `20261122_01_twitter_api_request_gate` migration added one credential-fingerprint
@@ -113,15 +114,15 @@ the fast gates validate the later source-control change.
    `942f2a21` rollout replaced only API and both workers. Global API discovery
    remains off, and no private configuration changed. Static Twitter, VNC and
    stateful services were preserved; see the deployment receipt below.
-   Credential configuration and any resulting worker recreation remain separate
-   approvals. Verify the current deployment window, not an old count.
-5. Approve starting the exact single-event trial. Observe the recorded source,
-   request/error counters, fixed boundary, candidate ownership, normal download,
-   filters, OCR, hashing/selection, placement and public event update. A terminal
-   checklist must agree with Temporal completion and have no pending candidates.
-6. Report latency, credit usage, rejected versus accepted candidates and public
-   projection. Do not call publication proved if every candidate is rejected.
-   Decide broad enablement only from that result and an explicit approval.
+   The later approved worker-only reload is recorded below. Verify the current
+   deployment window, not an old count.
+5. **Complete, November 24:** the approved single-event trial returned explicit
+   success at 09:00:35 UTC. Its durable checklist reports `assets_surfaced`, with
+   fifteen usable scans and no pending candidates. The normal pipeline produced
+   a public clock-verified share and successful placement/completion updates.
+6. **Reported below:** latency, credit delta, candidate outcomes and public
+   projection are recorded. Broad enablement and further replays remain separate
+   approvals; the unused request allowance does not authorize another event.
 
 ## Read-only live check during preparation
 
@@ -230,7 +231,112 @@ Bouanga's 85-minute goal, St. Louis CITY SC–LAFC, fixture `1649986`:
 - checklist: not prepared; no workflow started.
 
 The event retains its original observation time and normal validation pipeline.
-Both workers still run without the credential until their separately approved
-recreation. The global API switch stays off. Starting this exact replay and its
-finite paid-request allowance remain a separate approval; no search, replay or
-media mutation was made during preparation.
+At this preparation stage both workers still ran without the credential, pending
+separately approved recreation. The global API switch stayed off. Starting the
+exact replay and its finite paid-request allowance remained a separate approval;
+no search, replay or media mutation was made during preparation.
+
+## Worker credential reload and controlled trial — November 24
+
+The user approved both the worker-only reload and the exact Bouanga trial with
+the 165-page-request bound and no purchases. Preflight repeated the eligible
+event dry run, compared worker configuration excluding only the two approved
+credential/enablement entries, and confirmed no event workflow or browser was
+running. The sequential job started at **08:44:44 UTC**.
+
+Compose recreated only `worker`, using the existing immutable `942f2a21` image
+without a build or pull. Both workers passed exact release identity and health
+checks, loaded the key and retained `TWITTERAPI_IO_ENABLED=false`. API, static
+Twitter, VNC, PostgreSQL, Garage, Temporal, its database/UI and the operator UI
+retained their identities, start times and restart counts. No configuration
+file changed during this job.
+
+The existing operator then prepared and started only:
+
+```bash
+bash scripts/prod-ops.sh replay-event \
+  --event-id 677743e7-ca46-416a-ad49-300208b3196e \
+  --operation twitterapi-trial-20261124 \
+  --mode fresh-search --search-source twitterapi --apply
+```
+
+Temporal run: `366e5a4c-b085-426d-87de-4d377e0988df`. Its checklist began at
+**08:44:46 UTC**. Initial durable inspection verified explicit API selection,
+the 165-request cap, five requests, one completed scan and zero unavailable
+requests. Candidates entered the unchanged filter/vision pipeline; these initial
+results do not prove publication or final completion. The normal fifteen-scan
+policy, original observation boundary, six-second account spacing and all
+content/clock/hash/selection gates remain unchanged.
+
+At **08:51:06 UTC**, six usable scans had consumed ten requests, with no
+unavailable requests. All ten adapter observations were HTTP 200, taking
+792–2,413 ms. The saved floor remained `2026-11-24T03:05:28.685704Z`; the source
+deadline was `2026-11-24T10:14:46.96243Z`.
+
+The Twitter lane had 71 durable candidates: one promoted, four duplicates,
+two superseded and 64 rejected, with none pending. The independent ESPN lane
+had three rejected candidates. Public REST returned one active clock-verified
+share, `s_7474cd569f73`, with popularity seven, extracted minute 84 for the
+reported minute 85, 1280×720 resolution and 39,427 ms duration. Two superseded
+shares remained retained. This proves public projection through the unchanged
+pipeline, not human confirmation of clip content or a particular browser's
+receipt of a NATS update.
+
+At **08:56:46 UTC**, eleven usable scans had consumed 21 requests with one
+unavailable call. That failure was an HTTP 503 at 08:54:39 UTC; subsequent calls
+recovered. Twitter candidates reached 72, with one additional rejection and the
+same seven accepted observations; none were pending. The same-operation dry run
+returned `already_prepared=true` without rejecting advanced progress or resetting
+any state. This exercises the FF-111 plan validator in production, not the full
+write/restart recovery path.
+
+Temporal SDK publication measurements confirmed five `cause=placement`,
+`outcome=passed` updates, taking 15–28 ms. The first was measured 63,422 ms after
+workflow start. These records are plain SDK logs rather than the adapter's JSON
+records; the JSON-only request summary does not include them. A successful
+publication means handoff to the configured NATS connection, not proof of a
+particular React client receiving it.
+
+### Final acceptance
+
+The checklist completed at **09:00:34.895 UTC**; the operator returned explicit
+exit zero at **09:00:35 UTC**, about 15 minutes 48 seconds after preparation.
+It reported `checklist_completed=true`, `outcome_class=assets_surfaced` and
+`pending_candidates=0`. Final inspection confirmed no pending event checklists,
+no in-flight API request or unacknowledged receipt, and the original fixed floor.
+
+| Measurement | Final observation |
+|---|---|
+| Usable scans | 15 |
+| Requests / reservation cap | 25 / 165 |
+| Adapter results | 24 HTTP 200; one recovered HTTP 503 |
+| Request latency | 792 ms minimum; 1,217 ms median; 15,558 ms maximum (503) |
+| Minimum approximate dispatch spacing | 6,022 ms across both workers, inferred from response times minus elapsed durations |
+| Twitter candidates | 73: one promoted, four duplicates, two superseded, 66 rejected |
+| Independent ESPN candidates | Three rejected |
+| Public projection | One active verified share, popularity seven; same clip and dimensions as the first checkpoint |
+| Retained superseded shares | Two |
+| Live-update measurements | Five placement and one completion publication, all passed |
+| Observed bonus credits | 94,015 before; 86,815 after; decrease 7,200 |
+| Purchased credits | Zero before and after; no purchase/recharge operation |
+
+Repeated results did not inflate the clip's support: it remained seven through
+completion. The media endpoint returned HTTP 302 without downloading Garage
+bytes in this final check. The completed same-operation dry run returned
+`already_prepared=true`, `completed=true` and 76 existing candidates; it did not
+reset progress or issue another provider request. This validates partial and
+completed retry planning, not a deliberate live crash or repeated prepare/apply.
+
+The balance delta is an observed account snapshot, not an independently
+reconciled per-request billing ledger. The single transient failure proves
+recovery in this sample; it does not establish sustained provider reliability,
+exercise an exhausted retry burst, or prove shared multi-event admission under
+load. Publication handoff is verified; human clip-content confirmation and an
+individual browser receiving it were not measured.
+
+Both workers and API remained healthy with zero restarts. The sequential job's
+final preserved-container and private-configuration checks passed; its one-shot
+operator container removed itself, and no event browser was created. Global
+API discovery remains disabled, with the key loaded on both workers. Enabling
+new API discovery, further replay, provider switches and purchases remain outside
+this trial's approval.

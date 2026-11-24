@@ -97,8 +97,9 @@ the current branch.
 ### FF-109 — restore broad video discovery after X search suspension
 
 - **Status:** `validating`, P1; replacement integration is deployed in production
-  API/workers at `942f2a21`, disabled. The current key is saved privately, pending
-  worker recreation to load it. The user
+  API/workers at `942f2a21`, globally disabled. Both workers loaded the retained
+  key, and the approved source-pinned Bouanga trial completed with a public
+  clock-verified clip and no pending candidates. The user
   initially tried TwitterAPI.io and supplied a private trial credential;
   the user approved TwitterAPI.io for the first controlled trial on November 23,
   without production enablement. SocialData remains an alternative. Account
@@ -135,7 +136,10 @@ the current branch.
   spent; its basic access gates passed, not sustained reliability or promotion.
   Next: keep the existing unbounded query, use the deployed
   source-pinned replay control described in the [trial preparation](./operations/twitterapi-release-preparation-2026-11-23.md),
-  reload the workers under explicit approval, then approve the scoped trial.
+  review the completed [Bouanga trial](./operations/twitterapi-release-preparation-2026-11-23.md#final-acceptance)
+  before separately approving broad API discovery. It finished fifteen usable
+  scans with 25 requests, one recovered 503 and stable support seven on its
+  public verified clip. No new query policy or purchase is approved.
   The user chose to retain the current key after rotation was explained as a
   precaution; private credential storage and the Bouanga dry run are recorded
   in the same preparation report. The separately approved gate migration
@@ -189,8 +193,10 @@ the current branch.
   Workflow race coverage proves fresh-head discovery, one-time old candidate
   ownership, cadence timers, cancellation and finite unavailable-budget stops.
 - **Next:** the gate migration and compatible worker/operator release are
-  deployed, and the key is saved privately. Approve worker credential reload and
-  the exact scoped trial, then validate the FF-109 natural-event acceptance path.
+  deployed, and both workers loaded the key. Review the approved Bouanga trial,
+  which completed with one recovered 503 and public placement. Exhausted-burst
+  recovery and sustained multi-event behavior remain unproved live; keep those
+  distinct from the offline regression evidence and FF-109 enablement decision.
 
 ### FF-111 — replay retries mistake search progress for operation identity
 
@@ -206,8 +212,10 @@ the current branch.
   ESPN progress across retries and completion; changed-source/mode requests fail.
   Source-less legacy and candidate-only operations stay compatible. See the
   [decision](./decisions/2026-11-23-replays-pin-search-source.md).
-- **Next:** the compatible operator/worker release is deployed; worker credential
-  reload and the source-pinned trial remain gated. See the
+- **Next:** the compatible operator/worker release and credential are loaded;
+  partial and completed same-operation dry runs passed against advanced trial
+  progress without resetting state. A deliberate live prepare/restart recovery
+  was not exercised. See the
   [trial preparation](./operations/twitterapi-release-preparation-2026-11-23.md).
 
 ### AUD-PROVIDER-ESPN — migrate the primary football provider

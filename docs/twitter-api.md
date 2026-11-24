@@ -1,17 +1,21 @@
 # Twitter API discovery
 
 **State:** deployed in the production API/workers at `942f2a21` on November 24,
-but disabled. The existing key is saved privately, pending worker recreation to
-load it. The additive gate migration is also applied; static Twitter and VNC
-were not replaced. See the
+but globally disabled. Both workers loaded the retained key, and the separately
+approved Bouanga trial completed through a public clock-verified clip. The
+additive gate migration is also applied; static Twitter and VNC were not
+replaced. See the
 [deployment receipt](./operations/twitterapi-release-preparation-2026-11-23.md#production-application-deployment--november-24).
 TwitterAPI.io replaces only X search. It does not replace the existing media
 resolver, validation, selection, storage or public update path. Live explicit
 Latest succeeded after an unchanged retry; its cursor request returned 503.
 The subsequent [bounded live run](./operations/twitterapi-acceptance-2026-11-22.md)
 passed cursor recovery and three ordinary MP4 downloads. All three were portrait
-and correctly rejected by the existing filter; sustained reliability and natural
-promotion remain unproven. See [FF-109](./todo.md#ff-109--restore-broad-video-discovery-after-x-search-suspension)
+and correctly rejected by the existing filter. The later
+[production trial](./operations/twitterapi-release-preparation-2026-11-23.md#final-acceptance)
+completed fifteen usable scans with 25 calls, one recovered 503 and one public
+verified clip; sustained reliability and ordinary-event acceptance remain
+unproven. See [FF-109](./todo.md#ff-109--restore-broad-video-discovery-after-x-search-suspension)
 and the [probe evidence](./operations/twitterapi-search-support-2026-11-22.md).
 
 [FF-110](./todo.md#ff-110--failed-api-continuations-can-starve-fresh-searches)
@@ -35,7 +39,9 @@ local review and commit, not production enablement. SocialData remains an
 alternative. The [trial preparation](./operations/twitterapi-release-preparation-2026-11-23.md)
 records the deployed replay-specific selector and remaining production approval
 boundaries. The user chose to retain the current key on November 24; it is saved
-privately. Worker credential reload and trial execution are still pending.
+privately. Both workers loaded it on November 24, and the first source-pinned
+production trial completed with `assets_surfaced` and no pending candidates.
+Broad enablement remains gated.
 
 ## Request boundary
 
@@ -210,15 +216,17 @@ Release remains separately approved:
   [credential receipt](./operations/twitterapi-release-preparation-2026-11-23.md#private-credential-and-dry-run-preparation--november-24).
 - Migration `20261122_01_twitter_api_request_gate` and compatible API/worker
   images are deployed and verified in production. Private credential storage is
-  complete; approve worker recreation to load it separately. Broad API discovery
-  stays off. No Compose file changed in this implementation.
+  complete, and the separately approved worker recreation loaded it. Broad API
+  discovery stays off. No Compose file changed in this implementation.
 - Verify source selection, request/candidate accounting and natural downstream
-  publication. Keep old-browser dependencies until their histories drain.
+  publication. The controlled trial passed through public REST and measured
+  placement/completion publication; ordinary-event acceptance remains pending.
+  Keep old-browser dependencies until their histories drain.
 - A true single-event trial uses an explicitly prepared source-pinned replay.
   The global enable flag, one enabled replica or an alternate task queue does
-  not isolate an event. The compatible operator/worker code is deployed, but the
-  worker client still needs an approved credential reload before the
-  trial; see the release preparation above.
+  not isolate an event. The compatible operator/worker code and credential are
+  loaded. The exact approved Bouanga operation completed; no additional replay
+  or global enablement is approved. See the release preparation above.
 
 The account gate and finite request budget do not prove vendor reliability,
 coverage, redistribution rights or a particular browser's receipt of updates.

@@ -83,8 +83,8 @@ decision supersedes an older target design).
 - [`temporal.md`](./temporal.md) — Client/Worker adapter + registration flow
 - [`twitter-service.md`](./twitter-service.md) — Playwright search, raw-Firefox login, maintenance, and shared-cookie fleet contract
 - [Twitter API discovery](./twitter-api.md) — default-off Latest pages, shared
-  admission and durable receipts/recovery; API/workers deployed, key saved,
-  worker credential reload and scoped live acceptance still pending.
+  admission and durable receipts/recovery; API/workers and key loaded, global
+  discovery off, source-pinned Bouanga trial completed through public placement.
 - [Media discovery](./media-discovery.md) — stable candidate provenance and
   optional ESPN media; deployed, enabled and naturally verified through publication.
 - [`testing.md`](./testing.md) — test tiers and git test gates
@@ -103,7 +103,7 @@ decision supersedes an older target design).
 
 - [TwitterAPI.io release preparation](./operations/twitterapi-release-preparation-2026-11-23.md)
   — source-pinned replay, applied gate migration, scoped API/worker deployment
-  plus private credential/dry-run preparation and remaining reload/trial approvals.
+  plus private credential preparation, worker reload and completed Bouanga acceptance.
 - [Twitter query-time filter comparison](./operations/twitter-time-filter-comparison-2026-11-22.md)
   — eight capped requests per vendor, supported Unix-time filters, one interior
   known-ID absence and incomplete continuation coverage; no query-policy change.
