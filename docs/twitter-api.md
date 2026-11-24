@@ -17,8 +17,10 @@ passed cursor recovery and three ordinary MP4 downloads. All three were portrait
 and correctly rejected by the existing filter. The later
 [production trial](./operations/twitterapi-release-preparation-2026-11-23.md#final-acceptance)
 completed fifteen usable scans with 25 calls, one recovered 503 and one public
-verified clip; sustained reliability and ordinary-event acceptance remain
-unproven. See [FF-109](./todo.md#ff-109--restore-broad-video-discovery-after-x-search-suspension)
+verified clip. The [first post-release natural goal](./operations/first-natural-api-goal-2026-11-24.md)
+then completed with 44 provider requests, no unavailable requests and five public
+clips. Sustained multi-event reliability remains unproven. See
+[FF-109](./todo.md#ff-109--restore-broad-video-discovery-after-x-search-suspension)
 and the [probe evidence](./operations/twitterapi-search-support-2026-11-22.md).
 
 [FF-110](./todo.md#ff-110--failed-api-continuations-can-starve-fresh-searches)
@@ -254,8 +256,11 @@ Release and acceptance boundaries:
   for new production events on November 24. No Compose file changed.
 - Verify source selection, request/candidate accounting and natural downstream
   publication. The controlled trial passed through public REST and measured
-  placement/completion publication; ordinary-event acceptance remains pending.
-  Keep old-browser dependencies until their histories drain.
+  placement/completion publication. The natural Deniz Gül event subsequently
+  passed source/page/candidate accounting, drained processing and public REST;
+  its linked trace distinguishes Core NATS handoff from browser delivery.
+  Sustained concurrency/coverage acceptance remains. Keep old-browser dependencies
+  until their histories drain.
 - A true single-event trial uses an explicitly prepared source-pinned replay.
   The global enable flag, one enabled replica or an alternate task queue does
   not isolate an event. The compatible operator/worker code and credential are

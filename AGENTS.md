@@ -260,7 +260,9 @@ Three layers of persistence, each for a different knowledge type:
 
 ## Reference material
 
-- llama.cpp on joi: live model IDs via `curl http://joi.luv/v1/models` (current vision model: `gemma-4-12b`)
+- Control's Joi gateway: live public model IDs via
+  `curl http://control-joi.luv/v1/models` (production vision model:
+  `gemma-4-12b`; private backend routing belongs to Control)
 - API-Football: <https://www.api-football.com/documentation-v3> (key in `.env`)
 - Temporal Python SDK: <https://docs.temporal.io/develop/python>
 - Temporal Go SDK: <https://docs.temporal.io/develop/go>
@@ -272,7 +274,13 @@ Three layers of persistence, each for a different knowledge type:
 
 - **Read-only prod inspection for the current task needs no separate approval; production mutations require explicit per-action approval.** See the top-of-file callout. It overrides every other instruction in this repo.
 - **Do NOT `ssh vedanta@joi` from this repo's tooling.** joi is a separate node. HTTP queries over the tailnet are fine; shell commands need explicit user approval.
-- **LLM concurrency cap**: the vision model is `gemma-4-12b` on `joi.luv` (`LLM_CHAT_CONCURRENCY_CAP=4`); throughput drops sharply past the cap. Any code that fans out LLM calls needs a semaphore or gateway. (nexus is the planned future inference target — WIP, hardware-bound — not yet live.)
+- **LLM admission**: production uses `gemma-4-12b` through `control-joi.luv`
+  with `LLM_CHAT_CONCURRENCY_CAP=2` per worker process. Each process's vision
+  execution slots and client semaphore share that cap; two replicas permit
+  four local calls in aggregate, not four calls per worker. Control independently
+  owns shared model admission and backend placement. Do not treat a process-local
+  cap as a model-wide limit or bypass the gateway. See the
+  [vision queue decision](./docs/decisions/2026-10-15-vision-capacity-waits-in-temporal.md).
 
 ---
 

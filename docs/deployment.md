@@ -4,8 +4,9 @@
 bootstrap steps for adapters that require operational provisioning
 (NATS accounts, Garage cluster layout, etc.).
 
-Cross-refs [`../rebuild-plan.md`](design/rebuild-plan.md) §10 for the full
-deployment design. Divergences live in [`../decisions.md`](decisions.md).
+The [rebuild plan](./design/rebuild-plan.md) §10 preserves historical deployment
+intent, not the current contract. Current rationale lives in the
+[decision index](./decisions/README.md).
 
 **Update rule.** Any change to compose services, Caddy routes, first-time
 bootstrap steps, or workflow scheduling updates this doc in the same
@@ -30,8 +31,9 @@ targeting prod. Every command must pass `-f docker-compose.{prod,dev}.yml`.
   match day). Static Twitter and fleet instances build from the headless
   Playwright `docker/twitter/Dockerfile`; opt-in `twitter-vnc` builds from the
   raw-Firefox `docker/twitter-auth/Dockerfile`. The static service is the
-  fleet's image builder + single fallback, with per-event instances carrying
-  the search load.
+  fleet's image builder + single browser fallback. Production now uses
+  TwitterAPI.io for new-event search; per-event browsers remain available for
+  recorded browser histories and cleanup, not new API-mode discovery.
 
 The read-only [operator video-evidence UI](../operator-ui/README.md) is a
 deliberately separate nested module and companion Compose project under
@@ -58,14 +60,14 @@ browser. A malformed worker-only value therefore cannot stop the API, while
 the worker rejects impossible values such as a search attempt beyond the
 database range or an enabled fleet with no capacity.
 
-The local provider-migration branch adds worker-only `FOOTBALL_PROVIDER`, default
-`api-football`. Only the selected provider's settings are parsed; ESPN mode has
-no paid key/client/probe dependency. Before polling it checks database and
-opposite-source Temporal prerequisites, and installs new native schedules paused.
-The [source-cutover ledger](./operations/football-source-cutover.md) distinguishes
-those startup guards from the required coordinated stop/drain and separately
-approved source configuration, migration, mapping and schedule enablement.
-No production Compose or loaded environment was changed for this local slice.
+Worker-only `FOOTBALL_PROVIDER` defaults to `api-football`; production explicitly
+selects `espn`. Only the selected football provider's settings are parsed; ESPN
+mode has no API-Football key/client/probe dependency. Before polling it checks
+database and opposite-source Temporal prerequisites, and installs missing native
+schedules paused. The [source-cutover ledger](./operations/football-source-cutover.md)
+records the approved schema, bindings, source configuration, November 20 runtime
+cutover and separate native schedule enablement. All three legacy source
+schedules remain paused. These applied steps do not authorize future mutations.
 
 Native mutations additionally require explicit `ESPN_MUTATIONS_ENABLED=true`
 with `PROVIDER_INTEGRITY_MODE=enforce`; default-off and shadow cannot authorize
@@ -74,7 +76,7 @@ profile rather than requiring valid Temporal, Firefox or source credentials.
 The [cutover ledger](./operations/football-source-cutover.md) owns its dry-run,
 migration and exact-token apply boundaries.
 
-The local `found-footy-ops prepare-football-cutover --manifest <file>` also loads
+`found-footy-ops prepare-football-cutover --manifest <file>` also loads
 only PostgreSQL configuration and verifies migrations, with one connection and a
 thirty-second bound. Its default dry run uses a consistent read-only MVCC
 snapshot. Before configuration/DB access it validates one strict JSON document
@@ -85,9 +87,10 @@ or enables the runtime for the operator. The
 [reviewed preparation runbook](./operations/football-source-cutover.md#reviewed-identity-and-never-played-preparation)
 defines mapping/evidence review, external writer exclusion and atomic apply.
 Migration `20261117_02_reviewed_football_cutover` adds only the global receipt's
-unique operation index and scope CHECK, no columns or tables. It is local and
-unapplied; preparation implementation changed no production data, source flags,
-schedules, Compose files or loaded environment.
+unique operation index and scope CHECK, no columns or tables. It was applied in
+the [November 19 schema migration](./operations/espn-schema-migration-2026-11-19.md),
+before the separately approved November 20 binding batch. The command never
+changes source flags, schedules, Compose or loaded environment.
 
 Production routes vision through `http://control-joi.luv` and pins the real
 model ID `gemma-4-12b`. The private `.env` owns the loaded endpoint; the
@@ -126,18 +129,17 @@ enough, and the template or Compose route when operators must supply or
 override them. Unknown legacy keys in a private `.env` are ignored; remove them
 through a separately approved environment edit.
 
-ESPN media is deployed at `39e94571` and enabled with explicit US/desktop
-context. The [media ledger](./media-discovery.md) describes its worker-owned
+ESPN media was introduced at `39e94571` and remains enabled with explicit
+US/desktop context. The [media ledger](./media-discovery.md) describes its worker-owned
 settings and in-flight dependencies. The
 [November 22 rollout](./operations/espn-media-rollout-2026-11-22.md) records the
 additive migration and scoped Compose release that preserved an open VNC session;
 it does not change the default release script's VNC behavior below.
 
-[Twitter API discovery](./twitter-api.md) is deployed in API/both workers at
-`942f2a21` and enabled for new events on both workers. The existing API credential
-was saved
-privately and loaded through an approved worker-only recreation on November 24;
-its worker-owned
+[Twitter API discovery](./twitter-api.md) was introduced in API/both workers at
+`942f2a21` and remains enabled for new events on both workers. The existing API
+credential was saved privately and loaded through an approved worker-only
+recreation on November 24; its worker-owned
 `TWITTERAPI_IO_*` settings are in `.env.example`. No production Compose file
 changed. Migration
 `20261122_01_twitter_api_request_gate` adds one credential-scoped admission
@@ -152,12 +154,24 @@ completed with a public clock-verified clip, successful update publication and
 no pending work. Subsequent [new-event enablement](./operations/twitterapi-release-preparation-2026-11-23.md#production-api-enablement--november-24)
 changed only the private enable flag/comment and recreated both workers at the
 same image. API, static Twitter, VNC and stateful services remained untouched.
-Additional historical replays and purchases were not authorized.
+Later replay, purchase and worker-only release receipts are separate from that
+initial enablement; none grants standing authorization for another action.
 The bounded [Latest/cursor and media acceptance](./operations/twitterapi-acceptance-2026-11-22.md)
-passed basic access; sustained reliability and natural promotion remain unproven.
+passed basic access. The [first natural API-goal trace](./operations/first-natural-api-goal-2026-11-24.md)
+now verifies ordinary publication/accounting; sustained reliability and browser
+receipt remain separate acceptance boundaries.
 Keep the private key configured until recorded API histories drain, even after
 disabling new producers. API mode suppresses new browser provisioning and
 maintenance traffic, not legacy activities or container cleanup dependencies.
+
+The [November 24 pacing rollout](./operations/twitterapi-paid-pacing-rollout-2026-11-24.md)
+set credential-shared request admission to 100 ms. The subsequent
+[stage-label rollout](./operations/espn-stage-label-rollout-2026-11-24.md)
+left both workers at `44a17fde`, while API remains at `942f2a21` and the future
+fleet image retains its `942f2a21` tag. Verify each live process rather than
+inferring one deployed SHA from HEAD or the Compose defaults. FF-113 metadata
+blank-fill at `86d77fab` is local only, not part of those deployed workers; see
+the [issue boundary](./todo.md#ff-113--fixture-metadata-and-schedule-freshness-are-coupled-to-reader-ownership).
 
 The API starts from Postgres and S3 only. It does not connect to NATS or
 Temporal: workers publish live-feed events and `vedanta-systems` subscribes to
@@ -177,7 +191,9 @@ cannot enforce a changing host-wide limit.
 FF-037 adds vision execution isolation inside each existing worker container.
 An activity-only Temporal worker polls `<TEMPORAL_TASK_QUEUE>-vision` with
 execution slots equal to that process's existing `LLM_CHAT_CONCURRENCY_CAP`.
-General activity/workflow caps and the two-replica chat budget do not change.
+Production config sets two slots per worker process, four aggregate local slots
+across its two replicas. This is not a shared model-capacity reservation.
+General activity/workflow caps do not change.
 No new container, env setting, host port, schedule, or migration is needed.
 Control independently limits shared model admission. Deploy after discovery
 drains; rollback to an image without this lane also requires draining its
@@ -475,8 +491,10 @@ a production mutation and requires explicit approval for that invocation. It:
    verifies Twitter plus an already-running VNC through `/status.build`.
 
 Worker and API also put the identity in their startup log. Twitter puts it in
-`service_starting`. `FIREFOXFLEET_IMAGE` uses the same full-SHA Twitter tag, so
-new event browsers cannot drift from the worker release. The Compose defaults
+`service_starting`. The routine release sets `FIREFOXFLEET_IMAGE` to the same
+full-SHA Twitter tag. Separately approved worker-only releases can retain the
+previous compatible fleet image, as the November 24 receipts above record; do
+not infer its tag from the worker SHA. The Compose defaults
 remain `unknown`/`latest` so the model can be inspected without release
 variables; those defaults are not a valid production release.
 
@@ -486,90 +504,74 @@ are recorded in the
 
 ## Workflow scheduling
 
-The former MonitorWorkflow was split into two independent schedules on
-2026-07-11; the combined poll no longer exists. Both are registered on
-worker startup via `ensureActivePollSchedule` + `ensureStagingPollSchedule`
-in `internal/app/worker/worker.go`, idempotently — Create swallows
-`ErrScheduleAlreadyRunning`. Startup does not reconcile changed definitions;
-that defect is [`FF-009`](./todo.md#confirmed-and-mitigated-backlog).
+Production selects ESPN. Its three native source schedules were enabled on
+November 20; the legacy API-Football schedules remain paused. Each worker
+registers only its selected source's coordinators. The
+[source-cutover ledger](./operations/football-source-cutover.md#native-schedule-installation)
+owns installation and enablement gates.
 
-**ActivePollWorkflow** — every 30 seconds. Schedule `active-poll-scheduled`.
+| Schedule | Workflow | Cadence and responsibility |
+|---|---|---|
+| `football-ingest-scheduled-daily` | `FootballIngestWorkflow` | `5 0 * * *` (00:05 UTC); membership refresh, bounded new-fixture discovery/import and retention |
+| `football-feed-watchdog-scheduled` | `FootballFeedWatchdogWorkflow` | Every 30s by default; DB-only activation and eligible owner assurance, no ESPN request |
+| `football-schedule-refresh-scheduled` | `FootballScheduleRefreshWorkflow` | `*/15 * * * *` by default; known inactive fixture refresh and orphan-Firefox reaping, not broad discovery |
 
-- Interval: 30 seconds (via `ScheduleIntervalSpec` from
-  `WORKFLOWS_ACTIVE_FIXTURE_POLL_INTERVAL`, default `30s` — cron can't do
-  sub-minute resolution)
-- Overlap: `SCHEDULE_OVERLAP_POLICY_SKIP` — if the prior cycle is still
-  running when the next tick fires, skip. Better than double-fanning-out
-  reconcile activities.
-- Args: empty `ActivePollWorkflowInput{}` — a zero `ActivationWindow` falls
-  back to config (`WORKFLOWS_ACTIVATION_WINDOW`, default 5m).
-- Terminal retirement: activity config
-  `WORKFLOWS_TERMINAL_GRACE_PERIOD` defaults to `1h`; it is not a schedule
-  interval and requires no new Temporal definition.
+The daily action explicitly sets `FetchFuture=true` and `RunRetention=true`.
+Fast and slow actions have empty typed inputs; their initial cadence comes from
+`WORKFLOWS_ACTIVE_FIXTURE_POLL_INTERVAL` and `WORKFLOWS_STAGING_POLL_CRON`.
+`WORKFLOWS_ACTIVATION_WINDOW` defaults to five minutes. The one-hour
+`WORKFLOWS_TERMINAL_GRACE_PERIOD` is a retirement policy, not a schedule cadence.
+The slow source-refresh horizon remains 24 hours; FF-113's local metadata slice
+does not expand it or enable general owned-fixture schedule corrections.
 
-**StagingPollWorkflow** — every 15 minutes. Schedule `staging-poll-scheduled`.
+Native installation in `internal/app/worker/football_schedules.go` creates
+missing schedules paused, with overlap `SKIP` and a one-minute catch-up window.
+It validates an existing action's workflow, queue, ID and input, but preserves
+operator cadence/pause state. Restarting does not enable or reconcile schedules.
+All production schedule changes require separate explicit approval.
 
-- Cron: `*/15 * * * *` (`WORKFLOWS_STAGING_POLL_CRON`, runtime-tunable via
-  `temporal schedule update staging-poll-scheduled --cron ...`)
-- Overlap: `SCHEDULE_OVERLAP_POLICY_SKIP`
-- Args: empty `StagingPollWorkflowInput{}` — same zero-`ActivationWindow`→
-  config fallback (default 5m).
+**TwitterMaintenanceWorkflow — browser compatibility.** The retained schedule
+`twitter-maintenance-scheduled` has default cron `17 */6 * * *`, configured by
+`WORKFLOWS_TWITTER_MAINTENANCE_CRON`, overlap `SKIP` and one activity attempt.
+With `TWITTERAPI_IO_ENABLED=true`, startup creates no new maintenance schedule;
+existing runs return `Skipped=true`, `StopReason=twitterapi_enabled` before any
+authentication or DOM work. In browser mode only, it verifies and refreshes
+cookies through static `TWITTER_SERVICE_URL`, then checks live-search evidence.
+See the [maintenance ledger](./orchestration/twitter-maintenance.md).
 
-**TwitterMaintenanceWorkflow** — minute 17 every six hours. Schedule
-`twitter-maintenance-scheduled`.
+**Legacy source compatibility.** API-Football mode retains `IngestWorkflow`
+(`ingest-scheduled-daily`, daily 00:05 UTC, `FetchFuture=true`),
+`ActivePollWorkflow` (`active-poll-scheduled`, default 30s) and
+`StagingPollWorkflow` (`staging-poll-scheduled`, default fifteen minutes).
+Their create-only installation preserves existing definitions; changed config
+is not reconciled ([FF-009](./todo.md#confirmed-and-mitigated-backlog)). They
+are not registered by the selected ESPN worker and are not production's current
+polling loops.
 
-- Cron: `17 */6 * * *`
-  (`WORKFLOWS_TWITTER_MAINTENANCE_CRON`)
-- Overlap: `SCHEDULE_OVERLAP_POLICY_SKIP`
-- Args: empty `TwitterMaintenanceWorkflowInput{}` — the workflow applies its
-  stable query, 24-hour age, and minimum-evidence defaults
-- Target: the static Twitter service only; the dynamic fleet stays zero-warm
-- Retry: one activity attempt; a failure remains visible until the next tick
+Schedules live in Temporal and survive worker restarts. Read-only verification:
 
-The schedule forces a live authentication check and cookie writeback, then
-checks the live-search article, video, and status-link contracts. See the
-[workflow ledger](./orchestration/twitter-maintenance.md).
+```bash
+docker exec found-footy-prod-temporal tctl \
+  --address found-footy-prod-temporal:7233 --namespace default schedule list
+```
 
-When no active fixtures exist, an ActivePoll cycle completes early after
-`ListActiveFixtureIDs → []`.
+**EventWorkflow — not scheduled.** The native owner starts deterministic
+`event-{id}` work through the Temporal client after continuous confirmation;
+legacy mode uses `ReconcileFixture`. Both retain the same durable downstream
+checklist. See the [orchestration ledger](./orchestration/).
 
-**IngestWorkflow** — daily at 00:05 UTC. Registered on worker startup
-via `ensureIngestSchedule` in `internal/app/worker/worker.go`.
-
-- Schedule ID: `ingest-scheduled-daily`
-- Cron: `5 0 * * *` (00:05 UTC)
-- Overlap policy: `SCHEDULE_OVERLAP_POLICY_SKIP` (if a prior run is
-  still executing, skip this one)
-- Args: `IngestWorkflowInput{FetchFuture: true}`. The workflow reads
-  `PUBLIC_HISTORY_COMPLETED_FIXTURE_DATES` at execution time, so the
-  create-only schedule does not freeze retention policy.
-
-Idempotent: on subsequent worker restarts, the create call returns
-`temporal.ErrScheduleAlreadyRunning` and the code logs an `already
-exists` action rather than erroring. Manual updates via `temporal
-schedule update` are safe; the startup code does NOT overwrite them.
-
-Verification: `docker exec found-footy-dev-temporal temporal --address
-temporal:7233 schedule list` shows the schedule with its next run
-time. Schedules survive worker restarts (state lives in Temporal
-server, not on the worker).
-
-**EventWorkflow** — NOT scheduled. Monitor's `ReconcileFixture` spawns it
-Temporal-direct (client `StartWorkflow`, deterministic ID `event-{id}`) when a
-goal's `downstream_triggered` flips (2026-07-16). See
-[orchestration ledger](./orchestration/) for the spawn + completion contract.
-
-**Manual trigger** for ad-hoc re-ingest (e.g. testing after a code
-change) still works:
+**Legacy dev-only manual trigger.** This script starts `IngestWorkflow`, not
+native ingestion. Use it only with a dev worker selecting API-Football:
 
 ```bash
 docker exec found-footy-dev-worker sh -c 'cd /src && go run ./scripts/trigger_ingest'
 ```
 
-This bypasses the schedule entirely and fires a one-off workflow run
-against the current worker.
+It bypasses the schedule and makes real API-Football requests. It is not a
+production recovery command or an ESPN-mode trigger.
 
 Cross-refs:
-- [Plan §10 (deployment)](design/rebuild-plan.md#10-deployment) — full deployment spec
+
+- [Plan §10 (deployment)](design/rebuild-plan.md#10-deployment) — historical design
 - [Orchestration ledger](./orchestration/) — workflow inventory + wire-up
 - [temporal.md](./temporal.md) — Client/Worker adapter shape

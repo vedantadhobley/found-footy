@@ -51,6 +51,33 @@ the current branch.
 
 ## Accepted provider migration
 
+### AUD-APPLICATION-SOURCES — review the whole application for current sources
+
+- **Status:** `confirmed` review/improvement scope; no broader implementation or
+  production change approved. The user explicitly broadened the November 24
+  acquisition review beyond individual compatibility fixes.
+- **Plan:** the [application target review](./design/proposals/source-acquisition-refresh.md)
+  covers calendar/metadata ownership, native evidence, source-specific media
+  lifetime/coverage/cost, pipeline concurrency and I/O, selection/SQL work,
+  recovery, cleanup, public reads and notifications. It distinguishes shipped
+  direct-support selection from unshipped quality/coverage experiments.
+- **Evidence:** the [first natural API-goal trace](./operations/first-natural-api-goal-2026-11-24.md)
+  anchors real source/processing behavior. The current-doc pass corrects false
+  undeployed/native-schedule/maintenance/model-route claims; dated historical
+  reports remain evidence, not parallel current backlogs.
+  This natural goal completed with 44 provider requests, 666 unique candidates,
+  40 validations and five public clips; first placement took 81.457 seconds,
+  including the deliberate confirmation minute. Provider/processing success
+  does not prove exact-event relevance, invoiced cost or React delivery.
+- **Next:** settle the recommended operating model before resuming the kickoff
+  patch. Prioritize duplicated acquisition and discarded useful inputs before
+  speculative CPU/graph rewrites. Preserve proven invariants and test equivalent
+  behavior; request/spend bounds and production operations remain explicit.
+  Daily retention currently follows successful acquisition/effects, so early
+  source failures can skip it; this verified coupling is a design follow-up,
+  not an observed cleanup outage. Oversized ledgers and unverified historical
+  acceptance claims remain documentation debt; this is not a full archive audit.
+
 ### FF-113 — fixture metadata and schedule freshness are coupled to reader ownership
 
 - **Status:** `confirmed`, P2; metadata blank-fill slice implemented locally,
@@ -158,6 +185,13 @@ the current branch.
 
 ### FF-109 — restore broad video discovery after X search suspension
 
+- **Natural acceptance:** Deniz Gül's 77′ goal completed on November 24 with
+  [44 provider requests, 666 unique candidates and five public clips](./operations/first-natural-api-goal-2026-11-24.md).
+  There were no unavailable API requests or failed/timed-out activities; all
+  candidate/checklist work drained. ESPN supplied no clip. First placement was
+  81.457 seconds after detection, including deliberate confirmation. This is one
+  ordinary-event success, not sustained multi-event reliability, invoiced spend,
+  exact-event proof for unverified clips or independently observed React receipt.
 - **Paid pacing follow-up:** verified purchase and approved
   [worker-only rollout](./operations/twitterapi-paid-pacing-rollout-2026-11-24.md)
   completed at 18:04:24 UTC with worker `de256d0d`. The later

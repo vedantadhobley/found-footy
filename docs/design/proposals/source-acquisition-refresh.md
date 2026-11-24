@@ -1,4 +1,4 @@
-# Source acquisition after the ESPN and Twitter API migrations
+# Application review for ESPN and API-based video discovery
 
 **Date:** November 24, 2026. **Status:** proposed except the subsequently accepted
 [FF-113 metadata slice](../../decisions/2026-11-24-native-metadata-fills-ignore-reader-lifecycle.md),
@@ -6,19 +6,28 @@ now implemented locally, not deployed. No schedule, query, schema or production
 data changed. The user requested this design pass after confirming that some
 future fixtures still lacked bylines following the stage-label release.
 
-This is the current acquisition-policy review, not another provider migration.
-Track the metadata defect as FF-113 and the broader work under
-AUD-PROVIDER-ESPN, FF-109, FF-108 and FF-112 in the
+This review now covers the whole application, not only source acquisition.
+The user explicitly broadened it after the FF-113 metadata slice: examine
+implemented and implicit source assumptions, concurrency, performance, recovery,
+storage, cleanup and public updates before continuing isolated patches. The
+owned-fixture kickoff patch is on hold; no code for that follow-up was changed.
+
+This is the current architecture/policy review, not another provider migration.
+Track the metadata defect as FF-113 and this review as AUD-APPLICATION-SOURCES,
+linked to AUD-PROVIDER-ESPN, FF-109, FF-108 and FF-112 in the
 [issue register](../../todo.md). Existing ledgers remain as-built authority.
 
 ## Outcome and scope
 
-Keep the native ESPN reader and the shared video-processing pipeline. Separate
-three responsibilities that currently share too much policy:
+Keep useful native ESPN and durable-pipeline boundaries, subject to evidence;
+do not assume every existing implementation must stay or that every limit is
+obsolete. Separate responsibilities that currently share too much policy:
 
 1. Discover fixtures and refresh descriptive metadata and unplayed schedules.
 2. Own live football observations, incident confirmation and match completion.
 3. Acquire media candidates with source-specific coverage and cost bounds.
+4. Process, select, retain and publish clips with measured resource limits and
+   retry-safe state, independent of how candidates were acquired.
 
 The user wants useful bylines for every fixture, not only imminent ones. That
 does not authorize invented matchweeks or acceptance of the previously suggested
@@ -64,7 +73,8 @@ Implementation anchors:
   `prepareFixtureFeedTx`.
 - [Slow refresh](../../../internal/infra/pg/football_feed_management_schedule.go):
   `ListFixtureScheduleRefresh`, `RefreshFixtureSchedule`;
-  [country-only exception](../../../internal/infra/pg/football_fixture_metadata.go).
+  [metadata helper](../../../internal/infra/pg/football_fixture_metadata.go)
+  (country-only in deployed workers; local FF-113 also fills round).
 - [Twitter acquisition](../../../internal/workflow/event_twitter_api.go),
   [policy/state](../../../internal/contract/discovery/twitter_api.go) and
   [API ledger](../../twitter-api.md).
@@ -148,6 +158,137 @@ There are efficiency opportunities, not grounds for unlimited requests:
 - New candidates start processing immediately. Finishing acquisition and draining
   processing remain distinct; one failed source cannot block independent intake.
 
+## Whole-application target
+
+This is a code-first boundary review, not a completed line-by-line security
+audit or a production load benchmark. Confirmed redundant work is distinguished
+from performance hypotheses below. Numerical recommendations are proposed,
+not accepted configuration. Use the existing concrete ESPN/X adapters and
+Temporal/PostgreSQL infrastructure; no provider framework or new service is
+justified by this review.
+
+| Stage | Recommended ownership and behavior | What changes or stays |
+|---|---|---|
+| Membership and calendar | Explicit tracked teams/seasons; HTTP discovery keeps the published calendar fresh. | Keep cross-competition tracking. Separate calendar breadth from reader activation. |
+| Metadata and schedule | Persist verified acquired descriptions immediately; only the schedule writer may correct unplayed kickoff/status. | Use local FF-113 fills. Remove the unexplained narrower refresh horizon in the next approved acquisition design, not live-state fences. |
+| Live observations | One fenced native fixture reader; database-only owner recovery. | Preserve the current thirty-second watchdog, five-minute activation and continuous evidence. |
+| Confirmation/correction | A qualified continuous minute, independent of packet count and search budget. | Preserve deliberate VAR/reporting stability; do not mistake it for avoidable latency. |
+| X discovery | Per-event near-live policy, account-scoped admission and independently bounded historical operations. | Replace browser-derived duration only after policy acceptance; retain receipts and page ownership. |
+| ESPN discovery | Shared fixture inventory routed by explicit native play identity; bounded late intake. | Replace repeated per-event reads only after durable submission/overlap is designed. |
+| Candidate processing | Immediate asynchronous work for independent media identities, with explicit CPU/model limits. | Keep early exact-media claims and durable vision queuing; do not fan out through local waits without a resource budget. |
+| Selection/publication | Serialize event decisions and atomic state changes; separate quality, overlap and source support. | Preserve deployed direct-support/reversible selection. Coverage-weighted quality research is not deployed. |
+| Public reads/updates | Backend-owned football projection, bounded batched reads, targeted dirty hints and snapshot recovery. | Keep existing subjects and the frontend's browser/timezone responsibilities; do not add a second domain model. |
+| Cleanup/operations | Retention and resource recovery have explicit lifetimes independent of provider health. | Preserve retained history/links; review source-failure cleanup coupling and retire compatibility only after proving it unused. |
+
+### Recommended first operating policies
+
+1. **One published fixture inventory.** No separate hidden 24-hour freshness
+   window inside it. Reuse the existing fifteen-minute coordinator to discover
+   changes and refresh retained unfinished fixtures, including old deferred IDs.
+   Use already-acquired data rather than acquiring it again to enter another
+   writer. Keep the current public date semantics for the first release; a
+   larger rolling calendar is a separate explicit product choice, not a reason
+   to withhold descriptions from already published fixtures.
+2. **Bound work, not visibility.** Deduplicate date reads within a job, hydrate
+   independent summaries concurrently with a small measured cap, and retain
+   completeness/identity/error checks. Estimate requests from the retained
+   inventory before enabling the wider sweep. A request ceiling must report
+   incomplete coverage; it must not silently omit fixtures. Add due-based
+   caching/backoff only for a concrete measured need, not by default.
+3. **Retain sporting stability and native readers.** Confirmation stays sixty
+   qualified seconds. The watchdog stays DB-only. Keep current never-started
+   handling and terminal grace until separately reviewed. Video publication
+   timing must not decide football completion or fixture recency.
+4. **Give live X search an elapsed-time policy.** Proposed baseline: immediate
+   search after confirmation, roughly minute-spaced scans and a final scan
+   starting around fifteen minutes later. That may mean sixteen starts, not
+   fifteen; spell this out rather than silently promising both. Requests and
+   candidate draining may finish later. Keep finite call/error bounds initially;
+   account holds or exhausted budgets can prevent the final scan and must yield
+   an explicit incomplete outcome. Do not change query operators implicitly.
+5. **Collect late ESPN media by fixture.** Proposed baseline: one fixture-level
+   inventory cadence while eligible incidents exist, continuing through the
+   existing terminal observation grace. Keep regular event discovery finite;
+   do not leave every event marked searching for the rest of the match. Late
+   clips use the ordinary candidate pipeline and targeted updates. Native play
+   routing, source-specific submission, overlap with recovery and a hard age/
+   request bound must be specified before implementation. A stuck active fixture
+   is not authorization to collect forever.
+6. **Keep resource and retention limits explicit.** Control owns model admission;
+   Found Footy owns durable work and its bounded caller demand. Per-process
+   limits must be evaluated across both replicas. Keep current public/media
+   retention semantics initially, with a separately reviewed failure-independent
+   maintenance path. No orphan/browser/legacy-code removal is implied here.
+
+These are recommended starting policies, not a claim of unlimited ESPN access
+or permission to spend more X credits. The final-scan/start-versus-finish rule,
+calendar breadth, request/spend ceilings and late-media horizon remain explicit
+acceptance choices. Engineering mechanisms are our responsibility, not questions
+the user must answer.
+
+### Processing and persistence opportunities
+
+The pipeline is already asynchronous across candidates. The
+[intake selector](../../../internal/workflow/event_pipeline_intake.go) starts
+downloads immediately, claims exact media before dense hashing and shares
+pending work. Serial event decisions prevent duplicate winners; converting that
+whole stage to concurrent writes would weaken correctness, not improve it.
+
+The following source-verified work deserves measurement before replacement:
+
+- [Download/hash activities](../../../internal/activity/video/activities.go)
+  stage media durably, then fetch it for hashing. The
+  [vision activity](../../../internal/activity/vision/activities.go) fetches and
+  probes it again and extracts three samples separately. Compare byte/decode
+  cost with model and queue time before combining stages or retaining artifacts.
+  Garage is a retry/cross-worker boundary; worker-local scratch is not durable.
+  Evaluate retaining non-secret API width/height/duration evidence for equivalent
+  cheap nomination filters; validate against resolver/probe truth before trusting
+  it. Search delivery URLs remain ephemeral, and explicit access denials still win.
+- [Selection planning](../../../internal/domain/video/selection.go) caches direct
+  comparisons within one immutable snapshot. The
+  [placement transaction](../../../internal/infra/pg/video_placement_selection.go)
+  reloads before/after snapshots and replans to enforce a current atomic result.
+  Measure repeated reads/comparisons at real event sizes before incremental
+  caching; any optimization must match the current historical-corpus oracle and
+  keep versioned policy, restoration and direct support intact.
+- [Publication](../../../internal/workflow/event_pipeline_effects.go) awaits a
+  retryable notification activity from the serialized event path. Measure whether
+  that blocks meaningful candidate progress before coalescing or detaching hints;
+  preserve durable mutations, recovery and eventual complete projections.
+- [Daily ingestion](../../../internal/workflow/football_ingest.go) returns on
+  acquisition/owner/publication errors before its retention step. This is a
+  confirmed control-flow coupling, not evidence of a current cleanup outage.
+  Make maintenance independently executable without accidentally enabling
+  retention for manual imports or changing removal/410/history semantics.
+
+Review naming and compatibility alongside these boundaries. New source-specific
+policy must not reuse a browser timeout as a meaningful API setting. Historical
+Temporal activity/input names and SQL fields cannot be renamed merely for
+tidiness; first prove replay/migration compatibility and actual current callers.
+Retire the unused import helper, browser controller proposals and paused legacy
+source code only after that inventory, not through blind deletion.
+
+### Natural-event baseline and evidence limits
+
+The [first natural API-goal trace](../../operations/first-natural-api-goal-2026-11-24.md)
+records Deniz Gül's 77′ goal: first verified placement after 81.457 seconds,
+including 60.034 seconds of intended confirmation and 21.398 seconds after
+workflow start. All 666 candidates came from Twitter API; ESPN supplied no clip.
+Forty-four provider requests returned 880 parsed observations, including 183
+repeats. Fourteen additional page-activity executions deferred without sending.
+There were 40 validations, no failed/timed-out/retried activities and five public
+clips. Most candidate outcomes were cheap shape/duration/access rejections,
+not model failures. Peak later vision queue wait was 39.543 seconds; the first
+clip waited only 14 ms. This supports input-efficiency work, not automatic cap
+increases. The retained history had 11,239 events with no observed history-limit
+failure; evaluate workflow history as another budget before broadening intake.
+
+Use this as an initial baseline, not a peak-load or authenticity guarantee.
+Workflow wall time includes queues/retries; validation runtime is not pure GPU
+time. Core NATS publish success is not a durable broker acknowledgement or proof
+that React rendered an update. Parsed tweet totals are not a reconciled invoice.
+
 ## Proposed fixture acquisition design
 
 ### First slice: use facts we already acquired
@@ -157,11 +298,11 @@ fills authorized blanks on owned and completed fixtures. Its decision above
 owns the landed boundary. The following schedule-correction, acquisition-policy
 and known-value freshness recommendations remain proposed.
 
-Add one narrow, typed descriptive-metadata merge, initially country and round.
-Reuse the current country-fill pattern and existing fixture lock. Call it from
-the import and slow-refresh transactions after exact reference/parent validation
-but before their broader football-state protections. Preserve the live path's
-existing optional-fact merge; do not weaken reader fences to make this work.
+The local implementation uses one narrow, typed country/round merge, reusing the
+country-fill pattern and fixture lock. Import and slow-refresh transactions call
+it after exact reference/parent validation but before their broader football-state
+protections. The live path keeps its existing optional-fact merge; reader fences
+are not weakened.
 
 The new bypass initially fills verified blanks and preserves omissions. It does
 not overwrite a conflicting known value. Existing eligible full schedule/live
@@ -201,9 +342,9 @@ Recommendation: reuse complete acquisitions first; deduplicate adjacent boards
 within a job while retaining identity/conflict/completeness validation. Do not
 introduce a fleet-wide cache or another workflow just for this optimization.
 
-Then give retained schedules explicit due-based freshness: distant fixtures can
-refresh less often than imminent ones, and overdue postponements need bounded
-rechecks and visible unresolved state. Use the existing slow workflow. Do not
+If the wider sweep creates measured excess work, give retained schedules explicit
+due-based freshness: distant fixtures can refresh less often, while overdue
+postponements need bounded rechecks. Use the existing slow workflow. Do not
 discard identity or declare a postponed match completed to save requests.
 Exact horizon, cadence and retry budgets remain decisions, not new defaults.
 Persistent due/cooldown state may be necessary for cross-worker correctness;
@@ -311,22 +452,28 @@ Bring back a small number of concrete, measured options for each delivery slice.
 
 ## Delivery and verification
 
-1. **FF-113 first:** metadata blank-fill is implemented locally after the
+1. **Agree the operating model first:** reconcile current docs with the code and
+   natural baseline; accept the specific calendar/refresh/media policies above
+   before changing them. The next kickoff patch is paused, not underway.
+2. **FF-113 metadata is ready locally:** preserve the
    create → early authority → rediscovery regression. Owned-fixture schedule
-   corrections remain a follow-up. Pin staging beyond
+   corrections remain a follow-up under the agreed model. Pin staging beyond
    24 hours, active leased fixtures, completed/legacy authority, omissions,
    conflicts, concurrent live writes, retry after lost commit and full unchanged
    football/source-state snapshots. Use the existing disposable-PG suites.
-2. **Repair separately:** prepare exact verified fixtures/labels, rehearse the
+3. **Repair separately:** prepare exact verified fixtures/labels, rehearse the
    same guarded metadata writer, then request production repair/publication
    approval. Verify SQL and targeted REST; no replay, reader restart or score edit.
-3. **Refresh policy:** decide the visible horizon/freshness targets; deduplicate
+4. **Refresh policy:** decide the visible horizon/freshness targets; deduplicate
    acquisition and test due selection, postponed resumption, shared Retry-After,
    controller caps and request ceilings. No unconditional full-season polling.
-4. **Media policy:** prioritize FF-112 historical coverage and FF-108 late native
+5. **Media policy:** prioritize FF-112 historical coverage and FF-108 late native
    intake separately from the live X lifetime choice. Preserve old Temporal
    histories/version markers and pinned running policies. One policy change per
    measured release; approved bounded provider acceptance precedes activation.
+6. **Processing/maintenance improvements:** measure the hypotheses above, then
+   choose one equivalent-behavior improvement at a time. Keep quality-policy
+   changes separate from throughput, storage and cleanup work.
 
 Measure acquisitions, applied changes, protected/noop outcomes, unknown metadata
 and conflict reasons separately. Measure source coverage/stop reason, returned

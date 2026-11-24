@@ -162,17 +162,18 @@ the existing `event.update` contract.
 The local lifecycle transaction projects native status/results and assesses
 terminal grace after incident transitions. Its precise future deadline joins
 incident deadlines; expired-but-blocked grace does not hot loop. A successful
-completion stops the reader and drains effects. The worker still supplies false
-destructive permission, so local policy integration does not enable production
-retirement.
+completion stops the reader and drains effects. Mutation permission defaults off;
+production explicitly enables it with enforced native health. This is not
+permission for an operator to change production data outside the normal owner.
 
 ## Remaining release gates
 
-This runtime is executable only when explicitly enabled and started against a
-reviewed active authority. Local native workflows now support guarded onboarding,
-ingestion and fast/slow tracking. They create no production launcher or native
-schedules in production. The [source-cutover path](../operations/football-source-cutover.md)
-can now install native jobs paused behind startup gates; changing the selector
+This runtime executes only when explicitly selected and started against a
+reviewed active authority. Native workflows provide guarded onboarding,
+ingestion and fast/slow tracking. The
+[source-cutover ledger](../operations/football-source-cutover.md) records the
+applied migration/bindings, runtime deployment and separately enabled native
+schedules. Startup still installs missing jobs paused; changing the selector
 alone does not review mappings, transfer ownership or enable routine schedules.
 
 Legacy writer/health isolation, source semantic evidence, source-exclusive startup,
@@ -188,7 +189,7 @@ defaults off, with production enforce/on explicitly approved. Do not assume sour
 withdrawals/corrections are enforced merely because the source or health mode
 is selected.
 
-The new migration is additive and separately gated for production. Disposable
+The additive source migrations were separately approved and applied. Disposable
 Postgres/Temporal tests cover real claim/delivery/confirmation/spawn/cancellation;
 virtual-clock tests cover precise deadlines, lost/stale hints, waits and owner
 history. The explicit live test uses disposable stores and fake downstream

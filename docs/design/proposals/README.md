@@ -7,10 +7,11 @@ work.
 
 ## Active proposals
 
-- [Post-migration source acquisition](./source-acquisition-refresh.md) — current
-  November 24 review of deployed ESPN/Twitter API acquisition, FF-113's metadata
-  ownership gap, discovery/refresh policy, FF-112 historical coverage and FF-108
-  late media. Concrete delivery slices and unresolved choices; no runtime change.
+- [Whole-application target review](./source-acquisition-refresh.md) — current
+  November 24 review from football acquisition through public delivery, including
+  discovery coverage/cost, validation, selection, storage and operations. It
+  distinguishes deployed behavior, unshipped research and the local-only FF-113
+  metadata blank-fill exception; the review itself makes no runtime change.
 - [ESPN primary provider](./espn-primary-provider.md) — `AUD-PROVIDER-ESPN`
   accepted and now deployed provider choice. The migration and
   [native runtime/cutover](./espn-native-runtime.md) documents preserve planning
@@ -26,25 +27,32 @@ work.
   seams, partial-scan defects, and proposed first-release policy;
   [implementation plan](./twitter-shared-admission-implementation.md) covers
   contracts, file changes, recovery and enforcement gates. Passive accounting
-  is deployed as `62af131`; admission is not implemented.
-- [Reversible video selection](./reversible-video-selection.md) — FF-081 direct
-  selected-substitute invariant, offline restoration proof, atomic ownership
-  changes and preserved singleton filtering; validation, domain planning and
-  atomic reselection and versioned workflow integration are implemented locally;
-  migration, rollout and natural production validation remain.
-- [`provider-integrity-circuit-breaker.md`](./provider-integrity-circuit-breaker.md)
-  — FF-075 wire checks and shadow rules are shipped; September 16 durable
-  evidence, versioned collector, and atomic guarded writes are local, not
-  deployed. Bounded delayed-event search recovery remains proposed.
+  is deployed as `62af131`; the browser admission controller is unimplemented.
+  TwitterAPI.io's deployed PostgreSQL account gate supersedes this browser-only
+  proposal for currently enabled API search, not for retained browser histories.
 
 ## Shipped rationale
 
+- [Reversible video selection](./reversible-video-selection.md) — FF-081 direct
+  selected-substitute invariant, retained own validation, atomic reselection and
+  versioned workflow integration shipped with direct-support popularity as
+  `8c836e0` in the [September 13 rollout](../../history/direct-support-rollout-2026-09-13.md).
+  Natural restoration acceptance and broader weighted-coverage/picture-quality
+  research remain separate; the shipped graph does not settle those policies.
+- [`provider-integrity-circuit-breaker.md`](./provider-integrity-circuit-breaker.md)
+  — FF-075 wire checks, durable evidence, versioned collector and atomic guarded
+  writes shipped in shadow as `abfea7a` in the
+  [September 17 rollout](../../history/provider-shadow-rollout-2026-09-17.md).
+  Shadow is advisory, not semantic enforcement; delayed-event search recovery
+  and operator follow-ups remain unresolved. Native ESPN health is a separate
+  deployed contract, not proof that the legacy collector passed enforcement gates.
 - [Clock-field normalization](./clock-field-normalization.md) — FF-094 literal
   timing fields, bounded secondary arithmetic and frozen-clock policy;
   deployed within v3 on September 17, natural-event validation pending.
 - [`terminal-observation-grace.md`](./terminal-observation-grace.md) — FF-063
   bounded terminal retirement while retaining event debounce and downstream
-  settlement; application code is complete and production rollout is pending.
+  settlement; deployed as `5c105af` on August 25. Natural coherent/incomplete
+  terminal-fixture acceptance remains open.
 - [`twitter-port.md`](./twitter-port.md) — Go Twitter service port.
 - [`twitter-scaling.md`](./twitter-scaling.md) — per-event Firefox fleet; the
   post-ship environment correction is FF-001.

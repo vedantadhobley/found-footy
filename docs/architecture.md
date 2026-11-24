@@ -11,19 +11,30 @@ references, optional ESPN intake and source-aware resolution inside existing
 discovery/video packages. ESPN media is enabled in production; the code default
 remains off. No new service, workflow type or public endpoint is introduced.
 
-FF-109's [TwitterAPI.io search](./twitter-api.md) is implemented locally,
-default-off and not deployed. `internal/infra/twitterapi` performs one explicit
-Latest page request. Postgres shares per-account admission/cooldowns and keeps
-page receipts, pinned budgets and owner/revision CAS in downstream JSON metadata.
+FF-109's [TwitterAPI.io search](./twitter-api.md) is deployed and enabled for
+new production events; the code default remains off. `internal/infra/twitterapi`
+performs one explicit Latest page request. Postgres shares per-account admission/
+cooldowns and keeps page receipts, pinned budgets and owner/revision CAS in
+downstream JSON metadata.
 The existing EventWorkflow and candidate pipeline consume these pages; no new
 service, queue or workflow type is introduced.
 
-The local source-pinned operator replay selects one exact prepared operation
-with global API admission off. Shared `ReplaySearchSource` wire values and
-verified checklist recovery carry the choice; the operator does not parse an
-API credential or provision Firefox for that explicit source. Replay identity
+The deployed source-pinned operator replay selects one exact prepared operation
+and can run its reviewed trial with global API admission off. Shared
+`ReplaySearchSource` wire values and verified checklist recovery carry the choice;
+the operator does not parse an API credential or provision Firefox for that
+explicit source. Replay identity
 checks no longer confuse mutable search counters with immutable operation
 identity. See the [decision](./decisions/2026-11-23-replays-pin-search-source.md).
+
+The November 24 [worker release](./operations/espn-stage-label-rollout-2026-11-24.md)
+is `44a17fde`; API remains on `942f2a21`. ESPN owns football acquisition and the
+three native schedules are enabled; legacy source schedules remain paused. The
+[source-cutover ledger](./operations/football-source-cutover.md) records the
+reviewed bindings, schema and enforce/on native permission. This is separate
+from the legacy provider collector's earlier shadow rollout. The FF-113
+[metadata blank-fill change](./decisions/2026-11-24-native-metadata-fills-ignore-reader-lifecycle.md)
+at local revision `86d77fab` is not deployed; completed-row repair is also unapplied.
 
 If code and plan diverge, the divergence is logged in
 [`../decisions.md`](decisions.md) with a date and reason. If code
@@ -39,7 +50,7 @@ the SAME commit. Not the next commit. Same commit.
 found-footy/
 ├── cmd/                                 deployable binaries; each imports from internal/
 │   ├── api/main.go                      ✓ Chi read surface (SSE is vedanta-systems')
-│   ├── found-footy-ops/                 ✓ FF-101 event replay; local dry-run-first native access recovery and reviewed cutover preparation (PostgreSQL only)
+│   ├── found-footy-ops/                 ✓ FF-101 event replay; dry-run-first native access recovery and reviewed cutover preparation (PostgreSQL only)
 │   ├── migrate/main.go                  ✓ FF-013 explicit ordered/checksummed Postgres migration command
 │   ├── twitter-auth/main.go             ✓ FF-059: raw-Firefox cookie-capture/status process
 │   ├── twitter/main.go                  ✓ T/a+T/b+T/c: real Playwright-Go service (ephemeral profile + idle-CPU prefs)
@@ -50,10 +61,10 @@ found-footy/
 │   ├── contract/eventpresentation/       ✓ FF-100 provider-independent event state, kind, label, side, and provisional timeline scores with local ambiguity guards
 │   ├── contract/fixturepresentation/     ✓ FF-077/FF-100 REST/NATS status projection plus normalized competition round/order metadata
 │   ├── contract/twittersearch/           ✓ FF-061: one browser/HTTP/activity wire contract for classified search states, evidence, and video refs
-│   ├── contract/footballfeed/            ✓ local native queue identity, compact wakes and acknowledged publication projection
+│   ├── contract/footballfeed/            ✓ native queue identity, compact wakes and acknowledged publication projection
 │   ├── domain/                          active domain logic only
-│   │   ├── football/                    ✓ normalized observations + typed source identities + pure continuous incident evidence/planning; no production caller
-│   │   ├── footballhealth/              ✓ local native fixture causes and time-spaced whole-source health/recovery; independent source/authority evidence, not production
+│   │   ├── football/                    ✓ normalized observations + typed source identities + pure continuous incident evidence/planning; used by deployed native runtime
+│   │   ├── footballhealth/              ✓ native fixture causes and time-spaced whole-source health/recovery; deployed independent source/authority evidence
 │   │   ├── fixture/                     ✓ D1: model + State + Repo + tests
 │   │   ├── event/                       ✓ D2: model + State + Repo + tests
 │   │   ├── video/                       ✓ D3 + V/2 + V/3a + FF-041 + FF-066: model + repos + atomic placement contract + read rank + versioned perceptual dHash + tiered Match + hard-filter + tests
@@ -68,33 +79,33 @@ found-footy/
 │   │   └── vision/                      ✓ D5 (2026-07-28): clock.go + evaluate.go + schema.go + tests — clip-clock validation, wired into EventWorkflow consumer
 │   ├── infra/                           live infrastructure adapters
 │   │   ├── pg/                          ✓ S2 + FF-013/FF-066/FF-070/FF-071/FF-075/FF-084/FF-101: pool + instruments + ordered gates + guarded operator replay + provider health/atomic mutation repos + event-serialized candidate/removal and placement/audit + relational identity constraints
-│   │   │                                ✓ local-only FootballSourceRepo: source fences, ordered evidence, durable acquisition holds, source/authority health and atomic native transitions; default-off owner caller
-│   │   │                                ✓ local-only audited access recovery revokes one exact reader refusal without changing authority/health; operation receipts reuse event_log
-│   │   │                                ✓ local-only reviewed cutover: consistent read-only plans and atomic parent/fixture binding + never-played transfers; one global event_log receipt
-│   │   │                                ✓ local-only legacy writer/health source fences before mutation/cached effects; explicit source-scoped poll selectors, generic history unchanged
-│   │   │                                ✓ local-only FootballIdentityRepo + fenced native creation; typed entity refs/allocation and nullable native event reads, no provider coordinator
-│   │   │                                ✓ local-only native fixture import: source-aware allocation/origin, guarded staging refresh and explicit competition priority
+│   │   │                                ✓ FootballSourceRepo: source fences, ordered evidence, durable acquisition holds, source/authority health and atomic native transitions; deployed owner caller
+│   │   │                                ✓ audited access recovery revokes one exact reader refusal without changing authority/health; operation receipts reuse event_log
+│   │   │                                ✓ reviewed cutover: consistent read-only plans and applied atomic parent/fixture binding + never-played transfers; one global event_log receipt
+│   │   │                                ✓ legacy writer/health source fences before mutation/cached effects; explicit source-scoped poll selectors, generic history unchanged
+│   │   │                                ✓ FootballIdentityRepo + fenced native creation; typed entity refs/allocation and nullable native event reads, used by native owner/import
+│   │   │                                ✓ native fixture import: source-aware allocation/origin, guarded staging refresh and explicit competition priority; FF-113 metadata blank-fill local only
 │   │   ├── nats/                        ✓ S3: client + instruments
 │   │   ├── s3/                          ✓ S4: Garage client + instruments
 │   │   ├── llm/                         ✓ S6: OpenAI-compatible client + typed errors + Chat
 │   │   ├── temporal/                    ✓ S5: Client (with workerShutdownTimeout) + Worker
 │   │   ├── apifootball/                 ✓ S7 + O1a + FF-075: /status + typed /fixtures contract, exact by-ID coverage, and missing/null/empty event distinction
-│   │   ├── espn/                        ✓ native decoder, bounded schedule discovery and Fastcast reader; opt-in worker bridge, not production
+│   │   ├── espn/                        ✓ native decoder, bounded schedule discovery and Fastcast reader; selected production football source
 │   │   ├── twitter/                     ✓ classified HTTP Search + forced-Verify client for the Go Twitter service + mock-backed tests
-│   │   ├── twitterapi/                  ✓ local default-off FF-109: fixed-origin single-page HTTP client, bounded typed failures and secret-free instruments; not deployed
+│   │   ├── twitterapi/                  ✓ FF-109: fixed-origin single-page HTTP client, bounded typed failures and secret-free instruments; enabled production search, default-off in code
 │   │   ├── syndication/                 ✓ S7 + T/f: FetchJSON + ResolveVideo/Download (cookieless mp4) + typed taxonomy + tests
 │   │   ├── event/                       ✓ N1+N5+FF-077/FF-085 NatsPublisher — 3-subject live-feed (fixture.status/update, event.update) + Envelope + source config + golden tests
 │   │   ├── ffmpeg/                      ✓ V/1 + FF-005: probe + bounded-grayscale single-pass dense extraction + faststart + semaphore + typed taxonomy + tests
 │   │   └── firefoxfleet/                ✓ #160 + FF-001: per-event Firefox provisioner via Docker API — Compose-network-scoped daemon names/ownership labels/count/list/reap/release; stable event-only network alias keeps workflow addressing registry-free; idempotent lifecycle + two-fleet/one-daemon tests
 │   ├── workflow/                        shipped Temporal workflows
-│   │   ├── ingest.go                    ✓ O1c: IngestWorkflow
-│   │   ├── active_poll.go               ✓ O2: ActivePollWorkflow (30s IntervalSpec)
-│   │   ├── staging_poll.go              ✓ O2: StagingPollWorkflow (*/15 cron)
+│   │   ├── ingest.go                    ✓ O1c: legacy IngestWorkflow; not registered in selected ESPN mode
+│   │   ├── active_poll.go               ✓ O2: legacy ActivePollWorkflow (30s IntervalSpec); not registered in ESPN mode
+│   │   ├── staging_poll.go              ✓ O2: legacy StagingPollWorkflow (*/15 cron); not registered in ESPN mode
 │   │   ├── twitter_maintenance.go       ✓ FF-058: six-hour static-session persistence + search-DOM canary
-│   │   ├── football_feed*.go            ✓ local opt-in fixture owner: precise deadlines, durable acquisition recovery and independent existing effects
-│   │   ├── football_ingest*.go          ✓ local opt-in ingestion + fast/slow tracking controllers; no native schedules
+│   │   ├── football_feed*.go            ✓ deployed fixture owner: precise deadlines, durable acquisition recovery and independent existing effects
+│   │   ├── football_ingest*.go          ✓ deployed ingestion + fast/slow tracking controllers; native schedules enabled
 │   │   ├── event.go                     ✓ #164c + FF-022 + FF-034 + FF-061: per-goal producer, classified usable/outage budgets, immediate candidate launch, durable recovery
-│   │   ├── event_twitter_api.go         ✓ local default-off FF-109: replay-gated page producer, durable receipts and workflow-owned waits; not deployed
+│   │   ├── event_twitter_api.go         ✓ FF-109: enabled page producer, durable receipts and workflow-owned waits; source-pinned replay support
 │   │   ├── event_pipeline.go            ✓ shared Selector state, deterministic contexts, live-asset/canonical-exact restoration, and construction
 │   │   ├── event_pipeline_intake.go     ✓ candidate launch, event-scoped exact-media ownership, hash claimant failover, and consumer loop
 │   │   ├── event_pipeline_validation.go ✓ vision, category-scoped perceptual dedup, winner selection, and legacy replay dispatch
@@ -105,12 +116,12 @@ found-footy/
 │   │   ├── telemetry.go                 ✓ FF-050: typed replay-aware EventWorkflow lifecycle/search/candidate/publication timing envelope
 │   │   └── video.go                     ✓ #165: pre-FF-022 VideoWorkflow child retained for Temporal replay; shared download/hash activity contracts
 │   ├── activity/                        activity packages + shared heartbeat helper
-│   │   ├── footballfeed/                ✓ local reader/PG bridge, compact lifecycle/health/publication and fresh source-fenced discovery dispatch
-│   │   ├── footballingest/              ✓ local native roster cache, schedule/import boundaries and guarded owner assurance
-│   │   ├── ingest/                      ✓ config, roster, guarded monotonic fixture fetch/store, and canonical-team placeholder activities
+│   │   ├── footballfeed/                ✓ deployed reader/PG bridge, compact lifecycle/health/publication and fresh source-fenced discovery dispatch
+│   │   ├── footballingest/              ✓ deployed native roster cache, schedule/import boundaries and guarded owner assurance
+│   │   ├── ingest/                      ✓ retained legacy config, roster, guarded monotonic fixture fetch/store, and canonical-team placeholder activities
 │   │   │   ├── activities.go
 │   │   │   ├── tracked_teams.go / fetch.go / categorize.go / aliases.go
-│   │   │   ├── espn.go                  local-only native membership/discovery → guarded fixture import; not registered by current worker
+│   │   │   ├── espn.go                  isolated native import acceptance helper; not the deployed footballingest activity package
 │   │   │   └── focused colocated test files by responsibility
 │   │   ├── retention/                   ✓ FF-079 completed-date cutoff and unreclaimed-asset worklist planning
 │   │   ├── monitor/                     ✓ shared deps/config plus activation, health collection, guarded reconciliation, provider-observation translation, event identity, and failed-only spawn recovery
@@ -122,7 +133,7 @@ found-footy/
 │   │   ├── twittermaintenance/           ✓ FF-058: forced auth/cookie sync plus minimum-evidence live-search probe
 │   │   └── heartbeat/                    shared time-based activity heartbeat loop
 │   ├── api/                             ✓ Chi bounded/batched read API over Postgres + S3 with case/accent-insensitive public search; no NATS/Temporal dependency; SSE is vedanta-systems'
-│   ├── app/worker/                      ✓ composition + source-exclusive clients/workflows, read-only DB/Temporal gates, paused native schedules and default-off enforcement-only mutation permission
+│   ├── app/worker/                      ✓ composition + source-exclusive clients/workflows, read-only DB/Temporal gates, initially paused native schedules and default-off enforcement-only mutation permission; production enabled explicitly
 │   ├── bootstrap/                       ✓ S1 + FF-026 (NOT IN PLAN — see decisions.md 2026-07-07)
 │   │   └── bootstrap.go                 Deps + LIFO closer registry; fail-fast metrics/health listener; shared binary lifecycle
 │   ├── config/                          ✓ S1 + FF-035/FF-079: binary profiles, worker source selection/selected-adapter parsing, shared history policy, validation, and env/Compose contract tests
@@ -173,7 +184,7 @@ Legend:
 - `⊘` — explicit stub or unused extension point
 - No marker — not part of the rebuild (Python-era or config)
 
-The local [reviewed cutover operator](./operations/football-source-cutover.md#reviewed-identity-and-never-played-preparation)
+The [reviewed cutover operator](./operations/football-source-cutover.md#reviewed-identity-and-never-played-preparation)
 covers all noncompleted fixtures plus completed fixtures in an explicit import
 window of at most fourteen days. The manifest pins canonical home/away/competition
 IDs, source identity/evidence and expected authority epochs. One transaction
@@ -181,12 +192,17 @@ binds existing parents and completed fixtures without changing completed ownersh
 and transfers only reviewed never-played legacy fixtures. It allocates no canonical
 IDs and rewrites no names, priorities, public IDs, events or media. Existing transfer
 policy can activate due staging fixtures or demote overdue NS/PST fixtures; it starts no
-reader or workflow. This implementation and migration remain local/unapplied;
-no production data was changed.
+reader or workflow. The approved schema/backfill and version-2 binding batch
+were applied to production on November 19–20. Runtime release and native
+schedule enablement followed as separate approved actions, recorded in the
+same source-cutover ledger.
 
 ## Domain packages — as-shipped shape
 
-Fixture, event, video, alias, vision, team, and discovery carry active logic.
+Football, football health, provider integrity, fixture, event, video, alias,
+vision, team, and discovery carry implemented logic. Alias placeholders and the
+tracked-team cache below describe retained legacy ingestion; native ingestion
+uses source identities and its own membership storage.
 Unused session, text-analysis, tracing, use-case, test-helper, and parent
 activity placeholders were deleted under FF-045; new packages begin when a
 caller and owned behavior exist. The richer packages loosely follow the
@@ -317,7 +333,7 @@ identity-conflict observation whose local policy is `rejected`. Adapter chunk
 failures retain typed `transport` or `contract` evidence plus the bounded
 contract reason through the Monitor activity and retryable Temporal boundary.
 
-The September 16 local implementation adds a versioned durable collector before
+The September 16 implementation adds a versioned durable collector before
 active reconciliation. `ObserveFixture` maintains typed
 progress cursors and independent causal baselines; `ObserveProvider` correlates
 new fixture onsets and recovers provider policy independently.
@@ -341,7 +357,10 @@ and preserves its original mode across retries. See the
 [provider-health ledger](./provider-health.md) for storage, retention, lock
 ordering, failure boundaries, and tests. Production schema was prepared on
 September 17 UTC; `abfea7a` deployed the application in shadow at 02:35 UTC. The stateless
-reconciliation diagnostic still runs alongside the local policy input.
+reconciliation diagnostic remains in the retained legacy source path. The
+selected ESPN runtime uses the separate
+[native health boundary](./native-football-health.md); the September shadow
+receipt does not establish semantic enforcement or native runtime acceptance.
 
 ### video domain (D3)
 
@@ -356,10 +375,11 @@ versioned media-identity histories also use a partial
 accepted asset inside an event while separate events retain separate assets.
 The original MP4 and its raw MD5 remain unchanged. The old whole-clip
 `perceptual_hash` UNIQUE is retired.
-The local FF-102 follow-up adds `media-v2` for clips whose packet duration is
+The deployed FF-102 follow-up adds `media-v2` for clips whose packet duration is
 unknown but whose packet timestamps and stream end are complete. `media-v1`
-remains stable for existing assets; production stays on v1 until the
-[unknown-duration rollout](./decisions/2026-09-28-unknown-packet-duration-media-identity.md).
+remains stable for existing assets. Release `6264693` and its migration shipped
+on September 28; natural v2 probe coverage and same-media joins remain open in
+the [rollout record](./history/event-media-identity-rollout-2026-09-28.md).
 
 Beyond the model, the package owns the dedup + quality logic (pure, table-
 tested): `hash.go` (`DHash`/`DHashPNG`), `match.go` (`Match` plus

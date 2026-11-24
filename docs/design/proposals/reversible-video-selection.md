@@ -8,7 +8,7 @@ through C does not prove that selected B replaces A.
 
 The first delivered slice was an offline experiment and
 [implementation-surface audit](../audits/video-restoration-2026-09-12.md).
-The second slice implements FF-093's own accepted-validation record in local
+The second slice adds FF-093's own accepted-validation record in
 application code and an additive migration; see the
 [decision](../../decisions/2026-09-12-accepted-validation-follows-exact-assets.md).
 The third slice implements the pure domain planner and atomic repository
@@ -17,7 +17,13 @@ reselection for already accepted data; see the
 The fourth slice now integrates it into new-history placement, media checks,
 cache recovery and notifications; see the
 [integration decision](../../decisions/2026-09-12-selection-commits-with-incoming-placement.md).
-Nothing is deployed, and the accepted quality/visibility policies did not change.
+These application slices and their four migrations shipped as `8c836e0` in the
+[September 13 rollout](../../history/direct-support-rollout-2026-09-13.md).
+Natural events verified retained own evidence, new-history selection receipts
+and direct scoring. Automatic restoration and multi-keeper shared support still
+need natural acceptance; weighted whole-video coverage and picture-quality
+selection remain unshipped research. The accepted quality/visibility policies
+did not change.
 The September 13 [direct-support decision](../../decisions/2026-09-13-popularity-counts-direct-support.md)
 now supersedes exclusive popularity allocation. Canonical aliases still have one
 destination; public scores count direct matching evidence per clip.
@@ -184,28 +190,32 @@ the committed direct-support values, not retired aggregates or exclusive routing
 1. **Done: offline proof and surface audit.** Replay FF-092 and additive direct
    restoration; preserve the exact incident, all arrival orders and earlier
    human judgments. Record corpus limits rather than treating output as a repair.
-2. **Implemented locally: own accepted-validation evidence.** FF-093 adds the
+2. **Shipped: own accepted-validation evidence.** FF-093 adds the
    bounded record, schema migration, retention and unknown historical/replay behavior.
-   The complete test suite and saved incident replays pass; no deployment yet.
+   The complete test suite and saved incident replays passed before rollout.
+   Natural September 13 events retained own evidence for never-public variants
+   and successful vision retries.
    Previously public clips can support a bounded restoration without this, but
    arbitrary never-public variants cannot safely inherit another share's clock.
-3. **Implemented locally: planner and reselection transaction.** Own-evidence
+3. **Shipped: planner and reselection transaction.** Own-evidence
    eligibility, direct support, one-owner routing, repeatable snapshots,
    optimistic freshness and immutable receipts are implemented for already
    accepted data. Real PostgreSQL tests cover shares, credit, retries, concurrent
    stale plans, rollback, removal, aliases and visibility. Saved hashes reproduce
    the offline topology experiment with synthetic acceptance/votes.
-4. **Implemented locally: workflow integration.** Incoming placement and
+4. **Shipped: workflow integration.** Incoming placement and
    reselection share one transaction. Real object checks, versioned consistent
    recovery, current-state retry results, alias replacement and notification
    ordering are implemented. Incomplete legacy credit skips only graph repair,
    with an explicit receipt/warning; it does not block ordinary accepted placement.
-5. **Next: approved rollout and natural validation.** Apply the pending migrations
-   and deploy only after separate approvals. Direct scoring is implemented locally
-   within the same transaction, with a receipt-constraint migration and no new fields.
-   Validate source identity, non-additive per-clip counts,
-   natural restoration, exact recurrence, frontend updates and measured overhead.
-   Historical repair remains a separate operation.
+5. **Deployed; remaining natural validation.** The separately approved migrations
+   and deployment completed on September 13. Direct scoring uses the same
+   transaction, with a receipt-constraint migration and no new fields. Natural
+   events verified ordinary source identity, exact followers and non-additive
+   direct counts. Automatic restoration, multi-keeper shared support and its
+   exact recurrence, frontend rendering, and larger-event overhead remain
+   acceptance work in the rollout record. Historical repair remains a separate
+   explicitly approved operation; rollout did not rescore old rows.
 
 Required regressions include all A/B/C arrival orders; a bridge that legitimately
 replaces both clips; restoration of a never-public variant; no future-node

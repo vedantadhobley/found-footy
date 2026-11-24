@@ -1,9 +1,9 @@
 # Twitter maintenance workflow
 
-`TwitterMaintenanceWorkflow` exercises the shared X session and the search DOM
-without waiting for a football event. It closes the zero-warm fleet's quiet
-period: event browsers remain on demand, while the static fallback performs one
-small maintenance cycle every six hours.
+`TwitterMaintenanceWorkflow` is retained browser-mode maintenance. When
+TwitterAPI.io discovery is enabled, it performs no authentication, cookie or
+DOM work. In browser mode, the static fallback exercises the shared X session
+and search DOM every six hours without keeping event browsers warm.
 
 ## Trigger and ownership
 
@@ -11,16 +11,21 @@ small maintenance cycle every six hours.
 - Default cron: `17 */6 * * *`
 - Configuration: `WORKFLOWS_TWITTER_MAINTENANCE_CRON`
 - Overlap: skip
-- Browser target: static `TWITTER_BASE_URL`; no fleet provision or release
+- Browser-mode target: static `TWITTER_SERVICE_URL`; no fleet provision or release
 - Activity attempts: one; the next schedule tick is the next automatic attempt
 
-Worker startup creates the schedule idempotently. Like the other schedules, an
-existing definition is not reconciled when configuration changes; FF-009 owns
-that shared schedule-control defect.
+Worker startup creates the schedule idempotently only when
+`TWITTERAPI_IO_ENABLED=false`. API mode installs no new schedule and does not
+pause or delete an existing one. A retained execution returns `Skipped=true`
+with `StopReason=twitterapi_enabled` before contacting the browser. This is a
+successful no-op, not authentication or DOM-health evidence.
+
+An existing definition is not reconciled when configuration changes; FF-009
+owns that shared schedule-control defect.
 
 ## Execution contract
 
-The workflow calls `RunTwitterMaintenance` with stable defaults:
+In browser mode, the workflow calls `RunTwitterMaintenance` with stable defaults:
 
 1. `twitter.Client.Verify` posts to `/auth/verify`. The service bypasses its
    60-second warm path, verifies the live session, and requires the current

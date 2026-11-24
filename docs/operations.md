@@ -4,14 +4,24 @@ This is the operator runbook for the current Go system. It defines safe
 inspection, diagnosis, and recovery boundaries. It does not duplicate the
 service topology or workflow design.
 
-The local [football source-cutover ledger](./operations/football-source-cutover.md)
-records source selection, startup gates and the ordered ESPN rollout; it is not
-authorization to alter the current production source or schedules.
+The [football source-cutover ledger](./operations/football-source-cutover.md)
+records the applied November 20 ESPN cutover, startup gates and enabled native
+daily/fast/slow schedules. Legacy source schedules remain paused. Production
+selects ESPN with health enforcement and native mutation permission; the
+ledger is not authorization to change that state.
 
 The [reviewed football access-recovery command](./operations/football-source-cutover.md#reviewed-access-refusal-recovery)
-is a local dry-run-first operator path for an exact ESPN refusal. It does not
+is a dry-run-first operator path for an exact ESPN refusal. It does not
 clear semantic health, bypass Retry-After or transfer a fixture; production
-apply and its constraint/index migration remain separately approved actions.
+apply requires its own explicit approval. Its constraint/index migration was
+applied in the [November 19 schema operation](./operations/espn-schema-migration-2026-11-19.md).
+
+The [November 24 worker release](./operations/espn-stage-label-rollout-2026-11-24.md)
+is `44a17fde`; API remains on `942f2a21`. TwitterAPI.io is enabled for new events
+with 100 ms credential-shared admission; ESPN clips remain enabled in US/desktop
+context. The FF-113 metadata blank-fill at `86d77fab` is local, not deployed.
+Verify per-process identities and loaded configuration before recovery; HEAD is
+not deployment evidence. See the [deployment ledger](./deployment.md#configuration-contract).
 
 ## Safety boundary
 
@@ -99,8 +109,11 @@ identities. A full `make deploy-prod` is unnecessary for this Compose change.
 
 FF-037 isolates new-history validation on `<TEMPORAL_TASK_QUEUE>-vision` inside
 the existing worker processes. Each lane's execution slots equal its local
-chat cap. The base queue retains workflows, other activities, and legacy
-vision registration. Start/stop lifecycle logs identify both actual queues.
+chat cap: production sets `LLM_CHAT_CONCURRENCY_CAP=2` per process, four aggregate
+local slots across the two replicas. Control independently owns shared model
+admission; local slots do not reserve model capacity. The base queue retains
+workflows, other activities, and legacy vision registration. Start/stop lifecycle
+logs identify both actual queues.
 
 Distinguish three waits: Temporal schedule-to-start (before execution), local
 chat semaphore admission (inside execution), and Control gateway admission
@@ -264,6 +277,12 @@ WHERE fixture_id = <fixture-id>
 ORDER BY minute, extra NULLS FIRST, first_seen_at;
 ```
 
+Native `debounce_count` remains zero; it is not a readiness signal. Native
+confirmation uses continuous sixty-second source evidence in `source_occurrences`,
+not the legacy poll-vote counter. For reader/session/health evidence use the
+[native owner ledger](./orchestration/football-feed.md) and
+[incident reconciliation ledger](./football-reconciliation.md).
+
 Downstream settlement:
 
 ```sql
@@ -300,12 +319,15 @@ ORDER BY s.state, s.rank;
 
 Interpret these records together:
 
-- A live-polled fixture is not settled merely because API status is terminal.
-  `terminal_observed_at` starts its configured grace period. Completion remains
-  blocked while a named event is debouncing or any downstream checklist is
-  open. Provider and stored-score parity are completion audit evidence, not a
-  completion gate; score still protects a required goal from false VAR
-  removal. Historical terminal ingests retain their direct-complete path.
+- A tracked fixture is not settled merely because stored status is terminal.
+  Native grace uses `fixture_source_state.terminal_since`, the current ordered
+  source terminal episode; `terminal_observed_at` is the accepted display
+  timestamp. Retirement also requires a current ready fenced reader, enforced
+  trusted health, mutation permission and no unresolved event/downstream work.
+  Score/event parity is audit evidence, not a completion gate; score still
+  protects a required goal from false removal. Historical terminal ingests
+  retain their direct-complete path. See the
+  [fixture lifecycle](./football-fixture-lifecycle.md).
 - `completed_at IS NULL` in `event_downstream_workflows` means the fixture is
   still waiting on that workflow. It can also indicate abnormal workflow
   closure; see FF-007 and FF-015 before attempting recovery. A still-running
@@ -328,6 +350,9 @@ Interpret these records together:
   credentials.
 
 ## Firefox fleet diagnosis
+
+This is retained browser-path diagnosis. API-mode discovery provisions no new
+event browser; historical workflows can still require the fleet for cleanup.
 
 Fleet containers are daemon-global resources. The scoped implementation labels
 each instance with:
@@ -352,8 +377,8 @@ docker ps -a \
 
 For every unexpected container, correlate its event ID with the event row,
 downstream checklist, and Temporal execution. A stopped container can still
-consume fleet capacity until it is reaped. The staging poll reaper is the
-normal crash backstop.
+consume fleet capacity until it is reaped. Native schedule refresh runs the
+normal orphan reaper; legacy mode runs it through the staging poll.
 
 Do not manually remove an instance because its parent workflow appears closed.
 Correlate the workflow, downstream row, event, and ownership labels first; a
@@ -364,6 +389,11 @@ request approval for those removals only.
 
 ## Twitter authentication and cookie re-auth
 
+This procedure serves browser-mode discovery and retained browser dependencies,
+not the enabled TwitterAPI.io search credential. API discovery does not prove
+the retained browser session is healthy and browser re-auth does not repair an
+API-provider failure.
+
 `GET /status` is the read-only source for browser state, reason, busy flag,
 cookie fingerprint, last authentication check, last loaded cookie mtime, and
 nested cookie backup/reload attempt-success-error evidence.
@@ -371,12 +401,15 @@ nested cookie backup/reload attempt-success-error evidence.
 /auth/verify` is intentionally stateful: it forces session verification and
 writes a successful cookie refresh.
 
-`twitter-maintenance-scheduled` runs against the static service at minute 17
-every six hours by default. It forces verification and cookie writeback, then
-requires live-search article, video, and status-link evidence. Inspect its most
-recent Temporal execution when an event browser reports auth or DOM trouble.
-This schedule preserves and diagnoses an existing session even during a week
-without events; it cannot create new credentials after full expiry.
+In browser mode, `twitter-maintenance-scheduled` runs against the static service
+at minute 17 every six hours by default. It forces verification and cookie
+writeback, then requires live-search article, video, and status-link evidence.
+With `TWITTERAPI_IO_ENABLED=true`, startup installs no new maintenance schedule;
+a retained run returns `Skipped=true`, `StopReason=twitterapi_enabled` before
+browser work. A successful skip is not session-health evidence. Inspect a real
+browser-mode execution when diagnosing browser auth or DOM trouble. The
+[maintenance workflow](./orchestration/twitter-maintenance.md) cannot create
+credentials after full expiry.
 
 The opt-in VNC container runs raw Firefox ESR with no Playwright or WebDriver.
 After the operator closes Firefox, its capture service reads the profile's
@@ -393,9 +426,9 @@ POST to the static service's `/auth/verify`, then `make twitter-vnc-down`.
 
 Production recovery remains several separately authorized mutations:
 
-1. Read the static service status, the last maintenance execution, and the
-   existing cookie fingerprint. Confirm `unauthenticated`, not merely
-   `degraded`.
+1. Read the static service status, any relevant browser-mode maintenance
+   execution, and the existing cookie fingerprint. Confirm `unauthenticated`,
+   not merely `degraded`; an API-mode skip says nothing about browser auth.
 2. Request approval to start `found-footy-prod-twitter-vnc`, then run the exact
    Compose command returned by `/authenticate`.
 3. Log in through `http://found-footy-prod-twitter-vnc.luv`, then close Firefox
@@ -406,8 +439,9 @@ Production recovery remains several separately authorized mutations:
    `auth_expires_at`, and a non-empty fingerprint. Never print cookie values.
 5. Request separate approval to POST the production static service's
    `/auth/verify`. Require HTTP 200 and a current static backup success.
-6. Let the next natural event prove a fresh event browser reloads and searches;
-   do not create production discovery work only as a probe.
+6. In browser mode, let the next natural event prove a fresh event browser
+   reloads and searches. API mode creates no such browser; do not enable one
+   or create production discovery work only as a probe.
 7. Request separate approval to stop and remove the VNC container.
 
 Do not delete the cookie file, repeatedly restart the fleet, copy the Firefox
@@ -572,38 +606,43 @@ Prefer deterministic self-recovery over an ad-hoc write:
 
 | Symptom | First action | Do not do |
 |---|---|---|
-| One active-poll API chunk failed | Let the next scheduled cycle request the missed fixture IDs; inspect again only if that cycle also fails. | Trigger duplicate monitor work immediately. |
+| Native reader lost acquisition continuity | Inspect durable failure/refusal, retry deadline, lease and latest owner history; let bounded owner recovery and DB-only watchdog assurance act. | Clear refusal, transfer authority or restart workflows based only on age. |
+| Legacy active-poll API chunk failed | Let the next scheduled cycle request the missed fixture IDs; inspect again only if that cycle also fails. | Trigger duplicate monitor work immediately. |
 | Schedule timing differs from config | Describe the stored Temporal schedule and compare it with config; track under FF-009. | Assume worker restart reconciles an existing schedule. |
 | Parent complete, candidate `pending` | Preserve workflow history and candidate evidence; handle under FF-002. | `UPDATE` the candidate outcome manually. |
 | Workflow canceled or failed with open checklist row | Correlate Temporal history, checklist, and fleet state; handle under FF-007 or FF-015. | Reset, retry, cancel, or close the row without an issue-specific recovery plan. |
 | Terminal score exceeds surviving goal inventory | Keep the fixture/event evidence together; handle under FF-014. | Mark the fixture complete or classify the absent goal as VAR by hand. |
 | Firefox container stopped or orphaned | Correlate its scoped labels with Postgres and Temporal, then let the reaper act. | Remove it based only on container state. |
-| Twitter `degraded` | Inspect the last maintenance run and `/status` cookie error evidence; distinguish network/DOM failure from auth expiry. | Declare the account unauthenticated without a login redirect. |
-| Twitter `unknown_timeout` / historical `feed_timeout` burst | Inspect downstream `last_search_evidence` and bounded result-state metrics across unrelated events; let the unavailable budget retry at one-minute cadence. | Call it an empty query, re-authenticate without a login state, increase the ten-second bound, or load-test the production account. |
-| Twitter `unauthenticated` | Use the raw-Firefox capture and static-verify procedure above; production mutations each need approval. | Restart the entire stack, delete the cookie file, or copy a Firefox profile into search. |
+| Browser Twitter `degraded` | Inspect the last browser-mode maintenance run and `/status` cookie error evidence; distinguish network/DOM failure from auth expiry. | Treat an API-mode maintenance skip as health evidence or declare expiry without a login redirect. |
+| Browser Twitter `unknown_timeout` / historical `feed_timeout` burst | Inspect downstream `last_search_evidence` and bounded result-state metrics across unrelated events; let the unavailable budget retry at one-minute cadence. | Call it an empty query, re-authenticate without a login state, increase the ten-second bound, or load-test the production account. |
+| Browser Twitter `unauthenticated` | Use the raw-Firefox capture and static-verify procedure above; production mutations each need approval. | Restart the entire stack, delete the cookie file, or copy a Firefox profile into search. |
 | `twitter.browser_failed` or event-browser restart | Confirm the same container returns healthy before the next Temporal retry; inspect repeated exits for memory pressure or corrupt profile state. | Treat HTTP process liveness alone as browser health, or manually remove an event browser that Docker is recovering. |
 
-The four scheduled workflows use Temporal's `SKIP` overlap policy, so a slow cycle
-does not create a concurrent copy. Schedule registration is create-only.
-`ActivePollWorkflow` and API fixture-ID chunks run concurrently within worker
-caps. A total chunk failure leaves that cycle unchanged; the next cycle is the
-first recovery mechanism.
+Source schedules use Temporal's `SKIP` overlap policy, so a slow cycle does not
+create a concurrent copy. Native startup validates existing action identity and
+preserves operator cadence/pause state; it creates missing schedules paused.
+Legacy and browser-maintenance registration remain create-only. Native owners
+recover from durable source state under bounded retry deadlines; the fast
+watchdog makes no ESPN request. Legacy API fixture-ID chunk retries belong only
+to API-Football mode. See the [scheduling contract](./deployment.md#workflow-scheduling).
 
 `EventWorkflow` is durable Temporal work. New executions run download and hash
 activities directly around the exact-MD5 claim; pre-FF-022 histories can still
 contain the registered `VideoWorkflow` child. Cancellation stops downstream
 work. Normal finalization closes the Postgres checklist and releases the
-event's Firefox instance; the staging-poll reaper handles a worker crash or
-failed release. The deployed recovery contracts and their original violations
-are preserved under
+event's browser instance when that recorded source used one. The slow native
+refresh reaper, or legacy staging-poll reaper, handles a crash or failed release.
+API-mode events need no browser. The deployed recovery contracts and their
+original violations are preserved under
 [`FF-002`](./history/issue-register-2026-08-17.md#ff-002--failed-video-child-leaves-candidate-pending),
 [`FF-007`](./history/issue-register-2026-08-17.md#ff-007--abnormal-eventworkflow-closure-can-strand-a-fixture),
 and [`FF-015`](./history/issue-register-2026-08-17.md#ff-015--canceled-eventworkflow-spins-into-temporal-deadlock-detection).
 
-The ingest team cache is replaced transactionally only after at least one
-configured league refreshes. Failed or empty leagues retain their prior rows
-for the next daily retry. If the cache is empty, date-based fixture ingest
-fails closed. Do not bypass that guard with a broad vendor import.
+Native ingestion refreshes complete per-seed memberships with a default 24-hour
+TTL. Failed, invalid or empty responses preserve the prior roster and success
+time; missing usable coverage fails closed. Legacy API-Football ingestion uses
+the separate league/team cache and retains failed league rows for its next
+daily retry. Do not bypass either coverage guard with a broad vendor import.
 
 Manual trigger programs under `scripts/` are development and diagnosis tools
 unless this runbook names a specific guarded operator procedure. Some insert

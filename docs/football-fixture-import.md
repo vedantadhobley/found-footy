@@ -1,14 +1,14 @@
 # Native ESPN fixture import
 
-**State:** implemented locally on `feat/espn-primary-provider`, November 9,
-2026. Later default-off [native ingestion](./orchestration/football-ingest.md)
-registers a caller; its [storage schema](./operations/espn-schema-migration-2026-11-19.md)
-is migrated in production. Runtime `c1794f5f` is deployed with reviewed legacy
-bindings/authorities. Initial ingestion passed and native source schedules are
-enabled; see acceptance in the [current rollout](./operations/football-source-cutover.md).
-This completes the source-to-fixture
-storage path, not the
-[native runtime](./design/proposals/espn-native-runtime.md).
+**State:** deployed with the native ESPN runtime and reviewed legacy bindings/
+authorities. Initial ingestion passed and native source schedules are enabled;
+the [current rollout](./operations/football-source-cutover.md) records the
+[schema migration](./operations/espn-schema-migration-2026-11-19.md) and November
+20 source enablement. The [stage release](./operations/espn-stage-label-rollout-2026-11-24.md)
+is the current deployed parser increment. The FF-113 metadata exception below
+is implemented locally at `86d77fab`, not deployed. The independent old
+`ingest.ESPNImport` helper is not the registered runtime caller; deployed
+[native ingestion](./orchestration/football-ingest.md) uses `footballingest`.
 
 ## Discovery
 

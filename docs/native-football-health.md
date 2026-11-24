@@ -111,7 +111,10 @@ It resets acquisition eligibility and unfinished credit, not source/fixture
 health. Otherwise unresolvable semantic causes still require a reviewed
 resolution; access recovery is not a generic "trust this fixture" override.
 
-Remaining gates include reviewed production mappings/authority, consumer
-deployment and old-client handling, mutation permission approval and coordinated
-source release. No production migration, credentials, frontend contract or
-public NATS subject changed.
+Reviewed mappings/authority, producer/consumer release prerequisites and explicit
+native mutation permission are recorded in the deployed
+[source cutover](./operations/football-source-cutover.md). Do not treat an old
+local-only checkpoint as current rollout status or infer every browser's reload
+from server health. Natural contradiction/recovery, admission and terminal-reader
+acceptance remain separate from deployment. This health boundary adds no new
+public NATS subject and does not authorize arbitrary credential or source changes.

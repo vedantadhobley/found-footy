@@ -7,14 +7,13 @@ native source schedules enabled. The
 boundary: that migration created no ESPN bindings, authority or native events.
 The later [reviewed binding batch](./operations/espn-resume-preparation-2026-11-20.md#approved-production-binding-batch)
 applied ESPN crosswalks and never-played authorities without allocating canonical
-IDs, changing stored priorities or starting readers. The local default-off
+IDs, changing stored priorities or starting readers. The deployed native
 fixture owner calls these APIs; production acceptance is recorded in the
 [current rollout](./operations/football-source-cutover.md).
-This extends
-[source storage](./football-source-storage.md), not the production reconciler.
+This extends [source storage](./football-source-storage.md).
 The later [reconciliation extension](./football-reconciliation.md) implements
-continuous confirmation and canonical transitions locally; the
-[fixture owner](./orchestration/football-feed.md) connects that positive path.
+continuous confirmation and canonical transitions; the deployed
+[fixture owner](./orchestration/football-feed.md) connects that path.
 
 ## Canonical entity identity
 
@@ -46,12 +45,14 @@ can collide with a locally allocated number. Explicit backfill rejects that
 conflict; it does not intercept the legacy runtime. Allocation must stay disabled
 in production until all creation paths resolve source IDs or legacy creation retires.
 Do not enable it beside raw-ID ingest and claim seamless mixed-provider safety.
+The selected ESPN worker excludes legacy acquisition and raw-ID source writers;
+that source exclusivity, not the sequence alone, permits native allocation.
 
 Backfill is a reviewed pre-cutover operation. The later
 [native fixture importer](./football-fixture-import.md) now adds fixture-number
 allocation and immutable creation origin. Backfill excludes native-origin
 fixtures, and shared fixture reads load stored competition priority. Unregistered
-legacy fixtures retain their old ordering. Native creation has a default-off
+legacy fixtures retain their old ordering. Native creation has a deployed
 owner caller; native membership must not enter the legacy-only alias/roster backfill
 inputs without their own source-aware migration.
 
@@ -61,17 +62,19 @@ crosswalk covers only its participating parents. Missing ESPN references for
 otherwise known legacy entities still take the normal allocation path. Review
 and bind the complete available known parent catalog before native ingestion;
 neither competition priority nor the negative-mutation permission cap prevents
-that positive allocation. The locally implemented
+that positive allocation. The
 [version-2 cutover operation](./operations/football-source-cutover.md#reviewed-identity-and-never-played-preparation)
 now accepts independent team/competition catalogs, pins their complete registry/
 reference state in the review token and commits their bindings with the fixture
 batch and receipt. A later-import regression verifies canonical parent reuse
 outside the initial fixture window without parent allocation. Catalog review,
 new images and isolated rehearsal are recorded in the
-[parent-catalog preparation](./operations/espn-parent-catalog-preparation-2026-11-19.md);
-approved production apply remains pending. Current membership and fixture parents
-are covered; this is not an exhaustive historical crosswalk. Production uses the
-legacy provider.
+[parent-catalog preparation](./operations/espn-parent-catalog-preparation-2026-11-19.md).
+The reviewed version-2 batch was applied to production on November 20 before
+native ingestion and schedule enablement, as recorded in the binding receipt
+linked above. Current membership and fixture parents are covered; this is not
+an exhaustive historical crosswalk. Production selects ESPN without a paid-source
+fallback.
 
 ## Event identity and clocks
 
@@ -125,7 +128,7 @@ The reconciliation extension now reuses transaction-local creation, persists
 accepted source facts and implements metadata refinement, correction/removal and
 continuous confirmation. Its canonical creation preserves an earlier durable
 first-seen receipt; this standalone method still uses database creation time.
-The default-off owner now integrates health policy and post-commit public/workflow
+The deployed owner integrates health policy and post-commit public/workflow
 effects in the deployed native runtime. See [native ownership](./orchestration/football-feed.md).
 No standalone generation reservation is introduced.
 
@@ -150,5 +153,6 @@ clock/actor values and lifecycle independently of that diagnostic and clip count
 Disposable PostgreSQL tests cover typed mappings, backfill, concurrent allocation,
 native read/replay, unknown clocks, name-only actors, fenced retries and atomic
 rollback. Migration tests cover old durable suffixes and fresh installation
-without renumbering legacy rows or media references. Runtime integration and a
-coordinated consumer rollout remain production gates.
+without renumbering legacy rows or media references. Native runtime and the scoped
+consumer are deployed; their rollout records distinguish remaining natural
+acceptance and old-client handling from local endpoint/storage tests.

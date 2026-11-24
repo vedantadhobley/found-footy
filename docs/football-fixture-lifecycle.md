@@ -106,11 +106,11 @@ dirty-ID update. Terminal shutdown drains the final notification.
 ## Remaining gates
 
 This is not permission to enable production readers or destructive writes.
-Source/authority-scoped health and legacy writer/health isolation now exist
-locally. The native ingestion/controller path now implements reviewed onboarding
-and never-started carryover exit/re-entry. Source selection, paused/drained legacy
-schedules, null-safe consumer deployment/old-client handling and reviewed
-mutation permission remain before production enablement. An active clock projection does not invent
-those processing-state transitions. The [issue register](./todo.md#aud-provider-espn--migrate-the-primary-football-provider)
-tracks those gates. No production migration, provider transfer or credential
-removal occurred in this slice.
+Source/authority-scoped health, legacy writer isolation, reviewed onboarding and
+never-started exit/re-entry are deployed. The
+[source-cutover ledger](./operations/football-source-cutover.md) records the
+approved migrations, bindings, producer/consumer prerequisites, source selection
+and enabled native schedules. Deployment is not natural acceptance of every
+terminal/recovery case; the [issue register](./todo.md#aud-provider-espn--migrate-the-primary-football-provider)
+retains those validations. An active clock projection does not authorize an
+unrelated lifecycle or source transfer, and no credential removal is implied.

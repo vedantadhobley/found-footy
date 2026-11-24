@@ -95,13 +95,17 @@ the provenance for highlights and must not repeat text normalization or
 substring matching. The additive field lets an older consumer continue
 rendering full fixtures while the BFF rolls forward.
 
-**Local FF-081 change, not deployed:** selection-enabled histories populate
+**Deployed FF-081 direct-support selection:** selection-enabled histories populate
 `popularity` with direct accepted-source support. Each source counts once for
 each selected clip its observed MD5 directly matches. Scores may overlap across
 clips and cannot be summed into a unique event total. The field shape, rank
 order, singleton thresholds and `event.update` contract do not change. Older
 histories and the explicit incomplete-attribution fallback retain assigned
-scores; rollout does not rescore old rows. See the
+scores; rollout did not rescore old rows. The
+[September 13 rollout](./history/direct-support-rollout-2026-09-13.md)
+shipped reversible direct-substitute selection and direct scoring as `8c836e0`;
+it did not ship weighted whole-video coverage or a new picture-quality policy.
+See the
 [direct-support decision](./decisions/2026-09-13-popularity-counts-direct-support.md).
 
 Pointers are emitted explicitly. Consumers must preserve the distinction
@@ -194,10 +198,13 @@ display value, and `round_kind` is `regular_season`, `final`, `other`, or
 `player` and `assist` can be `null`; a known name can also have `id: null`.
 Event `minute` is nullable. `period` is empty (unknown), `first_half`,
 `second_half`, `extra_first`, `extra_second` or `shootout`. Do not infer it from
-the minute or render an unknown minute as zero. These local native-contract
-changes need the [coordinated consumer cutover](./design/proposals/espn-consumer-nullability.md)
-before nullable responses reach users, not merely before native writers are
-enabled. Legacy numeric values remain numbers.
+the minute or render an unknown minute as zero. These are the deployed native
+wire types; legacy numeric values remain numbers. The
+[consumer handoff](./design/proposals/espn-consumer-nullability.md) records the
+required compatibility and old-client handling; the
+[source-cutover ledger](./operations/football-source-cutover.md) records native
+production rollout. Deployment does not prove that every older browser tab
+loaded the compatible consumer bundle.
 
 `presentation_state` is the complete
 consumer lifecycle: `unidentified`, `confirming`, `searching`, `complete`, or

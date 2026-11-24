@@ -50,10 +50,11 @@ acquisition gaps, partial-refresh defects and optional source richness.
 
 ## Proposal disposition
 
-The current [source-acquisition review](./proposals/source-acquisition-refresh.md)
-maps the deployed ESPN/Twitter API paths to proposed metadata, freshness and
-media-coverage changes. It distinguishes confirmed gaps from undecided policies;
-it does not reopen source selection or authorize implementation/production work.
+The current [whole-application review](./proposals/source-acquisition-refresh.md)
+maps deployed ESPN/Twitter API paths through processing, selection, storage,
+retention and public delivery. It distinguishes confirmed gaps, performance
+hypotheses and undecided policies. Only the separately accepted FF-113 metadata
+slice is implemented locally; the broader review authorizes no runtime rollout.
 
 [`proposals/README.md`](./proposals/README.md) classifies every proposal as an
 active design, shipped rationale, superseded topology, or a retired subsystem.

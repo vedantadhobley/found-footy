@@ -8,6 +8,10 @@ clip. Current workers are `44a17fde`; the [Twitter API ledger](./twitter-api.md)
 owns release identity, shared pacing and remaining sustained-load acceptance.
 Both sources use the same candidate pipeline. Browser commands remain for
 retained histories; Reddit has no accepted feed or implemented adapter.
+The [first natural post-release goal](./operations/first-natural-api-goal-2026-11-24.md)
+completed with all candidates from TwitterAPI.io and no ESPN clip. This confirms
+that source's normal pipeline integration, not universal ESPN inventory coverage
+or exact-event authenticity of every unverified public clip.
 See [FF-106](./todo.md#ff-106--add-espn-video-candidates-with-durable-source-provenance)
 and the [rollout record](./operations/espn-media-rollout-2026-11-22.md).
 

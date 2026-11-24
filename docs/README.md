@@ -33,9 +33,10 @@ decision supersedes an older target design).
   API-Football; [native runtime follow-up](./design/proposals/espn-native-runtime.md)
   covers feed ownership, recovery and remaining cutover gates. The missed
   November 9 target is historical; neither proposal describes deployed behavior.
-  The [post-migration acquisition review](./design/proposals/source-acquisition-refresh.md)
-  is the current proposal for metadata/write ownership, discovery freshness and
-  API-native media coverage/cost policy; it makes no runtime change.
+  The [whole-application review](./design/proposals/source-acquisition-refresh.md)
+  is the current target-model proposal from calendar discovery through processing,
+  selection, retention and public updates. It distinguishes proposed policies,
+  deployed behavior and the local, undeployed FF-113 metadata exception.
 - **Retired Python source and docs — Git history.** The old `archive/` tree
   is preserved at revision `bfcbc42`; use the retrieval guide above. The frozen
   behavioral specification remains under `docs/design/`. Neither is a supported
@@ -64,7 +65,7 @@ decision supersedes an older target design).
 - [Native incident reconciliation](./football-reconciliation.md) — continuous
   confirmation/removal/correction, durable ordered evidence and atomic canonical
   transitions; deployed native generation lifecycle.
-- [Native fixture feed ownership](./orchestration/football-feed.md) — default-off
+- [Native fixture feed ownership](./orchestration/football-feed.md) — source-selected
   reader lane, durable acquisition recovery, precise timers and existing pipeline
   dispatch; deployed reader admission and recovery.
 - [Native fixture lifecycle](./football-fixture-lifecycle.md) — active status and
@@ -75,17 +76,17 @@ decision supersedes an older target design).
 - [Native fixture import](./football-fixture-import.md) — bounded ESPN membership/
   schedule discovery and atomic canonical fixture creation; locally tested,
   deployed membership discovery and guarded canonical import.
-- [Native ingestion and tracking](./orchestration/football-ingest.md) — default-off
+- [Native ingestion and tracking](./orchestration/football-ingest.md) — source-selected
   roster caching, smart lookahead, reviewed onboarding and fast/slow tracking;
   native schedules, ingestion and fast/slow tracking responsibilities.
 - [Football source cutover](./operations/football-source-cutover.md) — one worker
   source, paid-client exclusion, atomic reviewed identity/never-played preparation,
-  pause/drain prerequisites and initially paused native schedules; production
-  enablement still requires reviewed rollout.
+  pause/drain prerequisites and initially paused native schedules; records the
+  completed source cutover and separate production mutation approvals.
 - [`logging.md`](./logging.md) — Emit reference (how to add a Module/Action)
 - [`temporal.md`](./temporal.md) — Client/Worker adapter + registration flow
 - [`twitter-service.md`](./twitter-service.md) — Playwright search, raw-Firefox login, maintenance, and shared-cookie fleet contract
-- [Twitter API discovery](./twitter-api.md) — default-off Latest pages, shared
+- [Twitter API discovery](./twitter-api.md) — production-enabled Latest pages, shared
   admission and durable receipts/recovery; production enabled for new events
   after the source-pinned Bouanga trial completed through public placement.
 - [Media discovery](./media-discovery.md) — stable candidate provenance and
@@ -104,6 +105,9 @@ decision supersedes an older target design).
 
 ## Historical evidence
 
+- [First natural Twitter API goal](./operations/first-natural-api-goal-2026-11-24.md)
+  — source-attributed search, candidate, processing and public-selection evidence;
+  separates intentional confirmation, deferrals, provider sends and queue time.
 - [ESPN stage-label rollout](./operations/espn-stage-label-rollout-2026-11-24.md)
   — worker-only deployment, verified natural live and scheduled bylines,
   and separate completed-row repair and domestic-matchweek limits.
