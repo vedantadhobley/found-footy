@@ -51,6 +51,34 @@ the current branch.
 
 ## Accepted provider migration
 
+### FF-112 — historical replay can exhaust pages before reaching the event window
+
+- **Status:** `confirmed`, P2; no runtime fix or query-policy change approved.
+- **Evidence:** the approved
+  [Szoboszlai backfill](./operations/liverpool-united-backfill-2026-11-24.md)
+  started November 24 for November 22's event
+  `8535ddcb-e49c-4376-8bd8-ce1ad2d5afbe`. Six successful scans consumed sixty
+  requests, each reaching the ten-page cap before the old event window. All
+  five promoted tweets were newer posts; sampled media proves four unrelated
+  clips. Existing FF-003 permits clock-unverified material without exact-event
+  semantic proof. This is not an upstream 503 or OCR-capacity failure.
+- **Cause:** ordinary `fresh-search` starts at current Latest with the original
+  lower timestamp boundary, no historical upper boundary and unchanged broad
+  query. `AcknowledgeTwitterAPIPage` counts a capped scan as usable but only
+  enables the seen-ID shortcut after trustworthy floor coverage. Repeating
+  capped scans can reread paid pages without ever reaching the desired date.
+- **Next:** design a source-pinned, bounded historical window/coverage contract
+  and validate supported provider time filters against known interior results
+  before changing queries. Retain account/request/credit bounds and idempotency;
+  distinguish capped coverage from actual historical exhaustion. Do not raise
+  page limits or launch more old-event replays to mask the failure. FF-003's
+  semantic gate remains a separate issue; new near-live recall is not disproved
+  by this historical test. The separately approved cancellation completed at
+  17:20:20 UTC after 81 requests/eight scans/one unavailable request, with zero
+  pending candidates or in-flight request. Four confirmed wrong shares, the
+  fifth unconfirmed clip and the still-open cancelled checklist remain
+  untouched. Targeted share repair/checklist closure require separate approval.
+
 ### FF-106 — add ESPN video candidates with durable source provenance
 
 - **Status:** `closed`; production `39e94571` is enabled for US/desktop and
@@ -2089,6 +2117,12 @@ it did not repair native reader retirement or establish its root cause.
 
 - **Status:** `confirmed`
 - **Severity:** P1
+- **November 24 backfill:** [FF-112's replay](./operations/liverpool-united-backfill-2026-11-24.md)
+  promoted newer clock-unverified footage while trying to reach Sunday's goal.
+  Sampled media confirms a Uruguay talk show, old Newcastle football, Saudi
+  celebrations and a tennis reaction. These pass generic football/frame votes
+  without establishing the exact event. No automatic repair or new rejection
+  policy follows from tweet text alone.
 - **Observed:** Lens–PSG fixture `1546791` on 2026-08-16,
   Barcelona–Al Ahly fixture `1604797` on 2026-08-19, and Atletico
   Madrid–Malaga fixture `1570334` on 2026-08-19.

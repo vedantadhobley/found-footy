@@ -101,6 +101,9 @@ decision supersedes an older target design).
 
 ## Historical evidence
 
+- [Liverpool–United single-event backfill](./operations/liverpool-united-backfill-2026-11-24.md)
+  — approved Szoboszlai replay under existing API limits, candidate/public
+  acceptance and separate local stage-label implementation.
 - [TwitterAPI.io release preparation](./operations/twitterapi-release-preparation-2026-11-23.md)
   — source-pinned replay, applied gate migration, scoped API/worker deployment
   plus private credential preparation, completed Bouanga acceptance and new-event enablement.

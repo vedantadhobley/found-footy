@@ -6,8 +6,9 @@ Both workers have loaded the retained key, and the separately approved Bouanga
 trial completed with a public clock-verified clip and no pending candidates.
 The additive gate migration, scoped application release and
 credential reload completed on November 24. The user separately approved
-new-event enablement, applied at 16:29:11 UTC. Additional historical replays,
-provider switches and purchases are not approved. No key, cursor,
+new-event enablement, applied at 16:29:11 UTC. A later separate approval covers
+only the [Szoboszlai replay](./liverpool-united-backfill-2026-11-24.md).
+Further historical replays, provider switches and purchases are not approved. No key, cursor,
 signed media URL or production environment
 value belongs in this document.
 
