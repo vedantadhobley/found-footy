@@ -168,6 +168,13 @@ TWITTERAPI_IO_MAX_PAGE_ATTEMPTS=3
 The checked template and code default remain off. The separately approved
 private production override is `TWITTERAPI_IO_ENABLED=true` on both workers.
 
+Failure retries start at one second and double within the existing page retry
+burst, independently of this admission interval, capped by normal scan spacing.
+The account gate and provider Retry-After still apply before every send. The
+[paid-pacing decision](./decisions/2026-11-24-api-retry-backoff-is-independent-of-pacing.md)
+records the approved 100 ms production target after verified credit purchase;
+worker rollout is pending. Existing operations retain their pinned interval.
+
 The six-second interval is conservative for the observed trial limit of one
 request per five seconds; it is not a paid-plan throughput claim. Approved
 operator tuning may change it after allowance acceptance. Construction does

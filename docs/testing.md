@@ -37,6 +37,12 @@ global API admission off. They also cover prepared/input source agreement,
 dropped or forged choices, old-marker payload shape, CLI argument rejection
 before dependencies, Firefox suppression, and real-PG partial/completed retries
 without resetting receipts, counters, candidate outcomes or sibling sources.
+Paid-pacing regressions require 100 ms admission to leave one-/two-second
+failure backoff unchanged, preserve stored policy/counters, cap exponential
+growth and retain committed receipts. Config tests accept the explicit paid
+interval while preserving trial defaults. The existing real-PG gate/activity
+tests retain shared cooldown, owner fencing and exact receipt recovery.
+
 Normal tests use no provider key, live TwitterAPI.io request or production data;
 they do not prove real-source cursor recovery or media-download acceptance.
 The separately approved [bounded live run](./operations/twitterapi-acceptance-2026-11-22.md)

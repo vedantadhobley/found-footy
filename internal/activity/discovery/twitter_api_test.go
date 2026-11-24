@@ -108,7 +108,7 @@ func TestTwitterAPIFailureBurstYieldsWithoutResettingBudgets(t *testing.T) {
 	state.SeenCursors = []string{"", "older-page"}
 	state.AllowSeenStop = true
 	now := state.EarliestTweetAt
-	for attempt, delay := range []time.Duration{6 * time.Second, 12 * time.Second, time.Minute} {
+	for attempt, delay := range []time.Duration{time.Second, 2 * time.Second, time.Minute} {
 		state.PageAttempts++
 		state.RequestsMade++
 		state.RequestInFlight = true

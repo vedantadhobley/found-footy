@@ -120,6 +120,8 @@ type TwitterAPISearchState struct {
 // Within a burst it retains pagination; exhaustion abandons only that partial
 // scan so the next cadence can observe fresh Latest results. A committed page
 // receipt must be processed instead and makes this transition a complete no-op.
+// Failure backoff starts at one second independently of healthy account pacing;
+// increasing paid throughput must not turn failures into millisecond retry bursts.
 // The caller owns failure counters, in-flight status, timestamps and revisions.
 func (s *TwitterAPISearchState) YieldUnavailablePage() time.Duration {
 	if s.Receipt != nil {
@@ -133,7 +135,7 @@ func (s *TwitterAPISearchState) YieldUnavailablePage() time.Duration {
 		s.PagesCompleted = 0
 		return s.Policy.AttemptSpacing
 	}
-	delay := min(s.Policy.RequestInterval, s.Policy.AttemptSpacing)
+	delay := min(time.Second, s.Policy.AttemptSpacing)
 	for attempt := 1; attempt < s.PageAttempts && delay < s.Policy.AttemptSpacing; attempt++ {
 		if delay >= s.Policy.AttemptSpacing-delay {
 			delay = s.Policy.AttemptSpacing
