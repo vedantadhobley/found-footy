@@ -1,9 +1,10 @@
 # TwitterAPI.io release preparation — November 23, 2026
 
 **State:** local integration and source-pinned replay control implemented/tested;
-production not changed. The user approved
+the additive production gate migration was applied on November 24. Application
+images, configuration and discovery enablement are unchanged. The user approved
 TwitterAPI.io for the first controlled trial, local review and commit. Production
-migration, environment changes, deployment and trial execution remain separate
+environment changes, deployment and trial execution still require separate
 per-action approvals. No key, cursor, signed media URL or production environment
 value belongs in this document.
 
@@ -100,10 +101,10 @@ the fast gates validate the later source-control change.
    private production configuration through an approved mutation; never in Git,
    workflow input, command arguments or logs. Verify remaining trial credits
    and respect the trial's pacing; do not purchase or recharge implicitly.
-3. Approve the additive `20261122_01_twitter_api_request_gate` migration. It adds
-   one credential-fingerprint admission table; receipts stay in existing
-   downstream metadata. Review the schema ledger and old-image compatibility
-   before applying it. A source build is not migration approval.
+3. **Complete, November 24:** the separately approved additive
+   `20261122_01_twitter_api_request_gate` migration added one credential-fingerprint
+   admission table. Receipts stay in existing downstream metadata. See the
+   migration receipt below; application rollout is still pending.
 4. Approve the exact clean immutable release and scoped configuration changes.
    Keep global API admission off and preserve stateful services, source readers,
    old workflow dependencies and the existing VNC session unless explicitly
@@ -127,3 +128,31 @@ pending; a pending row alone is not proof of an active Temporal execution.
 These checks do not authorize interruption, replay or repair. In particular,
 this preparation did not assume the system was idle or mutate the old smoke row.
 Recheck actual workflows and fixture timing before any later deployment.
+
+## Production migration receipt — November 24
+
+The user approved only `20261122_01_twitter_api_request_gate` for this stage.
+Preflight compared every applied migration checksum with clean source commit
+`66d0a3adc7fd380858f56c3683bd4310b3e6b85c`: all matched, and only this migration
+was pending. No running `EventWorkflow` was returned by Temporal.
+
+`make migrate-prod` built that exact commit and exited successfully. The database
+committed the migration at **2026-11-24 06:20:25 UTC**, with checksum
+`ff7d0951da33fdfe1eaf0a99558861460dd7c627a849c4cc9d6ff1a3ec514108` and schema
+hash `9b7355a95f012a3eea4f0c5d8cfa7a95647486eac4c6c33e246eb16d7ba22836`.
+Postflight verified both non-null columns, the primary key, both CHECK constraints,
+the matching schema stamp and an empty gate table. The migration contains no
+fixture, event, candidate, share or media updates.
+
+Existing application, VNC and checked stateful container identities, start times
+and restart counts were unchanged. API and both worker health endpoints returned
+`ok`. Both workers still have API discovery disabled and no API credential.
+No provider/model request, replay, application deployment or environment edit
+was made.
+
+**Restart boundary:** running images remain at `39e94571`. Their startup gate
+rejects this newer migration ledger, even though the additive table does not
+affect their running queries. Deploy compatible images before a planned worker
+or API restart; do not describe the old image as a schema-compatible rollback.
+That deployment and private credential configuration remain separately approved
+next stages. The existing VNC session must remain untouched.

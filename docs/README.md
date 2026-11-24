@@ -101,8 +101,8 @@ decision supersedes an older target design).
 ## Historical evidence
 
 - [TwitterAPI.io release preparation](./operations/twitterapi-release-preparation-2026-11-23.md)
-  — reviewed default-off integration, single-event selection gap and remaining
-  credential, migration and production trial approvals.
+  — reviewed default-off integration, source-pinned replay, applied gate migration
+  and remaining credential, deployment and production trial approvals.
 - [Twitter query-time filter comparison](./operations/twitter-time-filter-comparison-2026-11-22.md)
   — eight capped requests per vendor, supported Unix-time filters, one interior
   known-ID absence and incomplete continuation coverage; no query-policy change.

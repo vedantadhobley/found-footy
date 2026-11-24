@@ -134,9 +134,11 @@ the current branch.
   spent; its basic access gates passed, not sustained reliability or promotion.
   Next: keep the existing unbounded query, use the locally implemented
   source-pinned replay control described in the [trial preparation](./operations/twitterapi-release-preparation-2026-11-23.md),
-  rotate the selected chat-disclosed key, then approve the required migration
-  and exact production rollout/enablement. No purchase, signup,
-  production mutation or further paid probe is authorized by this implementation.
+  rotate the selected chat-disclosed key, then approve the exact production
+  configuration/rollout and scoped trial. The separately approved gate migration
+  was applied and verified on November 24; no application image or configuration
+  changed. No purchase, signup or further paid probe is authorized by this
+  implementation.
 - **Acceptance:** repeated IDs cannot add support, provider failures cannot
   become empty searches, pagination/rate/spend are bounded, and at least one
   real discovered candidate must resolve/download through the retained path.
@@ -182,9 +184,10 @@ the current branch.
   normal failures, same-owner uncertain sends and replacement-run recovery.
   Workflow race coverage proves fresh-head discovery, one-time old candidate
   ownership, cadence timers, cancellation and finite unavailable-budget stops.
-- **Next:** production remains unchanged. Approve the required API gate migration,
-  compatible worker/operator release and exact scoped trial, then validate the
-  FF-109 natural-event acceptance path.
+- **Next:** the API gate migration is applied, but production application images
+  and configuration remain unchanged. Approve the compatible worker/operator
+  release and exact scoped trial, then validate the FF-109 natural-event
+  acceptance path.
 
 ### FF-111 — replay retries mistake search progress for operation identity
 

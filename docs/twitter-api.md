@@ -1,6 +1,9 @@
 # Twitter API discovery
 
 **State:** implemented locally and default off; not deployed or enabled.
+The additive gate migration was applied in production on November 24; application
+images and configuration remain unchanged. See the
+[migration receipt](./operations/twitterapi-release-preparation-2026-11-23.md#production-migration-receipt--november-24).
 TwitterAPI.io replaces only X search. It does not replace the existing media
 resolver, validation, selection, storage or public update path. Live explicit
 Latest succeeded after an unchanged retry; its cursor request returned 503.
@@ -201,9 +204,10 @@ Release remains separately approved:
   six searches still returned 503; passing this access gate is not a sustained
   reliability or promotion claim. No denial was bypassed.
 - Rotate the chat-disclosed trial key before persistent use; keep it private.
-- Approve migration `20261122_01_twitter_api_request_gate`, then the exact image
-  rollout and production environment enablement. No Compose change was made
-  in this implementation.
+- Migration `20261122_01_twitter_api_request_gate` is applied and verified in
+  production. Approve the compatible image rollout and production environment
+  changes separately; the old running images cannot restart against the newer
+  schema ledger. No Compose change was made in this implementation.
 - Verify source selection, request/candidate accounting and natural downstream
   publication. Keep old-browser dependencies until their histories drain.
 - A true single-event trial uses an explicitly prepared source-pinned replay.
