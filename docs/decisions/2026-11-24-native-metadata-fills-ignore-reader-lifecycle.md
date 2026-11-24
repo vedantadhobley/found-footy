@@ -63,6 +63,9 @@ General importer ownership guards and slow-refresh eligibility remain intact.
 This slice does not apply owned-fixture kickoff corrections through ingestion,
 change the 24-hour acquisition horizon or adjust any schedule or reader cadence.
 Those are the remaining FF-113/acquisition-policy follow-ups.
+The subsequent [fixture-freshness decision](./2026-11-24-native-fixture-freshness-follows-published-inventory.md)
+implements the owned-schedule and refresh-horizon follow-up locally; it does not
+broaden this metadata-only helper's permissions.
 
 Existing post-commit publication returns affected identities through
 `fixture.update`, including no-op retry identities needed to recover a lost

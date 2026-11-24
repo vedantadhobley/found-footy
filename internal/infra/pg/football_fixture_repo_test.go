@@ -97,8 +97,8 @@ func TestFootballFixtureImportIsAtomicAndRetryIdempotent(t *testing.T) {
 	require.Equal(t, created.Binding, resolved)
 }
 
-// TestFootballFixtureImportRefreshesOnlyNewerNativeStaging accepts kickoff/date corrections without changing canonical identity.
-func TestFootballFixtureImportRefreshesOnlyNewerNativeStaging(t *testing.T) {
+// TestFootballFixtureImportRefreshesOnlyNewerUnplayedSchedules accepts kickoff/date corrections without changing canonical identity.
+func TestFootballFixtureImportRefreshesOnlyNewerUnplayedSchedules(t *testing.T) {
 	ctx, pool, fixtures := setupRepo(t)
 	repo, in := pg.NewFootballSourceRepo(pool), nativeFixtureImport()
 	created, err := repo.ImportFixture(ctx, in)
@@ -128,17 +128,20 @@ func TestFootballFixtureImportRefreshesOnlyNewerNativeStaging(t *testing.T) {
 	retained, err := fixtures.Get(ctx, created.Binding.FixtureID)
 	require.NoError(t, err)
 	require.Equal(t, stored, retained)
-	// Schedule import stops owning a staging row once an explicit source owner exists.
+	// Early authority alone does not turn a never-played schedule into live data.
 	_, err = repo.AssignAuthority(ctx, created.Binding, 0)
 	require.NoError(t, err)
 	in.ObservedAt = in.ObservedAt.Add(time.Minute)
 	in.Match.Kickoff = in.Match.Kickoff.Add(time.Hour)
 	guarded, err := repo.ImportFixture(ctx, in)
 	require.NoError(t, err)
-	require.Equal(t, football.ImportNoop, guarded.Outcome)
+	require.Equal(t, football.ImportUpdated, guarded.Outcome)
 	retained, err = fixtures.Get(ctx, created.Binding.FixtureID)
 	require.NoError(t, err)
-	require.Equal(t, stored, retained)
+	require.True(t, in.Match.Kickoff.Equal(retained.Kickoff))
+	require.Equal(t, stored.ID, retained.ID)
+	require.Equal(t, stored.CreatedAt, retained.CreatedAt)
+	require.Equal(t, stored.LastActivityAt, retained.LastActivityAt)
 }
 
 // TestFootballFixtureImportPreservesAbsentStagingFacts keeps known zeros and
@@ -220,7 +223,7 @@ func TestFootballFixtureImportPreservesReviewedLegacyRows(t *testing.T) {
 	}
 }
 
-// TestFootballFixtureImportLifecycleAndPlayedGuards keeps historical terminal imports direct-complete and active state owned by reconciliation.
+// TestFootballFixtureImportLifecycleAndPlayedGuards keeps fresh terminal history direct-complete and protects already-played state.
 func TestFootballFixtureImportLifecycleAndPlayedGuards(t *testing.T) {
 	ctx, pool, fixtures := setupRepo(t)
 	repo := pg.NewFootballSourceRepo(pool)
@@ -255,10 +258,16 @@ func TestFootballFixtureImportLifecycleAndPlayedGuards(t *testing.T) {
 		in.Match.FinalStage = football.FinalStageUnknown
 		result, err := repo.ImportFixture(ctx, in)
 		require.NoError(t, err)
-		require.Equal(t, football.ImportNoop, result.Outcome)
 		retained, err := fixtures.Get(ctx, stored.ID)
 		require.NoError(t, err)
-		require.Equal(t, stored, retained, "a future schedule cannot reset an active/completed fixture")
+		if test.phase == football.PhaseScheduled {
+			require.Equal(t, football.ImportUpdated, result.Outcome)
+			require.Equal(t, fixture.StateStaging, retained.State, "unstarted activation alone cannot block a verified reschedule")
+			require.True(t, in.Match.Kickoff.Equal(retained.Kickoff))
+		} else {
+			require.Equal(t, football.ImportNoop, result.Outcome)
+			require.Equal(t, stored, retained, "a future schedule cannot reset a played/completed fixture")
+		}
 	}
 }
 

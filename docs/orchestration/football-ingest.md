@@ -50,6 +50,14 @@ from the source cutover without removing ingestion's responsibility.
   applies eligible schedule changes and assures owners. Its intended cadence is
   fifteen minutes.
 
+**Local FF-113 follow-up, not deployed:** the refresh worklist no longer has a
+twenty-four-hour kickoff cutoff. All eligible retained upcoming/deferred native
+fixtures share the existing cadence and four concurrent branches. Storage and
+activity validation share a 1,000-fixture complete-inventory bound; overflow
+fails explicitly. Reader activation and the public discovery horizon do not
+expand with refresh coverage. See the
+[fixture-freshness decision](../decisions/2026-11-24-native-fixture-freshness-follows-published-inventory.md).
+
 Zero ingest input reads today only. A daily caller must explicitly set
 `FetchFuture=true` and `RunRetention=true`; a manual date read does not implicitly
 reclaim media. These native workflows replace the intended responsibilities of
@@ -106,16 +114,20 @@ not clear acquisition holds, override health or enable destructive operations.
 
 ## Configuration and remaining cutover
 
-**Local FF-113 metadata extension, not deployed:** existing import/slow-refresh
+**Local FF-113 extension, not deployed:** existing import/slow-refresh
 transactions can now retain acquired country and season-matching round on
 owned staging, leased active and completed fixtures under exact current source,
 parent and authority checks. Missing/conflicting known values are not overwritten
 by this blank-fill exception. Existing fixture-update/noop recovery is unchanged;
 no new activity, schedule, HTTP call or event replay is added. The
 [metadata decision](../decisions/2026-11-24-native-metadata-fills-ignore-reader-lifecycle.md)
-separates the helper from existing independent route/play maintenance. General
-schedule write guards and the 24-hour slow-acquisition horizon remain unchanged;
-ingestion does not yet apply owned-fixture kickoff corrections.
+separates the helper from existing independent route/play maintenance. The
+follow-up also reuses already-acquired import headers through the slow writer's
+shared guarded schedule projection. Early authority alone no longer blocks an
+unplayed schedule correction. Live leases, played/completed history, wrong
+authority and older acquired/applied observations still protect football state.
+Incoming route/play evidence is persisted only after assessing existing play;
+normal recoverable fixture updates and policy-aware owner assurance remain.
 
 Native composition uses `FOOTBALL_PROVIDER=espn`; the default is `api-football`.
 The old local runtime flag is removed. ESPN workers require explicit seeds and

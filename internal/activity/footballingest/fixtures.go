@@ -244,7 +244,7 @@ func validBindings(rows []football.FixtureBinding, err error) ([]football.Fixtur
 	if err != nil {
 		return nil, err
 	}
-	if len(rows) > 1000 {
+	if len(rows) > football.MaximumManagedFixtures {
 		return nil, invalid("native fixture controller worklist limit exceeded")
 	}
 	canonical := make(map[int64]football.MatchRef, len(rows))

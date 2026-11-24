@@ -19,7 +19,9 @@ applied in the [November 19 schema operation](./operations/espn-schema-migration
 The [November 24 worker release](./operations/espn-stage-label-rollout-2026-11-24.md)
 is `44a17fde`; API remains on `942f2a21`. TwitterAPI.io is enabled for new events
 with 100 ms credential-shared admission; ESPN clips remain enabled in US/desktop
-context. The FF-113 metadata blank-fill at `86d77fab` is local, not deployed.
+context. The FF-113 metadata blank-fill at `86d77fab` and its
+[fixture-freshness follow-up](./decisions/2026-11-24-native-fixture-freshness-follows-published-inventory.md)
+are local, not deployed.
 Verify per-process identities and loaded configuration before recovery; HEAD is
 not deployment evidence. See the [deployment ledger](./deployment.md#configuration-contract).
 

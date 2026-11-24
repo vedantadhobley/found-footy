@@ -14,6 +14,9 @@ its historical heading anchors valid.
 
 New decisions after the frozen archive:
 
+- [Native fixture freshness follows the published inventory](./2026-11-24-native-fixture-freshness-follows-published-inventory.md)
+  — FF-113 removes the hidden refresh horizon and shares guarded schedule writes
+  with rediscovery; bounded concurrency and live/played protection remain, local only.
 - [Native metadata fills ignore reader lifecycle](./2026-11-24-native-metadata-fills-ignore-reader-lifecycle.md)
   — FF-113 country/season-bound round blank fills preserve football state on
   owned and completed fixtures; local implementation, not deployed.

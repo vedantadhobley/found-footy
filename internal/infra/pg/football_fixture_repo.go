@@ -12,7 +12,7 @@ import (
 	"github.com/vedantadhobley/found-footy/internal/domain/football"
 )
 
-// ImportFixture creates or refreshes an unowned native staging fixture. A source
+// ImportFixture creates or safely refreshes a never-played native fixture. A source
 // reference is the sole lookup key: reviewed BindFixture crosswalks preserve
 // existing numbers, while an unmapped ESPN match receives a local number.
 // The descriptive-metadata blank-fill exception never transfers ownership. Native
@@ -40,7 +40,7 @@ func (r *FootballSourceRepo) ImportFixture(ctx context.Context, in football.Fixt
 		if !current {
 			return football.FixtureImportResult{}, football.ErrSourceConflict
 		}
-		result.Outcome, err = importBoundFootballFixture(ctx, tx, result.Binding, in)
+		result.Outcome, _, err = refreshBoundFootballFixtureTx(ctx, tx, result.Binding, in.Match, in.ObservedAt, in.ActivationWindow)
 	} else if errors.Is(err, pgx.ErrNoRows) {
 		result.Binding.FixtureID, err = createFootballFixture(ctx, tx, in)
 		result.Outcome = football.ImportCreated
@@ -103,77 +103,4 @@ func createFootballFixture(ctx context.Context, tx pgx.Tx, in football.FixtureIm
 	_, err = tx.Exec(ctx, `INSERT INTO fixture_source_refs(source,external_id,fixture_id,is_current) VALUES($1,$2,$3,true)`,
 		in.Match.Ref.Source, in.Match.Ref.ID, id)
 	return id, err
-}
-
-// importBoundFootballFixture validates reviewed identity even when protected
-// lifecycle or ownership makes the schedule refresh a no-op.
-func importBoundFootballFixture(ctx context.Context, tx pgx.Tx, binding football.FixtureBinding, in football.FixtureImport) (football.FixtureImportOutcome, error) {
-	if err := lockFixtureMutation(ctx, tx, binding.FixtureID); err != nil {
-		return "", err
-	}
-	current, err := scanFixture(tx.QueryRow(ctx, `SELECT `+fixtureColumns+` FROM fixtures WHERE id=$1 FOR UPDATE`, binding.FixtureID))
-	if err != nil {
-		return "", err
-	}
-	home, err := resolveFootballIdentity(ctx, tx, in.Match.Ref.Source, string(in.Match.Home.ID), "team_source_refs", "team_id")
-	if err != nil {
-		return "", err
-	}
-	away, err := resolveFootballIdentity(ctx, tx, in.Match.Ref.Source, string(in.Match.Away.ID), "team_source_refs", "team_id")
-	if err != nil {
-		return "", err
-	}
-	competition, err := resolveFootballIdentity(ctx, tx, in.Match.Ref.Source, string(in.Match.Competition.ID), "competition_source_refs", "competition_id")
-	if err != nil {
-		return "", err
-	}
-	if home != current.Home.ID || away != current.Away.ID || competition != current.League.ID {
-		return "", football.ErrSourceConflict
-	}
-	metadataFilled, err := fillFootballMetadataTx(ctx, tx, binding, current, in.Match.Competition)
-	if err != nil {
-		return "", err
-	}
-	var protected bool
-	if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM fixture_source_state WHERE fixture_id=$1)
-		OR EXISTS(SELECT 1 FROM events WHERE fixture_id=$1)`, current.ID).Scan(&protected); err != nil {
-		return "", err
-	}
-	if current.OriginSource != football.SourceESPN || current.State != fixture.StateStaging || protected ||
-		(current.LastPolledAt != nil && !in.ObservedAt.After(*current.LastPolledAt)) {
-		if metadataFilled {
-			return football.ImportUpdated, nil
-		}
-		return football.ImportNoop, nil
-	}
-	target, err := fixture.RefreshFootballSchedule(current, in.Match, in.ObservedAt, in.ActivationWindow)
-	if err != nil {
-		return "", err
-	}
-	if target.State == fixture.StateCompleted {
-		// This match was already retained before its terminal observation.
-		// A lost onboarding response must not turn a known fixture into a
-		// fresh historical import and bypass reader/event completion gates.
-		target.State, target.CompletedAt = fixture.StateActive, nil
-		at := in.ObservedAt.UTC()
-		target.ActivatedAt, target.TerminalObservedAt = &at, &at
-	}
-	const query = `UPDATE fixtures SET
-		state=$2,api_status_short=$3,api_status_long=$4,api_elapsed=$5,api_extra=$6,kickoff=$7,
-		home_team_id=$8,home_team_name=$9,away_team_id=$10,away_team_name=$11,
-		league_id=$12,league_name=$13,league_season=$14,
-		home_score=$15,away_score=$16,home_winner=$17,away_winner=$18,
-		activated_at=$19,completed_at=$20,terminal_observed_at=$21,last_activity_at=$22,last_polled_at=$23,
-		league_country=$24,league_round=$25,home_penalty=$26,away_penalty=$27
-		WHERE id=$1 AND state='staging' AND origin_source='espn'
-		AND NOT EXISTS(SELECT 1 FROM fixture_source_state WHERE fixture_id=$1)
-		AND NOT EXISTS(SELECT 1 FROM events WHERE fixture_id=$1)`
-	tag, err := tx.Exec(ctx, query, fixtureArgs(target)...)
-	if err != nil {
-		return "", err
-	}
-	if tag.RowsAffected() == 0 {
-		return football.ImportNoop, nil
-	}
-	return football.ImportUpdated, nil
 }

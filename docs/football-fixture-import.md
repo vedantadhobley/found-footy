@@ -5,8 +5,8 @@ authorities. Initial ingestion passed and native source schedules are enabled;
 the [current rollout](./operations/football-source-cutover.md) records the
 [schema migration](./operations/espn-schema-migration-2026-11-19.md) and November
 20 source enablement. The [stage release](./operations/espn-stage-label-rollout-2026-11-24.md)
-is the current deployed parser increment. The FF-113 metadata exception below
-is implemented locally at `86d77fab`, not deployed. The independent old
+is the current deployed parser increment. FF-113 metadata fills (`86d77fab`) and
+the schedule-freshness follow-up below are local, not deployed. The independent old
 `ingest.ESPNImport` helper is not the registered runtime caller; deployed
 [native ingestion](./orchestration/football-ingest.md) uses `footballingest`.
 
@@ -111,11 +111,21 @@ acquired; genuine absence remains unknown rather than an invented region label.
 For an already bound fixture, oriented canonical teams and competition must
 agree. A mismatch fails even when the row is otherwise protected. After that:
 
-- Legacy-origin football state is unchanged. Binding is not ownership transfer.
-- Active/completed football state is unchanged. Schedule imports are not reconciliation.
-- Native staging rows with source authority or events are unchanged.
-- Unowned native staging rows accept only newer observations, including date/
-  kickoff corrections; the canonical fixture number remains stable.
+- Legacy-origin football state requires the exact selected authority; binding
+  alone is not ownership transfer.
+- Completed/played state and live reader leases remain protected. Schedule
+  imports are not incident reconciliation.
+- Early authority alone does not block an unplayed staging or disconnected
+  never-started schedule correction.
+- Full projections require newer applied timestamps and cannot precede the
+  latest acquired header; canonical fixture numbers remain stable.
+
+These shared schedule-write rules are the local
+[FF-113 freshness follow-up](./decisions/2026-11-24-native-fixture-freshness-follows-published-inventory.md),
+not the deployed `44a17fde` behavior. `refreshBoundFootballFixtureTx` is shared by
+rediscovery and slow refresh. It reads prior play/lease evidence before either
+caller persists the incoming header's route/play facts. Import retains separate
+post-commit owner assurance instead of fabricating a grace policy.
 
 The metadata follow-up shares `RefreshFootballSchedule` between existing
 staging import and slow refresh. Absent optional names/season, round/country,
@@ -143,9 +153,12 @@ returns the same binding/noop for existing recoverable fixture publication.
 The production `44a17fde` behavior still fills country only on non-completed
 rows until a separately approved deployment.
 
-This extension uses already-acquired headers. It does not change the 24-hour
-slow-acquisition horizon, permit owned kickoff corrections through ingestion,
-scan completed history, supply absent matchweeks or add a byline fallback.
+The metadata helper uses already-acquired headers. The separate local freshness
+follow-up removes the slow-acquisition cutoff and permits guarded unplayed
+schedule corrections through ingestion, without additional rediscovery calls.
+Neither scans completed history, supplies absent matchweeks or adds a byline
+fallback. Refresh keeps four concurrent branches and fails explicitly if its
+complete inventory exceeds the shared 1,000-fixture controller bound.
 
 Fresh fixtures keep the existing lifecycle intent: future scheduled rows stage,
 imminent/live rows activate, and fresh terminal history directly completes.

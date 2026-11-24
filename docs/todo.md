@@ -53,8 +53,9 @@ the current branch.
 
 ### AUD-APPLICATION-SOURCES — review the whole application for current sources
 
-- **Status:** `confirmed` review/improvement scope; no broader implementation or
-  production change approved. The user explicitly broadened the November 24
+- **Status:** `confirmed` review/improvement scope; FF-113 fixture freshness is
+  accepted and local, but no other implementation or production change is
+  approved. The user explicitly broadened the November 24
   acquisition review beyond individual compatibility fixes.
 - **Plan:** the [application target review](./design/proposals/source-acquisition-refresh.md)
   covers calendar/metadata ownership, native evidence, source-specific media
@@ -69,8 +70,8 @@ the current branch.
   40 validations and five public clips; first placement took 81.457 seconds,
   including the deliberate confirmation minute. Provider/processing success
   does not prove exact-event relevance, invoiced cost or React delivery.
-- **Next:** settle the recommended operating model before resuming the kickoff
-  patch. Prioritize duplicated acquisition and discarded useful inputs before
+- **Next:** validate/roll out the local FF-113 slice separately, then settle the
+  next acquisition/media policy. Prioritize duplicated work and discarded inputs before
   speculative CPU/graph rewrites. Preserve proven invariants and test equivalent
   behavior; request/spend bounds and production operations remain explicit.
   Daily retention currently follows successful acquisition/effects, so early
@@ -80,8 +81,8 @@ the current branch.
 
 ### FF-113 — fixture metadata and schedule freshness are coupled to reader ownership
 
-- **Status:** `confirmed`, P2; metadata blank-fill slice implemented locally,
-  not deployed. Owned-fixture schedule corrections and refresh policy remain.
+- **Status:** `implemented`, P2; metadata and fixture-freshness slices are local,
+  not deployed.
 - **Evidence:** at 18:38 UTC on November 24, all 33 native-bound staging rows
   had source state; 24 lay outside slow refresh's 24-hour horizon and had blank
   rounds. `prepareFixtureFeedTx` assigns authority before reader eligibility;
@@ -99,11 +100,22 @@ the current branch.
   Red regressions reproduced the old ownership/completion gaps; focused
   disposable-PG race tests and offline projection/API/orchestration race suites
   pass, including concurrent newer live writes and full unchanged-state checks.
+- **Freshness follow-up:** the
+  [shared schedule decision](./decisions/2026-11-24-native-fixture-freshness-follows-published-inventory.md)
+  reuses acquired import headers under the slow writer's full source, parent,
+  played, lease and freshness checks. The slow worklist covers all eligible
+  published upcoming/deferred fixtures, without the 24-hour cutoff, while
+  keeping four concurrent branches. Storage/activity limits now agree at 1,000
+  and reject overflow explicitly. A newer protected header also fences older
+  retries after lease expiry. No schema, schedule, consumer or media-policy
+  change is needed. At 20:39 UTC the proposed worklist had 27 fixtures versus
+  ten under the current production cutoff; this was a read-only count.
 - **Next:** separately approve deployment and any verified existing-data repair.
   The [acquisition review](./design/proposals/source-acquisition-refresh.md)
-  retains owned-fixture kickoff corrections and refresh-due policy as follow-ups,
-  along with the truthful byline when real round data is unavailable. A season
-  fallback and protected known-value correction are not approved.
+  retains broader calendar/due-policy work and the truthful byline when real
+  round data is unavailable. A season fallback and protected known-value
+  correction are not approved. Normal post-release sweeps can enrich included
+  schedules; completed-row repair remains a separately reviewed operation.
 
 ### FF-112 — historical replay can exhaust pages before reaching the event window
 

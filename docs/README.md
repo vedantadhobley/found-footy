@@ -36,7 +36,7 @@ decision supersedes an older target design).
   The [whole-application review](./design/proposals/source-acquisition-refresh.md)
   is the current target-model proposal from calendar discovery through processing,
   selection, retention and public updates. It distinguishes proposed policies,
-  deployed behavior and the local, undeployed FF-113 metadata exception.
+  deployed behavior and the local, undeployed FF-113 metadata/schedule changes.
 - **Retired Python source and docs — Git history.** The old `archive/` tree
   is preserved at revision `bfcbc42`; use the retrieval guide above. The frozen
   behavioral specification remains under `docs/design/`. Neither is a supported

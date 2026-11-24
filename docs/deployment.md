@@ -521,8 +521,10 @@ Fast and slow actions have empty typed inputs; their initial cadence comes from
 `WORKFLOWS_ACTIVE_FIXTURE_POLL_INTERVAL` and `WORKFLOWS_STAGING_POLL_CRON`.
 `WORKFLOWS_ACTIVATION_WINDOW` defaults to five minutes. The one-hour
 `WORKFLOWS_TERMINAL_GRACE_PERIOD` is a retirement policy, not a schedule cadence.
-The slow source-refresh horizon remains 24 hours; FF-113's local metadata slice
-does not expand it or enable general owned-fixture schedule corrections.
+Deployed slow refresh still has a 24-hour horizon. The local
+[FF-113 freshness follow-up](./decisions/2026-11-24-native-fixture-freshness-follows-published-inventory.md)
+removes it and reuses guarded unplayed-schedule writes during ingestion; it
+requires no schema/config/schedule/consumer change and is not yet deployed.
 
 Native installation in `internal/app/worker/football_schedules.go` creates
 missing schedules paused, with overlap `SKIP` and a one-minute catch-up window.

@@ -34,7 +34,9 @@ three native schedules are enabled; legacy source schedules remain paused. The
 reviewed bindings, schema and enforce/on native permission. This is separate
 from the legacy provider collector's earlier shadow rollout. The FF-113
 [metadata blank-fill change](./decisions/2026-11-24-native-metadata-fills-ignore-reader-lifecycle.md)
-at local revision `86d77fab` is not deployed; completed-row repair is also unapplied.
+at local revision `86d77fab` and the
+[schedule-freshness follow-up](./decisions/2026-11-24-native-fixture-freshness-follows-published-inventory.md)
+are not deployed; completed-row repair is also unapplied.
 
 If code and plan diverge, the divergence is logged in
 [`../decisions.md`](decisions.md) with a date and reason. If code
@@ -84,7 +86,7 @@ found-footy/
 │   │   │                                ✓ reviewed cutover: consistent read-only plans and applied atomic parent/fixture binding + never-played transfers; one global event_log receipt
 │   │   │                                ✓ legacy writer/health source fences before mutation/cached effects; explicit source-scoped poll selectors, generic history unchanged
 │   │   │                                ✓ FootballIdentityRepo + fenced native creation; typed entity refs/allocation and nullable native event reads, used by native owner/import
-│   │   │                                ✓ native fixture import: source-aware allocation/origin, guarded staging refresh and explicit competition priority; FF-113 metadata blank-fill local only
+│   │   │                                ✓ native fixture import: source-aware allocation/origin and explicit competition priority; local FF-113 shares guarded unplayed schedule writes and removes the refresh cutoff
 │   │   ├── nats/                        ✓ S3: client + instruments
 │   │   ├── s3/                          ✓ S4: Garage client + instruments
 │   │   ├── llm/                         ✓ S6: OpenAI-compatible client + typed errors + Chat

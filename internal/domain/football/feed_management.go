@@ -11,6 +11,9 @@ import (
 // Older never-started fixtures remain discoverable at the staging cadence.
 const DefaultUnstartedGrace = 6 * time.Hour
 
+// MaximumManagedFixtures bounds complete controller inventories at both storage and activity boundaries.
+const MaximumManagedFixtures = 1000
+
 var feedLeaguePattern = regexp.MustCompile(`^[a-z][a-z0-9_]{1,15}(?:\.[a-z0-9_]{1,32}){1,3}$`)
 var feedMatchPattern = regexp.MustCompile(`^[1-9][0-9]{0,11}$`)
 

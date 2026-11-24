@@ -13,6 +13,13 @@ updates this doc if it introduces a new test tier or pattern.
 
 ## Test tiers
 
+The [native fixture-freshness regressions](./decisions/2026-11-24-native-fixture-freshness-follows-published-inventory.md)
+reuse disposable PostgreSQL and existing workflow/activity fakes. They cover
+early-owned rediscovery, distant/deferred inventory, complete controller bounds,
+live leases, prior play, concurrent live commits, acquired-header ordering,
+resumption, terminal grace and protected metadata. No new tier or live provider
+probe is required.
+
 The [media source tests](./media-discovery.md#validation-and-rollout)
 extend the existing HTTP, workflow and real-PostgreSQL tiers. They cover old
 payload compatibility, restricted/forged media, repeat polls, native identity,

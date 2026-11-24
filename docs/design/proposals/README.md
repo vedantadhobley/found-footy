@@ -11,7 +11,7 @@ work.
   November 24 review from football acquisition through public delivery, including
   discovery coverage/cost, validation, selection, storage and operations. It
   distinguishes deployed behavior, unshipped research and the local-only FF-113
-  metadata blank-fill exception; the review itself makes no runtime change.
+  metadata/schedule slices; the review itself authorizes no production change.
 - [ESPN primary provider](./espn-primary-provider.md) — `AUD-PROVIDER-ESPN`
   accepted and now deployed provider choice. The migration and
   [native runtime/cutover](./espn-native-runtime.md) documents preserve planning

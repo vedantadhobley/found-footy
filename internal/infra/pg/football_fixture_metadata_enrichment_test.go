@@ -18,7 +18,7 @@ import (
 )
 
 // TestFootballMetadataReingestFillsOwnedFutureStaging reproduces the gap between
-// early authority assignment and the independent 24-hour slow-refresh horizon.
+// early authority assignment and descriptive metadata write eligibility.
 func TestFootballMetadataReingestFillsOwnedFutureStaging(t *testing.T) {
 	ctx, pool, fixtures := setupRepo(t)
 	sources, in := pg.NewFootballSourceRepo(pool), nativeFeedImport()
@@ -38,7 +38,7 @@ func TestFootballMetadataReingestFillsOwnedFutureStaging(t *testing.T) {
 	require.Equal(t, fixture.StateStaging, stored.State)
 	refreshes, err := sources.ListFixtureScheduleRefresh(ctx, in.ObservedAt)
 	require.NoError(t, err)
-	require.NotContains(t, refreshes, created.Binding, "the metadata fix must not broaden acquisition cadence")
+	require.Contains(t, refreshes, created.Binding, "published schedules must no longer have a hidden 24-hour horizon")
 	beforeFixture, beforeSource := countryMetadataSnapshot(t, ctx, pool, created.Binding.FixtureID)
 	beforeRelated := footballMetadataRelatedSnapshot(t, ctx, pool, created.Binding.FixtureID)
 	// Reuse the same header timestamp to isolate acquired descriptions from the
