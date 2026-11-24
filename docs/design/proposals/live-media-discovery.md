@@ -450,6 +450,17 @@ Pin numerical timing/outcome behavior first; enable query-bound advancement
 only after a separately approved bounded live cost/known-ID comparison. The
 offline sixty-/120-second checks are not sufficient recall acceptance.
 
+The [paging follow-up](../../operations/live-media-baseline-2026-11-24.md#why-the-seen-tweet-shortcut-did-not-stop-repeated-paging)
+isolates the busy-event prerequisite failure: Mbappé 64′ never reached the
+floor, leaving 108 pages' three-known condition unusable. This is not a lost
+seen set. Removing the prerequisite in a fixed-page comparison omits 105 known
+candidate tweets, including 28 accepted duplicates; even a fully known-page
+stop omits ten, including one accepted duplicate. Neither is a lossless fix.
+Next acquisition work should characterize this case and build the versioned
+active-scan/enumeration contract already specified here, initially disabled.
+Qualify bounded near-live queries before enablement; do not replace the guard
+with another arbitrary seen-count threshold or infer missing support is harmless.
+
 ### Public policy remains an explicit decision
 
 The baseline's extra direct-support minimum of two and unverified-singleton

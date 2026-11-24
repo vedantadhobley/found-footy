@@ -96,7 +96,8 @@ the current branch.
   ten minutes with no model-call failures; Control had two occupied 12B slots
   and two waiters. Code permits repeated inference for later exact copies of
   rejected media and repeats event-independent extraction across events.
-  Frequency and savings from fixing those paths are not yet measured.
+  The completed baseline below measures repeated work; actual cache-hit and
+  GPU-time savings remain unmeasured.
 - **Visibility concern:** current popularity includes direct dHash support, not
   exact-MD5 frequency alone. At 21:59 UTC, two unverified true singletons were
   visible for Lucas Da Cunha's 29′ goal because no support-three clip existed
@@ -110,6 +111,11 @@ the current branch.
   The sample had 6,309 repeated video observations within events; queue median
   was 657.352 s. These are measured duplication/delay, not guaranteed savings.
   An exact-media minimum of two would remove all clips from three cohort events.
+- **Paging diagnosis:** the [seen-stop follow-up](./operations/live-media-baseline-2026-11-24.md#why-the-seen-tweet-shortcut-did-not-stop-repeated-paging)
+  finds Mbappé 64′ reached no floor across 150 pages; 108 pages had three known
+  IDs but could not use the shortcut. Relaxing the guard in saved pages omits
+  known candidates and accepted duplicate evidence. Keep this as an explicit
+  live-acquisition fix, not permission to remove the guard or raise page caps.
 - **Next:** review the concrete design, then implement observation reuse first
   after approval, without changing queries or visibility. Control's immutable
   inference-contract/reuse-epoch boundary must be agreed before activation;

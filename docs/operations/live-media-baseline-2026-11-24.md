@@ -127,6 +127,35 @@ Changing query bounds therefore needs a separate bounded live cost/known-ID
 comparison; the [two-case filter test](./twitter-fixed-window-comparison-2026-11-24.md)
 does not settle it. No extra paid acceptance ran for this baseline.
 
+### Why the seen-tweet shortcut did not stop repeated paging
+
+Current code tracks owned tweet IDs immediately, but three consecutive known
+video IDs stop another page only when `AllowSeenStop` is enabled by earlier
+ordered floor coverage. A cap or exhausted unavailable burst disables it.
+Mbappé 64′ never reached the floor in fifteen ten-page scans. Of its 150 pages,
+108 contained three consecutive known IDs; the coverage gate prevented stopping.
+Tracking prevented repeated candidate work, not repeated retrieval.
+
+An offline comparison kept the original first scan, scan times and recorded
+pages, processed each retained page completely, and rebuilt the hypothetical
+seen set from only retained candidates. Later scans then used relaxed stops:
+
+| Rule on recorded pages | Pages retained / original | Candidate tweets retained / original | Omitted accepted duplicate rows |
+|---|---:|---:|---:|
+| Current history | 641 / 641 | 6,289 / 6,289 | 0 |
+| Three consecutive known IDs without prior floor coverage | 383 / 641 | 6,184 / 6,289 | 28 |
+| Entire video page already known without prior floor coverage | 428 / 641 | 6,279 / 6,289 | 1 |
+
+The omitted candidates had duplicate, rejected or failed outcomes, not promoted
+rows. That does not establish unchanged quality, retained variants, popularity
+or future visibility: accepted duplicate evidence still affects support. Known
+pages can precede unseen tweets. This does not predict a real query's changed
+timing, returned inventory, charge or recall. No live requests were issued.
+Retain the guard until an API-native interval/stop policy is tested; the three-
+known heuristic alone does not prove complete enumeration. Private artifacts
+are `relaxed-stop-counterfactual.json` and `relaxed-stop-outcomes.json` in the
+same `corrected/` directory as the baseline.
+
 ## Public eligibility snapshot
 
 At **22:56:01 UTC**, the same 21-event cohort had zero pending candidates and
