@@ -16,16 +16,24 @@ clear semantic health, bypass Retry-After or transfer a fixture; production
 apply requires its own explicit approval. Its constraint/index migration was
 applied in the [November 19 schema operation](./operations/espn-schema-migration-2026-11-19.md).
 
-The [November 24 worker release](./operations/espn-stage-label-rollout-2026-11-24.md)
-is `44a17fde`; API remains on `942f2a21`. TwitterAPI.io is enabled for new events
+The [November 24 worker release](./operations/fixture-freshness-rollout-2026-11-24.md)
+is `eaa142bd`; API remains on `942f2a21`. TwitterAPI.io is enabled for new events
 with 100 ms credential-shared admission; ESPN clips remain enabled in US/desktop
 context. The FF-113 metadata blank-fill at `86d77fab` and its
 [fixture-freshness follow-up](./decisions/2026-11-24-native-fixture-freshness-follows-published-inventory.md)
-are local, not deployed.
+are included in the worker release; historical repair is separate.
 Verify per-process identities and loaded configuration before recovery; HEAD is
 not deployment evidence. See the [deployment ledger](./deployment.md#configuration-contract).
 
 ## Safety boundary
+
+Routine compatible API-mode worker reloads need not wait for all EventWorkflows
+to close. Keep durable candidate/page recovery and graceful shutdown, allow the
+configured drain budget, then verify actual reader and downstream progress.
+An interrupted HTTP/model activity may retry; do not promise exactly-once paid
+requests or zero delay. Legacy active event browsers retain the release guard.
+Schema, workflow-history, queue-routing and source/configuration changes need
+their own compatibility gates; API mode is not blanket deployment safety.
 
 Production is live. Read-only inspection relevant to the current task needs no
 separate approval. Keep it scoped and protect secrets. An inspection never
@@ -187,7 +195,7 @@ Start with the smallest read-only surface that answers the question:
 docker compose -f docker-compose.prod.yml ps
 docker compose -f docker-compose.prod.yml logs --since 30m worker twitter api
 docker exec found-footy-prod-temporal \
-  temporal --address temporal:7233 schedule list
+  tctl --address found-footy-prod-temporal:7233 --namespace default schedule list
 ```
 
 Use `logs -f` only while actively watching an incident. Compose service logs
@@ -227,8 +235,8 @@ history without changing it:
 
 ```bash
 docker exec found-footy-prod-temporal \
-  temporal --address temporal:7233 workflow show \
-  --workflow-id 'event-<event-uuid>'
+  tctl --address found-footy-prod-temporal:7233 --namespace default workflow show \
+  --workflow_id 'event-<event-uuid>'
 ```
 
 Use the Temporal UI when it gives a clearer activity, child-workflow, retry,

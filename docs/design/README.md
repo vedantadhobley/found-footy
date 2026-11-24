@@ -54,7 +54,7 @@ The current [whole-application review](./proposals/source-acquisition-refresh.md
 maps deployed ESPN/Twitter API paths through processing, selection, storage,
 retention and public delivery. It distinguishes confirmed gaps, performance
 hypotheses and undecided policies. The accepted FF-113 metadata and
-fixture-freshness slices are local; the review authorizes no runtime rollout.
+fixture-freshness slices are deployed; wider proposals authorize no runtime rollout.
 
 [`proposals/README.md`](./proposals/README.md) classifies every proposal as an
 active design, shipped rationale, superseded topology, or a retired subsystem.

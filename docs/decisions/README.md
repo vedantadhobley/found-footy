@@ -16,10 +16,10 @@ New decisions after the frozen archive:
 
 - [Native fixture freshness follows the published inventory](./2026-11-24-native-fixture-freshness-follows-published-inventory.md)
   — FF-113 removes the hidden refresh horizon and shares guarded schedule writes
-  with rediscovery; bounded concurrency and live/played protection remain, local only.
+  with rediscovery; bounded concurrency and live/played protection remain, deployed.
 - [Native metadata fills ignore reader lifecycle](./2026-11-24-native-metadata-fills-ignore-reader-lifecycle.md)
   — FF-113 country/season-bound round blank fills preserve football state on
-  owned and completed fixtures; local implementation, not deployed.
+  owned and completed fixtures; deployed with the guarded schedule follow-up.
 - [API retry backoff is independent of account pacing](./2026-11-24-api-retry-backoff-is-independent-of-pacing.md)
   — keeps seconds-scale failure retries when paid request admission increases;
   worker-only rollout complete, no query or schema change.

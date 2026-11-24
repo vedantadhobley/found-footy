@@ -36,7 +36,7 @@ decision supersedes an older target design).
   The [whole-application review](./design/proposals/source-acquisition-refresh.md)
   is the current target-model proposal from calendar discovery through processing,
   selection, retention and public updates. It distinguishes proposed policies,
-  deployed behavior and the local, undeployed FF-113 metadata/schedule changes.
+  deployed behavior, the shipped FF-113 metadata/schedule slice and wider proposals.
 - **Retired Python source and docs — Git history.** The old `archive/` tree
   is preserved at revision `bfcbc42`; use the retrieval guide above. The frozen
   behavioral specification remains under `docs/design/`. Neither is a supported
@@ -105,6 +105,9 @@ decision supersedes an older target design).
 
 ## Historical evidence
 
+- [Fixture freshness rollout](./operations/fixture-freshness-rollout-2026-11-24.md)
+  — worker-only FF-113 release during API discovery, live reader/candidate
+  recovery, unchanged dependencies/configuration and natural-refresh acceptance.
 - [First natural Twitter API goal](./operations/first-natural-api-goal-2026-11-24.md)
   — source-attributed search, candidate, processing and public-selection evidence;
   separates intentional confirmation, deferrals, provider sends and queue time.

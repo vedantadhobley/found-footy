@@ -3,15 +3,15 @@
 **Date:** November 24, 2026. **Status:** proposed except the accepted FF-113
 [metadata](../../decisions/2026-11-24-native-metadata-fills-ignore-reader-lifecycle.md) and
 [fixture-freshness](../../decisions/2026-11-24-native-fixture-freshness-follows-published-inventory.md)
-slices, implemented locally, not deployed. No schedule, query, schema or production
-data changed. The user requested this design pass after confirming that some
+slices, now [deployed](../../operations/fixture-freshness-rollout-2026-11-24.md).
+Wider policies remain proposals. The user requested this design pass after some
 future fixtures still lacked bylines following the stage-label release.
 
 This review now covers the whole application, not only source acquisition.
 The user explicitly broadened it after the FF-113 metadata slice: examine
 implemented and implicit source assumptions, concurrency, performance, recovery,
 storage, cleanup and public updates before continuing isolated patches. The
-subsequently approved fixture-freshness slice is local; the wider changes remain proposals.
+subsequently approved fixture-freshness slice is deployed; wider changes remain proposals.
 
 This is the current architecture/policy review, not another provider migration.
 Track the metadata defect as FF-113 and this review as AUD-APPLICATION-SOURCES,
@@ -41,14 +41,14 @@ Do not change all cadences just because the sources changed.
 
 ## Verified baseline
 
-Production workers run `44a17fde`; API remains on `942f2a21`. The
+At the original review, workers ran `44a17fde`; API was `942f2a21`. The
 [stage release](../../operations/espn-stage-label-rollout-2026-11-24.md) preserves
 100 ms shared Twitter admission and adds explicit ESPN season-title stages.
 The three native source schedules are enabled; API-Football schedules remain
 paused. No new paid search, inference call or ESPN probe ran for this review.
 The source investigation used existing evidence and scoped read-only SQL.
 
-### Deployed acquisition map
+### Baseline before the FF-113 rollout
 
 | Responsibility | As built | Boundary or retained policy |
 |---|---|---|
@@ -68,14 +68,14 @@ Implementation anchors:
   `fetchFootballIngestWindow`, `ensureFootballImportEffects`.
 - [Membership and HTTP discovery](../../../internal/infra/espn/schedule.go):
   `Membership`, `Discover`; [ingestion ledger](../../orchestration/football-ingest.md).
-- [Shared local import/refresh protections](../../../internal/infra/pg/football_fixture_schedule.go):
+- [Shared import/refresh protections](../../../internal/infra/pg/football_fixture_schedule.go):
   `refreshBoundFootballFixtureTx`;
   [early authority assignment](../../../internal/infra/pg/football_feed_management.go):
   `prepareFixtureFeedTx`.
 - [Slow refresh](../../../internal/infra/pg/football_feed_management_schedule.go):
   `ListFixtureScheduleRefresh`, `RefreshFixtureSchedule`;
   [metadata helper](../../../internal/infra/pg/football_fixture_metadata.go)
-  (country-only in deployed workers; local FF-113 also fills round).
+  (country-only in the baseline; deployed FF-113 also fills round).
 - [Twitter acquisition](../../../internal/workflow/event_twitter_api.go),
   [policy/state](../../../internal/contract/discovery/twitter_api.go) and
   [API ledger](../../twitter-api.md).
@@ -137,7 +137,7 @@ There are efficiency opportunities, not grounds for unlimited requests:
   healing lost commit responses. Simply suppressing noop publications would
   trade repeated work for missed updates. Preserve effect recovery.
 - Deployed storage allows 1,024 bindings while activities cap at 1,000. The
-  local follow-up aligns both at 1,000 and rejects incomplete overflow.
+  deployed follow-up aligns both at 1,000 and rejects incomplete overflow.
 
 ## Invariants to retain
 
@@ -171,7 +171,7 @@ justified by this review.
 | Stage | Recommended ownership and behavior | What changes or stays |
 |---|---|---|
 | Membership and calendar | Explicit tracked teams/seasons; HTTP discovery keeps the published calendar fresh. | Keep cross-competition tracking. Separate calendar breadth from reader activation. |
-| Metadata and schedule | Persist verified acquired descriptions immediately; only the schedule writer may correct unplayed kickoff/status. | Local FF-113 shares guarded schedule writes and removes the narrower refresh horizon, not live-state fences. |
+| Metadata and schedule | Persist verified acquired descriptions immediately; only the schedule writer may correct unplayed kickoff/status. | Deployed FF-113 shares guarded schedule writes and removes the narrower refresh horizon, not live-state fences. |
 | Live observations | One fenced native fixture reader; database-only owner recovery. | Preserve the current thirty-second watchdog, five-minute activation and continuous evidence. |
 | Confirmation/correction | A qualified continuous minute, independent of packet count and search budget. | Preserve deliberate VAR/reporting stability; do not mistake it for avoidable latency. |
 | X discovery | Per-event near-live policy, account-scoped admission and independently bounded historical operations. | Replace browser-derived duration only after policy acceptance; retain receipts and page ownership. |
@@ -294,12 +294,12 @@ that React rendered an update. Parsed tweet totals are not a reconciled invoice.
 
 ### First slice: use facts we already acquired
 
-**Fixture freshness implemented locally:** the shared country/round helper fills
+**Fixture freshness deployed:** the shared country/round helper fills
 authorized blanks on owned/completed rows. Import/refresh also share guarded
 unplayed schedule corrections; slow refresh has no hidden kickoff horizon.
 Broader acquisition and protected known-value corrections remain proposed.
 
-The local implementation uses one narrow, typed country/round merge, reusing the
+The implementation uses one narrow, typed country/round merge, reusing the
 country-fill pattern and fixture lock. Import and slow-refresh transactions call
 it after exact reference/parent validation but before their broader football-state
 protections. The live path keeps its existing optional-fact merge; reader fences
@@ -325,11 +325,11 @@ path. Preserve normal no-op effect recovery until an explicit durable change
 receipt can safely reduce invalidations. A successful metadata-only write emits
 `fixture.update`, never a synthetic event or recency bump.
 
-For existing completed fixtures, the accepted local rule permits narrowly
+For existing completed fixtures, the accepted rule permits narrowly
 scoped metadata-only blank-fill under current native reference/authority and
 parent checks, while keeping football-state freeze intact. This extends the
 [November 20 metadata decision](../../decisions/2026-11-20-native-optional-metadata-preserves-known-facts.md)
-under the separate FF-113 decision; production enablement remains pending.
+under the separate FF-113 decision; historical repair remains separately approved.
 Legacy history without current authority remains a separately reviewed repair.
 
 ### Discovery coverage and refresh frequency are separate
@@ -439,8 +439,8 @@ not repeated broad replay. No new scheduler/service is assumed here.
 
 | Decision | Recommendation and unresolved choice |
 |---|---|
-| Descriptive metadata writes | Accepted/implemented locally: country and season-bound round blank-fill under current authority, including completed rows. Production deployment/repair remain separate. |
-| Published schedule freshness | Accepted/implemented locally: all eligible retained schedules share the existing slow cadence; rediscovery reuses the same guarded writer. Calendar breadth is unchanged. |
+| Descriptive metadata writes | Deployed: country and season-bound round blank-fill under current authority, including completed rows. Historical repair remains separate. |
+| Published schedule freshness | Deployed: all eligible retained schedules share the existing slow cadence; rediscovery reuses the same guarded writer. Calendar breadth is unchanged. |
 | Known-value corrections | Preserve existing permitted merges; new protected-row corrections wait for a freshness/conflict rule. |
 | Always-present byline | Prefer real round data. Decide the truthful display when it is genuinely unavailable; season fallback is not yet approved. |
 | Published fixture horizon | Choose the desired visible calendar and freshness, then size acquisition; do not equate lookahead with reader concurrency. |
@@ -455,9 +455,9 @@ Bring back a small number of concrete, measured options for each delivery slice.
 ## Delivery and verification
 
 1. **Keep broader policy decisions explicit:** fixture freshness is accepted
-   and local. Calendar breadth, media lifetime and other recommendations still
+   and deployed. Calendar breadth, media lifetime and other recommendations still
    need their own agreement before implementation.
-2. **FF-113 fixture freshness is ready locally:** preserve create → early
+2. **FF-113 fixture freshness is deployed:** preserve create → early
    authority → rediscovery; include all retained eligible schedules in slow
    refresh with four concurrent branches and complete 1,000-fixture bounds.
    Pin live/played/completed authority, older acquired/applied headers,

@@ -1,7 +1,7 @@
 # Native metadata blank fills do not depend on reader lifecycle
 
-**Date:** November 24, 2026. **State:** implemented and tested locally for FF-113;
-production remains on `44a17fde` without this extension.
+**Date:** November 24, 2026. **State:** deployed for FF-113 with the
+[worker-only `eaa142bd` rollout](../operations/fixture-freshness-rollout-2026-11-24.md).
 Extends the [optional-metadata decision](./2026-11-20-native-optional-metadata-preserves-known-facts.md)
 and implements the first metadata slice of the
 [acquisition review](../design/proposals/source-acquisition-refresh.md).
@@ -64,7 +64,7 @@ This slice does not apply owned-fixture kickoff corrections through ingestion,
 change the 24-hour acquisition horizon or adjust any schedule or reader cadence.
 Those are the remaining FF-113/acquisition-policy follow-ups.
 The subsequent [fixture-freshness decision](./2026-11-24-native-fixture-freshness-follows-published-inventory.md)
-implements the owned-schedule and refresh-horizon follow-up locally; it does not
+implements the owned-schedule and refresh-horizon follow-up; it does not
 broaden this metadata-only helper's permissions.
 
 Existing post-commit publication returns affected identities through
@@ -85,5 +85,5 @@ passes, including active/completed/current-source cases, independent fills,
 season fences, repeat writes, concurrent live projection and existing fixture/
 feed guards. Offline short race suites also pass for fixture presentation, API,
 native ingestion activities and workflows. Tests use disposable databases and
-no provider/model calls. Deployment and existing-data repair/publication remain
-separate explicitly approved operations.
+no provider/model calls. The approved deployment is recorded above; existing-data
+repair/publication remains a separate explicitly approved operation.

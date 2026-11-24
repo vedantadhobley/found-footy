@@ -50,7 +50,7 @@ from the source cutover without removing ingestion's responsibility.
   applies eligible schedule changes and assures owners. Its intended cadence is
   fifteen minutes.
 
-**Local FF-113 follow-up, not deployed:** the refresh worklist no longer has a
+**Deployed FF-113 follow-up:** the refresh worklist no longer has a
 twenty-four-hour kickoff cutoff. All eligible retained upcoming/deferred native
 fixtures share the existing cadence and four concurrent branches. Storage and
 activity validation share a 1,000-fixture complete-inventory bound; overflow
@@ -114,7 +114,7 @@ not clear acquisition holds, override health or enable destructive operations.
 
 ## Configuration and remaining cutover
 
-**Local FF-113 extension, not deployed:** existing import/slow-refresh
+**Deployed FF-113 extension:** existing import/slow-refresh
 transactions can now retain acquired country and season-matching round on
 owned staging, leased active and completed fixtures under exact current source,
 parent and authority checks. Missing/conflicting known values are not overwritten

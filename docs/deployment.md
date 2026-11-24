@@ -167,11 +167,13 @@ maintenance traffic, not legacy activities or container cleanup dependencies.
 The [November 24 pacing rollout](./operations/twitterapi-paid-pacing-rollout-2026-11-24.md)
 set credential-shared request admission to 100 ms. The subsequent
 [stage-label rollout](./operations/espn-stage-label-rollout-2026-11-24.md)
-left both workers at `44a17fde`, while API remains at `942f2a21` and the future
-fleet image retains its `942f2a21` tag. Verify each live process rather than
-inferring one deployed SHA from HEAD or the Compose defaults. FF-113 metadata
-blank-fill at `86d77fab` is local only, not part of those deployed workers; see
-the [issue boundary](./todo.md#ff-113--fixture-metadata-and-schedule-freshness-are-coupled-to-reader-ownership).
+left both workers at `44a17fde`. The later
+[FF-113 rollout](./operations/fixture-freshness-rollout-2026-11-24.md) puts both
+workers on `eaa142bd`, including metadata fills and shared schedule freshness.
+API remains at `942f2a21` and the future fleet image retains its `942f2a21` tag.
+Verify each live process rather than inferring one deployed SHA from HEAD or
+Compose defaults. Historical repair remains separate; see the
+[issue closure](./operations/fixture-freshness-rollout-2026-11-24.md#ff-113-closure).
 
 The API starts from Postgres and S3 only. It does not connect to NATS or
 Temporal: workers publish live-feed events and `vedanta-systems` subscribes to
@@ -195,9 +197,11 @@ Production config sets two slots per worker process, four aggregate local slots
 across its two replicas. This is not a shared model-capacity reservation.
 General activity/workflow caps do not change.
 No new container, env setting, host port, schedule, or migration is needed.
-Control independently limits shared model admission. Deploy after discovery
-drains; rollback to an image without this lane also requires draining its
-queued tasks. See the [vision queue decision](./decisions/2026-10-15-vision-capacity-waits-in-temporal.md).
+Control independently limits shared model admission. Introduction/removal of
+this lane needs its own discovery-drain gate; routine compatible API-worker
+reloads do not require zero discovery workflows. Rollback without this lane
+requires draining its queued tasks. See the
+[vision queue decision](./decisions/2026-10-15-vision-capacity-waits-in-temporal.md).
 
 **Per-event fleet ownership:** Compose owns the deployment partition through
 the explicit `found-footy-dev` / `found-footy-prod` network and passes its
@@ -521,10 +525,11 @@ Fast and slow actions have empty typed inputs; their initial cadence comes from
 `WORKFLOWS_ACTIVE_FIXTURE_POLL_INTERVAL` and `WORKFLOWS_STAGING_POLL_CRON`.
 `WORKFLOWS_ACTIVATION_WINDOW` defaults to five minutes. The one-hour
 `WORKFLOWS_TERMINAL_GRACE_PERIOD` is a retirement policy, not a schedule cadence.
-Deployed slow refresh still has a 24-hour horizon. The local
+The deployed
 [FF-113 freshness follow-up](./decisions/2026-11-24-native-fixture-freshness-follows-published-inventory.md)
-removes it and reuses guarded unplayed-schedule writes during ingestion; it
-requires no schema/config/schedule/consumer change and is not yet deployed.
+removes the old 24-hour horizon and reuses guarded unplayed-schedule writes
+during ingestion. The worker-only rollout requires no schema/config/schedule/
+consumer change; its natural-refresh acceptance is tracked in the linked receipt.
 
 Native installation in `internal/app/worker/football_schedules.go` creates
 missing schedules paused, with overlap `SKIP` and a one-minute catch-up window.

@@ -5,8 +5,10 @@ authorities. Initial ingestion passed and native source schedules are enabled;
 the [current rollout](./operations/football-source-cutover.md) records the
 [schema migration](./operations/espn-schema-migration-2026-11-19.md) and November
 20 source enablement. The [stage release](./operations/espn-stage-label-rollout-2026-11-24.md)
-is the current deployed parser increment. FF-113 metadata fills (`86d77fab`) and
-the schedule-freshness follow-up below are local, not deployed. The independent old
+is the stage-parser increment. FF-113 metadata fills (`86d77fab`) and the
+schedule-freshness follow-up below shipped in the later
+[`eaa142bd` worker rollout](./operations/fixture-freshness-rollout-2026-11-24.md).
+The independent old
 `ingest.ESPNImport` helper is not the registered runtime caller; deployed
 [native ingestion](./orchestration/football-ingest.md) uses `footballingest`.
 
@@ -120,9 +122,9 @@ agree. A mismatch fails even when the row is otherwise protected. After that:
 - Full projections require newer applied timestamps and cannot precede the
   latest acquired header; canonical fixture numbers remain stable.
 
-These shared schedule-write rules are the local
+These shared schedule-write rules are the deployed
 [FF-113 freshness follow-up](./decisions/2026-11-24-native-fixture-freshness-follows-published-inventory.md),
-not the deployed `44a17fde` behavior. `refreshBoundFootballFixtureTx` is shared by
+introduced after `44a17fde`. `refreshBoundFootballFixtureTx` is shared by
 rediscovery and slow refresh. It reads prior play/lease evidence before either
 caller persists the incoming header's route/play facts. Import retains separate
 post-commit owner assurance instead of fabricating a grace policy.
@@ -133,7 +135,7 @@ scores, clock and shootout facts preserve prior values; explicit values,
 including zero, still replace them. A base-minute/half transition clears obsolete
 added time. Fresh creation and all existing eligibility gates remain unchanged.
 
-**Local FF-113 extension, not deployed:**
+**Deployed FF-113 extension:**
 [descriptive metadata blank-fill](./decisions/2026-11-24-native-metadata-fills-ignore-reader-lifecycle.md)
 extends the existing country-only exception to country and round on staged,
 active and completed rows. Exact current source/parent checks and native
@@ -150,10 +152,10 @@ any later full-row projection. Existing import/refresh route maintenance still
 owns its independent route/play timestamps and verified route-change revocation;
 the metadata helper does not invoke it. A fill returns `ImportUpdated`; a retry
 returns the same binding/noop for existing recoverable fixture publication.
-The production `44a17fde` behavior still fills country only on non-completed
-rows until a separately approved deployment.
+The earlier `44a17fde` behavior filled country only on non-completed rows;
+`eaa142bd` includes both fields and the independent schedule follow-up.
 
-The metadata helper uses already-acquired headers. The separate local freshness
+The metadata helper uses already-acquired headers. The separate freshness
 follow-up removes the slow-acquisition cutoff and permits guarded unplayed
 schedule corrections through ingestion, without additional rediscovery calls.
 Neither scans completed history, supplies absent matchweeks or adds a byline

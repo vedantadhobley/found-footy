@@ -4,7 +4,9 @@
 in production with US/desktop context. Natural ESPN processing/publication has
 passed; browser receipt was not inspected. TwitterAPI.io search is now deployed
 and enabled for new events; its approved trial produced a public clock-verified
-clip. Current workers are `44a17fde`; the [Twitter API ledger](./twitter-api.md)
+clip. Current workers are `eaa142bd` after the
+[fixture-freshness release](./operations/fixture-freshness-rollout-2026-11-24.md);
+the [Twitter API ledger](./twitter-api.md)
 owns release identity, shared pacing and remaining sustained-load acceptance.
 Both sources use the same candidate pipeline. Browser commands remain for
 retained histories; Reddit has no accepted feed or implemented adapter.

@@ -1,6 +1,7 @@
 # Native fixture freshness follows the published inventory
 
-**Date:** November 24, 2026. **State:** implemented locally for FF-113; not deployed.
+**Date:** November 24, 2026. **State:** deployed for FF-113 as `eaa142bd`;
+[rollout and acceptance](../operations/fixture-freshness-rollout-2026-11-24.md).
 Extends the [metadata decision](./2026-11-24-native-metadata-fills-ignore-reader-lifecycle.md)
 and accepts the fixture-freshness slice of the
 [application review](../design/proposals/source-acquisition-refresh.md).
@@ -82,6 +83,7 @@ in a successful no-retry sweep, not an unbounded season scan. There were
 no overdue candidates in that snapshot. Counts are dated evidence, not config.
 
 No upstream probe, loaded configuration, schema, schedule or production data was
-changed. Deployment remains separately approved. The next normal sweep can fill
+changed by implementation. The approved worker-only deployment is recorded above.
+The next normal sweep can fill
 available descriptions for included fixtures after release; completed-row repair
 and genuinely absent domestic matchweeks remain separate concerns.

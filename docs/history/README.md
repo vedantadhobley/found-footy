@@ -5,6 +5,9 @@ preserve sequence and rationale but do not define current behavior or work.
 Use the [`docs` routing index](../README.md) for current ledgers and
 [`todo.md`](../todo.md) for active issues.
 
+- [Fixture freshness closure — November 24 UTC](../operations/fixture-freshness-rollout-2026-11-24.md#ff-113-closure)
+  — FF-113 worker release during live API discovery, recovered readers and
+  natural refresh of all 27 staged fixtures, including seventeen missing stages.
 - [Attribution rewrite revision map](./attribution-rewrite-2026-10-21.tsv)
   — original-to-rewritten published commit IDs; the
   [rewrite decision](../decisions/2026-10-21-remove-ai-coauthor-trailers.md)

@@ -1,7 +1,8 @@
 # Twitter API discovery
 
-**State:** workers run `44a17fde` after the separately approved
-[stage release](./operations/espn-stage-label-rollout-2026-11-24.md), retaining the
+**State:** workers run `eaa142bd` after the
+[fixture-freshness release](./operations/fixture-freshness-rollout-2026-11-24.md), retaining the
+[stage parser](./operations/espn-stage-label-rollout-2026-11-24.md) and
 [paid-pacing fix](./operations/twitterapi-paid-pacing-rollout-2026-11-24.md);
 API remains on `942f2a21`. API discovery was enabled for new production events on
 both workers on November 24. Both workers loaded the retained key, and the separately
@@ -22,6 +23,10 @@ then completed with 44 provider requests, no unavailable requests and five publi
 clips. Sustained multi-event reliability remains unproven. See
 [FF-109](./todo.md#ff-109--restore-broad-video-discovery-after-x-search-suspension)
 and the [probe evidence](./operations/twitterapi-search-support-2026-11-22.md).
+
+The FF-113 release preserves API policy/configuration and verifies compatible
+reload recovery during natural discovery. Initial release identities below
+remain historical evidence, not the latest worker tag.
 
 [FF-110](./todo.md#ff-110--failed-api-continuations-can-starve-fresh-searches)
 is fixed in the deployed code: an exhausted unavailable-page burst abandons its
