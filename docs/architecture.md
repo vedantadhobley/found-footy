@@ -6,6 +6,12 @@ which are stubs, which adapters are live, which domain packages have
 what. It's the ledger against which [`../rebuild-plan.md`](design/rebuild-plan.md)
 is the intent.
 
+The local, default-off [FF-114 exact-media observation slice](./vision-observations.md)
+adds domain request/result/binding contracts, one PostgreSQL generation table,
+durable candidate receipts and versioned observe/read activities on the existing
+worker queues. It shares generic inference only, never event verdicts or public
+selection. It is not migrated, deployed or enabled in production.
+
 The deployed [media discovery](./media-discovery.md) adds stable candidate
 references, optional ESPN intake and source-aware resolution inside existing
 discovery/video packages. ESPN media is enabled in production; the code default

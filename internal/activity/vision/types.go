@@ -46,4 +46,6 @@ type ValidateClipOutput struct {
 	Frames         []dvision.FrameObservation
 	ClockReadings  []dvision.ClockReading
 	Evidence       *dvision.Evidence `json:"Evidence,omitempty"`
+	// Observation identifies the real inference on both accepted and rejected evaluations.
+	Observation *dvision.ObservationProvenance `json:"Observation,omitempty"`
 }

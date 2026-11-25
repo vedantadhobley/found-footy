@@ -12,6 +12,7 @@ import (
 	discoverycontract "github.com/vedantadhobley/found-footy/internal/contract/discovery"
 	twittercontract "github.com/vedantadhobley/found-footy/internal/contract/twittersearch"
 	ddiscovery "github.com/vedantadhobley/found-footy/internal/domain/discovery"
+	dvision "github.com/vedantadhobley/found-footy/internal/domain/vision"
 	"github.com/vedantadhobley/found-footy/internal/infra/pg"
 )
 
@@ -48,6 +49,8 @@ func (a *Activities) StoreCandidate(ctx context.Context, in StoreCandidateInput)
 type RecoveryCandidate struct {
 	Evidence discoverycontract.CandidateEvidence
 	State    ddiscovery.CandidateState
+	// Only marked histories read and restore the exact shared generation.
+	ObservationBinding *dvision.ObservationBinding `json:"ObservationBinding,omitempty"`
 
 	TweetURL string
 	Pending  bool
@@ -65,6 +68,9 @@ type LoadEventRecoveryStateInput struct {
 	LoadTwitterAPIState bool `json:"load_twitter_api_state,omitempty"`
 	// New histories verify an override against the exact prepared replay row.
 	LoadReplaySearchSource bool `json:"load_replay_search_source,omitempty"`
+	// The version marker opts into atomic enabled/disabled policy resolution.
+	LoadObservationState bool                       `json:"load_observation_state,omitempty"`
+	ObservationPolicy    *dvision.ObservationPolicy `json:"observation_policy,omitempty"`
 }
 
 // LoadEventRecoveryStateOutput is the durable progress a replacement
@@ -80,6 +86,7 @@ type LoadEventRecoveryStateOutput struct {
 	Window              *twittercontract.SearchWindow            `json:"window,omitempty"`
 	TwitterAPI          *discoverycontract.TwitterAPISearchState `json:"twitter_api,omitempty"`
 	ReplaySearchSource  discoverycontract.ReplaySearchSource     `json:"replay_search_source,omitempty"`
+	ObservationPolicy   *dvision.ObservationPolicy               `json:"observation_policy,omitempty"`
 }
 
 // LoadEventRecoveryState reads the monotonic attempt checkpoint and every
@@ -97,6 +104,13 @@ func (a *Activities) LoadEventRecoveryState(
 	defer cancel()
 
 	var out LoadEventRecoveryStateOutput
+	if in.LoadObservationState {
+		policy, err := a.Pool.ResolveVisionObservationPolicy(callCtx, in.EventID, in.WorkflowID, in.ObservationPolicy)
+		if err != nil {
+			return out, fmt.Errorf("resolve vision observation policy: %w", err)
+		}
+		out.ObservationPolicy = policy
+	}
 	if in.SearchLookbackMinutes != 0 {
 		window, err := a.loadSearchWindow(callCtx, in)
 		if err != nil {
@@ -155,10 +169,15 @@ func (a *Activities) LoadEventRecoveryState(
 		}
 	}
 
+	// Old histories do not require the additive observation columns to exist.
+	observationColumns := "NULL::uuid, NULL::jsonb"
+	if in.LoadObservationState {
+		observationColumns = "vision_observation_id, vision_processing"
+	}
 	rows, err := a.Pool.Query(callCtx, `
 		SELECT fixture_id, search_attempt, query,
 		       tweet_url, tweet_text, video_page_url, duration_seconds,
-		       username, age_minutes_at_discovery, outcome_class, source_ref
+		       username, age_minutes_at_discovery, outcome_class, source_ref, `+observationColumns+`
 		FROM event_search_candidates
 		WHERE event_id = $1
 		ORDER BY discovered_at, tweet_url
@@ -172,6 +191,8 @@ func (a *Activities) LoadEventRecoveryState(
 		var age *float64
 		var outcome CandidateOutcome
 		var referenceJSON []byte
+		var observationID *uuid.UUID
+		var processingJSON []byte
 		candidate.Evidence.EventID = in.EventID
 		if err := rows.Scan(
 			&candidate.Evidence.FixtureID,
@@ -185,6 +206,8 @@ func (a *Activities) LoadEventRecoveryState(
 			&age,
 			&outcome,
 			&referenceJSON,
+			&observationID,
+			&processingJSON,
 		); err != nil {
 			return out, fmt.Errorf("discovery.LoadEventRecoveryState: scan event=%s: %w", in.EventID, err)
 		}
@@ -203,6 +226,26 @@ func (a *Activities) LoadEventRecoveryState(
 		}
 		candidate.TweetURL = candidate.Evidence.TweetURL
 		candidate.Pending = outcome == "pending"
+		if observationID != nil || processingJSON != nil {
+			if !candidate.Pending || observationID == nil || len(processingJSON) == 0 || out.ObservationPolicy == nil {
+				return out, fmt.Errorf("invalid candidate observation recovery binding")
+			}
+			var binding dvision.ObservationBinding
+			if err := json.Unmarshal(processingJSON, &binding); err != nil {
+				return out, fmt.Errorf("decode candidate observation recovery: %w", err)
+			}
+			if err := binding.Validate(); err != nil {
+				return out, fmt.Errorf("validate candidate observation recovery: %w", err)
+			}
+			if binding.ObservationID != *observationID || binding.EventID != in.EventID ||
+				binding.FixtureID != candidate.Evidence.FixtureID || binding.TweetURL != candidate.Evidence.TweetURL {
+				return out, fmt.Errorf("candidate observation recovery identity mismatch")
+			}
+			if !binding.Policy.Equal(*out.ObservationPolicy) {
+				return out, fmt.Errorf("candidate observation recovery policy mismatch")
+			}
+			candidate.ObservationBinding = &binding
+		}
 		if candidate.Pending {
 			candidate.State = ddiscovery.CandidateObserved
 		} else {
@@ -352,6 +395,8 @@ type UpsertCandidateOutcomeInput struct {
 	Outcome      CandidateOutcome
 	RejectReason string
 	Detail       json.RawMessage
+	// Cancellation must not overwrite a placement whose completion was lost.
+	OnlyIfPending bool `json:"only_if_pending,omitempty"`
 }
 
 // UpsertCandidateOutcome durably records one terminal candidate state. The
@@ -369,7 +414,12 @@ func (a *Activities) UpsertCandidateOutcome(ctx context.Context, in UpsertCandid
 		return fmt.Errorf("discovery.UpsertCandidateOutcome: non-terminal outcome %q", in.Outcome)
 	}
 
-	if err := pg.NewCandidateRepo(a.Pool).Complete(
+	repo := pg.NewCandidateRepo(a.Pool)
+	complete := repo.Complete
+	if in.OnlyIfPending {
+		complete = repo.CompletePending
+	}
+	if err := complete(
 		callCtx, in.Evidence, in.Outcome, in.RejectReason, in.Detail,
 	); err != nil {
 		return fmt.Errorf("discovery.UpsertCandidateOutcome: event=%s tweet=%s: %w",

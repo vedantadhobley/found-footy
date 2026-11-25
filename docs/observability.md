@@ -15,6 +15,15 @@ commit. Per the [2026-07-07 working rule](decisions.md).
 
 ## Four pillars — status
 
+The local, default-off [exact-media observation path](./vision-observations.md)
+adds `observation_id` and `observation_reused` to existing candidate vision-phase
+logs. Existing LLM request telemetry still measures actual HTTP calls; reused
+evaluations have no new `ModelResponse`. Rejections retain original observation
+provenance. Protected expired generations use the distinct failure stage/class
+`observation/generation_protected`, not model capacity saturation. A missing
+bound generation uses `observation/input_corrupted`. No new metric label, NATS
+subject or inference-capacity control is introduced.
+
 The deployed [ESPN media integration](./media-discovery.md) reuses
 `event_search_measured` with `source=espn`, availability, candidate count and
 duration and bounded context/inventory diagnostics, plus adapter stages

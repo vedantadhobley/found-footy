@@ -210,7 +210,7 @@ func TestMigrateTwitterAPIGateUpgradesAndRequiresManifest(t *testing.T) {
 	var before, after string
 	require.NoError(t, pool.QueryRow(ctx, `SELECT to_jsonb(f)::text FROM fixtures f WHERE id=97122`).Scan(&before))
 	_, err := pool.Exec(ctx, `DROP TABLE twitter_api_request_gates;
-		DELETE FROM schema_migrations WHERE version='20261122_01_twitter_api_request_gate'`)
+		DELETE FROM schema_migrations WHERE version>='20261122_01_twitter_api_request_gate'`)
 	require.NoError(t, err)
 	require.Error(t, pool.VerifyMigrations(ctx, migrations.FS))
 	require.NoError(t, pool.Migrate(ctx, migrations.FS))

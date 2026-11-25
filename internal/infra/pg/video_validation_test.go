@@ -14,6 +14,7 @@ import (
 	discoverycontract "github.com/vedantadhobley/found-footy/internal/contract/discovery"
 	"github.com/vedantadhobley/found-footy/internal/domain/video"
 	dvision "github.com/vedantadhobley/found-footy/internal/domain/vision"
+	"github.com/vedantadhobley/found-footy/internal/infra/pg"
 	"github.com/vedantadhobley/found-footy/migrations"
 )
 
@@ -28,6 +29,62 @@ func assetValidation(asset *video.Asset) *dvision.Evidence {
 		SchemaSHA256: strings.Repeat("b", 64), Expected: expected, ToleranceMinutes: 1,
 		FramePositions: []float64{2, 4, 6}, FrameQuality: 3, Frames: frames,
 		Evaluation: dvision.Evaluate(frames, expected, 1)}
+}
+
+// TestObservationValidationSurvivesGenericPurge keeps v2 acceptance self-contained after cache cleanup.
+func TestObservationValidationSurvivesGenericPurge(t *testing.T) {
+	pool, placements, _, _, fixtureID, _ := setupPlacementRepo(t)
+	input := observationTestInput(t, t.Context(), pool, fixtureID, observationTestPolicy())
+	asset := newAsset(input.Evidence.EventID, fixtureID, "v2-observation", []uint64{1, 2, 3}, 1_000_000)
+	proof := assetValidation(asset)
+	clock := "49:12"
+	proof.Frames[0].Clock = &clock
+	proof.Expected = input.Binding.Expected
+	proof.FrameQuality = input.Binding.Policy.FrameQuality
+	proof.Evaluation = dvision.Evaluate(proof.Frames, proof.Expected, proof.ToleranceMinutes)
+	input.Binding.Clip = dvision.ObservationClip{MD5: hex.EncodeToString(asset.MD5), StagingKey: "staging/v2-proof", HashVersion: string(asset.FrameHashVersion), FrameHashes: asset.FrameHashes, Width: asset.Width, Height: asset.Height, DurationMS: asset.DurationMS, SizeBytes: asset.FileSizeBytes}
+	input.Binding.FramePositions = proof.FramePositions
+	input.Binding.Manifest.MediaIdentity = "raw-md5:" + input.Binding.Clip.MD5
+	var err error
+	input.Binding.Key, err = input.Binding.Manifest.Key()
+	require.NoError(t, err)
+	claimed, err := pool.AcquireVisionObservation(t.Context(), input)
+	require.NoError(t, err)
+	require.True(t, claimed.Acquired)
+	observation := observationTestResult(input, claimed.Binding.ObservationID)
+	observation.Frames = proof.Frames
+	_, err = pool.CompleteVisionObservation(t.Context(), observation.ID, input.OwnerToken, observation)
+	require.NoError(t, err)
+	proof.Version = 2
+	proof.EvaluatedAt = time.Now().UTC()
+	proof.Origin = observation.Origin
+	proof.PromptSHA256 = observation.Manifest.Contract.PromptSHA256
+	proof.SchemaSHA256 = observation.Manifest.Contract.SchemaSHA256
+	proof.Observation = &dvision.ObservationProvenance{Observation: observation, Reused: false}
+	require.NoError(t, proof.Validate())
+	in := video.ClipPlacement{EventID: asset.EventID, FixtureID: fixtureID, Winner: asset, ObservedAssetID: asset.ID, Validation: proof, Verified: true, ExtractedMinute: proof.Evaluation.MatchedMinute, Candidates: []video.PlacementCandidate{{Evidence: input.Evidence, Outcome: discoverycontract.OutcomePromoted, RawMD5: proof.MD5}}}
+	_, err = placements.CommitClipPlacement(t.Context(), in)
+	require.NoError(t, err)
+	var reference *uuid.UUID
+	require.NoError(t, pool.QueryRow(t.Context(), `SELECT vision_observation_id FROM event_search_candidates WHERE event_id=$1`, asset.EventID).Scan(&reference))
+	require.Nil(t, reference, "placement atomically releases pending-generation protection")
+	_, err = pool.Exec(t.Context(), `UPDATE vision_observations SET expires_at=completed_at WHERE id=$1`, observation.ID)
+	require.NoError(t, err)
+	removed, err := pool.CleanupVisionObservations(t.Context(), 8)
+	require.NoError(t, err)
+	require.Equal(t, int64(1), removed)
+	_, err = pool.ReadVisionObservation(t.Context(), input.Binding.Key, observation.ID)
+	require.ErrorIs(t, err, pg.ErrVisionObservationMissing)
+	var body []byte
+	require.NoError(t, pool.QueryRow(t.Context(), `SELECT evidence FROM video_asset_validations WHERE id=$1`, proof.ID).Scan(&body))
+	var stored dvision.Evidence
+	require.NoError(t, json.Unmarshal(body, &stored))
+	require.NoError(t, stored.Validate())
+	require.Equal(t, 2, stored.Version)
+	require.Equal(t, observation.ID, stored.Observation.Observation.ID)
+	require.Equal(t, observation.Frames, stored.Observation.Observation.Frames)
+	_, err = placements.CommitClipPlacement(t.Context(), in)
+	require.NoError(t, err, "placement retries need no cache row")
 }
 
 // TestPlacementValidationLivesOnObservedVariant covers losing/promoted variants,

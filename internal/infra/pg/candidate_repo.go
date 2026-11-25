@@ -67,6 +67,29 @@ func (r *CandidateRepo) Complete(
 	rejectReason string,
 	detail json.RawMessage,
 ) error {
+	return r.complete(ctx, evidence, outcome, rejectReason, detail, false)
+}
+
+// CompletePending releases canceled work without overwriting a terminal result whose completion was lost.
+func (r *CandidateRepo) CompletePending(
+	ctx context.Context,
+	evidence discoverycontract.CandidateEvidence,
+	outcome discoverycontract.CandidateOutcome,
+	rejectReason string,
+	detail json.RawMessage,
+) error {
+	return r.complete(ctx, evidence, outcome, rejectReason, detail, true)
+}
+
+// complete serializes both terminal policies with event removal and preserves historical unconditional writes.
+func (r *CandidateRepo) complete(
+	ctx context.Context,
+	evidence discoverycontract.CandidateEvidence,
+	outcome discoverycontract.CandidateOutcome,
+	rejectReason string,
+	detail json.RawMessage,
+	onlyPending bool,
+) error {
 	tx, err := r.pool.Begin(ctx)
 	if err != nil {
 		return fmt.Errorf("pg.CandidateRepo.Complete: begin: %w", err)
@@ -88,12 +111,12 @@ func (r *CandidateRepo) Complete(
 		}
 	} else {
 		updated, err := updateCandidateTerminalOutcome(
-			ctx, tx, evidence.EventID, evidence.TweetURL, outcome, rejectReason, detail,
+			ctx, tx, evidence.EventID, evidence.TweetURL, outcome, rejectReason, detail, onlyPending,
 		)
 		if err != nil {
 			return fmt.Errorf("pg.CandidateRepo.Complete: %w", err)
 		}
-		if !updated {
+		if !updated && !onlyPending {
 			return fmt.Errorf("pg.CandidateRepo.Complete: candidate %s is missing", evidence.TweetURL)
 		}
 	}
@@ -132,7 +155,7 @@ func (r *CandidateRepo) CompleteLegacy(
 		}
 	} else {
 		if _, err := updateCandidateTerminalOutcome(
-			ctx, tx, eventID, tweetURL, outcome, rejectReason, detail,
+			ctx, tx, eventID, tweetURL, outcome, rejectReason, detail, false,
 		); err != nil {
 			return fmt.Errorf("pg.CandidateRepo.CompleteLegacy: %w", err)
 		}
@@ -260,6 +283,7 @@ func updateCandidateTerminalOutcome(
 	outcome discoverycontract.CandidateOutcome,
 	rejectReason string,
 	detail json.RawMessage,
+	onlyPending bool,
 ) (bool, error) {
 	var reason *string
 	if rejectReason != "" {
@@ -292,7 +316,8 @@ func updateCandidateTerminalOutcome(
 		        ELSE NOW()
 		    END
 		WHERE event_id = $1 AND tweet_url = $2
-	`, eventID, tweetURL, string(outcome), reason, rawDetail)
+		  AND (NOT $6::boolean OR outcome_class = 'pending')
+	`, eventID, tweetURL, string(outcome), reason, rawDetail, onlyPending)
 	if err != nil {
 		return false, fmt.Errorf("update candidate %s: %w", tweetURL, err)
 	}

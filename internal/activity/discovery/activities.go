@@ -31,6 +31,7 @@ import (
 	"github.com/vedantadhobley/found-footy/internal/activity/heartbeat"
 	twittercontract "github.com/vedantadhobley/found-footy/internal/contract/twittersearch"
 	"github.com/vedantadhobley/found-footy/internal/domain/event"
+	dvision "github.com/vedantadhobley/found-footy/internal/domain/vision"
 	"github.com/vedantadhobley/found-footy/internal/infra/pg"
 	"github.com/vedantadhobley/found-footy/internal/infra/twitter"
 	"github.com/vedantadhobley/found-footy/internal/infra/twitterapi"
@@ -82,6 +83,8 @@ type Activities struct {
 	TwitterAPIMaxPageAttempts int
 	TwitterAPIRequestTimeout  time.Duration
 	TwitterAPIInterval        time.Duration
+	// Nil leaves new histories on the existing nonshared validation path.
+	ObservationPolicy *dvision.ObservationPolicy
 }
 
 // ── GetDiscoveryConfig ─────────────────────────────────────────
@@ -113,12 +116,13 @@ type GetDiscoveryConfigOutput struct {
 	// it to SearchTweets; when false it leaves InstanceAddr empty and
 	// SearchTweets uses the shared twitter service.
 	FleetEnabled              bool
-	ESPNEnabled               bool          `json:"ESPNEnabled,omitempty"`
-	TwitterAPIEnabled         bool          `json:"TwitterAPIEnabled,omitempty"`
-	TwitterAPIMaxPages        int           `json:"TwitterAPIMaxPages,omitempty"`
-	TwitterAPIMaxPageAttempts int           `json:"TwitterAPIMaxPageAttempts,omitempty"`
-	TwitterAPIRequestTimeout  time.Duration `json:"TwitterAPIRequestTimeout,omitempty"`
-	TwitterAPIInterval        time.Duration `json:"TwitterAPIInterval,omitempty"`
+	ESPNEnabled               bool                       `json:"ESPNEnabled,omitempty"`
+	TwitterAPIEnabled         bool                       `json:"TwitterAPIEnabled,omitempty"`
+	TwitterAPIMaxPages        int                        `json:"TwitterAPIMaxPages,omitempty"`
+	TwitterAPIMaxPageAttempts int                        `json:"TwitterAPIMaxPageAttempts,omitempty"`
+	TwitterAPIRequestTimeout  time.Duration              `json:"TwitterAPIRequestTimeout,omitempty"`
+	TwitterAPIInterval        time.Duration              `json:"TwitterAPIInterval,omitempty"`
+	ObservationPolicy         *dvision.ObservationPolicy `json:"ObservationPolicy,omitempty"`
 }
 
 // Fallbacks used when config isn't populated on Activities (test
@@ -165,6 +169,7 @@ func (a *Activities) GetDiscoveryConfig(
 		TwitterAPIMaxPageAttempts: a.TwitterAPIMaxPageAttempts,
 		TwitterAPIRequestTimeout:  a.TwitterAPIRequestTimeout,
 		TwitterAPIInterval:        a.TwitterAPIInterval,
+		ObservationPolicy:         a.ObservationPolicy,
 	}
 	if out.MaxAttempts == 0 {
 		out.MaxAttempts = fallbackMaxAttempts

@@ -55,8 +55,8 @@ the current branch.
 ### AUD-APPLICATION-SOURCES — review the whole application for current sources
 
 - **Status:** `confirmed` review/improvement scope; FF-113 fixture freshness is
-  accepted and deployed, but no other implementation or production change is
-  approved. The user explicitly broadened the November 24
+  accepted and deployed; FF-114's default-off OCR-reuse implementation is also
+  approved. No wider policy or production change is approved. The user broadened the November 24
   acquisition review beyond individual compatibility fixes.
 - **Plan:** the [application target review](./design/proposals/source-acquisition-refresh.md)
   covers calendar/metadata ownership, native evidence, source-specific media
@@ -83,8 +83,9 @@ the current branch.
 
 ### FF-114 — redesign live media acquisition, processing reuse and visibility
 
-- **Status:** `confirmed`, P2 improvement/design scope. Read-only measurement
-  and documentation are approved; no runtime policy, schema or rollout approved.
+- **Status:** `confirmed`, P2 improvement/design scope. Exact-media OCR reuse
+  is implemented locally behind a default-off flag. Production migration,
+  deployment and enablement remain unapproved and have not run.
 - **Plan:** the focused [live-media design](./design/proposals/live-media-discovery.md)
   separates paid live-window acquisition, exact-input OCR observation reuse,
   source support and public eligibility. It owns the current design detail;
@@ -120,8 +121,14 @@ the current branch.
   IDs but could not use the shortcut. Relaxing the guard in saved pages omits
   known candidates and accepted duplicate evidence. Keep this as an explicit
   live-acquisition fix, not permission to remove the guard or raise page caps.
-- **Next:** review the concrete design, then implement observation reuse first
-  after approval, without changing queries or visibility. Control's immutable
+- **Implemented slice:** [durable exact-media observations](./vision-observations.md)
+  share complete model responses, not event verdicts. A pinned policy, fenced
+  generation/attempt budget, pending candidate binding and versioned workflow
+  recovery preserve ownership. Legacy/default-off paths and evidence v1 remain;
+  evidence v2 retains original inference provenance. No query, support,
+  popularity, visibility, dHash, prompt or model-setting changes are included.
+- **Next:** review implementation/validation, then prepare a separately approved
+  migration and API/worker release with reuse disabled. Control's immutable
   inference-contract/reuse-epoch boundary must be agreed before activation;
   its public version five is a schema version, not a runtime revision. Live
   elapsed timing, bounded-query acceptance and stricter singleton policy remain

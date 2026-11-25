@@ -59,6 +59,12 @@ type Activities struct {
 
 	ScratchDir string
 	Cfg        config.VisionConfig
+	// Observations is available even when new discoveries have reuse disabled,
+	// because a previously pinned workflow must finish its durable contract.
+	Observations ObservationStore
+	// ObservationRuntime fences fresh inference against mutable gateway/model
+	// configuration; existing ready observations remain readable after a change.
+	ObservationRuntime ObservationRuntime
 }
 
 // ValidateClip validates one staged clip. Transient infra/model failures return

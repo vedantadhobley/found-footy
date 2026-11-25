@@ -39,7 +39,8 @@ decision supersedes an older target design).
   deployed behavior, the shipped FF-113 metadata/schedule slice and wider proposals.
   Its focused next slice is the [live-media design](./design/proposals/live-media-discovery.md)
   — paid live search, OCR reuse, support semantics and singleton visibility;
-  historical backfill is deferred and no runtime policy has changed.
+  historical backfill is deferred. Exact-media OCR reuse is implemented default
+  off; production behavior has not changed.
 - **Retired Python source and docs — Git history.** The old `archive/` tree
   is preserved at revision `bfcbc42`; use the retrieval guide above. The frozen
   behavioral specification remains under `docs/design/`. Neither is a supported
@@ -94,6 +95,9 @@ decision supersedes an older target design).
   after the source-pinned Bouanga trial completed through public placement.
 - [Media discovery](./media-discovery.md) — stable candidate provenance and
   optional ESPN media; deployed, enabled and naturally verified through publication.
+- [Exact-media vision observations](./vision-observations.md) — default-off
+  shared inference, independent event verdicts, durable ownership and release gates;
+  implemented locally, not deployed or enabled.
 - [`testing.md`](./testing.md) — test tiers and git test gates
 - [Public repository security](./security.md) — staged/outgoing secret gates,
   scanner isolation, historical credential limits and third-party references

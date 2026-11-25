@@ -13,6 +13,18 @@ updates this doc if it introduces a new test tier or pattern.
 
 ## Test tiers
 
+The default-off [exact-media OCR-reuse slice](./vision-observations.md)
+uses existing unit/activity/workflow and disposable-PostgreSQL tiers. It tests
+exact request/media identity, strict complete responses, independent verdicts,
+concurrent fenced ownership, shared retry budgets, protected expiry, terminal
+reference release, replacement recovery and legacy/default-off commands.
+Model, provider and production calls are excluded. Schema changes require the
+complete integration suite, not only short tests.
+The migration-prefix fixture removes its full later ledger suffix, so adding a
+new migration cannot create an artificial gap. Uncertain Twitter-request
+recovery asserts the existing one-second retry, independent of account pacing;
+the corresponding runtime policy is unchanged.
+
 The [native fixture-freshness regressions](./decisions/2026-11-24-native-fixture-freshness-follows-published-inventory.md)
 reuse disposable PostgreSQL and existing workflow/activity fakes. They cover
 early-owned rediscovery, distant/deferred inventory, complete controller bounds,

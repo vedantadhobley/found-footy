@@ -1,9 +1,10 @@
 # Live media discovery, processing reuse and visibility
 
-**Date:** November 24, 2026. **Status:** design and read-only measurement approved;
-the [retained-data baseline](../../operations/live-media-baseline-2026-11-24.md)
-is complete and the implementation proposal below is ready for review. No runtime policy,
-schema change or deployment approved. Track delivery in
+**Date:** November 24, 2026. **Status:** retained-data measurement complete;
+exact-media OCR reuse implemented locally, default off. The
+[observation ledger](../../vision-observations.md) owns that as-built slice;
+the remaining acquisition/visibility policies below are proposals. Production
+migration, deployment and enablement have not been approved or run. Track delivery in
 [FF-114](../../todo.md#ff-114--redesign-live-media-acquisition-processing-reuse-and-visibility).
 This is the focused next slice of the
 [application review](./source-acquisition-refresh.md), not another provider
@@ -251,6 +252,13 @@ Recommended order, subject to implementation approval:
 
 ### First implementation: share observations, not event decisions
 
+This design is implemented locally, default off. The
+[as-built ledger](../../vision-observations.md) records the final policy and
+review refinements: pending-only cancellation, runtime-revision dispatch fencing,
+first-owner execution limits, and bounded refusal of protected expired work.
+The design wording below is retained as implementation rationale, not a second
+rollout authorization.
+
 Retain `ValidateClip` unchanged for old histories. Add two typed activities:
 
 - `ObserveClip` runs on the existing capped vision queue. Fetch/probe/sample
@@ -407,7 +415,7 @@ before approved migration/deployment. Do not promise a worker-only release.
 |---|---|
 | `internal/domain/vision/observation.go` (new) | Canonical exact-input key, strict observations and provenance |
 | `internal/domain/vision/evidence.go` | Dual-version accepted evidence; keep v1 interpretation |
-| `internal/activity/vision/observations.go` (new), existing types/evidence/failure helpers | Observe/read/evaluate; typed ready/wait/failure results |
+| `internal/activity/vision/observation_*.go`, existing types/evidence/failure helpers | Observe/read/evaluate; typed ready/wait/failure results |
 | `internal/infra/pg/vision_observations.go` (new), schema and immutable migration | Fenced claim/commit/read/retry/expiry operations |
 | Candidate/checklist storage, `RecoveryCandidate` and terminal outcome writes | Durable policy/generation/context, protected pending references and failed-run recovery |
 | Vision/config composition and worker registration | Default-off recorded policy and explicit contract identity; existing queues/caps |

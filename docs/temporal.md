@@ -128,8 +128,15 @@ durably before StartToClose begins. Its three-minute execution budget,
 one-minute heartbeat, three attempts, and inherited cancellation do not change;
 queue-wait and total-activity timeouts remain unset. Control admission still
 occurs within execution and can time out. The general worker retains vision
-registration only for histories on the old routing contract. See the
+`ValidateClip` registration for histories on the old routing contract. See the
 [decision and rollback boundary](./decisions/2026-10-15-vision-capacity-waits-in-temporal.md).
+
+The local, default-off [FF-114 observation path](./vision-observations.md)
+registers `ObserveClip` only on the capped vision lane and
+`ReadClipObservation` only on the general lane. The latter performs no media or
+model calls. Durable timers release execution slots while inference is pending;
+PostgreSQL owns finite shared attempts and fenced leases. A new version marker
+preserves old commands; pinned policy controls new histories.
 
 ### TwitterAPI.io page search (FF-109; local, not deployed)
 
@@ -207,8 +214,10 @@ w.RegisterWorkflow(ffwf.EventWorkflow)
 w.RegisterWorkflow(ffwf.VideoWorkflow)
 w.RegisterActivity(discoveryActs)  // *discovery.Activities
 w.RegisterActivity(videoActs)      // *video.Activities
-w.RegisterActivity(visionActs)     // legacy histories on the base queue
-visionWorker.RegisterActivity(visionActs) // only activities on the vision lane
+w.RegisterActivity(visionActs.ValidateClip) // legacy base-queue histories
+w.RegisterActivity(visionActs.ReadClipObservation) // default-off joins
+visionWorker.RegisterActivity(visionActs.ValidateClip)
+visionWorker.RegisterActivity(visionActs.ObserveClip) // default-off owners
 w.RegisterActivity(persistActs)    // *video.PersistActivities
 w.RegisterActivity(fleetActs)      // *fleet.Activities
 w.RegisterActivity(livefeedActs)   // *livefeed.Activities

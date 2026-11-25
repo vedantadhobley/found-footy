@@ -14,6 +14,8 @@ storage, cleanup and public updates before continuing isolated patches. The
 subsequently approved fixture-freshness slice is deployed; wider changes remain proposals.
 The focused [live-media design](./live-media-discovery.md) now owns FF-114's
 paid search, OCR reuse and support/visibility review; backfill is deferred.
+The [exact-media observation slice](../../vision-observations.md) is implemented
+locally, default off and not deployed. Other media policies remain proposals.
 
 This is the current architecture/policy review, not another provider migration.
 Track the metadata defect as FF-113 and this review as AUD-APPLICATION-SOURCES,

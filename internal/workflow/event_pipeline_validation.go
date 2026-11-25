@@ -241,6 +241,10 @@ func (p *pipeline) fireVision(c clip) {
 	if p.durableValidation {
 		input.CaptureEvidence, input.MD5 = true, c.md5
 	}
+	if p.observationPolicy != nil {
+		p.fireObservation(c, input, false)
+		return
+	}
 	fut := workflow.ExecuteActivity(p.visionCtx,
 		(*visionactivity.Activities).ValidateClip,
 		input)
@@ -290,8 +294,12 @@ func (p *pipeline) onVisionDone(c clip) func(workflow.Future) {
 		if vout.ModelResponse != nil {
 			requestID = vout.ModelResponse.RequestID
 		}
-		p.logCandidatePhase(c.tweetURL, "vision", vout.Outcome, c.visionStartedAt,
-			"frame_count", len(vout.Frames), "model_request_id", requestID)
+		fields := []interface{}{"frame_count", len(vout.Frames), "model_request_id", requestID}
+		if vout.Observation != nil {
+			fields = append(fields, "observation_id", vout.Observation.Observation.ID,
+				"observation_reused", vout.Observation.Reused)
+		}
+		p.logCandidatePhase(c.tweetURL, "vision", vout.Outcome, c.visionStartedAt, fields...)
 
 		switch vout.Outcome {
 		case string(dvision.OutcomeVerified), string(dvision.OutcomeUnverified):
@@ -309,6 +317,9 @@ func (p *pipeline) onVisionDone(c clip) func(workflow.Future) {
 			}
 			if vout.Evaluator != "" { // old completed activities retain their original detail
 				detail["evaluator"] = vout.Evaluator
+			}
+			if vout.Observation != nil {
+				detail["observation"] = vout.Observation
 			}
 			if vout.DetectedMinute != nil { // clock was read but didn't match — record it so the reject is triageable (#181)
 				detail["detected_minute"], detail["detected_period"] = *vout.DetectedMinute, vout.DetectedPeriod

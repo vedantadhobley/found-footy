@@ -2,10 +2,11 @@
 
 ## Status
 
-Accepted design constraint for FF-114 on November 24, 2026. Not implemented
-or enabled; this does not approve a schema migration or production operation.
-The [live-media proposal](../design/proposals/live-media-discovery.md) owns the
-remaining design and implementation gates.
+Accepted for FF-114 on November 24, 2026; implemented locally on November 25,
+default off. Not migrated, deployed or enabled in production. The
+[observation ledger](../vision-observations.md) owns the implementation and
+release gates; the [live-media proposal](../design/proposals/live-media-discovery.md)
+retains the separate acquisition and visibility proposals.
 
 ## Decision
 
@@ -41,3 +42,17 @@ Tests must prove that matching dHashes or matching sampled images cannot
 authorize reuse across distinct exact identities, and that exact media plus
 changed sample inputs/contract also misses. Existing provenance, durable
 ownership, recovery and Control revision requirements remain.
+
+## November 25 implementation
+
+Use one PostgreSQL observation table, finite shared attempt reservations and
+fenced leases. Pin the enabled/disabled policy on the workflow checklist and
+the exact generation/context on pending candidates. Preserve schema bytes as
+a string through JSONB. Existing Temporal queues and workflow timers handle
+owners and joiners; Control still owns shared inference admission.
+
+Terminal candidate writes release pending references atomically. Evidence v2
+embeds the original observation and this event's separate evaluation; v1 stays
+valid. Default-off and legacy histories retain `ValidateClip`. Activation must
+wait for Control's explicit effective-model revision/invalidation agreement;
+a public API schema version is insufficient.

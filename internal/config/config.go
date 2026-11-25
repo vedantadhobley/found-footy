@@ -36,7 +36,7 @@ var binarySections = map[Binary][]string{
 	BinaryWorker: {
 		"Observability", "Postgres", "NATS", "S3", "Temporal", "LLM",
 		"Football", "APIFootball", "ESPN", "ProviderIntegrity", "Syndication", "Twitter", "TwitterAPI", "FirefoxFleet", "FFmpeg",
-		"Workflows", "History", "Discovery", "MediaDiscovery", "Dedup", "Video", "Vision", "Event",
+		"Workflows", "History", "Discovery", "MediaDiscovery", "Dedup", "Video", "Vision", "VisionReuse", "Event",
 	},
 	BinaryAPI:         {"Observability", "Postgres", "S3", "API", "History"},
 	BinaryTwitter:     {"TwitterService"},
@@ -95,6 +95,9 @@ type Config struct {
 	// Clip validation: vision-model soccer/screen gate + clock
 	// verification tuning. Endpoint/model come from LLM above.
 	Vision VisionConfig
+
+	// Exact-media observations are optional; Control owns the revision identity.
+	VisionReuse VisionReuseConfig
 
 	// Public read-API HTTP surface — bind address and timeouts.
 	API APIConfig

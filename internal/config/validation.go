@@ -20,6 +20,7 @@ import (
 const maxRecordedSearchAttempt = 20
 
 var eventEnvironmentPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,31}$`)
+var visionModelRevisionPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$`)
 
 // ValidateFor checks only the sections consumed by binary. It returns every
 // detected problem in declaration order so one startup attempt gives the
@@ -62,6 +63,7 @@ func (c *Config) ValidateFor(binary Binary) error {
 		validateDedup(v, c.Dedup)
 		validateVideo(v, c.Video)
 		validateVision(v, c.Vision)
+		validateVisionReuse(v, c.VisionReuse)
 		validateEvent(v, c.Event)
 		v.check(c.Twitter.SearchTimeout <= c.Discovery.QueryTimeout,
 			"TWITTER_SEARCH_TIMEOUT must be <= DISCOVERY_QUERY_TIMEOUT")
@@ -94,6 +96,15 @@ func (c *Config) ValidateFor(binary Binary) error {
 
 type validator struct {
 	errs []error
+}
+
+// validateVisionReuse refuses activation without an explicit bounded contract identity.
+func validateVisionReuse(v *validator, cfg VisionReuseConfig) {
+	if !cfg.Enabled {
+		return
+	}
+	v.check(visionModelRevisionPattern.MatchString(cfg.ModelRevision),
+		"VISION_REUSE_MODEL_REVISION must identify an owner-approved model contract when VISION_REUSE_ENABLED is true")
 }
 
 func (v *validator) check(ok bool, message string) {

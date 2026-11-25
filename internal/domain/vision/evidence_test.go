@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/stretchr/testify/require"
 )
 
 // testEvidence builds an actual evaluator result instead of inventing a clock snapshot.
@@ -105,4 +106,70 @@ func TestV3StoppageAcceptanceRemainsHistorical(t *testing.T) {
 	if err := e.Validate(); err != nil || e.Evaluation.Outcome != OutcomeUnverified || e.Evaluator != "vision-evaluate-v3" {
 		t.Fatalf("historical proof changed: %+v, %v", e, err)
 	}
+}
+
+// testObservationEvidence binds this event's accepted evaluation to one successful generic call.
+func testObservationEvidence(t *testing.T) *Evidence {
+	t.Helper()
+	observation := testObservationResult(t)
+	contract := observation.Manifest.Contract
+	evidence := testEvidence()
+	evidence.Version = 2
+	evidence.Model = observation.Model
+	evidence.PromptSHA256, evidence.SchemaSHA256 = contract.PromptSHA256, contract.SchemaSHA256
+	evidence.Temperature, evidence.ReasoningEffort = contract.Temperature, contract.ReasoningEffort
+	evidence.Frames, evidence.Origin = observation.Frames, observation.Origin
+	evidence.Evaluation = Evaluate(evidence.Frames, evidence.Expected, evidence.ToleranceMinutes)
+	evidence.Observation = &ObservationProvenance{Observation: observation}
+	return evidence
+}
+
+// TestEvidenceV2RetainsRealCallAndIndependentEvaluation preserves original inference provenance on reuse.
+func TestEvidenceV2RetainsRealCallAndIndependentEvaluation(t *testing.T) {
+	fresh := testObservationEvidence(t)
+	require.NoError(t, fresh.Validate())
+	reused := *fresh
+	reused.ID, reused.EventID = uuid.New(), uuid.New()
+	reused.Origin = EvaluationOrigin{WorkflowID: "event-another", RunID: "another-run", ActivityID: "read-1", Attempt: 1}
+	reused.Observation = &ObservationProvenance{Observation: fresh.Observation.Observation, Reused: true}
+	require.NoError(t, reused.Validate())
+	require.Equal(t, fresh.Observation.Observation.RequestID, reused.Observation.Observation.RequestID)
+	require.NotEqual(t, reused.Origin, reused.Observation.Observation.Origin)
+	// Validation checks retained provenance, not today's clock interpretation.
+	reused.Expected = Expected{Elapsed: 90, Extra: 4}
+	reused.Evaluator = "historical-evaluator"
+	require.Equal(t, OutcomeRejected, Evaluate(reused.Frames, reused.Expected, reused.ToleranceMinutes).Outcome)
+	require.NoError(t, reused.Validate())
+}
+
+// TestEvidenceV2RejectsMisattributedReuse protects each accepted asset's own observations and request contract.
+func TestEvidenceV2RejectsMisattributedReuse(t *testing.T) {
+	for name, mutate := range map[string]func(*Evidence){
+		"missing observation":          func(e *Evidence) { e.Observation = nil },
+		"another prompt":               func(e *Evidence) { e.PromptSHA256 = strings.Repeat("c", 64) },
+		"another schema":               func(e *Evidence) { e.SchemaSHA256 = strings.Repeat("d", 64) },
+		"another model":                func(e *Evidence) { e.Model = "different-model" },
+		"another frame":                func(e *Evidence) { e.Frames = rep(frame(true, false, "30:00", "", ""), 3) },
+		"another quality":              func(e *Evidence) { e.FrameQuality++ },
+		"another temperature":          func(e *Evidence) { temperature := float32(1); e.Temperature = &temperature },
+		"another origin without reuse": func(e *Evidence) { e.Origin.ActivityID = "other-activity" },
+	} {
+		t.Run(name, func(t *testing.T) {
+			evidence := testObservationEvidence(t)
+			mutate(evidence)
+			require.Error(t, evidence.Validate())
+		})
+	}
+}
+
+// TestEvidenceVersionBoundsRemainSeparate keeps legacy acceptance limits unchanged.
+func TestEvidenceVersionBoundsRemainSeparate(t *testing.T) {
+	legacy := testEvidence()
+	legacy.Evaluation.Reason = strings.Repeat("x", MaxEvidenceBytes)
+	require.Error(t, legacy.Validate())
+	current := testObservationEvidence(t)
+	current.Evaluation.Reason = strings.Repeat("x", MaxEvidenceBytes)
+	require.NoError(t, current.Validate())
+	current.Evaluation.Reason = strings.Repeat("x", MaxEvidenceV2Bytes)
+	require.Error(t, current.Validate())
 }

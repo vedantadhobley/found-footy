@@ -24,39 +24,41 @@ const PermanentLLMErrorType = "vision_llm_permanent"
 type FailureStage string
 
 const (
-	FailureScratch   FailureStage = "scratch"
-	FailureFetch     FailureStage = "staging_fetch"
-	FailureProbe     FailureStage = "probe"
-	FailureExtract   FailureStage = "frame_extract"
-	FailureAdmission FailureStage = "model_admission"
-	FailureRequest   FailureStage = "model_request"
-	FailureParse     FailureStage = "response_parse"
-	FailureActivity  FailureStage = "activity"
+	FailureScratch     FailureStage = "scratch"
+	FailureFetch       FailureStage = "staging_fetch"
+	FailureProbe       FailureStage = "probe"
+	FailureExtract     FailureStage = "frame_extract"
+	FailureAdmission   FailureStage = "model_admission"
+	FailureRequest     FailureStage = "model_request"
+	FailureParse       FailureStage = "response_parse"
+	FailureActivity    FailureStage = "activity"
+	FailureObservation FailureStage = "observation"
 )
 
 // FailureClass is a bounded diagnostic taxonomy; it does not set retry policy.
 type FailureClass string
 
 const (
-	FailureTimeout        FailureClass = "timeout"
-	FailureCanceled       FailureClass = "canceled"
-	FailureFilesystem     FailureClass = "filesystem"
-	FailureStorage        FailureClass = "storage"
-	FailureBinaryMissing  FailureClass = "binary_missing"
-	FailureInputMissing   FailureClass = "input_missing"
-	FailureInputCorrupted FailureClass = "input_corrupted"
-	FailureConcurrency    FailureClass = "concurrency"
-	FailureProbeFailed    FailureClass = "probe_failed"
-	FailureExtractFailed  FailureClass = "extract_failed"
-	FailureRateLimited    FailureClass = "rate_limited"
-	FailureCapacity       FailureClass = "capacity"
-	FailureUnavailable    FailureClass = "unavailable"
-	FailureTransport      FailureClass = "transport"
-	FailureInvalidJSON    FailureClass = "invalid_json"
-	FailureModelNotFound  FailureClass = "model_not_found"
-	FailureInvalidRequest FailureClass = "invalid_request"
-	FailureAuth           FailureClass = "auth"
-	FailureUnknown        FailureClass = "unknown"
+	FailureTimeout             FailureClass = "timeout"
+	FailureCanceled            FailureClass = "canceled"
+	FailureFilesystem          FailureClass = "filesystem"
+	FailureStorage             FailureClass = "storage"
+	FailureBinaryMissing       FailureClass = "binary_missing"
+	FailureInputMissing        FailureClass = "input_missing"
+	FailureInputCorrupted      FailureClass = "input_corrupted"
+	FailureConcurrency         FailureClass = "concurrency"
+	FailureProbeFailed         FailureClass = "probe_failed"
+	FailureExtractFailed       FailureClass = "extract_failed"
+	FailureRateLimited         FailureClass = "rate_limited"
+	FailureCapacity            FailureClass = "capacity"
+	FailureUnavailable         FailureClass = "unavailable"
+	FailureTransport           FailureClass = "transport"
+	FailureInvalidJSON         FailureClass = "invalid_json"
+	FailureModelNotFound       FailureClass = "model_not_found"
+	FailureInvalidRequest      FailureClass = "invalid_request"
+	FailureAuth                FailureClass = "auth"
+	FailureUnknown             FailureClass = "unknown"
+	FailureGenerationProtected FailureClass = "generation_protected"
 )
 
 // FailureTimeoutType describes only a Temporal-owned timeout. A local request
@@ -86,7 +88,7 @@ func (d FailureDetail) Valid() bool {
 		return false
 	}
 	switch d.Stage {
-	case FailureScratch, FailureFetch, FailureProbe, FailureExtract, FailureAdmission, FailureRequest, FailureParse, FailureActivity:
+	case FailureScratch, FailureFetch, FailureProbe, FailureExtract, FailureAdmission, FailureRequest, FailureParse, FailureActivity, FailureObservation:
 	default:
 		return false
 	}
@@ -95,7 +97,7 @@ func (d FailureDetail) Valid() bool {
 		FailureBinaryMissing, FailureInputMissing, FailureInputCorrupted, FailureConcurrency,
 		FailureProbeFailed, FailureExtractFailed, FailureRateLimited, FailureCapacity,
 		FailureUnavailable, FailureTransport, FailureInvalidJSON, FailureModelNotFound,
-		FailureInvalidRequest, FailureAuth, FailureUnknown:
+		FailureInvalidRequest, FailureAuth, FailureUnknown, FailureGenerationProtected:
 	default:
 		return false
 	}

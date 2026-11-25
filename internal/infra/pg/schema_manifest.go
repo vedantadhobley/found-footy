@@ -28,6 +28,7 @@ var requiredIndexes = []string{
 	"video_shares_asset", "event_search_candidates_event", "event_search_candidates_fixture",
 	"event_search_candidates_discovered_at", "event_search_candidates_credited_asset",
 	"event_search_candidates_observed_asset",
+	"vision_observations_expiry", "event_search_candidates_vision_observation",
 	"team_aliases_needs_refresh", "tracked_teams_cache_league_season",
 	"tracked_teams_cache_refreshed_at", "event_log_created", "event_log_event",
 	"event_log_source_access_recovery_operation",
@@ -133,6 +134,9 @@ func verifyCurrentSchema(ctx context.Context, tx pgx.Tx) error {
 	if err := requireRelation(ctx, tx, "twitter_api_request_gates"); err != nil {
 		return err
 	}
+	if err := requireRelation(ctx, tx, "vision_observations"); err != nil {
+		return err
+	}
 	for _, name := range requiredIndexes {
 		if err := requireRelation(ctx, tx, name); err != nil {
 			return err
@@ -221,6 +225,18 @@ func verifyCurrentSchema(ctx context.Context, tx pgx.Tx) error {
 		{"event_search_candidates", "credited_asset_id"},
 		{"event_search_candidates", "observed_asset_id"},
 		{"event_search_candidates", "source_ref"},
+		{"event_search_candidates", "vision_processing"},
+		{"event_search_candidates", "vision_observation_id"},
+		{"vision_observations", "input_key"},
+		{"vision_observations", "manifest"},
+		{"vision_observations", "policy"},
+		{"vision_observations", "state"},
+		{"vision_observations", "owner_token"},
+		{"vision_observations", "lease_until"},
+		{"vision_observations", "attempts"},
+		{"vision_observations", "not_before"},
+		{"vision_observations", "expires_at"},
+		{"vision_observations", "result"},
 		{"twitter_api_request_gates", "account"},
 		{"twitter_api_request_gates", "next_allowed_at"},
 		{"video_assets", "object_reclaimed_at"},
@@ -284,6 +300,10 @@ func verifyCurrentSchema(ctx context.Context, tx pgx.Tx) error {
 		"provider_fixture_health_fixture_id_fkey", "provider_health_poll_evidence_check",
 		"twitter_api_request_gates_pkey", "twitter_api_request_gates_account_check",
 		"twitter_api_request_gates_next_allowed_at_check",
+		"vision_observations_pkey", "vision_observations_input_key_key",
+		"vision_observations_identity_check", "vision_observations_attempts_check",
+		"vision_observations_times_check", "vision_observations_state_check",
+		"event_search_candidates_vision_observation_id_fkey", "event_search_candidates_vision_binding_check",
 	}, requiredConstraints...) {
 		var exists bool
 		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = $1)`, name).Scan(&exists); err != nil {
@@ -306,6 +326,7 @@ func verifyCurrentSchema(ctx context.Context, tx pgx.Tx) error {
 		"trg_fixture_source_refs_identity", "trg_fixture_source_authorities_identity",
 		"trg_source_occurrences_identity", "trg_events_source_identity",
 		"trg_team_source_refs_identity", "trg_player_source_refs_identity", "trg_competition_source_refs_identity",
+		"trg_candidate_vision_observation",
 	} {
 		var exists bool
 		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = $1 AND NOT tgisinternal)`, name).Scan(&exists); err != nil {
@@ -315,7 +336,7 @@ func verifyCurrentSchema(ctx context.Context, tx pgx.Tx) error {
 			return fmt.Errorf("required trigger %s is missing", name)
 		}
 	}
-	for _, function := range []string{"guard_football_entity_ref()", "backfill_legacy_football_identities()", "guard_football_feed_metadata()"} {
+	for _, function := range []string{"guard_football_entity_ref()", "backfill_legacy_football_identities()", "guard_football_feed_metadata()", "release_candidate_vision_observation()"} {
 		var exists bool
 		if err := tx.QueryRow(ctx, `SELECT to_regprocedure('public.' || $1) IS NOT NULL`, function).Scan(&exists); err != nil {
 			return fmt.Errorf("check function %s: %w", function, err)

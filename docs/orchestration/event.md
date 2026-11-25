@@ -3,6 +3,13 @@
 Current behavior for per-event discovery and video processing. See the
 [orchestration index](./README.md) for the complete workflow map.
 
+The local, default-off [FF-114 observation path](../vision-observations.md)
+adds `ObserveClip` on the capped vision lane and `ReadClipObservation` on the
+general lane, with workflow timers for pending shared work. Candidates and exact
+followers remain in flight until independent event evaluation finishes.
+Policy/generation/context survive failed-run replacement. Old histories and
+disabled policies keep `ValidateClip`; production has not enabled this path.
+
 The deployed [ESPN media producer](../media-discovery.md) adds independent
 intake/progress and joined completion. It is enabled for new production event
 histories without changing the X budget or public contract. Historical

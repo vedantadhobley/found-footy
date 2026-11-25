@@ -117,6 +117,7 @@ const (
 	mediaIdentityVersion              = workflow.Version(1)
 	twitterAPIPageSearchChangeID      = "ff-109-twitterapi-page-search"
 	replaySearchSourceChangeID        = "ff-109-replay-search-source-v1"
+	sharedVisionObservationChangeID   = "ff-114-shared-vision-observations-v1"
 
 	// Pre-FF-061 histories retain FF-017's roughly 0/10/30/60 activity retry
 	// chain for replay compatibility. New histories use one activity attempt
@@ -349,6 +350,8 @@ func EventWorkflow(ctx workflow.Context, in EventWorkflowInput) (EventWorkflowOu
 		workflow.DefaultVersion, mediaIdentityVersion) != workflow.DefaultVersion
 	isolatedVision := workflow.GetVersion(ctx, visionTaskQueueChangeID,
 		workflow.DefaultVersion, workflow.Version(1)) != workflow.DefaultVersion
+	observationHistory := workflow.GetVersion(ctx, sharedVisionObservationChangeID,
+		workflow.DefaultVersion, workflow.Version(1)) != workflow.DefaultVersion
 	p := newPipeline(ctx, in, pipelineConfig{
 		maxHamming: cfgOut.MaxHamming, minRun: cfgOut.MinRunFrames, maxGaps: cfgOut.MaxGapFrames,
 		longMaxHamming: cfgOut.LongMaxHamming, longMinRun: cfgOut.LongMinRunFrames, longMaxGaps: cfgOut.LongMaxGapFrames,
@@ -419,6 +422,10 @@ func EventWorkflow(ctx workflow.Context, in EventWorkflowInput) (EventWorkflowOu
 		if replaySearchSourcePinned {
 			recoveryInput.LoadReplaySearchSource = true
 		}
+		if observationHistory {
+			recoveryInput.LoadObservationState = true
+			recoveryInput.ObservationPolicy = cfgOut.ObservationPolicy
+		}
 		if fixedSearchWindow {
 			recoveryInput.SearchLookbackMinutes = cfgOut.MaxAgeMinutes
 			if recoveryInput.SearchLookbackMinutes <= 0 {
@@ -431,6 +438,15 @@ func EventWorkflow(ctx workflow.Context, in EventWorkflowInput) (EventWorkflowOu
 		).Get(recoveryCtx, &recoveryOut); err != nil {
 			return out, err
 		}
+	}
+	if observationHistory && recoveryOut.ObservationPolicy != nil {
+		if err := recoveryOut.ObservationPolicy.Validate(); err != nil {
+			return out, fmt.Errorf("invalid recovered observation policy: %w", err)
+		}
+		if !recoveryEnabled || !p.durableCandidates || !p.preHashMD5Claim || !isolatedVision {
+			return out, fmt.Errorf("observation reuse requires durable candidates and isolated vision")
+		}
+		p.observationPolicy = recoveryOut.ObservationPolicy
 	}
 	// A workflow input cannot authorize its own paid override. New histories
 	// must agree with the exact prepared operation, including an omitted input
@@ -480,7 +496,13 @@ func EventWorkflow(ctx workflow.Context, in EventWorkflowInput) (EventWorkflowOu
 		if durableCandidates {
 			switch candidate.State {
 			case ddiscovery.CandidateObserved, ddiscovery.CandidateInFlight:
-				p.spawnCandidate(ctx, candidate.Evidence, true)
+				if p.observationPolicy != nil && candidate.ObservationBinding != nil {
+					if err := p.restoreObservationCandidate(candidate); err != nil {
+						return out, err
+					}
+				} else {
+					p.spawnCandidate(ctx, candidate.Evidence, true)
+				}
 			case ddiscovery.CandidateTerminal:
 				// Terminal candidates only seed the exclusion set.
 			default:
@@ -839,6 +861,11 @@ func EventWorkflow(ctx workflow.Context, in EventWorkflowInput) (EventWorkflowOu
 	// already-canceled context. That tight loop caused FF-015's Temporal
 	// deadlock detector failures.
 	if err := p.run(); err != nil {
+		if observationHistory && p.observationPolicy != nil && temporal.IsCanceledError(err) {
+			if cleanupErr := p.cancelObservationCandidates(); cleanupErr != nil {
+				return out, cleanupErr
+			}
+		}
 		return out, err
 	}
 

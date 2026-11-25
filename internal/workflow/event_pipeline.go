@@ -30,6 +30,7 @@ import (
 	discoverycontract "github.com/vedantadhobley/found-footy/internal/contract/discovery"
 	ddiscovery "github.com/vedantadhobley/found-footy/internal/domain/discovery"
 	dvideo "github.com/vedantadhobley/found-footy/internal/domain/video"
+	dvision "github.com/vedantadhobley/found-footy/internal/domain/vision"
 )
 
 // clip is a candidate's fingerprint + metadata held in workflow memory for
@@ -53,6 +54,7 @@ type clip struct {
 	verified             bool      // vision verdict; set at promote — the dedup category (verified↔verified only)
 	assetID              uuid.UUID // set once promoted
 	visionStartedAt      time.Time // workflow-observed start of the vision activity
+	observationBinding   *dvision.ObservationBinding
 }
 
 // exactKey keeps legacy histories on raw MD5 while new candidates with
@@ -101,6 +103,7 @@ type pipeline struct {
 	reversibleSelection                     bool
 	eventUpdateContract                     bool
 	mediaIdentity                           bool
+	observationPolicy                       *dvision.ObservationPolicy
 
 	// activity option ctxs
 	downloadCtx workflow.Context
@@ -150,6 +153,7 @@ func newPipeline(ctx workflow.Context, in EventWorkflowInput, cfg pipelineConfig
 		reversibleSelection:        cfg.reversibleSelection,
 		eventUpdateContract:        cfg.eventUpdateContract,
 		mediaIdentity:              cfg.mediaIdentity,
+		observationPolicy:          cfg.observationPolicy,
 		downloadCtx:                videoDownloadActivityContext(ctx),
 		hashCtx:                    videoHashActivityContext(ctx),
 		visionCtx:                  visionActivityContext(ctx, cfg.isolatedVision),
@@ -184,6 +188,7 @@ type pipelineConfig struct {
 	reversibleSelection                     bool
 	eventUpdateContract                     bool
 	mediaIdentity                           bool
+	observationPolicy                       *dvision.ObservationPolicy
 	startedAt                               time.Time
 }
 
@@ -191,9 +196,10 @@ type pipelineConfig struct {
 // state. Only a successful terminal UPSERT may advance a durable candidate to
 // CandidateTerminal.
 type candidateOwnership struct {
-	evidence discoverycontract.CandidateEvidence
-	state    ddiscovery.CandidateState
-	rawMD5   string // source-byte evidence, independent of its selected media asset
+	evidence           discoverycontract.CandidateEvidence
+	state              ddiscovery.CandidateState
+	rawMD5             string // source-byte evidence, independent of its selected media asset
+	observationBinding *dvision.ObservationBinding
 }
 
 // candidateTiming is workflow-local measurement state. It is never persisted

@@ -209,18 +209,27 @@ func Run(ctx context.Context, deps *bootstrap.Deps) error {
 	// Reuses the ffmpeg + s3 clients and the shared LLM client (the LLM's
 	// only consumer today; point LLM_ENDPOINT_URL at the vision node).
 	visionActs := &visionactivity.Activities{
-		FFmpeg:     ffmpegClient,
-		S3:         s3c,
-		LLM:        llmClient,
-		ScratchDir: deps.Cfg.Video.ScratchDir,
-		Cfg:        deps.Cfg.Vision,
+		FFmpeg:       ffmpegClient,
+		S3:           s3c,
+		LLM:          llmClient,
+		ScratchDir:   deps.Cfg.Video.ScratchDir,
+		Cfg:          deps.Cfg.Vision,
+		Observations: pool,
+		ObservationRuntime: visionactivity.CurrentObservationRuntime(
+			deps.Cfg.VisionReuse, deps.Cfg.LLM, llmClient.ChatModel()),
+	}
+	discoveryActs.ObservationPolicy, err = visionactivity.NewObservationPolicy(
+		deps.Cfg.VisionReuse, deps.Cfg.Vision, deps.Cfg.LLM, llmClient.ChatModel())
+	if err != nil {
+		return fmt.Errorf("vision observation policy: %w", err)
 	}
 	// Capacity is reserved by Temporal before ValidateClip starts. Excess tasks
 	// stay durably queued instead of burning execution time on local admission.
 	visionWorker := temporal.NewWorkerForQueue(tempClient, tempIns,
 		discoverycontract.VisionTaskQueue(tempClient.TaskQueue()),
 		visionWorkerOptions(deps.Cfg.LLM.ChatConcurrencyCap))
-	visionWorker.RegisterActivity(visionActs)
+	visionWorker.RegisterActivity(visionActs.ValidateClip)
+	visionWorker.RegisterActivity(visionActs.ObserveClip)
 
 	// EventWorkflow consumer-queue persistence promotes
 	// staging→assets + insert asset/share/rank, collapse-bump, staging cleanup.
@@ -269,7 +278,8 @@ func Run(ctx context.Context, deps *bootstrap.Deps) error {
 	w.RegisterWorkflow(ffwf.VideoWorkflow)
 	w.RegisterActivity(discoveryActs)
 	w.RegisterActivity(videoActs)
-	w.RegisterActivity(visionActs) // pre-FF-037 histories still target the base queue
+	w.RegisterActivity(visionActs.ValidateClip) // pre-FF-037 histories still target the base queue
+	w.RegisterActivity(visionActs.ReadClipObservation)
 	w.RegisterActivity(persistActs)
 	w.RegisterActivity(fleetActs)
 	w.RegisterActivity(livefeedActs)

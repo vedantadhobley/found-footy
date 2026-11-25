@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"reflect"
 	"time"
 
 	"github.com/google/uuid"
@@ -17,6 +18,9 @@ const EvaluatorVersion = "vision-evaluate-v5"
 
 // MaxEvidenceBytes bounds one stored evaluation independently of model output.
 const MaxEvidenceBytes = 16 * 1024
+
+// MaxEvidenceV2Bytes permits self-contained original observation provenance without enlarging legacy evidence.
+const MaxEvidenceV2Bytes = 64 * 1024
 
 // EvaluationOrigin identifies the successful activity attempt, not every model
 // call that may have been lost before Temporal acknowledged an activity result.
@@ -50,12 +54,15 @@ type Evidence struct {
 	FrameQuality     int                `json:"frame_quality"`
 	Frames           []FrameObservation `json:"frames"`
 	Evaluation       Evaluation         `json:"evaluation"`
+	// Observation is present only for v2; Origin still describes this event's
+	// evaluation activity while the observation retains the original real call.
+	Observation *ObservationProvenance `json:"observation,omitempty"`
 }
 
 // Validate rejects incomplete or oversized acceptance evidence. It does not
 // re-evaluate observations with today's policy or manufacture historical data.
 func (e *Evidence) Validate() error {
-	if e == nil || e.ID == uuid.Nil || e.Version != 1 || e.EvaluatedAt.IsZero() || e.Evaluator == "" {
+	if e == nil || e.ID == uuid.Nil || (e.Version != 1 && e.Version != 2) || e.EvaluatedAt.IsZero() || e.Evaluator == "" {
 		return fmt.Errorf("missing validation identity, version or evaluation time")
 	}
 	md5, err := hex.DecodeString(e.MD5)
@@ -92,9 +99,37 @@ func (e *Evidence) Validate() error {
 	default:
 		return fmt.Errorf("invalid validation reasoning effort")
 	}
+	limit := MaxEvidenceBytes
+	if e.Version == 2 {
+		if err := e.validateObservation(); err != nil {
+			return err
+		}
+		limit = MaxEvidenceV2Bytes
+	}
 	data, err := json.Marshal(e)
-	if err != nil || len(data) > MaxEvidenceBytes {
+	if err != nil || len(data) > limit {
 		return fmt.Errorf("validation evidence is not bounded JSON")
+	}
+	return nil
+}
+
+// validateObservation binds v2 event evidence to original observations without re-evaluating old verdicts.
+func (e *Evidence) validateObservation() error {
+	if e.Observation == nil {
+		return fmt.Errorf("v2 validation lacks observation provenance")
+	}
+	if err := e.Observation.Validate(); err != nil {
+		return err
+	}
+	observation := e.Observation.Observation
+	contract := observation.Manifest.Contract
+	if !validObservationOrigin(e.Origin) || !reflect.DeepEqual(e.Frames, observation.Frames) ||
+		e.Model != observation.Model || e.PromptSHA256 != contract.PromptSHA256 || e.SchemaSHA256 != contract.SchemaSHA256 ||
+		!reflect.DeepEqual(e.Temperature, contract.Temperature) || e.ReasoningEffort != contract.ReasoningEffort || e.FrameQuality != contract.FrameQuality {
+		return fmt.Errorf("v2 validation differs from its original observation")
+	}
+	if !e.Observation.Reused && e.Origin != observation.Origin {
+		return fmt.Errorf("fresh observation provenance differs from its actual inference attempt")
 	}
 	return nil
 }

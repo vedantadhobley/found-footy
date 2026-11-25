@@ -264,8 +264,11 @@ func TestTwitterAPIStateReplacementChargesUncertainRequestOnce(t *testing.T) {
 	require.Equal(t, "uncertain_request", claimed.LastErrorClass)
 	require.False(t, claimed.RequestInFlight)
 	require.True(t, claimed.Stopped)
-	require.False(t, claimed.NextRequestAt.Before(before.Add(initial.Policy.RequestInterval)))
-	require.False(t, claimed.NextRequestAt.After(after.Add(initial.Policy.RequestInterval)))
+	// Failure backoff is independent of the six-second account pacing policy.
+	// The first uncertain request uses the existing one-second retry delay.
+	const recoveryDelay = time.Second
+	require.False(t, claimed.NextRequestAt.Before(before.Add(recoveryDelay)))
+	require.False(t, claimed.NextRequestAt.After(after.Add(recoveryDelay)))
 	again, err := pool.StartTwitterAPISearch(ctx, eventID, workflowID, "run-2", initial)
 	require.NoError(t, err)
 	require.Equal(t, claimed, again, "same-owner retry must not charge the uncertain request twice")
