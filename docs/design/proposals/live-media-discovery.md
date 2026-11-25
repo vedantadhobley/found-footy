@@ -176,15 +176,17 @@ earlier roughly fifteen-minute proposal remains a candidate, not deployed policy
 ## Proposed reusable vision boundary
 
 Use one observation-reuse mechanism, not separate unrelated positive/negative
-caches. A candidate supplies the exact ordered image inputs and an effective
-vision-contract identity. Resolve a valid completed observation or durably join
+caches. The accepted [exact-media rule](../../decisions/2026-11-24-ocr-reuse-requires-exact-media.md)
+requires exact media identity, identical sampled inputs and the same effective
+vision contract. Resolve a valid completed observation or durably join
 one in-flight extraction; otherwise perform the normal model call.
 
-The key must identify exact input images and all effective model/prompt/schema/
+The key must identify exact media, input images and effective model/prompt/schema/
 sampling controls. A stable public model name alone cannot identify changed
 weights or runtime behavior; define explicit invalidation/version ownership
 with Control before enabling persistent reuse. Do not use dHash similarity as
-permission to skip vision.
+permission to skip vision. Different videos sharing only the sampled frames
+cannot share OCR either; this narrows the original sampled-input-only draft.
 
 Store validated raw frame/content/clock observations, including observations
 that yield a content rejection. Evaluate them separately for each event using
@@ -252,8 +254,8 @@ Recommended order, subject to implementation approval:
 Retain `ValidateClip` unchanged for old histories. Add two typed activities:
 
 - `ObserveClip` runs on the existing capped vision queue. Fetch/probe/sample
-  exactly as today, construct the effective request, and hash its ordered image
-  bytes plus contract. Return ready evidence, join a live claim, or acquire a
+  exactly as today, construct the effective request, and key exact-media identity
+  plus ordered image bytes and contract. Return ready evidence, join a live claim, or acquire a
   fenced claim before one model attempt. Never hold a slot waiting on another
   owner. A valid result commits before the activity returns.
 - `ReadClipObservation` runs on the general activity queue. It reads one exact
@@ -279,15 +281,18 @@ do not mix that with the measured inference reuse.
 
 ### Input identity and the Control boundary
 
-Hash a canonical versioned manifest containing ordered image SHA-256 digests
+Hash a canonical versioned manifest containing tagged exact-media identity,
+ordered image SHA-256 digests
 and MIME types, effective model ID/revision, prompt/messages, schema/name/
 strictness, sampler/decoder version and request controls. Include omitted versus
 explicit defaults. Set the request's model before key construction; the adapter
 currently fills it later. Compare the bounded manifest on a hit.
 
-Do not key by event, URL, expected clock, output observations or dHash. Raw MD5
-and encoded-media fingerprint remain content identities, not sufficient proof
-of identical sampled requests. Evaluator/tolerance versions belong to each
+Prefer the existing versioned metadata-insensitive media fingerprint; raw
+whole-file MD5 is the fallback when it is unavailable. Neither digest changes.
+Do not key by event, URL, expected clock, output observations or dHash. Exact
+media identity is required but is not sufficient proof of identical sampled
+requests. Evaluator/tolerance versions belong to each
 event evaluation, not the generic observation.
 
 On November 24, `/v1/models` exposed real ID `gemma-4-12b` and
@@ -413,7 +418,8 @@ Use current pure, HTTP, workflow and disposable-PG tests. Cover parallel workers
 different event clocks, rejected observations, exact key misses, malformed
 responses, shared retry exhaustion, cancellation/takeover/stale writes, expired
 generations, lost completions, self-contained audit and no duplicate source
-credit. Require old-history command replay, unchanged public projections and
+credit. Require cache misses for different media with matching dHashes or
+matching sample frames alone. Require old-history command replay, unchanged public projections and
 real migration/full-suite tests. No inference calls enter ordinary gates.
 
 ### Subsequent live policy: specified separately

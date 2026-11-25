@@ -90,6 +90,10 @@ the current branch.
   source support and public eligibility. It owns the current design detail;
   this register owns delivery status. Preserve sixty-second confirmation and
   the existing pipeline rather than implementing a new source migration.
+- **Accepted reuse constraint:** [exact media identity](./decisions/2026-11-24-ocr-reuse-requires-exact-media.md)
+  plus matching sampled inputs and effective model contract. Never reuse on a
+  dHash edge or sampled-frame coincidence between distinct media. Event clock
+  verdicts remain independent; MD5/fingerprint and selection behavior do not change.
 - **Evidence:** the first natural API goal used 44 provider requests,
   880 parsed observations including 183 repeats and forty validations. At the
   21:53 UTC November 24 inspection, workers completed 92 successful calls over

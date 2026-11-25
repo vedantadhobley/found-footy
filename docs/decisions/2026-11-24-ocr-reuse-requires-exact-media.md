@@ -1,0 +1,43 @@
+# OCR reuse requires exact media identity
+
+## Status
+
+Accepted design constraint for FF-114 on November 24, 2026. Not implemented
+or enabled; this does not approve a schema migration or production operation.
+The [live-media proposal](../design/proposals/live-media-discovery.md) owns the
+remaining design and implementation gates.
+
+## Decision
+
+Reuse generic OCR/vision observations only within an exact-media identity:
+
+- Prefer the existing versioned encoded-media fingerprint, which ignores
+  descriptive MP4 tags and mux ordering but retains encoded audio/video and
+  playback timing. Raw whole-file MD5 remains the fallback when that identity
+  is unavailable. Do not compare different fingerprint versions as equal.
+- Also require the same exact ordered image inputs and effective vision
+  contract. Exact media identity alone does not permit reusing another prompt,
+  sampling configuration or model-contract revision.
+- Never use a dHash match, graph path, partial overlap or quality replacement
+  as authority to reuse OCR. Distinct media with identical sampled frames alone
+  does not qualify either.
+
+The draft previously keyed reuse on sampled inputs and effective contract
+without a full-media identity gate. This decision narrows that proposal.
+
+## Consequences
+
+This changes no hashing or selection algorithm. MD5/media fingerprints retain
+their exact-identity role; dHash still supplies perceptual match evidence.
+Equivalent metadata-only files can share OCR, while a crop, trim, re-encode or
+compilation needs its own model observations unless exact identity is proven.
+
+Observations may be reused across events, but each event applies its own
+expected clock and evaluation policy. Never reuse the final event verdict or
+merge event assets/source support. Rejected-content observations may be reused
+under these same constraints; infrastructure failures are not observations.
+
+Tests must prove that matching dHashes or matching sampled images cannot
+authorize reuse across distinct exact identities, and that exact media plus
+changed sample inputs/contract also misses. Existing provenance, durable
+ownership, recovery and Control revision requirements remain.
