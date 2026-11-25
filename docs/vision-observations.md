@@ -10,7 +10,10 @@ unimplemented acquisition, support and visibility work.
 `VISION_REUSE_ENABLED=false` preserves ordinary `ValidateClip` processing.
 Activation also requires `VISION_REUSE_MODEL_REVISION`: an owner-approved
 effective inference-contract revision, not Control's public API schema version.
-Control must agree how that revision changes before enablement.
+Control must agree how that revision changes before enablement. The
+[Control-owner handoff](./design/audits/control-ocr-observation-revision-handoff-2026-11-25.md)
+records the live catalog gap and the required discovery/actual-request agreement;
+the current manual FF value is not independent proof of the served revision.
 
 This adds no service, scheduler, queue or inference model. Search queries,
 cadence, request budgets, downloads, media fingerprinting, dHash matching,
@@ -158,5 +161,57 @@ configuration/worker packages; migration reapply and self-contained v2 evidence
 after cache purge passed against disposable PostgreSQL. Documentation links,
 staged whitespace, secret checks and the schema/migration hash also passed.
 
-These checks made no production, provider or model-inference calls. Natural
-cache-hit/latency savings and public-gateway acceptance remain rollout work.
+These implementation checks made no production, provider or model-inference
+calls. Natural workload savings and revision-qualified acceptance remain
+rollout work; the separate bounded gateway test below does not close that gate.
+
+### November 25 isolated public-gateway acceptance
+
+The explicit `live`-tagged `TestLiveVisionObservationReuse` passed using the
+retained Gueye 45+2 clip, real ffmpeg/dHash preparation, the normal vision
+activities and a disposable PostgreSQL database. Only the object-read boundary
+was replaced with a read-only local file; its write method refuses publication.
+Temporal's existing test environment supplied activity execution, not a live
+production workflow. No production configuration was loaded.
+
+| Evaluation | Event expectation | Outcome | Reused | Activity time |
+|---|---|---|---|---|
+| Initial clip | 45+2 | verified | no | 9,955 ms |
+| Exact copy, same event | 45+2 | verified | yes | 328 ms |
+| Same media, different event | 70 | rejected | yes | 328 ms |
+
+The probe made exactly one real `gemma-4-12b` request. All evaluations retained
+one observation and its original request ID; PostgreSQL recorded one reserved
+attempt and three candidate references, with no published assets. The three
+clock observations were `46:35`, `46:37`, `46:39`, each with announced `+4` and
+no printed period label. Activity time includes preparation/storage and, for
+the first pass, the model request; it is not pure inference or a production
+latency forecast.
+The actual gateway request ID was `req_04036464152fdd985437f967`; the disposable
+observation ID was `2d596e13-d5c8-4ddc-ad00-51816fe82869`, not a production row.
+
+Reproduction inputs:
+
+- Source: implementation `1614b4c1` plus the opt-in live-test file added in this
+  acceptance change; no runtime source or schema edits.
+- Read-only media: local
+  `scratch-audit-2026-09-18/gueye-45plus2/goalszone.mp4`, raw MD5
+  `7f38316e5a1f78b1dcea57e9bd08329d`, duration 8,554 ms and 84 dense hashes.
+- Encoded-media identity:
+  `media-v1:f4c7f5538cc81a8dc5cba504dcb9b696baf910d5b0c0a1fded9fd4d074429d0e`.
+- Runtime image: the deployed worker's ffmpeg image, pinned locally as
+  `sha256:2b3392f4e1f6f2f295528d479ec598fca2347b3bfbcfd22e24d4b3c19c9dafa0`;
+  its app entrypoint was never run. The new tagged test binary was built with
+  pinned Go 1.25.11, `CGO_ENABLED=0` and executed as a disposable command.
+- The command had a 3 GiB memory cap, 2 CPU quota and 2 GiB Go memory limit;
+  database containers used the existing 512 MiB harness cap/internal settings.
+- Explicit opt-in: `FF_VISION_REUSE_LIVE=1`, local `FF_VISION_REUSE_CLIP`, and
+  `FF_VISION_REUSE_ENDPOINT=http://control-joi.luv`. Without the live flag the
+  test skips. Its counting client refuses any second inference attempt.
+
+The revision `isolated-acceptance-20261125` names only this experiment. It is
+not a production value or an authoritative Control revision. The live catalog
+still supplied only schema version five; no Control code, release or serving
+contract changed. The test used the existing prompt, strict schema, temperature
+zero, no reasoning and 60-second request deadline. Production reuse remains off;
+no migration, deployment, replay, paid search or production media write ran.

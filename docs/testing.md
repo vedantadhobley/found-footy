@@ -25,6 +25,14 @@ new migration cannot create an artificial gap. Uncertain Twitter-request
 recovery asserts the existing one-second retry, independent of account pacing;
 the corresponding runtime policy is unchanged.
 
+The optional `live`-tagged `TestLiveVisionObservationReuse` uses the existing
+PostgreSQL/Temporal test harness, real ffmpeg and one retained clip. It requires
+`FF_VISION_REUSE_LIVE=1` plus explicit local-media/gateway inputs, otherwise it
+skips; its client permits at most one inference. The
+[bounded acceptance result](./vision-observations.md#november-25-isolated-public-gateway-acceptance)
+separates real inference/reuse proof from the unresolved Control revision gate.
+It is not part of normal gates and never loads production configuration.
+
 The [native fixture-freshness regressions](./decisions/2026-11-24-native-fixture-freshness-follows-published-inventory.md)
 reuse disposable PostgreSQL and existing workflow/activity fakes. They cover
 early-owned rediscovery, distant/deferred inventory, complete controller bounds,

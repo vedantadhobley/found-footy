@@ -5,6 +5,9 @@ Every surviving finding must have a stable disposition in
 [`todo.md`](../../todo.md), and any old claim must be verified against current
 code before work begins.
 
+- [Control OCR observation-revision handoff — November 25](./control-ocr-observation-revision-handoff-2026-11-25.md)
+  — effective-runtime revision ownership, current manual-guard limits,
+  replica/request binding and the production activation gate; no Control change.
 - [ESPN multi-day comparison — October 30 through November 9](./espn-multiday-campaign-2026-10-30.md)
   — bounded rolling fixture discovery, repaired collector, resource limits and
   runtime acceptance for the second provider comparison campaign.
