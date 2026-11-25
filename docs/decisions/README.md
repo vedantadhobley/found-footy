@@ -14,6 +14,10 @@ its historical heading anchors valid.
 
 New decisions after the frozen archive:
 
+- [OCR reuse follows independently managed Control revisions](./2026-11-25-model-revisions-follow-control.md)
+  — Control may change 12B independently; automatic discovery/request identity
+  is required, and manual coordinated revision bumps are not an activation option.
+
 - [OCR reuse requires exact media identity](./2026-11-24-ocr-reuse-requires-exact-media.md)
   — accepted FF-114 design constraint: exact media plus identical sampled
   inputs/vision contract; never dHash or sampled-frame coincidence alone;

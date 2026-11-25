@@ -9,6 +9,13 @@ Prefer one owner-managed version identifier over a new scheduling or model-regis
 service. No field name, header, endpoint extension or rollout protocol is
 accepted by this handoff.
 
+**Settled operating requirement:** the user confirmed that Control can change
+the deployed 12B model independently of Found Footy. The
+[consumer decision](../../decisions/2026-11-25-model-revisions-follow-control.md)
+therefore requires automatic revision discovery and actual-request identity;
+manual FF revision bumps or coordinated application draining are not acceptable
+as the operating contract. The wire representation remains Control-owned.
+
 This is FF-114 design coordination. The [observation ledger](../../vision-observations.md)
 owns the implemented, default-off behavior; the
 [live-media proposal](../proposals/live-media-discovery.md) owns the remaining
@@ -105,10 +112,10 @@ enforced for the actual request and how its served identity is reported:
 2. An equivalent immutable public model/deployment identity can avoid another
    protocol field only if Control guarantees that identity never resolves to a
    different effective revision. Do not invent an unverified model ID in FF.
-3. An explicitly coordinated owner-managed epoch can be a transitional option,
-   but must define who freezes/changes the serving contract, how callers stop or
-   drain, and when their new policies become eligible. A locally chosen label or
-   a four-hour TTL is not that agreement.
+
+Manual owner-managed epoch coordination was considered and is not selected:
+Control must remain able to change 12B independently. A locally chosen label,
+startup-only check or four-hour TTL cannot replace automatic revision identity.
 
 Response identity without a request fence can let FF reject a mismatched result
 before cache commit, but does not prevent stale work from reaching a new runtime.
@@ -139,6 +146,10 @@ After Control chooses the contract, FF must:
 - Ensure new policies cannot keep selecting an old revision's cache after a
   Control transition merely because FF configuration was not updated. Explicit
   configuration disagreement must fail closed for new reuse.
+- Reconcile independent model transitions with the existing workflow-pinned
+  policy and candidate binding. Define how new unbound work acquires a current
+  revision and how obsolete pending work finishes or fails; do not freeze the
+  whole event to worker-startup metadata or silently change an existing receipt.
 - Test missing/mismatched metadata, replica disagreement, queued-request
   transitions, response mismatch, old-policy recovery and default-off behavior.
 

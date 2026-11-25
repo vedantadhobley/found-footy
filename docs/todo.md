@@ -135,7 +135,9 @@ the current branch.
 - **Next:** settle the [Control-owned revision contract](./design/audits/control-ocr-observation-revision-handoff-2026-11-25.md)
   and its FF consumer integration before enabling reuse. Live discovery still
   exposes only schema version five; the manual FF revision does not detect an
-  unchanged-model-name backend transition. Production migration and API/worker
+  unchanged-model-name backend transition. The user selected independent Control
+  model changes: automatic discovery/request identity is required; manual
+  coordinated bumps are not an activation option. Production migration and API/worker
   release remain separate approvals. Live
   elapsed timing, bounded-query acceptance and stricter singleton policy remain
   separate switches. No new paid acceptance is included. Weighted graph

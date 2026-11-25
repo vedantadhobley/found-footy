@@ -14,6 +14,9 @@ Control must agree how that revision changes before enablement. The
 [Control-owner handoff](./design/audits/control-ocr-observation-revision-handoff-2026-11-25.md)
 records the live catalog gap and the required discovery/actual-request agreement;
 the current manual FF value is not independent proof of the served revision.
+The user chose [independent Control model changes](./decisions/2026-11-25-model-revisions-follow-control.md);
+automatic revision discovery/request identity is therefore required, not manual
+coordinated bumps. That consumer integration remains unimplemented.
 
 This adds no service, scheduler, queue or inference model. Search queries,
 cadence, request budgets, downloads, media fingerprinting, dHash matching,

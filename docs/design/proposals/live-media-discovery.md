@@ -307,9 +307,10 @@ On November 24, `/v1/models` exposed real ID `gemma-4-12b` and
 `contract_version=5`, but no immutable effective-model/runtime revision. Source
 inspection confirms five is the gateway contract-schema version, not a weights
 or runtime digest. This is the one cross-project activation dependency: Control
-must define an immutable revision or explicitly own a coordinated reuse epoch
-that changes when effective inference changes. A worker Git SHA, arbitrary TTL
-or locally invented global convention cannot substitute for that agreement.
+must identify the effective revision and bind actual requests while allowing
+independent model changes. The [November 25 decision](../../decisions/2026-11-25-model-revisions-follow-control.md)
+rules out manual coordinated epochs. A worker Git SHA, arbitrary TTL or locally
+invented global convention cannot substitute for that agreement.
 
 Keep observation reuse off until that boundary is agreed and qualified. This
 does not require changing model capacity, prompts or scheduling. Implementation
