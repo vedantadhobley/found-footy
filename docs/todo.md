@@ -86,6 +86,15 @@ the current branch.
 - **Status:** `confirmed`, P2 improvement/design scope. Exact-media OCR reuse
   is implemented locally behind a default-off flag. Production migration,
   deployment and enablement remain unapproved and have not run.
+- **Incremental acquisition (November 26):** the user selected
+  [recent frozen ranges and one final catch-up](./decisions/2026-11-26-live-search-uses-incremental-ranges.md).
+  Local implementation is default off: immediate intake, one-minute cadence and
+  overlap through fifteen minutes, one whole-period catch-up at eighteen, and
+  a twenty-minute request deadline. Natural/operator purpose and enabled/disabled
+  policy are durable; old v1/replays cannot upgrade. Existing processing and public
+  contracts remain. Fast gates, focused race tests, real browser/v1 API prefix
+  replay and scoped PostgreSQL regressions pass. Release and enablement remain
+  pending; no production change has run.
 - **Plan:** the focused [live-media design](./design/proposals/live-media-discovery.md)
   separates paid live-window acquisition, exact-input OCR observation reuse,
   source support and public eligibility. It owns the current design detail;
@@ -132,8 +141,34 @@ the current branch.
   those same observations. One shared attempt served three evaluations; no
   production writes or paid searches ran. See the
   [recorded result](./vision-observations.md#november-25-isolated-public-gateway-acceptance).
-- **Next:** settle the [Control-owned revision contract](./design/audits/control-ocr-observation-revision-handoff-2026-11-25.md)
-  and its FF consumer integration before enabling reuse. Live discovery still
+- **Current priority (November 25):** the user deferred Control work to focus
+  on paid Twitter acquisition. The [fresh review](./operations/twitter-acquisition-cost-2026-11-25.md)
+  found 2,411 repeats among 2,998 returned observations for Adeyemi 55′;
+  161 reservations completed fifteen usable scans. The approved
+  [timestamp-stop experiment](./operations/twitter-acquisition-cost-2026-11-25.md#timestamp-stop-experiment)
+  reduces 796 saved pages to 698 but omits 49 Mbappé candidate posts, including
+  eighteen accepted duplicates; Adeyemi saves only one page because a later
+  upstream failure revokes the shortcut. This is not a proven lossless fix.
+  The [API-native collection proposal](./design/proposals/twitter-live-windows.md)
+  now maps frozen windows, head/unfinished-work ownership, finite budgets,
+  compatibility and tests. The later November 26 decision selects its initial
+  settings; live-provider acceptance remains limited.
+  [Fifteen minutes is a minimum](./decisions/2026-11-25-live-search-has-minimum-duration.md),
+  not a cutoff or required call count, with only a small late-check allowance.
+  The selected implementation preserves v1/operator behavior and existing storage
+  fencing, with one whole-period late catch-up replacing the earlier recent-only
+  proposal. It remains default off and not deployed. Existing
+  saved cases reject a blind three-known stop as lossless. An OCR-only release
+  would not reduce paid retrieval. The separately approved
+  [near-live comparison](./operations/twitter-acquisition-cost-2026-11-25.md#terminal-result)
+  completed nine successful calls and exhausted every chain, but missed a known
+  interior ID and lost another on the delayed repeat. Both stored outcomes are
+  rejected. A separately approved single batch-details lookup returned neither
+  ID despite HTTP 200/provider success; this does not establish deletion or
+  explain the earlier omissions. No source-policy change or production deployment
+  ran, and both bounded tests have stopped.
+- **Deferred reuse activation:** settle the [Control-owned revision contract](./design/audits/control-ocr-observation-revision-handoff-2026-11-25.md)
+  and its FF consumer integration before enabling reuse. The last catalog check
   exposes only schema version five; the manual FF revision does not detect an
   unchanged-model-name backend transition. The user selected independent Control
   model changes: automatic discovery/request identity is required; manual
@@ -638,6 +673,13 @@ it did not repair native reader retirement or establish its root cause.
   confirmed preservation still held while round acquisition was missing.
   The deployed slice now acquires MLS's verified fixture-scoped Round
   One and UCL's League Phase; the checked EPL source still has no explicit matchweek.
+  A November 26 read-only check found the November 27 domestic fixtures
+  `1650021`–`1650027` still have unknown round projections after the 09:45 UTC
+  refresh; both MLS playoff fixtures `1650028`/`1650029` have their explicit
+  conference playoff labels. Checked Turkish/German/English summaries omit
+  matchweek. Workers `eaa142bd` include the deployed parser/freshness fixes;
+  this is the unresolved source gap, not the retired refresh horizon or a
+  frontend-only omission. No inferred labels or production repair was applied.
 - **Writer-isolation slice:** Guarded legacy mutations, direct fixture/event
   writes and health receipts now reject native provenance/current authority
   before mutations, cached receipts and transition no-ops. Mixed health polls

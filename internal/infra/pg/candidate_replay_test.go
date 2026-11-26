@@ -128,6 +128,10 @@ func TestCandidateReplayStore_PrepareIsAuditableAndIdempotent(t *testing.T) {
 	if !retried.AlreadyPrepared || retried.SelectedCandidates != 2 || retried.Completed {
 		t.Fatalf("retried = %+v", retried)
 	}
+	var purpose string
+	if err := pool.QueryRow(ctx, `SELECT metadata->>'discovery_purpose' FROM event_downstream_workflows WHERE event_id=$1 AND workflow_id=$2`, prepareInput.EventID, prepareInput.WorkflowID).Scan(&purpose); err != nil || purpose != "operator" {
+		t.Fatalf("candidate replay purpose=%q err=%v", purpose, err)
+	}
 
 	var (
 		outcome string

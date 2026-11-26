@@ -54,15 +54,17 @@ type EventWorkflowInput = discoverycontract.EventWorkflowInput
 
 // EventWorkflowOutput reports the run outcome for observability.
 type EventWorkflowOutput struct {
-	EventID               uuid.UUID                   `json:"event_id"`
-	Completed             bool                        `json:"completed"`
-	AttemptsRun           int                         `json:"attempts_run"`
-	CandidatesFound       int                         `json:"candidates_found"`
-	AssetsKept            int                         `json:"assets_kept"` // verified + unverified clips surfaced
-	OutcomeClass          string                      `json:"outcome_class"`
-	UnavailableAttempts   int                         `json:"unavailable_attempts"`
-	SearchOutageExhausted bool                        `json:"search_outage_exhausted"`
-	LastSearchState       twittercontract.ResultState `json:"last_search_state,omitempty"`
+	EventID               uuid.UUID `json:"event_id"`
+	Completed             bool      `json:"completed"`
+	AttemptsRun           int       `json:"attempts_run"`
+	CandidatesFound       int       `json:"candidates_found"`
+	AssetsKept            int       `json:"assets_kept"` // verified + unverified clips surfaced
+	OutcomeClass          string    `json:"outcome_class"`
+	UnavailableAttempts   int       `json:"unavailable_attempts"`
+	SearchOutageExhausted bool      `json:"search_outage_exhausted"`
+	// Acquisition gaps are independent of whether any processed clip surfaced.
+	TwitterAcquisition *discoverycontract.TwitterLiveSummary `json:"twitter_acquisition,omitempty"`
+	LastSearchState    twittercontract.ResultState           `json:"last_search_state,omitempty"`
 }
 
 // Small-activity infra constants that stay hardcoded — they bound
@@ -118,6 +120,7 @@ const (
 	twitterAPIPageSearchChangeID      = "ff-109-twitterapi-page-search"
 	replaySearchSourceChangeID        = "ff-109-replay-search-source-v1"
 	sharedVisionObservationChangeID   = "ff-114-shared-vision-observations-v1"
+	twitterLiveSearchChangeID         = "ff-114-twitter-live-windows-v1"
 
 	// Pre-FF-061 histories retain FF-017's roughly 0/10/30/60 activity retry
 	// chain for replay compatibility. New histories use one activity attempt
@@ -396,6 +399,10 @@ func EventWorkflow(ctx workflow.Context, in EventWorkflowInput) (EventWorkflowOu
 	) != workflow.DefaultVersion && recoveryEnabled
 	workflowID := workflow.GetInfo(ctx).WorkflowExecution.ID
 	var recoveryOut discoveryactivity.LoadEventRecoveryStateOutput
+	// The marker precedes changed activity inputs. Older histories retain v1
+	// commands even after new-natural-operation enablement changes.
+	twitterLiveSearch := workflow.GetVersion(ctx, twitterLiveSearchChangeID,
+		workflow.DefaultVersion, workflow.Version(1)) != workflow.DefaultVersion
 	if recoveryEnabled {
 		var assetsOut videoactivity.LoadEventAssetsOutput
 		if err := workflow.ExecuteActivity(p.persistCtx,
@@ -418,6 +425,12 @@ func EventWorkflow(ctx workflow.Context, in EventWorkflowInput) (EventWorkflowOu
 		}
 		if twitterAPIPageSearch {
 			recoveryInput.LoadTwitterAPIState = true
+		}
+		if twitterLiveSearch && twitterAPIPageSearch {
+			recoveryInput.LoadTwitterLiveState = true
+			if cfgOut.TwitterAPIEnabled {
+				recoveryInput.TwitterLivePolicy = cfgOut.TwitterLivePolicy
+			}
 		}
 		if replaySearchSourcePinned {
 			recoveryInput.LoadReplaySearchSource = true
@@ -471,7 +484,7 @@ func EventWorkflow(ctx workflow.Context, in EventWorkflowInput) (EventWorkflowOu
 		window.AllowSeenStop = false // Failed-run recovery never trusts partial-scan exclusions.
 		searchWindow = &window
 	}
-	useTwitterAPI := twitterAPIPageSearch && (cfgOut.TwitterAPIEnabled || recoveryOut.TwitterAPI != nil ||
+	useTwitterAPI := twitterAPIPageSearch && (cfgOut.TwitterAPIEnabled || recoveryOut.TwitterAPI != nil || recoveryOut.TwitterLive != nil ||
 		in.ReplaySearchSource == discoverycontract.ReplaySearchSourceTwitterAPI)
 	if useTwitterAPI {
 		cfgOut.FleetEnabled = false
@@ -557,6 +570,10 @@ func EventWorkflow(ctx workflow.Context, in EventWorkflowInput) (EventWorkflowOu
 			return
 		}
 		if useTwitterAPI {
+			if twitterLiveSearch && (recoveryOut.TwitterLive != nil || recoveryOut.TwitterLivePolicy != nil) {
+				producerErr = p.discoverTwitterLive(gctx, recoveryOut, query, searchWindow, seenTweetIDs, &out)
+				return
+			}
 			producerErr = p.discoverTwitterAPI(gctx, cfgOut, recoveryOut, query, searchWindow, seenTweetIDs, &out)
 			return
 		}

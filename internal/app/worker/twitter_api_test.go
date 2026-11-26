@@ -41,6 +41,32 @@ func TestTwitterAPIClientConstructionRetainsHistoricalDependencies(t *testing.T)
 	}
 }
 
+// TestTwitterLiveWiringPinsNonsecretDefaultOffPolicy keeps local opt-in independent from old histories.
+func TestTwitterLiveWiringPinsNonsecretDefaultOffPolicy(t *testing.T) {
+	cfg := &config.Config{TwitterAPI: config.TwitterAPIConfig{
+		Enabled: true, RequestTimeout: 35 * time.Second, MinRequestInterval: 100 * time.Millisecond,
+		MaxPages: 10, MaxPageAttempts: 3,
+	}}
+	acts := &discoveryactivity.Activities{}
+	configureTwitterDiscovery(acts, cfg, nil, nil)
+	require.Nil(t, acts.TwitterLivePolicy)
+	cfg.TwitterAPI.LiveWindowsEnabled = true
+	configureTwitterDiscovery(acts, cfg, nil, nil)
+	require.NotNil(t, acts.TwitterLivePolicy)
+	require.NoError(t, acts.TwitterLivePolicy.Validate())
+	require.Equal(t, time.Minute, acts.TwitterLivePolicy.Overlap)
+	require.Equal(t, 15*time.Minute, acts.TwitterLivePolicy.CollectionDuration)
+	require.Equal(t, 3*time.Minute, acts.TwitterLivePolicy.CatchupDelay)
+	require.Equal(t, 165, acts.TwitterLivePolicy.MaxRequests)
+	out, err := acts.GetDiscoveryConfig(context.Background(), discoveryactivity.GetDiscoveryConfigInput{})
+	require.NoError(t, err)
+	require.Equal(t, acts.TwitterLivePolicy, out.TwitterLivePolicy)
+	// Reconfiguration cannot accidentally retain a previously enabled pointer.
+	cfg.TwitterAPI.LiveWindowsEnabled = false
+	configureTwitterDiscovery(acts, cfg, nil, nil)
+	require.Nil(t, acts.TwitterLivePolicy)
+}
+
 // TestTwitterDiscoveryWiringRecordsAPIMode keeps new source selection outside
 // the historical browser activity while retaining both concrete adapters.
 func TestTwitterDiscoveryWiringRecordsAPIMode(t *testing.T) {

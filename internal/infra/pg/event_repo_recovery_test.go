@@ -24,7 +24,7 @@ func TestEventRepo_EventsAwaitingDiscovery(t *testing.T) {
 	// (b) triggered, discovery completed → excluded.
 	eb := makeGoalEvent(8011, 2)
 	insertAndTrigger(t, ctx, repo, eb)
-	_ = repo.RegisterDownstreamWorkflow(ctx, eb.ID, "discovery", "d-b")
+	_ = repo.RegisterDownstreamWorkflow(ctx, eb.ID, "discovery", "d-b", "")
 	if _, err := pool.Exec(ctx, `UPDATE event_downstream_workflows
 		SET completed_at = NOW(), outcome_class = 'success' WHERE event_id = $1`, eb.ID); err != nil {
 		t.Fatalf("complete b: %v", err)
@@ -33,7 +33,7 @@ func TestEventRepo_EventsAwaitingDiscovery(t *testing.T) {
 	// (c) triggered, discovery pending (spawn failed or still running) → awaiting.
 	ec := makeGoalEvent(8011, 3)
 	insertAndTrigger(t, ctx, repo, ec)
-	_ = repo.RegisterDownstreamWorkflow(ctx, ec.ID, "discovery", "d-c")
+	_ = repo.RegisterDownstreamWorkflow(ctx, ec.ID, "discovery", "d-c", "")
 
 	// (d) not triggered → excluded.
 	ed := makeGoalEvent(8011, 4)
@@ -126,14 +126,14 @@ func TestEventRepo_ListLiveFleetEventIDs(t *testing.T) {
 	//     OR-branch on completed_at IS NULL keeps this instance alive.
 	eb := makeGoalEvent(8021, 1)
 	insertAndTrigger(t, ctx, repo, eb)
-	if err := repo.RegisterDownstreamWorkflow(ctx, eb.ID, "discovery", "d-b"); err != nil {
+	if err := repo.RegisterDownstreamWorkflow(ctx, eb.ID, "discovery", "d-b", ""); err != nil {
 		t.Fatalf("register b: %v", err)
 	}
 
 	// (c) completed fixture, downstream completed → NOT live (reapable).
 	ec := makeGoalEvent(8021, 2)
 	insertAndTrigger(t, ctx, repo, ec)
-	_ = repo.RegisterDownstreamWorkflow(ctx, ec.ID, "discovery", "d-c")
+	_ = repo.RegisterDownstreamWorkflow(ctx, ec.ID, "discovery", "d-c", "")
 	if _, err := pool.Exec(ctx, `UPDATE event_downstream_workflows
 		SET completed_at = NOW(), outcome_class = 'success' WHERE event_id = $1`, ec.ID); err != nil {
 		t.Fatalf("complete c: %v", err)
@@ -182,7 +182,7 @@ func TestEventRepo_DiscoveryComplete(t *testing.T) {
 	// A: triggered, discovery completed → in the set.
 	ea := makeGoalEvent(8030, 1)
 	insertAndTrigger(t, ctx, repo, ea)
-	_ = repo.RegisterDownstreamWorkflow(ctx, ea.ID, "discovery", "d-a")
+	_ = repo.RegisterDownstreamWorkflow(ctx, ea.ID, "discovery", "d-a", "")
 	if _, err := pool.Exec(ctx, `UPDATE event_downstream_workflows
 		SET completed_at = NOW(), outcome_class = 'assets_surfaced' WHERE event_id = $1`, ea.ID); err != nil {
 		t.Fatalf("complete a: %v", err)
@@ -191,7 +191,7 @@ func TestEventRepo_DiscoveryComplete(t *testing.T) {
 	// B: triggered, discovery in flight (completed_at NULL) → NOT in the set.
 	eb := makeGoalEvent(8030, 2)
 	insertAndTrigger(t, ctx, repo, eb)
-	_ = repo.RegisterDownstreamWorkflow(ctx, eb.ID, "discovery", "d-b")
+	_ = repo.RegisterDownstreamWorkflow(ctx, eb.ID, "discovery", "d-b", "")
 
 	// C: no discovery row at all → NOT in the set.
 	ec := makeGoalEvent(8030, 3)

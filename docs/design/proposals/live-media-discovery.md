@@ -239,6 +239,12 @@ a hypothesis. They do not change which event a clip may be accepted for.
 
 Recommended order, subject to implementation approval:
 
+**November 25 priority update:** the user deferred Control revision work and
+selected paid acquisition next. The [fresh cost review](../../operations/twitter-acquisition-cost-2026-11-25.md)
+reproduces heavy repeat retrieval. Continue with the versioned live-scan/window
+work below; keep OCR reuse off and preserve its handoff. The original order
+below records the earlier recommendation, not the current priority.
+
 1. **Reusable observations:** remove repeat inference without changing search,
    visibility, quality, sampling or caller/model concurrency.
 2. **Explicit acquisition timing and outcomes:** separate API lifetime from the
@@ -433,48 +439,24 @@ real migration/full-suite tests. No inference calls enter ordinary gates.
 
 ### Subsequent live policy: specified separately
 
-Candidate policy: first scan at activation, minute-spaced starts through a
-final start at minute fifteen, and two minutes of bounded acquisition grace.
-That is up to sixteen starts, not fifteen successful scans. Coalesce missed
-ticks; never burst catch-up scans. Leave already-owned processing and ESPN
-intake independent. This changes collection behavior and needs approval.
+The [API-native live collection proposal](./twitter-live-windows.md) now owns
+this slice's detailed state, candidate timing policy, file map and verification
+gates. The user selected source-native redesign after the
+[saved-page experiment](../../operations/twitter-acquisition-cost-2026-11-25.md#timestamp-stop-experiment)
+showed that first-old stopping alone is not a lossless cost fix.
 
-Retain the 165 reservation ceiling initially as an independently pinned safety
-bound. A 50-call alternative would truncate seven actual events. Keep shared
-admission and Retry-After; report estimated returned-item cost separately from
-actual billing. A strict physical-send ceiling additionally requires reviewing
-the production HTTP transport's transparent GET retries.
+The refined proposal separates scheduled fresh-head progress from bounded
+unfinished windows in existing JSONB. Provider cursor exhaustion inside frozen
+bounds means enumerated at that time even when array order is imperfect; it
+does not prove full search-index recall. This replaces the earlier draft's
+ordered-enumeration frontier requirement, which could perpetuate the same
+stuck-floor behavior. Existing production v1 rules are unchanged.
 
-Add explicit state version two under the existing JSONB source lane: immutable
-live purpose, original anchor/deadlines/base query/policy, active scan ordinal/
-query/bounds/cursor/chronology and terminal reason. Existing state/query checks
-freeze one query for the whole event and must be split before per-scan bounds
-are possible. Receipt acknowledgement remains after candidate ownership.
-
-Only a complete, acknowledged, ordered bounded enumeration advances its frontier.
-Capped, seen-ID, failed or expired scans do not. Retain FF-110 fresh-head recovery
-without skipping an unresolved interval; no extra continuation queue is required.
-Expose typed natural/operator purpose from the checklist: an empty source
-override is not proof that an operation is a natural live event. Existing state
-version one and operator replay policies must remain unchanged on replacement.
-
-Files: current Twitter API contract/config and worker wiring, event producer,
-discovery config/recovery activities, `twitter_api_state.go`, receipt validation
-and their existing suites. No new table is needed for live policy state.
-Pin numerical timing/outcome behavior first; enable query-bound advancement
-only after a separately approved bounded live cost/known-ID comparison. The
-offline sixty-/120-second checks are not sufficient recall acceptance.
-
-The [paging follow-up](../../operations/live-media-baseline-2026-11-24.md#why-the-seen-tweet-shortcut-did-not-stop-repeated-paging)
-isolates the busy-event prerequisite failure: Mbappé 64′ never reached the
-floor, leaving 108 pages' three-known condition unusable. This is not a lost
-seen set. Removing the prerequisite in a fixed-page comparison omits 105 known
-candidate tweets, including 28 accepted duplicates; even a fully known-page
-stop omits ten, including one accepted duplicate. Neither is a lossless fix.
-Next acquisition work should characterize this case and build the versioned
-active-scan/enumeration contract already specified here, initially disabled.
-Qualify bounded near-live queries before enablement; do not replace the guard
-with another arbitrary seen-count threshold or infer missing support is harmless.
+No mandatory extra whole-history catch-up pass is selected. Overlap, wider
+revisits, exact horizon, spending policy and near-live acceptance remain explicit
+release choices. No paid comparison, query change or deployment is authorized
+by the proposal. Preserve existing receipts, pending candidates, account holds,
+v1/operator policies and independent asynchronous processing.
 
 ### Public policy remains an explicit decision
 

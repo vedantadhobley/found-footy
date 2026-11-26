@@ -3,6 +3,13 @@
 Current behavior for per-event discovery and video processing. See the
 [orchestration index](./README.md) for the complete workflow map.
 
+The local default-off [incremental API collector](../twitter-api.md#default-off-incremental-collector)
+adds a versioned natural-event producer with frozen recent queries and one
+final catch-up. Existing histories/operator work stay v1. Both producers share
+the same launch-before-observation candidate intake; acquisition completeness
+is returned separately as optional `twitter_acquisition` in the Temporal output,
+not a public REST/NATS change. This implementation is not deployed or enabled.
+
 The local, default-off [FF-114 observation path](../vision-observations.md)
 adds `ObserveClip` on the capped vision lane and `ReadClipObservation` on the
 general lane, with workflow timers for pending shared work. Candidates and exact

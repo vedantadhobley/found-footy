@@ -256,7 +256,7 @@ func TestEventRepo_Absence_RemovalClosesDownstream(t *testing.T) {
 	seedFixture(t, ctx, fRepo, 8010)
 	e := makeGoalEvent(8010, 1)
 	insertAndTrigger(t, ctx, repo, e)
-	if err := repo.RegisterDownstreamWorkflow(ctx, e.ID, "discovery", "discovery-"+e.ID.String()); err != nil {
+	if err := repo.RegisterDownstreamWorkflow(ctx, e.ID, "discovery", "discovery-"+e.ID.String(), ""); err != nil {
 		t.Fatalf("RegisterDownstreamWorkflow: %v", err)
 	}
 	if _, err := pool.Exec(ctx, `

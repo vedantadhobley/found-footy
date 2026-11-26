@@ -26,9 +26,11 @@ func TestDecodePageEmptyAndNonvideoKeepDifferentMeanings(t *testing.T) {
 	page, err := decodePage([]byte(`{"tweets":[],"has_next_page":false}`), "")
 	require.NoError(t, err)
 	require.Empty(t, page.Tweets)
+	require.Zero(t, page.RawReturnedCount)
 	page, err = decodePage([]byte(oneTweetPage(validWireTweet, "")), "")
 	require.NoError(t, err)
 	require.Len(t, page.Tweets, 1)
+	require.Equal(t, 1, page.RawReturnedCount)
 	require.False(t, page.Tweets[0].HasVideo)
 }
 
@@ -108,6 +110,7 @@ func TestDecodePageDuplicateIDsMergeNativeMetadata(t *testing.T) {
 	page, err := decodePage([]byte(oneTweetPage(first+","+later+","+longer, "")), "")
 	require.NoError(t, err)
 	require.Len(t, page.Tweets, 1)
+	require.Equal(t, 3, page.RawReturnedCount, "merged identities do not erase billable returned items")
 	require.True(t, page.Tweets[0].HasVideo)
 	require.Equal(t, 18.0, page.Tweets[0].DurationSeconds)
 	require.Equal(t, "goal", page.Tweets[0].Text)

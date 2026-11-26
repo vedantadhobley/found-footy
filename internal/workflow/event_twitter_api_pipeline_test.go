@@ -5,6 +5,7 @@ import (
 	"context"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/mock"
@@ -29,17 +30,24 @@ func TestEventTwitterAPIRetainsNormalPipeline(t *testing.T) {
 	for _, tc := range []struct {
 		name, verdict string
 		replay        bool
+		live          bool
 	}{
-		{"global-verified", "verified", false},
-		{"global-rejected", "rejected", false},
-		{"scoped-replay-verified", "verified", true},
-		{"scoped-replay-rejected", "rejected", true},
+		{"global-verified", "verified", false, false},
+		{"global-rejected", "rejected", false, false},
+		{"scoped-replay-verified", "verified", true, false},
+		{"scoped-replay-rejected", "rejected", true, false},
+		{"live-window-verified", "verified", false, true},
+		{"live-window-rejected", "rejected", false, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			verdict := tc.verdict
 			var suite testsuite.WorkflowTestSuite
 			cfg := twitterAPIWorkflowConfig()
 			recovery := discoveryactivity.LoadEventRecoveryStateOutput{}
+			if tc.live {
+				policy := discoverycontract.DefaultTwitterLivePolicy(cfg.TwitterAPIInterval, cfg.TwitterAPIRequestTimeout)
+				cfg.TwitterLivePolicy, recovery.TwitterLivePolicy = &policy, &policy
+			}
 			if tc.replay {
 				cfg.TwitterAPIEnabled = false
 				recovery.ReplaySearchSource = discoverycontract.ReplaySearchSourceTwitterAPI
@@ -59,24 +67,30 @@ func TestEventTwitterAPIRetainsNormalPipeline(t *testing.T) {
 				TweetText: "goal clip", DurationSeconds: 9,
 			}
 			var state discoverycontract.TwitterAPISearchState
-			env.OnActivity("StartTwitterAPISearch", mock.Anything, mock.Anything).Return(
-				func(_ context.Context, start discoveryactivity.TwitterAPISearchInput) (discoveryactivity.TwitterAPISearchOutput, error) {
-					state = twitterAPIWorkflowState(t, start)
-					return discoveryactivity.TwitterAPISearchOutput{State: state}, nil
-				}).Once()
-			env.OnActivity("FetchTwitterAPIPage", mock.Anything, mock.Anything).Return(
-				func(_ context.Context, fetch discoveryactivity.FetchTwitterAPIPageInput) (discoveryactivity.FetchTwitterAPIPageOutput, error) {
-					require.Equal(t, state.Revision, fetch.ExpectedRevision)
-					state = twitterAPIWorkflowPage(state, in, "", tweetID)
-					require.Equal(t, evidence, state.Receipt.Candidates[0])
-					return discoveryactivity.FetchTwitterAPIPageOutput{State: state}, nil
-				}).Once()
-			env.OnActivity("AckTwitterAPIPage", mock.Anything, mock.Anything).Return(
-				func(_ context.Context, ack discoveryactivity.AckTwitterAPIPageInput) (discoveryactivity.TwitterAPISearchOutput, error) {
-					require.Equal(t, state.Revision, ack.ExpectedRevision)
-					state = twitterAPIWorkflowAck(state)
-					return discoveryactivity.TwitterAPISearchOutput{State: state}, nil
-				}).Once()
+			if tc.live {
+				env.SetStartTime(time.Date(2026, 9, 9, 20, 0, 0, 0, time.UTC))
+				env.OnGetVersion(liveTwitterChangeID, sdkworkflow.DefaultVersion, sdkworkflow.Version(1)).Return(sdkworkflow.Version(1)).Once()
+				mockTwitterLivePipelineCandidate(t, env, in, *cfg.TwitterLivePolicy, &evidence)
+			} else {
+				env.OnActivity("StartTwitterAPISearch", mock.Anything, mock.Anything).Return(
+					func(_ context.Context, start discoveryactivity.TwitterAPISearchInput) (discoveryactivity.TwitterAPISearchOutput, error) {
+						state = twitterAPIWorkflowState(t, start)
+						return discoveryactivity.TwitterAPISearchOutput{State: state}, nil
+					}).Once()
+				env.OnActivity("FetchTwitterAPIPage", mock.Anything, mock.Anything).Return(
+					func(_ context.Context, fetch discoveryactivity.FetchTwitterAPIPageInput) (discoveryactivity.FetchTwitterAPIPageOutput, error) {
+						require.Equal(t, state.Revision, fetch.ExpectedRevision)
+						state = twitterAPIWorkflowPage(state, in, "", tweetID)
+						require.Equal(t, evidence, state.Receipt.Candidates[0])
+						return discoveryactivity.FetchTwitterAPIPageOutput{State: state}, nil
+					}).Once()
+				env.OnActivity("AckTwitterAPIPage", mock.Anything, mock.Anything).Return(
+					func(_ context.Context, ack discoveryactivity.AckTwitterAPIPageInput) (discoveryactivity.TwitterAPISearchOutput, error) {
+						require.Equal(t, state.Revision, ack.ExpectedRevision)
+						state = twitterAPIWorkflowAck(state)
+						return discoveryactivity.TwitterAPISearchOutput{State: state}, nil
+					}).Once()
+			}
 			env.OnActivity("StoreCandidate", mock.Anything, evidence).Return(discoveryactivity.StoreCandidateOutput{Inserted: true}, nil).Once()
 			var stageMu sync.Mutex
 			var stages []string

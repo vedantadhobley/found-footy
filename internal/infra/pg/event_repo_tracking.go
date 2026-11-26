@@ -15,12 +15,16 @@ import (
 
 // RegisterDownstreamWorkflow inserts the idempotent pending checklist row that
 // AssessCompletion treats as in flight.
-func (r *EventRepo) RegisterDownstreamWorkflow(ctx context.Context, eventID uuid.UUID, workflowType, workflowID string) error {
+func (r *EventRepo) RegisterDownstreamWorkflow(ctx context.Context, eventID uuid.UUID, workflowType, workflowID string, purpose event.DiscoveryPurpose) error {
+	if !purpose.Valid() || (workflowType != "discovery" && purpose != "") {
+		return fmt.Errorf("invalid downstream discovery purpose")
+	}
 	_, err := r.pool.Exec(ctx, `
-		INSERT INTO event_downstream_workflows (event_id, workflow_type, workflow_id)
-		VALUES ($1, $2, $3)
+		INSERT INTO event_downstream_workflows (event_id, workflow_type, workflow_id, metadata)
+		VALUES ($1, $2, $3, CASE WHEN $4::text='' THEN '{}'::jsonb
+			ELSE jsonb_build_object('discovery_purpose',$4::text) END)
 		ON CONFLICT (event_id, workflow_type, workflow_id) DO NOTHING
-	`, eventID, workflowType, workflowID)
+	`, eventID, workflowType, workflowID, string(purpose))
 	if err != nil {
 		return fmt.Errorf("pg.EventRepo.RegisterDownstreamWorkflow: %w", err)
 	}

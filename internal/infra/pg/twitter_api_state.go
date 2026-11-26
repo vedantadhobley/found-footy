@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -25,16 +26,18 @@ type twitterAPIStateReader interface {
 	QueryRow(context.Context, string, ...any) pgx.Row
 }
 
-// twitterAPIStateMetadata keeps sibling source data opaque while changing only this lane and root counters.
+// twitterAPIStateMetadata keeps sibling source data opaque and decodes the selected source protocol only.
 type twitterAPIStateMetadata struct {
 	root    map[string]json.RawMessage
 	sources map[string]json.RawMessage
 	state   *discoverycontract.TwitterAPISearchState
+	live    *discoverycontract.TwitterLiveSearchState
 	pending bool
 }
 
-// LoadTwitterAPISearch reads a durable page without claiming its execution.
-// An absent lane is nil; an absent exact checklist is a typed missing identity.
+// LoadTwitterAPISearch reads v1 without claiming its execution. A v2 lane is
+// nil here so version-aware recovery can load it separately; v1 Start refuses
+// to overwrite it. An absent exact checklist is a typed missing identity.
 func (p *Pool) LoadTwitterAPISearch(ctx context.Context, eventID uuid.UUID, workflowID string) (*discoverycontract.TwitterAPISearchState, error) {
 	if err := validateTwitterAPIStateIdentity(eventID, workflowID, ""); err != nil {
 		return nil, err
@@ -66,6 +69,15 @@ func (p *Pool) StartTwitterAPISearch(ctx context.Context, eventID uuid.UUID, wor
 	}
 	if !metadata.pending {
 		return discoverycontract.TwitterAPISearchState{}, ErrTwitterAPIStateConflict
+	}
+	if metadata.live != nil {
+		return discoverycontract.TwitterAPISearchState{}, ErrTwitterAPIStateConflict
+	}
+	if metadata.state == nil {
+		pinned, _, err := twitterLivePinnedPolicy(metadata.root)
+		if err != nil || pinned != nil {
+			return discoverycontract.TwitterAPISearchState{}, ErrTwitterAPIStateConflict
+		}
 	}
 	var next discoverycontract.TwitterAPISearchState
 	var revision int64
@@ -240,11 +252,29 @@ func loadTwitterAPIStateMetadata(ctx context.Context, db twitterAPIStateReader, 
 		}
 	}
 	if state, ok := metadata.sources["twitterapi"]; ok {
-		if bytes.Equal(state, []byte("null")) || json.Unmarshal(state, &metadata.state) != nil || metadata.state == nil {
+		var header struct {
+			Version int `json:"version"`
+		}
+		if bytes.Equal(state, []byte("null")) || json.Unmarshal(state, &header) != nil {
 			return metadata, fmt.Errorf("invalid durable Twitter API search state")
 		}
-		if err := validateTwitterAPISearchState(*metadata.state, eventID); err != nil {
-			return metadata, err
+		switch header.Version {
+		case discoverycontract.TwitterAPISearchVersion:
+			if json.Unmarshal(state, &metadata.state) != nil || metadata.state == nil {
+				return metadata, fmt.Errorf("invalid durable Twitter API search state")
+			}
+			if err := validateTwitterAPISearchState(*metadata.state, eventID); err != nil {
+				return metadata, err
+			}
+		case discoverycontract.TwitterLiveSearchVersion:
+			if json.Unmarshal(state, &metadata.live) != nil || metadata.live == nil {
+				return metadata, fmt.Errorf("invalid durable live Twitter search state")
+			}
+			if err := validateTwitterLiveSearchState(*metadata.live, eventID); err != nil {
+				return metadata, err
+			}
+		default:
+			return metadata, fmt.Errorf("unsupported durable Twitter API search state")
 		}
 	}
 	return metadata, nil
@@ -256,11 +286,6 @@ func writeTwitterAPIState(ctx context.Context, tx pgx.Tx, eventID uuid.UUID, wor
 	if err != nil {
 		return fmt.Errorf("encode Twitter API search checkpoint")
 	}
-	metadata.sources["twitterapi"] = encoded
-	metadata.root["sources"], err = json.Marshal(metadata.sources)
-	if err != nil {
-		return fmt.Errorf("encode Twitter API source checkpoint")
-	}
 	metadata.root["attempts_completed"], _ = json.Marshal(state.CompletedAttempts)
 	metadata.root["unavailable_attempts"], _ = json.Marshal(state.UnavailableAttempts)
 	searchState := "rendered"
@@ -268,7 +293,18 @@ func writeTwitterAPIState(ctx context.Context, tx pgx.Tx, eventID uuid.UUID, wor
 		searchState = "upstream_error"
 	}
 	metadata.root["last_search_state"], _ = json.Marshal(searchState)
-	encoded, err = json.Marshal(metadata.root)
+	return writeTwitterAPILane(ctx, tx, eventID, workflowID, metadata, expectedRevision, expectedOwner, encoded)
+}
+
+// writeTwitterAPILane shares only fenced JSON persistence; each version owns its own progress semantics.
+func writeTwitterAPILane(ctx context.Context, tx pgx.Tx, eventID uuid.UUID, workflowID string, metadata twitterAPIStateMetadata, expectedRevision int64, expectedOwner string, lane json.RawMessage) error {
+	metadata.sources["twitterapi"] = lane
+	sources, err := json.Marshal(metadata.sources)
+	if err != nil {
+		return fmt.Errorf("encode Twitter API source checkpoint")
+	}
+	metadata.root["sources"] = sources
+	encoded, err := json.Marshal(metadata.root)
 	if err != nil {
 		return fmt.Errorf("encode Twitter API checklist checkpoint")
 	}
@@ -310,9 +346,14 @@ func validateTwitterAPISearchState(state discoverycontract.TwitterAPISearchState
 
 // validateTwitterAPIFixedFloor preserves a previously established browser/API boundary without adding time policy.
 func validateTwitterAPIFixedFloor(root map[string]json.RawMessage, state discoverycontract.TwitterAPISearchState) error {
+	return validateTwitterSearchFixedFloor(root, state.EarliestTweetAt)
+}
+
+// validateTwitterSearchFixedFloor shares only the immutable event boundary across source protocols.
+func validateTwitterSearchFixedFloor(root map[string]json.RawMessage, floor time.Time) error {
 	if raw, ok := root["search_window"]; ok {
 		var window twittercontract.SearchWindow
-		if json.Unmarshal(raw, &window) != nil || window.Validate() != nil || !window.EarliestTweetAt.Equal(state.EarliestTweetAt) {
+		if json.Unmarshal(raw, &window) != nil || window.Validate() != nil || !window.EarliestTweetAt.Equal(floor) {
 			return ErrTwitterAPIStateConflict
 		}
 	}

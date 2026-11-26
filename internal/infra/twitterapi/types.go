@@ -21,6 +21,8 @@ type Page struct {
 	Tweets      []Tweet
 	HasNextPage bool
 	NextCursor  string
+	// RawReturnedCount preserves billed inventory before repeated IDs merge.
+	RawReturnedCount int
 }
 
 // ErrorClass is deliberately bounded for logs, metrics and durable retry policy.

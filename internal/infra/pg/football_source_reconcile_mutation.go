@@ -33,8 +33,9 @@ func confirmNativeSourceEventTx(ctx context.Context, tx pgx.Tx, current *event.E
 	if err := insertAuditLog(ctx, tx, record); err != nil {
 		return err
 	}
-	_, err = tx.Exec(ctx, `INSERT INTO event_downstream_workflows(event_id,workflow_type,workflow_id)
-		VALUES($1,'discovery',$2) ON CONFLICT DO NOTHING`, current.ID, nativeEventWorkflowID(current.ID))
+	_, err = tx.Exec(ctx, `INSERT INTO event_downstream_workflows(event_id,workflow_type,workflow_id,metadata)
+		VALUES($1,'discovery',$2,jsonb_build_object('discovery_purpose',$3::text)) ON CONFLICT DO NOTHING`,
+		current.ID, nativeEventWorkflowID(current.ID), string(event.DiscoveryPurposeNaturalLive))
 	return err
 }
 

@@ -20,7 +20,7 @@ func TestEventRepo_CompleteDownstreamWorkflowClassifiesIdentity(t *testing.T) {
 		t.Fatalf("insert event: %v", err)
 	}
 	workflowID := "event-" + e.ID.String()
-	if err := events.RegisterDownstreamWorkflow(ctx, e.ID, "discovery", workflowID); err != nil {
+	if err := events.RegisterDownstreamWorkflow(ctx, e.ID, "discovery", workflowID, ""); err != nil {
 		t.Fatalf("register downstream: %v", err)
 	}
 

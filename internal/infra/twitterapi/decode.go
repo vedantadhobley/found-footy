@@ -56,7 +56,7 @@ func decodePage(body []byte, requestedCursor string) (Page, error) {
 	if err := json.Unmarshal(raw.Tweets, &tweets); err != nil || tweets == nil {
 		return Page{}, errInvalidPage
 	}
-	page := Page{Tweets: make([]Tweet, 0, len(tweets)), HasNextPage: *raw.HasNextPage}
+	page := Page{Tweets: make([]Tweet, 0, len(tweets)), HasNextPage: *raw.HasNextPage, RawReturnedCount: len(tweets)}
 	if raw.NextCursor != nil {
 		page.NextCursor = *raw.NextCursor
 		if !validCursor(page.NextCursor, !page.HasNextPage) {

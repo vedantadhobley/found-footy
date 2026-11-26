@@ -71,6 +71,10 @@ func TestEventReplayStore_PrepareRecoverIsBoundedAndIdempotent(t *testing.T) {
 	if attempts != 0 || mode != "recover" || operation != "kane-54-20260918" {
 		t.Fatalf("metadata attempts=%d mode=%q operation=%q", attempts, mode, operation)
 	}
+	var purpose string
+	if err := pool.QueryRow(ctx, `SELECT metadata->>'discovery_purpose' FROM event_downstream_workflows WHERE event_id=$1 AND workflow_id=$2`, eventID, workflowID).Scan(&purpose); err != nil || purpose != "operator" {
+		t.Fatalf("replay purpose=%q err=%v", purpose, err)
+	}
 
 	// Work that finished after preparation must not be reopened by a command retry.
 	if _, err := pool.Exec(ctx, `

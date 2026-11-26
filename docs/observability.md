@@ -176,13 +176,23 @@ browser and returned snapshots may differ in observation time; join by
 Prometheus counter claims these observations are proven upstream quota debits.
 See the [accounting decision](./decisions/2026-10-16-twitter-admission-starts-with-passive-accounting.md).
 
-The local, default-off [TwitterAPI.io adapter](./twitter-api.md) is not deployed.
+The [TwitterAPI.io adapter](./twitter-api.md) is deployed and enabled; its code
+default remains off. The local incremental live collector is not deployed.
 It adds `found_footy_twitterapi_calls_total{outcome}` with bounded HTTP outcome
 classes and `found_footy_twitterapi_call_duration_seconds`. Adapter logs reuse
 InfraTwitter search actions with provider, outcome, status and elapsed time.
 EventWorkflow page measurements record page/request/outage counters, deferral
 and elapsed duration. These new adapter/page measurements exclude API keys,
 queries, cursors and account fingerprints from logs and metric labels.
+
+The incremental collector adds `policy=live_windows`, stable window ordinal,
+raw returned-item counts, final reason and enumerated/unresolved window totals
+to those existing workflow search measurements. The optional Temporal result
+`twitter_acquisition` reports acquisition separately from pipeline placement;
+it is not a public API or NATS change. Raw counts precede in-page ID merging.
+Reservations, returned counts and list-price estimates are not proven debits;
+provider exhaustion is not exhaustive search recall. No event IDs become metric
+labels and no new telemetry service is introduced.
 
 FF-091 adds the applied `search_window` object and calculated
 `next_allow_seen_stop` to the existing workflow search measurement. The window

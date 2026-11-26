@@ -7,6 +7,10 @@ work.
 
 ## Active proposals
 
+- [API-native live Twitter collection](./twitter-live-windows.md) — FF-114's
+  frozen query windows, overlap, bounded unfinished ranges, cost evidence and
+  v1-compatible implementation/test plan; November 26 policy selected and
+  implemented and locally validated default off; release remains pending.
 - [Live media discovery and reuse](./live-media-discovery.md) — FF-114's focused
   live-search cost, reusable OCR observations, source-support semantics and
   singleton-visibility design; historical backfill is deferred, with no runtime

@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	discoverycontract "github.com/vedantadhobley/found-footy/internal/contract/discovery"
+	"github.com/vedantadhobley/found-footy/internal/domain/event"
 )
 
 // EventReplayMode states exactly which exhausted work an operator is reopening.
@@ -161,6 +162,7 @@ func (s *EventReplayStore) PrepareEventReplay(
 		attemptsCompleted = 0
 	}
 	metadataFields := map[string]any{
+		"discovery_purpose":   event.DiscoveryPurposeOperator,
 		"attempts_completed":  attemptsCompleted,
 		"suppress_discovery":  !in.Mode.Searches(),
 		"replay_kind":         eventReplayKind,

@@ -40,7 +40,10 @@ decision supersedes an older target design).
   Its focused next slice is the [live-media design](./design/proposals/live-media-discovery.md)
   — paid live search, OCR reuse, support semantics and singleton visibility;
   historical backfill is deferred. Exact-media OCR reuse is implemented default
-  off; production behavior has not changed.
+  off; production behavior has not changed. The focused
+  [API-native Twitter collection plan](./design/proposals/twitter-live-windows.md)
+  specifies frozen windows, overlap, unfinished work and cost/recall acceptance;
+  its November 26 implementation is default off, not an enabled source policy.
 - **Retired Python source and docs — Git history.** The old `archive/` tree
   is preserved at revision `bfcbc42`; use the retrieval guide above. The frozen
   behavioral specification remains under `docs/design/`. Neither is a supported
@@ -112,6 +115,9 @@ decision supersedes an older target design).
 
 ## Historical evidence
 
+- [Paid Twitter acquisition review](./operations/twitter-acquisition-cost-2026-11-25.md)
+  — fresh busy-event repeat retrieval, balance-versus-usage visibility, and paid
+  acquisition priority while the Control revision dependency is deferred.
 - [Live media processing baseline](./operations/live-media-baseline-2026-11-24.md)
   — completed-event search repetition, repeated identical-file OCR, queue delays
   and support-threshold counterfactuals; informs FF-114 without a runtime change.
