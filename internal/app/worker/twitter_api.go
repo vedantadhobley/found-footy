@@ -7,6 +7,7 @@ import (
 	discoveryactivity "github.com/vedantadhobley/found-footy/internal/activity/discovery"
 	"github.com/vedantadhobley/found-footy/internal/bootstrap"
 	"github.com/vedantadhobley/found-footy/internal/config"
+	discoverycontract "github.com/vedantadhobley/found-footy/internal/contract/discovery"
 	"github.com/vedantadhobley/found-footy/internal/infra/twitter"
 	"github.com/vedantadhobley/found-footy/internal/infra/twitterapi"
 )
@@ -35,6 +36,13 @@ func configureTwitterDiscovery(acts *discoveryactivity.Activities, cfg *config.C
 	acts.TwitterAPIMaxPageAttempts = cfg.TwitterAPI.MaxPageAttempts
 	acts.TwitterAPIRequestTimeout = cfg.TwitterAPI.RequestTimeout
 	acts.TwitterAPIInterval = cfg.TwitterAPI.MinRequestInterval
+	acts.TwitterLivePolicy = nil
+	if cfg.TwitterAPI.LiveWindowsEnabled {
+		policy := discoverycontract.DefaultTwitterLivePolicy(cfg.TwitterAPI.MinRequestInterval, cfg.TwitterAPI.RequestTimeout)
+		policy.MaxPages = cfg.TwitterAPI.MaxPages
+		policy.MaxPageAttempts = cfg.TwitterAPI.MaxPageAttempts
+		acts.TwitterLivePolicy = &policy
+	}
 	acts.FleetEnabled = browserDiscoveryFleetEnabled(cfg)
 }
 

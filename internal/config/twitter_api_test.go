@@ -13,6 +13,7 @@ func TestTwitterAPIDefaultsStayDisabled(t *testing.T) {
 	for _, key := range []string{
 		"TWITTERAPI_IO_ENABLED", "TWITTERAPI_IO_API_KEY", "TWITTERAPI_IO_REQUEST_TIMEOUT",
 		"TWITTERAPI_IO_MIN_REQUEST_INTERVAL", "TWITTERAPI_IO_MAX_PAGES", "TWITTERAPI_IO_MAX_PAGE_ATTEMPTS",
+		"TWITTERAPI_IO_LIVE_WINDOWS_ENABLED",
 	} {
 		t.Setenv(key, "")
 	}
@@ -21,9 +22,20 @@ func TestTwitterAPIDefaultsStayDisabled(t *testing.T) {
 		t.Fatalf("LoadFor(worker): %v", err)
 	}
 	got := cfg.TwitterAPI
-	if got.Enabled || got.APIKey != "" || got.RequestTimeout != 35*time.Second ||
+	if got.Enabled || got.LiveWindowsEnabled || got.APIKey != "" || got.RequestTimeout != 35*time.Second ||
 		got.MinRequestInterval != 6*time.Second || got.MaxPages != 10 || got.MaxPageAttempts != 3 {
 		t.Fatalf("TwitterAPI defaults differ from disabled, bounded settings")
+	}
+}
+
+// TestTwitterLiveWindowsRequiresAPISelection prevents a new paid lane in browser mode.
+func TestTwitterLiveWindowsRequiresAPISelection(t *testing.T) {
+	setValidWorkerEnvironment(t)
+	t.Setenv("TWITTERAPI_IO_ENABLED", "false")
+	t.Setenv("TWITTERAPI_IO_LIVE_WINDOWS_ENABLED", "true")
+	_, err := LoadFor(BinaryWorker)
+	if err == nil || !strings.Contains(err.Error(), "TWITTERAPI_IO_LIVE_WINDOWS_ENABLED") {
+		t.Fatalf("error = %v, want incompatible live-window selection", err)
 	}
 }
 

@@ -1,0 +1,274 @@
+// Live search integration tests protect policy selection, exact-page ownership and legacy checkpoint compatibility.
+package pg_test
+
+import (
+	"context"
+	"encoding/json"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/stretchr/testify/require"
+
+	"github.com/vedantadhobley/found-footy/internal/config"
+	discoverycontract "github.com/vedantadhobley/found-footy/internal/contract/discovery"
+	"github.com/vedantadhobley/found-footy/internal/domain/event"
+	"github.com/vedantadhobley/found-footy/internal/infra/pg"
+)
+
+// setupTwitterLiveState reuses the existing disposable source-state fixture without provisioning another harness.
+func setupTwitterLiveState(t *testing.T) (context.Context, *pg.Pool, uuid.UUID, string, discoverycontract.TwitterLiveSearchState) {
+	t.Helper()
+	ctx, pool, eventID, workflowID, legacy := setupTwitterAPIState(t, 0, 0)
+	_, err := pool.Exec(ctx, `UPDATE event_downstream_workflows SET metadata=metadata||jsonb_build_object('discovery_purpose','natural_live') WHERE event_id=$1`, eventID)
+	require.NoError(t, err)
+	initial := discoverycontract.TwitterLiveSearchState{
+		AccountID: legacy.AccountID, BaseQuery: legacy.Query, EarliestTweetAt: legacy.EarliestTweetAt,
+		Policy: discoverycontract.DefaultTwitterLivePolicy(100*time.Millisecond, 35*time.Second),
+	}
+	return ctx, pool, eventID, workflowID, initial
+}
+
+// TestTwitterLivePolicyPinningKeepsNaturalOperatorLegacyAndDisabledDistinct prevents config changes from upgrading old work.
+func TestTwitterLivePolicyPinningKeepsNaturalOperatorLegacyAndDisabledDistinct(t *testing.T) {
+	ctx, pool, eventID, workflowID, initial := setupTwitterLiveState(t)
+	for _, test := range []struct {
+		name, purpose string
+		suppressed    bool
+		completed     int
+		enabled       bool
+	}{
+		{name: "natural", purpose: "natural_live", enabled: true},
+		{name: "operator", purpose: "operator"},
+		{name: "missing"},
+		{name: "suppressed", purpose: "natural_live", suppressed: true},
+		{name: "already_started", purpose: "natural_live", completed: 1},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			checklist := workflowID + "-" + test.name
+			_, err := pool.Exec(ctx, `INSERT INTO event_downstream_workflows(event_id,workflow_type,workflow_id,metadata)
+				SELECT event_id,workflow_type,$3,(metadata-'discovery_purpose')||jsonb_build_object(
+				'discovery_purpose',$4::text,'suppress_discovery',$5::boolean,'attempts_completed',$6::int)
+				FROM event_downstream_workflows WHERE event_id=$1 AND workflow_id=$2`, eventID, workflowID, checklist, test.purpose, test.suppressed, test.completed)
+			require.NoError(t, err)
+			pinned, err := pool.ResolveTwitterLivePolicy(ctx, eventID, checklist, &initial.Policy)
+			require.NoError(t, err)
+			if test.enabled {
+				require.Equal(t, &initial.Policy, pinned)
+			} else {
+				require.Nil(t, pinned)
+			}
+			retried, err := pool.ResolveTwitterLivePolicy(ctx, eventID, checklist, nil)
+			require.NoError(t, err)
+			require.Equal(t, pinned, retried)
+		})
+	}
+	pinned, err := pool.ResolveTwitterLivePolicy(ctx, eventID, workflowID, nil)
+	require.NoError(t, err)
+	require.Nil(t, pinned)
+	pinned, err = pool.ResolveTwitterLivePolicy(ctx, eventID, workflowID, &initial.Policy)
+	require.NoError(t, err)
+	require.Nil(t, pinned, "an explicit disabled decision is durable")
+	_, err = pool.StartTwitterLiveSearch(ctx, eventID, workflowID, "run-1", initial)
+	require.ErrorIs(t, err, pg.ErrTwitterAPIStateConflict)
+	legacyChecklist := workflowID + "-v1"
+	_, err = pool.Exec(ctx, `INSERT INTO event_downstream_workflows(event_id,workflow_type,workflow_id,metadata)
+		SELECT event_id,workflow_type,$3,metadata-'twitter_live_policy' FROM event_downstream_workflows
+		WHERE event_id=$1 AND workflow_id=$2`, eventID, workflowID, legacyChecklist)
+	require.NoError(t, err)
+	legacy := discoverycontract.TwitterAPISearchState{
+		Version: discoverycontract.TwitterAPISearchVersion, AccountID: initial.AccountID,
+		Query: initial.BaseQuery, QueryType: "Latest", EarliestTweetAt: initial.EarliestTweetAt,
+		Policy: discoverycontract.TwitterAPISearchPolicy{MaxAttempts: 15, MaxUnavailableAttempts: 15,
+			AttemptSpacing: time.Minute, MaxPages: 10, MaxPageAttempts: 3, RequestTimeout: 35 * time.Second, RequestInterval: 100 * time.Millisecond},
+	}
+	_, err = pool.StartTwitterAPISearch(ctx, eventID, legacyChecklist, "v1-run", legacy)
+	require.NoError(t, err)
+	pinned, err = pool.ResolveTwitterLivePolicy(ctx, eventID, legacyChecklist, &initial.Policy)
+	require.NoError(t, err)
+	require.Nil(t, pinned, "an existing natural v1 operation cannot upgrade")
+	live, err := pool.LoadTwitterLiveSearch(ctx, eventID, legacyChecklist)
+	require.NoError(t, err)
+	require.Nil(t, live)
+}
+
+// TestTwitterLiveStatePinsQueriesAndRejectsVersionReplacement preserves the selected source protocol and all sibling metadata.
+func TestTwitterLiveStatePinsQueriesAndRejectsVersionReplacement(t *testing.T) {
+	ctx, pool, eventID, workflowID, initial := setupTwitterLiveState(t)
+	pinned, err := pool.ResolveTwitterLivePolicy(ctx, eventID, workflowID, &initial.Policy)
+	require.NoError(t, err)
+	require.NotNil(t, pinned)
+	legacy := discoverycontract.TwitterAPISearchState{}
+	_, err = pool.StartTwitterAPISearch(ctx, eventID, workflowID, "legacy-run", legacy)
+	require.ErrorIs(t, err, pg.ErrTwitterAPIStateConflict, "a pinned live selection cannot be raced by v1 initialization")
+	state, err := pool.StartTwitterLiveSearch(ctx, eventID, workflowID, "run-1", initial)
+	require.NoError(t, err)
+	require.Len(t, state.Windows, 17)
+	require.NoError(t, state.Validate())
+	initial.BaseQuery = "later corrected player"
+	initial.Policy.Overlap = 0
+	retried, err := pool.StartTwitterLiveSearch(ctx, eventID, workflowID, "run-1", initial)
+	require.NoError(t, err)
+	require.Equal(t, state, retried)
+	loaded, err := pool.LoadTwitterLiveSearch(ctx, eventID, workflowID)
+	require.NoError(t, err)
+	require.Equal(t, state, *loaded)
+	old, err := pool.LoadTwitterAPISearch(ctx, eventID, workflowID)
+	require.NoError(t, err)
+	require.Nil(t, old)
+	var raw []byte
+	require.NoError(t, pool.QueryRow(ctx, `SELECT metadata FROM event_downstream_workflows WHERE event_id=$1 AND workflow_id=$2`, eventID, workflowID).Scan(&raw))
+	var root map[string]json.RawMessage
+	require.NoError(t, json.Unmarshal(raw, &root))
+	require.JSONEq(t, `{"retain":true}`, string(root["unrelated"]))
+	require.JSONEq(t, `0`, string(root["attempts_completed"]))
+	require.JSONEq(t, `0`, string(root["unavailable_attempts"]))
+	var sources map[string]json.RawMessage
+	require.NoError(t, json.Unmarshal(root["sources"], &sources))
+	require.JSONEq(t, `{"polls_completed":3,"private_shape":["retain"]}`, string(sources["espn"]))
+	changed := state.Clone()
+	changed.Revision++
+	changed.Windows[0].Query = "changed frozen query"
+	_, err = pool.SaveTwitterLiveSearch(ctx, eventID, workflowID, "run-1", state.Revision, changed)
+	require.Error(t, err)
+}
+
+// TestTwitterLiveStateConcurrentReservationsAndRecoveryOwnOnePaidSend exercises independent worker pools and a lost completion.
+func TestTwitterLiveStateConcurrentReservationsAndRecoveryOwnOnePaidSend(t *testing.T) {
+	ctx, first, eventID, workflowID, initial := setupTwitterLiveState(t)
+	second, err := pg.New(ctx, config.PGConfig{DSN: first.Pool.Config().ConnString(), MaxConns: 4, MinConns: 1, ConnectTimeout: 10 * time.Second}, newTestFixture().ins)
+	require.NoError(t, err)
+	t.Cleanup(second.Close)
+	_, err = first.ResolveTwitterLivePolicy(ctx, eventID, workflowID, &initial.Policy)
+	require.NoError(t, err)
+	state, err := first.StartTwitterLiveSearch(ctx, eventID, workflowID, "run-1", initial)
+	require.NoError(t, err)
+	next := state.Clone()
+	_, err = next.Prepare(state.StartedAt)
+	require.NoError(t, err)
+	require.NoError(t, next.Reserve(state.StartedAt))
+	next.Revision++
+	var group sync.WaitGroup
+	errors := make(chan error, 8)
+	for index := range 8 {
+		pool := first
+		if index%2 != 0 {
+			pool = second
+		}
+		group.Go(func() {
+			_, err := pool.ReserveTwitterLivePage(ctx, eventID, workflowID, "run-1", state.Revision, next)
+			errors <- err
+		})
+	}
+	group.Wait()
+	close(errors)
+	permissions := 0
+	for err := range errors {
+		if err == nil {
+			permissions++
+		} else {
+			require.ErrorIs(t, err, pg.ErrTwitterAPIStateConflict)
+		}
+	}
+	require.Equal(t, 1, permissions)
+	_, err = first.ReserveTwitterLivePage(ctx, eventID, workflowID, "run-1", state.Revision, next)
+	require.ErrorIs(t, err, pg.ErrTwitterAPIStateConflict)
+	_, err = first.SaveTwitterLiveSearch(ctx, eventID, workflowID, "run-1", state.Revision, next)
+	require.NoError(t, err, "a lost reservation result can be read/checkpointed, but never re-authorizes HTTP")
+	claim := initial
+	claim.OwnerRunID, claim.Revision = next.OwnerRunID, next.Revision
+	recovered, err := second.StartTwitterLiveSearch(ctx, eventID, workflowID, "run-2", claim)
+	require.NoError(t, err)
+	require.False(t, recovered.RequestInFlight)
+	require.Equal(t, 1, recovered.RequestsMade)
+	require.Equal(t, 1, recovered.UnavailableAttempts)
+	require.Equal(t, next.DeadlineAt, recovered.DeadlineAt)
+	require.Equal(t, "uncertain_request", recovered.LastErrorClass)
+	stale := next.Clone()
+	stale.RecordFailure("stale", true, time.Now().UTC())
+	stale.Revision++
+	_, err = first.SaveTwitterLiveSearch(ctx, eventID, workflowID, "run-1", next.Revision, stale)
+	require.ErrorIs(t, err, pg.ErrTwitterAPIStateConflict)
+	retry, err := second.StartTwitterLiveSearch(ctx, eventID, workflowID, "run-2", claim)
+	require.NoError(t, err)
+	require.Equal(t, recovered, retry, "uncertain attempts are charged once on takeover")
+}
+
+// TestTwitterLiveSavedReceiptSurvivesTakeoverAndBindsParentAndWindow protects paid results before candidate acknowledgement.
+func TestTwitterLiveSavedReceiptSurvivesTakeoverAndBindsParentAndWindow(t *testing.T) {
+	ctx, pool, eventID, workflowID, initial := setupTwitterLiveState(t)
+	_, err := pool.ResolveTwitterLivePolicy(ctx, eventID, workflowID, &initial.Policy)
+	require.NoError(t, err)
+	state, err := pool.StartTwitterLiveSearch(ctx, eventID, workflowID, "run-1", initial)
+	require.NoError(t, err)
+	reservation := state.Clone()
+	_, err = reservation.Prepare(state.StartedAt)
+	require.NoError(t, err)
+	require.NoError(t, reservation.Reserve(state.StartedAt))
+	reservation.Revision++
+	reservation, err = pool.ReserveTwitterLivePage(ctx, eventID, workflowID, "run-1", state.Revision, reservation)
+	require.NoError(t, err)
+	page := reservation.Clone()
+	page.Revision++
+	page.RequestInFlight = false
+	const tweetID = "1234567890123456789"
+	url := discoverycontract.TwitterTweetURL(tweetID)
+	window := page.ActiveWindow()
+	page.Receipt = &discoverycontract.TwitterLivePageReceipt{
+		WindowOrdinal: window.Ordinal, RawReturnedCount: 1, BoundsValid: true,
+		Witnesses: []discoverycontract.TwitterLiveTweetWitness{{ID: tweetID, CreatedAt: window.Upper.Add(-time.Second)}},
+		Page: discoverycontract.TwitterAPIPageReceipt{
+			TweetsParsed: 1, ReceivedAt: time.Now().UTC(), HasNextPage: true, NextCursor: "second-page",
+			VideoTweetIDs: []string{tweetID},
+			Candidates: []discoverycontract.CandidateEvidence{{EventID: eventID, FixtureID: 97123,
+				Query: window.Query, SearchAttempt: window.Ordinal, TweetURL: url, VideoPageURL: url}},
+		},
+	}
+	invalid := page.Clone()
+	invalid.Receipt.Page.Candidates[0].EventID = uuid.New()
+	_, err = pool.SaveTwitterLiveSearch(ctx, eventID, workflowID, "run-1", reservation.Revision, invalid)
+	require.Error(t, err)
+	invalid = page.Clone()
+	invalid.Receipt.WindowOrdinal++
+	_, err = pool.SaveTwitterLiveSearch(ctx, eventID, workflowID, "run-1", reservation.Revision, invalid)
+	require.Error(t, err)
+	saved, err := pool.SaveTwitterLiveSearch(ctx, eventID, workflowID, "run-1", reservation.Revision, page)
+	require.NoError(t, err)
+	retried, err := pool.SaveTwitterLiveSearch(ctx, eventID, workflowID, "run-1", reservation.Revision, page)
+	require.NoError(t, err)
+	require.Equal(t, saved, retried)
+	claim := initial
+	claim.Revision, claim.OwnerRunID = saved.Revision, saved.OwnerRunID
+	recovered, err := pool.StartTwitterLiveSearch(ctx, eventID, workflowID, "run-2", claim)
+	require.NoError(t, err)
+	require.Equal(t, saved.Receipt, recovered.Receipt)
+	require.Equal(t, saved.RequestsMade, recovered.RequestsMade)
+	require.Zero(t, recovered.UnavailableAttempts)
+	ack := recovered.Clone()
+	require.NoError(t, ack.Acknowledge(time.Now().UTC()))
+	ack.Revision++
+	ack, err = pool.SaveTwitterLiveSearch(ctx, eventID, workflowID, "run-2", recovered.Revision, ack)
+	require.NoError(t, err)
+	require.Equal(t, "second-page", ack.ActiveWindow().Cursor)
+	require.Equal(t, 1, ack.ReturnedItems)
+	require.Nil(t, ack.Receipt)
+	_, err = pool.SaveTwitterLiveSearch(ctx, eventID, workflowID, "run-2", recovered.Revision, ack)
+	require.NoError(t, err)
+}
+
+// TestNaturalDiscoveryRegistrationDoesNotUpgradeExistingPurpose protects historical rows on registration retries.
+func TestNaturalDiscoveryRegistrationDoesNotUpgradeExistingPurpose(t *testing.T) {
+	ctx, pool, eventID, workflowID, _ := setupTwitterLiveState(t)
+	repo := pg.NewEventRepo(pool)
+	require.NoError(t, repo.RegisterDownstreamWorkflow(ctx, eventID, "discovery", workflowID+"-new", event.DiscoveryPurposeNaturalLive))
+	var purpose string
+	require.NoError(t, pool.QueryRow(ctx, `SELECT metadata->>'discovery_purpose' FROM event_downstream_workflows WHERE event_id=$1 AND workflow_id=$2`, eventID, workflowID+"-new").Scan(&purpose))
+	require.Equal(t, string(event.DiscoveryPurposeNaturalLive), purpose)
+	_, err := pool.Exec(ctx, `UPDATE event_downstream_workflows SET metadata=metadata-'discovery_purpose' WHERE event_id=$1 AND workflow_id=$2`, eventID, workflowID)
+	require.NoError(t, err)
+	require.NoError(t, repo.RegisterDownstreamWorkflow(ctx, eventID, "discovery", workflowID, event.DiscoveryPurposeNaturalLive))
+	var missing bool
+	require.NoError(t, pool.QueryRow(ctx, `SELECT NOT(metadata?'discovery_purpose') FROM event_downstream_workflows WHERE event_id=$1 AND workflow_id=$2`, eventID, workflowID).Scan(&missing))
+	require.True(t, missing)
+}

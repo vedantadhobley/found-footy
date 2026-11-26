@@ -13,6 +13,22 @@ updates this doc if it introduces a new test tier or pattern.
 
 ## Test tiers
 
+The default-off incremental Twitter collector extends the same pure contract,
+activity, workflow, configuration and disposable-PostgreSQL tiers. Regressions
+cover exact Unix bounds, head priority, missed ticks, shared finite budgets,
+catch-up pagination, receipt-before-expiry, owner replacement, explicit disabled
+policy and natural/operator separation. Workflow cases require candidate launch
+and ownership before the next page, skip already-owned IDs and restore a saved
+paid page without another request. No billable/provider or model calls are part
+of these tests; offline success is not measured live recall or invoice savings.
+
+`event_twitter_live_replay_test.go` also runs the real SDK WorkflowReplayer on
+sanitized retained browser and v1 API prefixes through the first search/page
+command. These verify old source selection and recovery command order; they
+are not full-operation replays. Fixtures exclude media/model responses and
+credentials, anonymize public event identity, and replace the private account
+fingerprint with a fixed test scope.
+
 The [native fixture-freshness regressions](./decisions/2026-11-24-native-fixture-freshness-follows-published-inventory.md)
 reuse disposable PostgreSQL and existing workflow/activity fakes. They cover
 early-owned rediscovery, distant/deferred inventory, complete controller bounds,

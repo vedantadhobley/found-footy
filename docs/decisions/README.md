@@ -14,6 +14,12 @@ its historical heading anchors valid.
 
 New decisions after the frozen archive:
 
+- [Live search uses incremental ranges](./2026-11-26-live-search-uses-incremental-ranges.md)
+  — one-minute cadence/overlap, frozen queries and one final whole-period catch-up;
+  accepted implementation, default off and not deployed.
+- [Live search has a minimum duration](./2026-11-25-live-search-has-minimum-duration.md)
+  — fifteen minutes is a minimum, not a cutoff or fixed call count; longer
+  cost-efficient coverage is welcome, with numerical policy/implementation pending.
 - [OCR reuse requires exact media identity](./2026-11-24-ocr-reuse-requires-exact-media.md)
   — accepted FF-114 design constraint: exact media plus identical sampled
   inputs/vision contract; never dHash or sampled-frame coincidence alone;

@@ -144,7 +144,7 @@ func (a *Activities) registerAndSpawnEvent(ctx context.Context, existing *event.
 
 	// Row insert first — must exist before the spawn returns so the
 	// completion check in the same/next cycle sees "downstream pending."
-	if err := a.EventRepo.RegisterDownstreamWorkflow(ctx, existing.ID, "discovery", workflowID); err != nil {
+	if err := a.EventRepo.RegisterDownstreamWorkflow(ctx, existing.ID, "discovery", workflowID, event.DiscoveryPurposeNaturalLive); err != nil {
 		// Skip the spawn to avoid an untracked workflow. The caller records
 		// the error without failing reconciliation; next cycle re-attempts.
 		return fmt.Errorf("register downstream: %w", err)

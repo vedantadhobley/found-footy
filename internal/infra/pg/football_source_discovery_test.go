@@ -116,7 +116,7 @@ func TestNativeSourceFleetLeaseUsesCurrentNamedGeneration(t *testing.T) {
 	ids, err = events.ListLiveFleetEventIDs(ctx)
 	require.NoError(t, err)
 	require.NotContains(t, ids, eventID, "native confirmation owns its browser through the atomic checklist, not the old counter")
-	require.NoError(t, events.RegisterDownstreamWorkflow(ctx, eventID, "discovery", "event-"+eventID.String()))
+	require.NoError(t, events.RegisterDownstreamWorkflow(ctx, eventID, "discovery", "event-"+eventID.String(), ""))
 	_, err = pool.Exec(ctx, `UPDATE fixtures SET state='completed',completed_at=clock_timestamp() WHERE id=$1`, fence.Authority.FixtureID)
 	require.NoError(t, err)
 	ids, err = events.ListLiveFleetEventIDs(ctx)

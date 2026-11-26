@@ -203,6 +203,7 @@ func validateTwitterClient(v *validator, cfg TwitterConfig) {
 // validateTwitterAPI keeps disabled defaults inert while requiring bounded
 // execution settings for retained API histories as well as new discoveries.
 func validateTwitterAPI(v *validator, cfg TwitterAPIConfig) {
+	v.check(!cfg.LiveWindowsEnabled || cfg.Enabled, "TWITTERAPI_IO_LIVE_WINDOWS_ENABLED requires TWITTERAPI_IO_ENABLED")
 	if !cfg.Enabled && strings.TrimSpace(cfg.APIKey) == "" {
 		return
 	}

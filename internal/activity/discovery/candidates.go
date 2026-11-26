@@ -63,6 +63,9 @@ type LoadEventRecoveryStateInput struct {
 	SearchLookbackMinutes int `json:"search_lookback_minutes,omitempty"`
 	// New API histories restore their page receipt without changing legacy reads.
 	LoadTwitterAPIState bool `json:"load_twitter_api_state,omitempty"`
+	// Only marked histories resolve the natural-operation policy and v2 lane.
+	LoadTwitterLiveState bool                                 `json:"load_twitter_live_state,omitempty"`
+	TwitterLivePolicy    *discoverycontract.TwitterLivePolicy `json:"twitter_live_policy,omitempty"`
 	// New histories verify an override against the exact prepared replay row.
 	LoadReplaySearchSource bool `json:"load_replay_search_source,omitempty"`
 }
@@ -77,9 +80,11 @@ type LoadEventRecoveryStateOutput struct {
 	LastSearchState     twittercontract.ResultState
 	LastSearchEvidence  twittercontract.SearchEvidence
 	Candidates          []RecoveryCandidate
-	Window              *twittercontract.SearchWindow            `json:"window,omitempty"`
-	TwitterAPI          *discoverycontract.TwitterAPISearchState `json:"twitter_api,omitempty"`
-	ReplaySearchSource  discoverycontract.ReplaySearchSource     `json:"replay_search_source,omitempty"`
+	Window              *twittercontract.SearchWindow             `json:"window,omitempty"`
+	TwitterAPI          *discoverycontract.TwitterAPISearchState  `json:"twitter_api,omitempty"`
+	TwitterLive         *discoverycontract.TwitterLiveSearchState `json:"twitter_live,omitempty"`
+	TwitterLivePolicy   *discoverycontract.TwitterLivePolicy      `json:"twitter_live_policy,omitempty"`
+	ReplaySearchSource  discoverycontract.ReplaySearchSource      `json:"replay_search_source,omitempty"`
 }
 
 // LoadEventRecoveryState reads the monotonic attempt checkpoint and every
@@ -97,6 +102,18 @@ func (a *Activities) LoadEventRecoveryState(
 	defer cancel()
 
 	var out LoadEventRecoveryStateOutput
+	if in.LoadTwitterLiveState {
+		policy, err := a.Pool.ResolveTwitterLivePolicy(callCtx, in.EventID, in.WorkflowID, in.TwitterLivePolicy)
+		if err != nil {
+			return out, fmt.Errorf("resolve Twitter live policy: %w", err)
+		}
+		out.TwitterLivePolicy = policy
+		state, err := a.Pool.LoadTwitterLiveSearch(callCtx, in.EventID, in.WorkflowID)
+		if err != nil {
+			return out, fmt.Errorf("load Twitter live recovery state: %w", err)
+		}
+		out.TwitterLive = state
+	}
 	if in.SearchLookbackMinutes != 0 {
 		window, err := a.loadSearchWindow(callCtx, in)
 		if err != nil {

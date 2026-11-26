@@ -430,7 +430,7 @@ func (r *fakeEventRepo) RegisterEventAbsenceWithAudit(ctx context.Context, event
 	}
 	return count, transitioned, err
 }
-func (r *fakeEventRepo) RegisterDownstreamWorkflow(_ context.Context, _ uuid.UUID, _, _ string) error {
+func (r *fakeEventRepo) RegisterDownstreamWorkflow(_ context.Context, _ uuid.UUID, _, _ string, _ event.DiscoveryPurpose) error {
 	// Spawner nil in these tests → this method is not
 	// reached; returning nil keeps interface satisfaction without
 	// implementing test-side state that the tests don't inspect.

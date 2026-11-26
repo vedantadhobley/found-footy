@@ -1,5 +1,41 @@
 # Twitter API discovery
 
+## Default-off incremental collector
+
+The local FF-114 implementation adds `TWITTERAPI_IO_LIVE_WINDOWS_ENABLED=false`.
+It is not deployed or enabled. The
+[incremental-range decision](./decisions/2026-11-26-live-search-uses-incremental-ranges.md)
+supersedes the numerical draft, not the deployed v1 behavior below.
+
+New natural operations pin either disabled policy or v2 state in the existing
+downstream JSONB. Native confirmation and legacy registration stamp natural
+purpose; operator preparation stamps operator. Missing-purpose, existing v1 and
+operator operations cannot upgrade. `ff-114-twitter-live-windows-v1` preserves old
+Temporal commands. `StartTwitterLiveSearch`, `FetchTwitterLivePage` and
+`AckTwitterLivePage` reuse shared admission and the immediate candidate consumer.
+
+The policy starts immediately, then queries recent frozen ranges every minute
+through fifteen minutes, with one minute of overlap. One full-period catch-up
+starts at eighteen minutes; requests stop by twenty. Every query pins both Unix
+bounds and its own cursor. Normal windows cap at ten pages; catch-up may use the
+remaining cumulative 165-request budget. Neither that safety limit nor the
+fifteen-unavailable limit is a billing ceiling. Known IDs avoid processing, not
+paging; valid provider exhaustion ends a range even when results are unordered.
+
+Receipts commit before return and acknowledge only after candidate ownership.
+New heads take priority at page boundaries; retries retain exact cursor/local
+cooldown, and spent budgets survive uncertainty/replacement. Missed/capped/invalid
+or unresolved ranges remain explicit. Acquisition summary and raw returned-item
+counts do not alter clip selection or imply exhaustive recall. Existing media,
+hash, vision, support, selection and public contracts remain unchanged.
+
+V2 cursor history retains SHA-256 digests; only the resumable current cursor is
+raw. Retained candidate text is UTF-8 bounded to 1 KiB per tweet, without dropping
+candidate identities. The complete encoded state is capped at 1.5 MiB to leave
+room below Temporal payload limits. V1 retains its existing text/cursor contract.
+
+## Deployed version-one collector
+
 **State:** workers run `eaa142bd` after the
 [fixture-freshness release](./operations/fixture-freshness-rollout-2026-11-24.md), retaining the
 [stage parser](./operations/espn-stage-label-rollout-2026-11-24.md) and
@@ -57,6 +93,12 @@ the focused [live-media design](./design/proposals/live-media-discovery.md) next
 paid live search, processing reuse and support/visibility; historical backfill
 is deferred. The fifteen-scan policy, existing query and pinned running state
 below remain unchanged.
+
+The [API-native collection proposal](./design/proposals/twitter-live-windows.md)
+now specifies bounded overlapping query windows, independent new-head and
+unfinished-window progress, and version-one compatibility. It is not implemented
+or enabled. Numerical timing and near-live cost/recall acceptance remain pending;
+no mandatory extra whole-history search pass is selected.
 
 On November 24 the user forwarded a provider incident notice: recent search
 503s were acknowledged, recent recovery was reported at 98–99% success, and

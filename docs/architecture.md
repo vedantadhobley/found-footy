@@ -19,6 +19,13 @@ downstream JSON metadata.
 The existing EventWorkflow and candidate pipeline consume these pages; no new
 service, queue or workflow type is introduced.
 
+The local default-off [incremental live collector](./twitter-api.md#default-off-incremental-collector)
+adds pure v2 range/state transitions, three page activities and a versioned
+EventWorkflow producer. It reuses that same PostgreSQL lane and account gate;
+natural/operator purpose and enabled/disabled policy are pinned in checklist
+metadata. No search schema migration or new runtime service is added. Existing
+candidate processing and old source protocols stay intact. It is not deployed.
+
 The deployed source-pinned operator replay selects one exact prepared operation
 and can run its reviewed trial with global API admission off. Shared
 `ReplaySearchSource` wire values and verified checklist recovery carry the choice;

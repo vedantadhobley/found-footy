@@ -55,7 +55,7 @@ func TestEventRepo_FleetLeaseBoundaries(t *testing.T) {
 			if tc.otherDone {
 				kind = "other"
 			}
-			if err := repo.RegisterDownstreamWorkflow(ctx, ev.ID, kind, fmt.Sprintf("closed-%d", i)); err != nil {
+			if err := repo.RegisterDownstreamWorkflow(ctx, ev.ID, kind, fmt.Sprintf("closed-%d", i), ""); err != nil {
 				t.Fatal(err)
 			}
 			if _, err := pool.Exec(ctx, `UPDATE event_downstream_workflows SET completed_at=NOW(), outcome_class='success' WHERE event_id=$1`, ev.ID); err != nil {
@@ -63,7 +63,7 @@ func TestEventRepo_FleetLeaseBoundaries(t *testing.T) {
 			}
 		}
 		if tc.pending {
-			if err := repo.RegisterDownstreamWorkflow(ctx, ev.ID, "discovery", fmt.Sprintf("pending-%d", i)); err != nil {
+			if err := repo.RegisterDownstreamWorkflow(ctx, ev.ID, "discovery", fmt.Sprintf("pending-%d", i), ""); err != nil {
 				t.Fatal(err)
 			}
 		}

@@ -86,6 +86,9 @@ func TestNativeSourceReconcileLifecycle(t *testing.T) {
 	require.Equal(t, 2, audits)
 	require.NoError(t, pool.QueryRow(ctx, `SELECT count(*) FROM event_downstream_workflows WHERE event_id=$1`, first.ID).Scan(&checklists))
 	require.Equal(t, 1, checklists)
+	var purpose string
+	require.NoError(t, pool.QueryRow(ctx, `SELECT metadata->>'discovery_purpose' FROM event_downstream_workflows WHERE event_id=$1`, first.ID).Scan(&purpose))
+	require.Equal(t, "natural_live", purpose)
 	require.NoError(t, pool.QueryRow(ctx, `SELECT count(*) FROM event_monitor_workflows WHERE event_id=$1`, first.ID).Scan(&votes))
 	require.Zero(t, votes)
 

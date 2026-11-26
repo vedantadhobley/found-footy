@@ -178,10 +178,18 @@ func twitterAPISeenStop(state discoverycontract.TwitterAPISearchState, known map
 func (p *pipeline) acceptTwitterAPIReceipt(ctx, storeCtx workflow.Context, state discoverycontract.TwitterAPISearchState,
 	known, seen map[string]struct{}, out *EventWorkflowOutput,
 ) error {
+	return p.acceptTwitterCandidates(ctx, storeCtx, state.Receipt.Candidates, state.Query, state.CompletedAttempts+1, known, seen, out)
+}
+
+// acceptTwitterCandidates keeps immediate launch and durable observation order
+// identical across legacy scans and frozen live windows.
+func (p *pipeline) acceptTwitterCandidates(ctx, storeCtx workflow.Context, candidates []discoverycontract.CandidateEvidence,
+	query string, attempt int, known, seen map[string]struct{}, out *EventWorkflowOutput,
+) error {
 	var observed []discoverycontract.CandidateEvidence
-	for _, evidence := range state.Receipt.Candidates {
+	for _, evidence := range candidates {
 		id := discoverycontract.TwitterTweetID(evidence.TweetURL)
-		if id == "" || evidence.TweetURL != discoverycontract.TwitterTweetURL(id) || evidence.EventID != p.in.EventID || evidence.FixtureID != p.in.FixtureID || evidence.Query != state.Query || evidence.SearchAttempt != state.CompletedAttempts+1 || evidence.Reference != nil {
+		if id == "" || evidence.TweetURL != discoverycontract.TwitterTweetURL(id) || evidence.EventID != p.in.EventID || evidence.FixtureID != p.in.FixtureID || evidence.Query != query || evidence.SearchAttempt != attempt || evidence.Reference != nil {
 			return fmt.Errorf("invalid Twitter API candidate evidence")
 		}
 		if _, duplicate := known[id]; duplicate {
