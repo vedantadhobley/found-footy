@@ -93,8 +93,12 @@ the current branch.
   a twenty-minute request deadline. Natural/operator purpose and enabled/disabled
   policy are durable; old v1/replays cannot upgrade. Existing processing and public
   contracts remain. Fast gates, focused race tests, real browser/v1 API prefix
-  replay and scoped PostgreSQL regressions pass. Release and enablement remain
-  pending; no production change has run.
+  replay and scoped PostgreSQL regressions pass. The
+  [worker-only rollout](./operations/twitter-live-rollout-2026-11-26.md) deployed
+  `18ff63a3` and enabled new natural operations without a migration. All eight
+  current readers recovered; Álvaro Rodríguez's first v2 operation completed
+  its initial range in one request and produced a verified public clip.
+  Full-operation acceptance and realized cost/coverage remain validating.
 - **Plan:** the focused [live-media design](./design/proposals/live-media-discovery.md)
   separates paid live-window acquisition, exact-input OCR observation reuse,
   source support and public eligibility. It owns the current design detail;
@@ -157,7 +161,7 @@ the current branch.
   not a cutoff or required call count, with only a small late-check allowance.
   The selected implementation preserves v1/operator behavior and existing storage
   fencing, with one whole-period late catch-up replacing the earlier recent-only
-  proposal. It remains default off and not deployed. Existing
+  proposal. It is deployed for new natural events; code defaults remain off. Existing
   saved cases reject a blind three-known stop as lossless. An OCR-only release
   would not reduce paid retrieval. The separately approved
   [near-live comparison](./operations/twitter-acquisition-cost-2026-11-25.md#terminal-result)

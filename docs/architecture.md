@@ -25,12 +25,14 @@ downstream JSON metadata.
 The existing EventWorkflow and candidate pipeline consume these pages; no new
 service, queue or workflow type is introduced.
 
-The local default-off [incremental live collector](./twitter-api.md#default-off-incremental-collector)
+The [incremental live collector](./twitter-api.md#incremental-collector--enabled-for-new-natural-events)
 adds pure v2 range/state transitions, three page activities and a versioned
 EventWorkflow producer. It reuses that same PostgreSQL lane and account gate;
 natural/operator purpose and enabled/disabled policy are pinned in checklist
 metadata. No search schema migration or new runtime service is added. Existing
-candidate processing and old source protocols stay intact. It is not deployed.
+candidate processing and old source protocols stay intact. It is deployed as
+`18ff63a3` for new natural events; code defaults remain off. See the
+[migration-free worker rollout](./operations/twitter-live-rollout-2026-11-26.md).
 
 The deployed source-pinned operator replay selects one exact prepared operation
 and can run its reviewed trial with global API admission off. Shared

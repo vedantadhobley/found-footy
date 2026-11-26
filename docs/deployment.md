@@ -14,6 +14,11 @@ commit.
 
 ## Compose files
 
+The [November 26 worker-only rollout](./operations/twitter-live-rollout-2026-11-26.md)
+deploys `18ff63a3` and enables `TWITTERAPI_IO_LIVE_WINDOWS_ENABLED` for new
+natural operations. It uses the existing service/replicas, unchanged schema and
+model contract, preserves the fleet image and does not redeploy API or dependencies.
+
 Both files are explicitly named — bare `docker compose` from this
 directory has no default file and errors out, preventing a typo from
 targeting prod. Every command must pass `-f docker-compose.{prod,dev}.yml`.

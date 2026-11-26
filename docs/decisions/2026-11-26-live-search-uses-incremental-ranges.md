@@ -1,7 +1,9 @@
 # Live API search uses incremental ranges and one final catch-up
 
-**Date:** November 26, 2026. **Status:** accepted for implementation;
-default off, not deployed. Tracked under
+**Date:** November 26, 2026. **Status:** deployed as `18ff63a3`, enabled for new
+natural events; code default off. The
+[rollout](../operations/twitter-live-rollout-2026-11-26.md) records the scoped
+source, unchanged schema and first natural clip. Tracked under
 [FF-114](../todo.md#ff-114--redesign-live-media-acquisition-processing-reuse-and-visibility).
 
 ## Decision

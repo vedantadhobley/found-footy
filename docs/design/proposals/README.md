@@ -7,10 +7,6 @@ work.
 
 ## Active proposals
 
-- [API-native live Twitter collection](./twitter-live-windows.md) — FF-114's
-  frozen query windows, overlap, bounded unfinished ranges, cost evidence and
-  v1-compatible implementation/test plan; November 26 policy selected and
-  implemented and locally validated default off; release remains pending.
 - [Live media discovery and reuse](./live-media-discovery.md) — FF-114's focused
   live-search cost, reusable OCR observations, source-support semantics and
   singleton-visibility design; historical backfill is deferred, with no runtime
@@ -41,6 +37,10 @@ work.
 
 ## Shipped rationale
 
+- [API-native live Twitter collection](./twitter-live-windows.md) — FF-114's
+  frozen ranges, bounded unfinished work and v1 compatibility; deployed to the
+  workers as `18ff63a3`, enabled for new natural events. Savings and full-operation
+  acceptance remain observations, not consequences of the design alone.
 - [Reversible video selection](./reversible-video-selection.md) — FF-081 direct
   selected-substitute invariant, retained own validation, atomic reselection and
   versioned workflow integration shipped with direct-support popularity as

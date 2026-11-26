@@ -43,7 +43,9 @@ decision supersedes an older target design).
   off; production behavior has not changed. The focused
   [API-native Twitter collection plan](./design/proposals/twitter-live-windows.md)
   specifies frozen windows, overlap, unfinished work and cost/recall acceptance;
-  its November 26 implementation is default off, not an enabled source policy.
+  its November 26 implementation is deployed for new natural events; the
+  [worker rollout](./operations/twitter-live-rollout-2026-11-26.md) records the
+  migration-free source and first natural clip. Code defaults remain off.
 - **Retired Python source and docs — Git history.** The old `archive/` tree
   is preserved at revision `bfcbc42`; use the retrieval guide above. The frozen
   behavioral specification remains under `docs/design/`. Neither is a supported
@@ -115,6 +117,9 @@ decision supersedes an older target design).
 
 ## Historical evidence
 
+- [Incremental Twitter rollout](./operations/twitter-live-rollout-2026-11-26.md)
+  — worker-only v2 enablement, unchanged schema/model/services, reader recovery
+  and the first natural bounded search through public clip projection.
 - [Paid Twitter acquisition review](./operations/twitter-acquisition-cost-2026-11-25.md)
   — fresh busy-event repeat retrieval, balance-versus-usage visibility, and paid
   acquisition priority while the Control revision dependency is deferred.

@@ -1,11 +1,13 @@
 # Twitter API discovery
 
-## Default-off incremental collector
+## Incremental collector — enabled for new natural events
 
-The local FF-114 implementation adds `TWITTERAPI_IO_LIVE_WINDOWS_ENABLED=false`.
-It is not deployed or enabled. The
+The FF-114 implementation defaults to `TWITTERAPI_IO_LIVE_WINDOWS_ENABLED=false`.
+Production enables it on both workers at `18ff63a3`; API remains `942f2a21`.
+The [November 26 rollout](./operations/twitter-live-rollout-2026-11-26.md)
+verified reader recovery and a first natural v2 clip. The
 [incremental-range decision](./decisions/2026-11-26-live-search-uses-incremental-ranges.md)
-supersedes the numerical draft, not the deployed v1 behavior below.
+supersedes the numerical draft. Existing v1 operations keep their behavior below.
 
 New natural operations pin either disabled policy or v2 state in the existing
 downstream JSONB. Native confirmation and legacy registration stamp natural
@@ -34,9 +36,9 @@ raw. Retained candidate text is UTF-8 bounded to 1 KiB per tweet, without droppi
 candidate identities. The complete encoded state is capped at 1.5 MiB to leave
 room below Temporal payload limits. V1 retains its existing text/cursor contract.
 
-## Deployed version-one collector
+## Retained version-one collector
 
-**State:** workers run `eaa142bd` after the
+**Prior release:** workers ran `eaa142bd` after the
 [fixture-freshness release](./operations/fixture-freshness-rollout-2026-11-24.md), retaining the
 [stage parser](./operations/espn-stage-label-rollout-2026-11-24.md) and
 [paid-pacing fix](./operations/twitterapi-paid-pacing-rollout-2026-11-24.md);

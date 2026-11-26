@@ -1,9 +1,11 @@
 # API-native live Twitter collection
 
 **Date:** November 25, 2026; policy selected November 26. **Status:** local
-implementation, default off; local gates pass, release pending, not deployed.
+implementation deployed as `18ff63a3`, enabled for new natural events; code
+default off. The [rollout record](../../operations/twitter-live-rollout-2026-11-26.md)
+owns production acceptance. Planning details below preserve implementation rationale.
 The user approved the [incremental-range policy](../../decisions/2026-11-26-live-search-uses-incremental-ranges.md),
-not production enablement. This is the
+followed by separately approved production enablement. This is the
 paid-search slice of [FF-114](../../todo.md#ff-114--redesign-live-media-acquisition-processing-reuse-and-visibility);
 the [live-media proposal](./live-media-discovery.md) retains processing and
 visibility scope. Historical replay and Control integration are deferred.

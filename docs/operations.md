@@ -16,8 +16,12 @@ clear semantic health, bypass Retry-After or transfer a fixture; production
 apply requires its own explicit approval. Its constraint/index migration was
 applied in the [November 19 schema operation](./operations/espn-schema-migration-2026-11-19.md).
 
-The [November 24 worker release](./operations/fixture-freshness-rollout-2026-11-24.md)
-is `eaa142bd`; API remains on `942f2a21`. TwitterAPI.io is enabled for new events
+The [November 26 worker release](./operations/twitter-live-rollout-2026-11-26.md)
+is `18ff63a3`; API remains on `942f2a21`. Incremental Twitter collection is enabled
+for new natural events; running v1/operator operations retain their pinned policy.
+It needs no migration and leaves OCR/Control unchanged. The earlier
+[November 24 worker release](./operations/fixture-freshness-rollout-2026-11-24.md)
+was `eaa142bd`. TwitterAPI.io remains enabled
 with 100 ms credential-shared admission; ESPN clips remain enabled in US/desktop
 context. The FF-113 metadata blank-fill at `86d77fab` and its
 [fixture-freshness follow-up](./decisions/2026-11-24-native-fixture-freshness-follows-published-inventory.md)
