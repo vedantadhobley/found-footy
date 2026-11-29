@@ -108,7 +108,8 @@ decision supersedes an older target design).
   optional ESPN media; deployed, enabled and naturally verified through publication.
 - [Exact-media vision observations](./vision-observations.md) — default-off
   shared inference, independent event verdicts, durable ownership and release gates;
-  implemented locally, not deployed or enabled.
+  cache migration applied November 29; compatible application release and
+  enablement remain pending.
 - [`testing.md`](./testing.md) — test tiers and git test gates
 - [Public repository security](./security.md) — staged/outgoing secret gates,
   scanner isolation, historical credential limits and third-party references

@@ -84,8 +84,9 @@ the current branch.
 ### FF-114 — redesign live media acquisition, processing reuse and visibility
 
 - **Status:** `confirmed`, P2 improvement/design scope. Exact-media OCR reuse
-  is implemented locally behind a default-off flag. Production migration,
-  deployment and enablement remain unapproved and have not run.
+  is implemented locally behind a default-off flag. Its separately approved
+  production migration was applied November 29 at 22:39:30 UTC; compatible
+  API/worker deployment and enablement remain unapproved and have not run.
 - **Incremental acquisition (November 26):** the user selected
   [recent frozen ranges and one final catch-up](./decisions/2026-11-26-live-search-uses-incremental-ranges.md).
   Local implementation is default off: immediate intake, one-minute cadence and
@@ -184,7 +185,9 @@ the current branch.
   and backlogged automatic Control revision tracking. Both workers' loaded
   model and sampled successful responses are `gemma-4-12b`, not 31B. Preserve
   exact media/images/contracts and independent event verdicts; prepare existing
-  reuse for its separately approved migration, compatible release and enablement.
+  reuse for its compatible release and enablement; the separately approved
+  [cache migration](./vision-observations.md#november-29-production-migration)
+  is now complete, with old application containers/configuration unchanged.
 - **Isolated acceptance:** one real 12B call produced a verified Gueye result;
   the exact copy reused it, and another event's 70-minute expectation rejected
   those same observations. One shared attempt served three evaluations; no
@@ -222,8 +225,8 @@ the current branch.
   detect an unchanged-model-name backend transition. The user accepts that limit
   for the fixed-12B release; automatic discovery, request fencing and transition
   tests are not its prerequisites. Revisit before allowing independent runtime
-  changes with automatic invalidation. Production migration and API/worker
-  release remain separate approvals. Live
+  changes with automatic invalidation. Production migration is complete;
+  API/worker release and enablement remain separate approvals. Live
   elapsed timing, bounded-query acceptance and stricter singleton policy remain
   separate switches. No new paid acceptance is included. Weighted graph
   quality, query aliases, fixture lifecycle and historical repair remain separate.

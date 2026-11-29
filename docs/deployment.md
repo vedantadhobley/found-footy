@@ -14,6 +14,12 @@ commit.
 
 ## Compose files
 
+The [November 29 OCR-cache migration](./vision-observations.md#november-29-production-migration)
+applied `20261125_01_vision_observations` without recreating any application or
+stateful service. Compatible API/worker images are prepared at `d35e5bdb`;
+deployment and reuse enablement still require separate approval. The running
+older images remain healthy but cannot pass the new ledger on a future restart.
+
 The [November 29 support-only rollout](./operations/twitter-cadence-support-rollout-2026-11-29.md)
 deployed `e2ff7779` to both workers with no migration or initial dotenv change.
 The separately approved configuration-only reload then activated

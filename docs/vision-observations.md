@@ -2,8 +2,9 @@
 
 ## Status and boundary
 
-FF-114's observation-reuse slice is implemented locally and default off. It is
-not migrated, deployed or enabled in production. The broader
+FF-114's observation-reuse slice is implemented locally and default off. Its
+production migration was applied on November 29 at **22:39:30 UTC**; compatible
+API/worker deployment and reuse enablement remain pending. The broader
 [live-media proposal](./design/proposals/live-media-discovery.md) still owns
 unimplemented acquisition, support and visibility work.
 
@@ -20,8 +21,8 @@ retains the later independent-model-transition design. Same-name runtime changes
 are not detected automatically. Before a planned inference-affecting change,
 drain affected observation work and change the epoch on both workers. Disabling
 new reuse alone does not invalidate already-pinned work. Reuse mechanics already
-exist; separately approved production migration/deployment/enablement remain
-outstanding.
+exist; the separately approved migration is complete, while application
+deployment and enablement still need approval.
 
 This adds no service, scheduler, queue or inference model. Search queries,
 cadence, request budgets, downloads, media fingerprinting, dHash matching,
@@ -148,7 +149,8 @@ Before production activation:
    proposed workers, and accept the fixed-model/manual-invalidation limitation.
 2. Prepare API, worker and compatible rollback images. The verifier rejects
    unknown newer migrations; additive SQL does not make old binaries valid rollbacks.
-3. Obtain separate approval for production migration and deployment.
+3. Production migration was separately approved and applied November 29;
+   obtain approval for the compatible API/worker deployment.
 4. Obtain approval for configuration/enablement and bounded acceptance. Compare
    real requests, hits/joins, goal verdicts and publication behavior.
 
@@ -177,12 +179,41 @@ API and both workers require compatible binaries after migration. Prior images
 are not valid post-migration restart/rollback binaries; disable new reuse on
 the compatible release if necessary while already-pinned work drains.
 
-Production migration, API/worker recreation and enablement remain unapproved.
+The subsequently approved migration is recorded below. API/worker recreation
+and enablement remain unapproved.
 Proposed activation uses `VISION_REUSE_ENABLED=true` and local epoch
 `gemma-4-12b-fixed-v1`, preserving all other loaded values, including Twitter
 cadence. Twitter/VNC, frontend, operator UI, Garage and Temporal are outside
 the rollout. Private preparation logs and terminal result remain under
 `/tmp/found-footy-ocr-release.XOjIUq/`; this temporary directory is not an archive.
+
+### November 29 production migration
+
+The user approved only the cache migration after reviewing its exact scope.
+Repository-owned `make migrate-prod` completed at **22:39:31 UTC**, from clean
+commit `d6ed002b4cf069815434f77a2a9d36d606bb7436`. Its runtime and migration
+sources are identical to the prepared `d35e5bdb` images; the intervening commit
+only records preparation. The command applied exactly
+`20261125_01_vision_observations.sql`, committed at **22:39:30 UTC**.
+
+Postflight verified schema hash
+`b1d34398bea420784053807296570a6f869106aa2165aaf8cc16eb3d127fb64c`, the
+observation table, both nullable candidate columns, validated constraints and
+enabled terminal-reference trigger. The observation table remains empty.
+All 13,243 existing version-one validation records remain present; no fixture,
+clip, hash or event identity rewrite was part of this migration.
+
+The migration dotenv DSN matched both workers before execution. No long-running
+database transaction was present at preflight. All protected container IDs,
+images, start times and restart counts remained unchanged, as did the private
+dotenv. Both workers and API returned HTTP 200 from `/healthz` after the change.
+
+Workers still run `e2ff7779` and API still runs `942f2a21`; OCR reuse remains off.
+These pre-migration images cannot pass the new ledger on a future restart.
+Next is a separately approved API/worker-only rollout of the compatible prepared
+images, followed by explicit enablement. Do not restart the old images, change
+Control, enable reuse or recreate adjacent services under the migration approval.
+Private command/preflight/postflight evidence is beside the preparation logs.
 
 ### November 25 implementation verification
 

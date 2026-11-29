@@ -36,7 +36,8 @@ New decisions after the frozen archive:
   — accepted FF-114 design constraint: exact media plus identical sampled
   inputs/vision contract; never dHash or sampled-frame coincidence alone;
   implemented locally default off, with durable shared attempts and independent
-  event evidence; production migration, release and activation remain pending.
+  event evidence; production migration applied, application release and activation
+  remain pending.
 - [Native fixture freshness follows the published inventory](./2026-11-24-native-fixture-freshness-follows-published-inventory.md)
   — FF-113 removes the hidden refresh horizon and shares guarded schedule writes
   with rediscovery; bounded concurrency and live/played protection remain, deployed.
