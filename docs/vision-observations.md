@@ -154,6 +154,36 @@ Before production activation:
 
 Historical replay, rescoring, deletion and visibility changes are not included.
 
+### November 29 release preparation
+
+Fixed-model policy and its manual-epoch regression are committed as
+`d35e5bdb75dc0ae03bed697b8b8b72a1d3bb5f10`. Mandatory staged/tree secret scans,
+formatting, module metadata, vet, lint and short tests passed across the
+repository's Go modules. The prepared worker and API images use that exact SHA
+and build time **22:08:17 UTC**; preparation completed at **22:08:55 UTC**.
+
+Focused real PostgreSQL tests passed for shared observations, retry/ownership
+budgets, cancellation, migration reapplication/drift, transactional rollback
+and v2 evidence surviving generic-observation purge. These were disposable
+databases, not production. The existing non-root worker permission smoke passed.
+The source remained clean and unchanged during preparation; no live model or
+paid-provider request ran.
+
+Read-only production preflight found the ledger ends at
+`20261122_01_twitter_api_request_gate`, with no observation table or candidate
+observation columns. The only pending migration is
+`20261125_01_vision_observations.sql`; its hash matches the fresh schema snapshot.
+API and both workers require compatible binaries after migration. Prior images
+are not valid post-migration restart/rollback binaries; disable new reuse on
+the compatible release if necessary while already-pinned work drains.
+
+Production migration, API/worker recreation and enablement remain unapproved.
+Proposed activation uses `VISION_REUSE_ENABLED=true` and local epoch
+`gemma-4-12b-fixed-v1`, preserving all other loaded values, including Twitter
+cadence. Twitter/VNC, frontend, operator UI, Garage and Temporal are outside
+the rollout. Private preparation logs and terminal result remain under
+`/tmp/found-footy-ocr-release.XOjIUq/`; this temporary directory is not an archive.
+
 ### November 25 implementation verification
 
 `make check-short` passed across all Go modules. The initial `make test` passed
