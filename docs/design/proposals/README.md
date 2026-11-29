@@ -9,8 +9,8 @@ work.
 
 - [Configurable Twitter cadence](./twitter-live-cadence.md) — FF-114's
   comma-separated elapsed-minute schedule, frozen ranges, policy pinning,
-  old-v2 compatibility and scoped activation; implemented locally, blank by
-  default, with production rollout and configuration activation pending.
+  old-v2 compatibility and scoped activation; support deployed as `e2ff7779`,
+  blank by default, with configuration activation pending.
 - [Live media discovery and reuse](./live-media-discovery.md) — FF-114's focused
   live-search cost, reusable OCR observations, source-support semantics and
   singleton-visibility design; historical backfill is deferred, with no runtime

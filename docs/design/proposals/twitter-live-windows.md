@@ -78,8 +78,8 @@ The [configurable-cadence plan](./twitter-live-cadence.md) records the user's
 later candidate `0,1,2,4,6,9,12,16,20`, with the last entry as the full-period
 catch-up. The user subsequently approved local implementation of the CSV
 setting, stable per-operation policy, old-v2 compatibility and T+22m request
-cutoff. It is implemented with an empty default; no deployment or production
-activation is approved by that implementation request.
+cutoff. Support is deployed as `e2ff7779` after separate approval, with the setting
+still empty; the proposed cadence is not activated.
 
 The [November 28 follow-up](../../operations/twitter-window-value-2026-11-27.md#november-28-newer-cohort-and-cadence-comparison)
 compares early minute-spaced heads followed by two-minute ranges as the next

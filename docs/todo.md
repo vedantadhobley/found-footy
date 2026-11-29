@@ -125,8 +125,11 @@ the current branch.
   operations own their offsets, while old policy/query/cursor recovery stays
   pinned and retries remain independent of search gaps. This narrower slice
   does not require targeted-repair revival. The
-  [decision](./decisions/2026-11-28-live-search-pins-minute-schedules.md) keeps
-  production rollout and explicit configuration activation pending.
+  [decision](./decisions/2026-11-28-live-search-pins-minute-schedules.md) records
+  the [support-only rollout](./operations/twitter-cadence-support-rollout-2026-11-29.md)
+  as `e2ff7779`, with schema, dotenv and protected services unchanged. The CSV
+  remains unset; explicit configuration activation and natural acceptance are
+  still pending.
   Include [pre-download media metadata](./design/proposals/live-media-discovery.md#november-27-pre-download-provider-metadata):
   current decoding drops richer fields, known-duration checks depend on dimensions,
   and the legacy resolver can mix metadata/variants across attachments. Validate

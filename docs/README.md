@@ -48,7 +48,7 @@ decision supersedes an older target design).
   migration-free source and first natural clip. Code defaults remain off.
   The [configurable-cadence plan](./design/proposals/twitter-live-cadence.md)
   records comma-separated elapsed-minute offsets and old-policy recovery;
-  implemented locally with an empty default, not deployed or enabled.
+  support is deployed with an empty default; the new cadence is not activated.
 - **Retired Python source and docs — Git history.** The old `archive/` tree
   is preserved at revision `bfcbc42`; use the retrieval guide above. The frozen
   behavioral specification remains under `docs/design/`. Neither is a supported
@@ -120,6 +120,9 @@ decision supersedes an older target design).
 
 ## Historical evidence
 
+- [Twitter cadence support rollout](./operations/twitter-cadence-support-rollout-2026-11-29.md)
+  — worker-only `e2ff7779`, unchanged schema/configuration and protected services;
+  new cadence activation remains separately approved work.
 - [Overlap and catch-up value](./operations/twitter-window-value-2026-11-27.md)
   — reconciled completed v2 receipts, accepted-source/variant contribution,
   shorter-overlap counterfactuals and old-revisit versus new-tail cost.

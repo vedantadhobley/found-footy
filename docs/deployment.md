@@ -14,6 +14,11 @@ commit.
 
 ## Compose files
 
+The [November 29 support-only rollout](./operations/twitter-cadence-support-rollout-2026-11-29.md)
+deploys `e2ff7779` to both workers with no migration or dotenv change. The new
+minute schedule remains unset; activation is a separate approved step. API,
+Twitter/VNC, stateful services and Control were not recreated.
+
 The [November 26 worker-only rollout](./operations/twitter-live-rollout-2026-11-26.md)
 deploys `18ff63a3` and enables `TWITTERAPI_IO_LIVE_WINDOWS_ENABLED` for new
 natural operations. It uses the existing service/replicas, unchanged schema and
@@ -147,7 +152,7 @@ credential was saved privately and loaded through an approved worker-only
 recreation on November 24; its worker-owned
 `TWITTERAPI_IO_*` settings are in `.env.example`. No production Compose file
 changed. The local optional `TWITTERAPI_IO_LIVE_SEARCH_MINUTES` extension remains
-blank/unset and undeployed; its
+blank/unset despite the support-only worker rollout; its
 [decision](./decisions/2026-11-28-live-search-pins-minute-schedules.md) requires
 compatible readers on both workers before activation. Later cadence-only changes
 need an approved environment edit and worker reload, not a new build; existing

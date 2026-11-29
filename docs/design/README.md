@@ -61,7 +61,8 @@ fixture-freshness slices are deployed; wider proposals authorize no runtime roll
 The current focused [live-media design](./proposals/live-media-discovery.md)
 records FF-114's paid acquisition, OCR demand/reuse and support/visibility review.
 The [optional minute-schedule slice](./proposals/twitter-live-cadence.md) is
-implemented locally after separate approval; production activation is pending.
+deployed as support-only `e2ff7779` after separate approval; its setting remains
+unset and explicit cadence activation is pending.
 Wider design/measurement remains separate, and historical replay is deferred.
 
 [`proposals/README.md`](./proposals/README.md) classifies every proposal as an

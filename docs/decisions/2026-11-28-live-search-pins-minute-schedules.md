@@ -1,7 +1,8 @@
 # Live search pins explicit elapsed-minute schedules
 
-**Date:** November 28, 2026. **Status:** implemented locally, opt-in; not
-deployed. The production environment remains on the fixed cadence selected
+**Date:** November 28, 2026. **Status:** support deployed as `e2ff7779` in the
+[November 29 rollout](../operations/twitter-cadence-support-rollout-2026-11-29.md),
+but the setting remains unset. The production environment retains the fixed cadence selected
 in the [incremental-range decision](./2026-11-26-live-search-uses-incremental-ranges.md).
 Tracked under [FF-114](../todo.md#ff-114--redesign-live-media-acquisition-processing-reuse-and-visibility).
 

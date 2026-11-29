@@ -3,7 +3,9 @@
 ## Incremental collector — enabled for new natural events
 
 The FF-114 implementation defaults to `TWITTERAPI_IO_LIVE_WINDOWS_ENABLED=false`.
-Production enables it on both workers at `18ff63a3`; API remains `942f2a21`.
+Production enables it on both workers, now running `e2ff7779`; API remains
+`942f2a21`. The [support-only rollout](./operations/twitter-cadence-support-rollout-2026-11-29.md)
+preserves the fixed policy because its new CSV setting remains unset.
 The [November 26 rollout](./operations/twitter-live-rollout-2026-11-26.md)
 verified reader recovery and a first natural v2 clip. The
 [incremental-range decision](./decisions/2026-11-26-live-search-uses-incremental-ranges.md)
@@ -36,7 +38,7 @@ raw. Retained candidate text is UTF-8 bounded to 1 KiB per tweet, without droppi
 candidate identities. The complete encoded state is capped at 1.5 MiB to leave
 room below Temporal payload limits. V1 retains its existing text/cursor contract.
 
-### Configurable cadence — local, not deployed
+### Configurable cadence — support deployed, not activated
 
 The [minute-schedule decision](./decisions/2026-11-28-live-search-pins-minute-schedules.md)
 adds worker-owned `TWITTERAPI_IO_LIVE_SEARCH_MINUTES`. Blank/unset retains the
@@ -57,7 +59,8 @@ initial zero, more than twenty entries or a final offset outside 15–30 minutes
 fail worker validation. The API and other binaries do not parse this setting.
 After compatible readers are deployed to both workers, future schedule changes
 need an environment edit and approved worker reload, not an image rebuild.
-No production configuration or release changed with the local implementation.
+The support-only worker rollout deployed the implementation without changing
+production configuration. Activating an explicit schedule is still pending.
 
 ## Retained version-one collector
 
@@ -121,7 +124,7 @@ below remain unchanged.
 
 The [API-native collection design](./design/proposals/twitter-live-windows.md)
 superseded this historical v1 baseline in the November 26 rollout described
-above. Its separate configurable-cadence extension is local and unshipped;
+above. Its separate configurable-cadence support is now deployed but unset;
 the fixed production policy and retained v1 histories are not changed by it.
 
 On November 24 the user forwarded a provider incident notice: recent search

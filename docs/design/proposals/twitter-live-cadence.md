@@ -1,8 +1,9 @@
 # Configurable elapsed-minute Twitter search schedule
 
-**Date:** November 28, 2026. **Status:** implemented and verified locally after
-the user approved the planned slice. The optional setting defaults empty;
-no production environment, schema or deployment changed. Track this slice under
+**Date:** November 28, 2026. **Status:** implemented and verified; support deployed
+in the [November 29 rollout](../../operations/twitter-cadence-support-rollout-2026-11-29.md)
+as `e2ff7779`, with the setting still unset. No production environment or schema
+changed. Explicit schedule activation remains pending. Track this slice under
 [FF-114](../../todo.md#ff-114--redesign-live-media-acquisition-processing-reuse-and-visibility).
 The [current collector ledger](../../twitter-api.md) owns deployed behavior;
 the [incremental-range design](./twitter-live-windows.md) preserves its rationale.
@@ -70,7 +71,7 @@ The public example is the candidate configuration, not an automatically enabled
 new code default. No production environment edit is authorized by the local
 implementation approval. The
 [decision](../../decisions/2026-11-28-live-search-pins-minute-schedules.md) and
-[collector ledger](../../twitter-api.md#configurable-cadence--local-not-deployed)
+[collector ledger](../../twitter-api.md#configurable-cadence--support-deployed-not-activated)
 record the implementation and remaining release boundary.
 
 ## Frozen query geometry

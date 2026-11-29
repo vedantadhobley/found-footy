@@ -16,8 +16,11 @@ clear semantic health, bypass Retry-After or transfer a fixture; production
 apply requires its own explicit approval. Its constraint/index migration was
 applied in the [November 19 schema operation](./operations/espn-schema-migration-2026-11-19.md).
 
-The [November 26 worker release](./operations/twitter-live-rollout-2026-11-26.md)
-is `18ff63a3`; API remains on `942f2a21`. Incremental Twitter collection is enabled
+The [November 29 worker release](./operations/twitter-cadence-support-rollout-2026-11-29.md)
+is `e2ff7779`; API remains on `942f2a21`. Schedule support is deployed but its
+CSV is still unset, so the fixed cadence remains. The
+[November 26 release](./operations/twitter-live-rollout-2026-11-26.md)
+enabled incremental Twitter collection
 for new natural events; running v1/operator operations retain their pinned policy.
 It needs no migration and leaves OCR/Control unchanged. The earlier
 [November 24 worker release](./operations/fixture-freshness-rollout-2026-11-24.md)
