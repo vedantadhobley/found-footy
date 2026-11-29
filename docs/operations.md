@@ -17,8 +17,9 @@ apply requires its own explicit approval. Its constraint/index migration was
 applied in the [November 19 schema operation](./operations/espn-schema-migration-2026-11-19.md).
 
 The [November 29 worker release](./operations/twitter-cadence-support-rollout-2026-11-29.md)
-is `e2ff7779`; API remains on `942f2a21`. Schedule support is deployed but its
-CSV is still unset, so the fixed cadence remains. The
+is `e2ff7779`; API remains on `942f2a21`. The separately approved CSV activation
+uses `0,1,2,4,6,9,12,16,20` for new natural operations; running events keep their
+pinned policy. The
 [November 26 release](./operations/twitter-live-rollout-2026-11-26.md)
 enabled incremental Twitter collection
 for new natural events; running v1/operator operations retain their pinned policy.

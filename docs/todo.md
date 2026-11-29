@@ -128,8 +128,9 @@ the current branch.
   [decision](./decisions/2026-11-28-live-search-pins-minute-schedules.md) records
   the [support-only rollout](./operations/twitter-cadence-support-rollout-2026-11-29.md)
   as `e2ff7779`, with schema, dotenv and protected services unchanged. The CSV
-  remains unset; explicit configuration activation and natural acceptance are
-  still pending.
+  was separately activated as `0,1,2,4,6,9,12,16,20` on the same image at
+  17:23:39 UTC November 29. The seven existing discoveries retained their saved
+  policies; natural timing, cost and clip-coverage acceptance remain pending.
   Include [pre-download media metadata](./design/proposals/live-media-discovery.md#november-27-pre-download-provider-metadata):
   current decoding drops richer fields, known-duration checks depend on dimensions,
   and the legacy resolver can mix metadata/variants across attachments. Validate

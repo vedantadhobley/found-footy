@@ -16,7 +16,8 @@ New decisions after the frozen archive:
 
 - [Live search pins elapsed-minute schedules](./2026-11-28-live-search-pins-minute-schedules.md)
   — optional CSV offsets, one final wide query, independent retries and retained
-  old-policy recovery; support deployed as `e2ff7779`, cadence still unset.
+  old-policy recovery; support deployed as `e2ff7779`, with explicit cadence
+  activated for new natural operations after separate approval.
 - [Live search uses incremental ranges](./2026-11-26-live-search-uses-incremental-ranges.md)
   — one-minute cadence/overlap, frozen queries and one final whole-period catch-up;
   deployed as `18ff63a3` for new natural events; code default off.

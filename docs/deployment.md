@@ -15,8 +15,9 @@ commit.
 ## Compose files
 
 The [November 29 support-only rollout](./operations/twitter-cadence-support-rollout-2026-11-29.md)
-deploys `e2ff7779` to both workers with no migration or dotenv change. The new
-minute schedule remains unset; activation is a separate approved step. API,
+deployed `e2ff7779` to both workers with no migration or initial dotenv change.
+The separately approved configuration-only reload then activated
+`0,1,2,4,6,9,12,16,20` on the same image. API,
 Twitter/VNC, stateful services and Control were not recreated.
 
 The [November 26 worker-only rollout](./operations/twitter-live-rollout-2026-11-26.md)
@@ -151,13 +152,13 @@ it does not change the default release script's VNC behavior below.
 credential was saved privately and loaded through an approved worker-only
 recreation on November 24; its worker-owned
 `TWITTERAPI_IO_*` settings are in `.env.example`. No production Compose file
-changed. The local optional `TWITTERAPI_IO_LIVE_SEARCH_MINUTES` extension remains
-blank/unset despite the support-only worker rollout; its
+changed. `TWITTERAPI_IO_LIVE_SEARCH_MINUTES` is now explicitly
+`0,1,2,4,6,9,12,16,20` after a separately approved configuration-only reload; its
 [decision](./decisions/2026-11-28-live-search-pins-minute-schedules.md) requires
 compatible readers on both workers before activation. Later cadence-only changes
 need an approved environment edit and worker reload, not a new build; existing
-events retain their recorded policy. No production state changed with this
-implementation. Migration
+events retain their recorded policy. Only the schedule assignment and worker
+containers changed during activation. Migration
 `20261122_01_twitter_api_request_gate` adds one credential-scoped admission
 table; page progress uses existing checklist metadata. The separately approved
 migration was applied and verified on November 24; see the

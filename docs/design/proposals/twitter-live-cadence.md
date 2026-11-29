@@ -2,8 +2,9 @@
 
 **Date:** November 28, 2026. **Status:** implemented and verified; support deployed
 in the [November 29 rollout](../../operations/twitter-cadence-support-rollout-2026-11-29.md)
-as `e2ff7779`, with the setting still unset. No production environment or schema
-changed. Explicit schedule activation remains pending. Track this slice under
+as `e2ff7779`, then separately activated with `0,1,2,4,6,9,12,16,20` for new
+natural operations. The code default remains empty and no schema changed.
+Natural timing/cost/coverage acceptance remains pending. Track this slice under
 [FF-114](../../todo.md#ff-114--redesign-live-media-acquisition-processing-reuse-and-visibility).
 The [current collector ledger](../../twitter-api.md) owns deployed behavior;
 the [incremental-range design](./twitter-live-windows.md) preserves its rationale.
@@ -71,7 +72,7 @@ The public example is the candidate configuration, not an automatically enabled
 new code default. No production environment edit is authorized by the local
 implementation approval. The
 [decision](../../decisions/2026-11-28-live-search-pins-minute-schedules.md) and
-[collector ledger](../../twitter-api.md#configurable-cadence--support-deployed-not-activated)
+[collector ledger](../../twitter-api.md#configurable-cadence)
 record the implementation and remaining release boundary.
 
 ## Frozen query geometry

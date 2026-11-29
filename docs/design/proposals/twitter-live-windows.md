@@ -4,6 +4,10 @@
 implementation deployed as `18ff63a3`, enabled for new natural events; code
 default off. The [rollout record](../../operations/twitter-live-rollout-2026-11-26.md)
 owns production acceptance. Planning details below preserve implementation rationale.
+The [November 29 rollout](../../operations/twitter-cadence-support-rollout-2026-11-29.md)
+subsequently deployed `e2ff7779` and activated the explicit
+`0,1,2,4,6,9,12,16,20` schedule for new natural operations. The fixed numerical
+policy below remains retained history/default, not the newly configured schedule.
 The user approved the [incremental-range policy](../../decisions/2026-11-26-live-search-uses-incremental-ranges.md),
 followed by separately approved production enablement. This is the
 paid-search slice of [FF-114](../../todo.md#ff-114--redesign-live-media-acquisition-processing-reuse-and-visibility);
@@ -78,8 +82,8 @@ The [configurable-cadence plan](./twitter-live-cadence.md) records the user's
 later candidate `0,1,2,4,6,9,12,16,20`, with the last entry as the full-period
 catch-up. The user subsequently approved local implementation of the CSV
 setting, stable per-operation policy, old-v2 compatibility and T+22m request
-cutoff. Support is deployed as `e2ff7779` after separate approval, with the setting
-still empty; the proposed cadence is not activated.
+cutoff. Support is deployed as `e2ff7779` and the setting was activated for new
+natural operations after a separate approved configuration-only reload.
 
 The [November 28 follow-up](../../operations/twitter-window-value-2026-11-27.md#november-28-newer-cohort-and-cadence-comparison)
 compares early minute-spaced heads followed by two-minute ranges as the next

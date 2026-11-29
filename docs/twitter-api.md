@@ -4,8 +4,9 @@
 
 The FF-114 implementation defaults to `TWITTERAPI_IO_LIVE_WINDOWS_ENABLED=false`.
 Production enables it on both workers, now running `e2ff7779`; API remains
-`942f2a21`. The [support-only rollout](./operations/twitter-cadence-support-rollout-2026-11-29.md)
-preserves the fixed policy because its new CSV setting remains unset.
+`942f2a21`. The [November 29 rollout](./operations/twitter-cadence-support-rollout-2026-11-29.md)
+deployed support first, then activated `0,1,2,4,6,9,12,16,20` for new natural
+operations at 17:23:39 UTC. Existing operations retain their saved policy.
 The [November 26 rollout](./operations/twitter-live-rollout-2026-11-26.md)
 verified reader recovery and a first natural v2 clip. The
 [incremental-range decision](./decisions/2026-11-26-live-search-uses-incremental-ranges.md)
@@ -18,7 +19,7 @@ operator operations cannot upgrade. `ff-114-twitter-live-windows-v1` preserves o
 Temporal commands. `StartTwitterLiveSearch`, `FetchTwitterLivePage` and
 `AckTwitterLivePage` reuse shared admission and the immediate candidate consumer.
 
-The policy starts immediately, then queries recent frozen ranges every minute
+The retained fixed policy starts immediately, then queries recent frozen ranges every minute
 through fifteen minutes, with one minute of overlap. One full-period catch-up
 starts at eighteen minutes; requests stop by twenty. Every query pins both Unix
 bounds and its own cursor. Normal windows cap at ten pages; catch-up may use the
@@ -38,11 +39,11 @@ raw. Retained candidate text is UTF-8 bounded to 1 KiB per tweet, without droppi
 candidate identities. The complete encoded state is capped at 1.5 MiB to leave
 room below Temporal payload limits. V1 retains its existing text/cursor contract.
 
-### Configurable cadence — support deployed, not activated
+### Configurable cadence
 
 The [minute-schedule decision](./decisions/2026-11-28-live-search-pins-minute-schedules.md)
 adds worker-owned `TWITTERAPI_IO_LIVE_SEARCH_MINUTES`. Blank/unset retains the
-deployed fixed policy. For example, `0,1,2,4,6,9,12,16,20` creates nine
+fixed default policy. Production uses `0,1,2,4,6,9,12,16,20`, which creates nine
 opportunities: an immediate initial range, seven recent ranges and one final
 full-period query at minute twenty. Existing two-minute grace sets the new-send
 cutoff at twenty-two; already-owned receipts and candidate processing still drain.
@@ -59,8 +60,10 @@ initial zero, more than twenty entries or a final offset outside 15–30 minutes
 fail worker validation. The API and other binaries do not parse this setting.
 After compatible readers are deployed to both workers, future schedule changes
 need an environment edit and approved worker reload, not an image rebuild.
-The support-only worker rollout deployed the implementation without changing
-production configuration. Activating an explicit schedule is still pending.
+After the support-only rollout, the separately approved configuration-only
+reload activated that list on both workers without rebuilding. The initial
+seven active discoveries retained their old policies; natural new-policy
+timing, clip coverage and cost acceptance remain to be observed.
 
 ## Retained version-one collector
 
@@ -124,8 +127,8 @@ below remain unchanged.
 
 The [API-native collection design](./design/proposals/twitter-live-windows.md)
 superseded this historical v1 baseline in the November 26 rollout described
-above. Its separate configurable-cadence support is now deployed but unset;
-the fixed production policy and retained v1 histories are not changed by it.
+above. Configurable cadence is now active for new natural operations;
+already-recorded fixed policies and retained v1 histories are not rewritten.
 
 On November 24 the user forwarded a provider incident notice: recent search
 503s were acknowledged, recent recovery was reported at 98–99% success, and
