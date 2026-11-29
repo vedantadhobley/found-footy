@@ -52,7 +52,10 @@ PostgreSQL/Temporal test harness, real ffmpeg and one retained clip. It requires
 `FF_VISION_REUSE_LIVE=1` plus explicit local-media/gateway inputs, otherwise it
 skips; its client permits at most one inference. The
 [bounded acceptance result](./vision-observations.md#november-25-isolated-public-gateway-acceptance)
-separates real inference/reuse proof from the unresolved Control revision gate.
+separates real inference/reuse proof from automatic Control revision tracking,
+now deferred under the [fixed-12B policy](./decisions/2026-11-29-ocr-reuse-assumes-fixed-12b.md).
+Policy regressions verify a manual epoch can qualify the unchanged 12B path
+and that changing it changes the contract without a live gateway call.
 It is not part of normal gates and never loads production configuration.
 
 The [native fixture-freshness regressions](./decisions/2026-11-24-native-fixture-freshness-follows-published-inventory.md)

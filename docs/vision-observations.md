@@ -8,15 +8,20 @@ not migrated, deployed or enabled in production. The broader
 unimplemented acquisition, support and visibility work.
 
 `VISION_REUSE_ENABLED=false` preserves ordinary `ValidateClip` processing.
-Activation also requires `VISION_REUSE_MODEL_REVISION`: an owner-approved
-effective inference-contract revision, not Control's public API schema version.
-Control must agree how that revision changes before enablement. The
-[Control-owner handoff](./design/audits/control-ocr-observation-revision-handoff-2026-11-25.md)
-records the live catalog gap and the required discovery/actual-request agreement;
-the current manual FF value is not independent proof of the served revision.
-The user chose [independent Control model changes](./decisions/2026-11-25-model-revisions-follow-control.md);
-automatic revision discovery/request identity is therefore required, not manual
-coordinated bumps. That consumer integration remains unimplemented.
+Activation also requires `VISION_REUSE_MODEL_REVISION`: an explicit local cache
+epoch, not Control's public API schema version or proof of the served runtime.
+The user selected the [fixed-12B policy](./decisions/2026-11-29-ocr-reuse-assumes-fixed-12b.md)
+on November 29: assume `gemma-4-12b` remains unchanged and backlog automatic
+Control revision discovery/request binding. Use the existing manual-epoch path;
+no Control change is a prerequisite for this limited release.
+
+The [Control-owner handoff](./design/audits/control-ocr-observation-revision-handoff-2026-11-25.md)
+retains the later independent-model-transition design. Same-name runtime changes
+are not detected automatically. Before a planned inference-affecting change,
+drain affected observation work and change the epoch on both workers. Disabling
+new reuse alone does not invalidate already-pinned work. Reuse mechanics already
+exist; separately approved production migration/deployment/enablement remain
+outstanding.
 
 This adds no service, scheduler, queue or inference model. Search queries,
 cadence, request budgets, downloads, media fingerprinting, dHash matching,
@@ -29,7 +34,7 @@ An observation key requires all three:
 1. Full exact-media identity: the existing versioned encoded-media fingerprint,
    or raw whole-file MD5 when that fingerprint is absent.
 2. SHA-256 digests and MIME types of the three actual ordered JPEG inputs.
-3. The effective gateway namespace, model, approved revision, prompt, response
+3. The effective gateway namespace, model, configured cache epoch, prompt, response
    schema, request controls, sampler and decoder contracts.
 
 dHash matches, graph paths, partial overlap and coincident sample images from
@@ -139,7 +144,8 @@ not authorize running the migration.
 
 Before production activation:
 
-1. Review validation and agree Control's revision/invalidation contract.
+1. Review validation, pin `gemma-4-12b` and an explicit cache epoch on both
+   proposed workers, and accept the fixed-model/manual-invalidation limitation.
 2. Prepare API, worker and compatible rollback images. The verifier rejects
    unknown newer migrations; additive SQL does not make old binaries valid rollbacks.
 3. Obtain separate approval for production migration and deployment.

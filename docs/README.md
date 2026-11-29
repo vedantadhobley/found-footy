@@ -40,7 +40,9 @@ decision supersedes an older target design).
   Its focused next slice is the [live-media design](./design/proposals/live-media-discovery.md)
   — paid live search, OCR reuse, support semantics and singleton visibility;
   historical backfill is deferred. Exact-media OCR reuse is implemented default
-  off; production behavior has not changed. The focused
+  off; the [fixed-12B decision](./decisions/2026-11-29-ocr-reuse-assumes-fixed-12b.md)
+  defers automatic Control revision tracking, not exact-input checks. Production
+  behavior has not changed. The focused
   [API-native Twitter collection plan](./design/proposals/twitter-live-windows.md)
   specifies frozen windows, overlap, unfinished work and cost/recall acceptance;
   its November 26 implementation is deployed for new natural events; the

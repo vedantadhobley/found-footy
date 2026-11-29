@@ -41,7 +41,10 @@ under these same constraints; infrastructure failures are not observations.
 Tests must prove that matching dHashes or matching sampled images cannot
 authorize reuse across distinct exact identities, and that exact media plus
 changed sample inputs/contract also misses. Existing provenance, durable
-ownership, recovery and Control revision requirements remain.
+ownership and recovery requirements remain. The
+[fixed-12B decision](./2026-11-29-ocr-reuse-assumes-fixed-12b.md) now governs
+revision handling: the initial release accepts a manual cache epoch;
+automatic Control revision tracking is deferred.
 
 ## November 25 implementation
 
@@ -53,6 +56,7 @@ owners and joiners; Control still owns shared inference admission.
 
 Terminal candidate writes release pending references atomically. Evidence v2
 embeds the original observation and this event's separate evaluation; v1 stays
-valid. Default-off and legacy histories retain `ValidateClip`. Activation must
-wait for Control's explicit effective-model revision/invalidation agreement;
-a public API schema version is insufficient.
+valid. Default-off and legacy histories retain `ValidateClip`. The original
+activation requirement was Control-owned effective revision/invalidation;
+the November 29 decision replaces that prerequisite with an explicitly fixed
+12B/manual-epoch policy. A public API schema version is still not a model revision.

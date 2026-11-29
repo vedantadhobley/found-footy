@@ -14,6 +14,10 @@ its historical heading anchors valid.
 
 New decisions after the frozen archive:
 
+- [OCR reuse assumes a fixed 12B deployment](./2026-11-29-ocr-reuse-assumes-fixed-12b.md)
+  — defer automatic Control revision tracking; use the existing manual cache
+  epoch under an explicit fixed-model assumption, preserving exact inputs and
+  independent event verdicts; production release remains pending.
 - [Live search pins elapsed-minute schedules](./2026-11-28-live-search-pins-minute-schedules.md)
   — optional CSV offsets, one final wide query, independent retries and retained
   old-policy recovery; support deployed as `e2ff7779`, with explicit cadence
@@ -25,8 +29,8 @@ New decisions after the frozen archive:
   — fifteen minutes is a minimum, not a cutoff or fixed call count; longer
   cost-efficient coverage is welcome, with numerical policy/implementation pending.
 - [OCR reuse follows independently managed Control revisions](./2026-11-25-model-revisions-follow-control.md)
-  — Control may change 12B independently; automatic discovery/request identity
-  is required, and manual coordinated revision bumps are not an activation option.
+  — deferred automatic discovery/request identity for independent model changes;
+  its immediate activation requirement is superseded by the fixed-12B decision.
 
 - [OCR reuse requires exact media identity](./2026-11-24-ocr-reuse-requires-exact-media.md)
   — accepted FF-114 design constraint: exact media plus identical sampled

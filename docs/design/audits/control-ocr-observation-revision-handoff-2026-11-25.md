@@ -1,5 +1,14 @@
 # Control handoff: effective inference revision for OCR reuse
 
+## Status — deferred
+
+On November 29 the user backlogged this cross-project contract and selected the
+[fixed-12B/manual-epoch policy](../../decisions/2026-11-29-ocr-reuse-assumes-fixed-12b.md)
+for initial reuse activation. The requirements below preserve the future design
+for independent model transitions; they are no longer a release prerequisite
+under that explicit assumption. No Control change is requested by the current
+Found Footy slice.
+
 ## Request and authority
 
 Control must own an effective inference-revision contract before Found Footy
@@ -61,6 +70,26 @@ the locally declared revision. A backend change under the same model ID and
 unchanged FF environment remains invisible. Merely adding catalog metadata in
 Control will not close this gap without consumer integration and transition
 semantics.
+
+## November 29 resumption check
+
+The user selected exact-media OCR reuse as the next processing priority after
+activating the configurable Twitter cadence. This resumes the existing slice;
+it does not call for another cache implementation or authorize Control changes.
+
+At **19:47:48 UTC**, a read-only public `/v1/models` GET still returned
+`gemma-4-12b` with model identity, workload, contract version and capabilities,
+but no effective inference revision. Scoped inspection of the current Control
+gateway and caller-facing contract found no expected/served revision binding.
+The Control checkout also contains unrelated uncommitted work; it was not edited.
+
+At that check, the producer contract remained the next dependency. The existing FF cache,
+ownership and independent event-evaluation tests are not missing; automatic
+revision discovery, actual-request binding and transition handling remain
+unimplemented. Do not substitute a fabricated revision, a public schema version
+or a cache TTL. No inference, migration, deployment or production change ran
+during this check. The later fixed-12B decision above supersedes that activation
+dependency, without claiming the missing automatic guarantees exist.
 
 ## Required semantic guarantees
 

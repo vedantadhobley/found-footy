@@ -21,6 +21,27 @@ func TestObservationPolicyRequiresExplicitEnablementAndRevision(t *testing.T) {
 	require.Error(t, err)
 }
 
+// TestObservationPolicyPinsManualEpochForFixed12B proves the approved path needs no gateway revision discovery.
+func TestObservationPolicyPinsManualEpochForFixed12B(t *testing.T) {
+	reuse := config.VisionReuseConfig{Enabled: true, ModelRevision: "gemma-4-12b-fixed-v1"}
+	visionCfg := config.VisionConfig{FrameQuality: 3, ToleranceMinutes: 1}
+	llmCfg := config.LLMConfig{Endpoint: "http://control-joi.luv", APIVersionPath: "/v1", RequestTimeout: time.Minute}
+	policy, err := NewObservationPolicy(reuse, visionCfg, llmCfg, "gemma-4-12b")
+	require.NoError(t, err)
+	require.Equal(t, "gemma-4-12b", policy.Model)
+	require.Equal(t, reuse.ModelRevision, policy.ModelRevision)
+	contract, err := policy.Contract()
+	require.NoError(t, err)
+
+	reuse.ModelRevision = "gemma-4-12b-fixed-v2"
+	changed, err := NewObservationPolicy(reuse, visionCfg, llmCfg, "gemma-4-12b")
+	require.NoError(t, err)
+	changedContract, err := changed.Contract()
+	require.NoError(t, err)
+	require.NotEqual(t, contract, changedContract, "manual invalidation must change exact-input identity")
+	require.Equal(t, "gemma-4-12b-fixed-v1", policy.ModelRevision, "old policy remains immutable")
+}
+
 // TestObservationPolicyPinsOnlyEffectiveRequestAndFiniteDefaults prevents hidden cadence or model changes in the reuse slice.
 func TestObservationPolicyPinsOnlyEffectiveRequestAndFiniteDefaults(t *testing.T) {
 	for _, override := range []string{"", "explicit pinned prompt\nwith layout"} {

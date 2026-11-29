@@ -7,6 +7,11 @@ Control may change the deployed 12B model independently of Found Footy.
 The automatic wire contract and consumer integration are not implemented;
 production observation reuse remains disabled.
 
+**Superseded for initial activation on November 29:** the user selected a
+[fixed 12B assumption and manual cache epoch](./2026-11-29-ocr-reuse-assumes-fixed-12b.md).
+The automatic contract below remains deferred design, not a prerequisite for
+that explicitly limited release.
+
 ## Decision
 
 Do not require coordinated Found Footy deployment, manual revision bumps or

@@ -225,8 +225,10 @@ one in-flight extraction; otherwise perform the normal model call.
 
 The key must identify exact media, input images and effective model/prompt/schema/
 sampling controls. A stable public model name alone cannot identify changed
-weights or runtime behavior; define explicit invalidation/version ownership
-with Control before enabling persistent reuse. Do not use dHash similarity as
+weights or runtime behavior. The user accepted a
+[fixed-12B/manual-epoch policy](../../decisions/2026-11-29-ocr-reuse-assumes-fixed-12b.md)
+for initial activation and deferred automatic Control invalidation. Do not
+claim the epoch proves the served runtime. Do not use dHash similarity as
 permission to skip vision. Different videos sharing only the sampled frames
 cannot share OCR either; this narrows the original sampled-input-only draft.
 
@@ -280,7 +282,11 @@ a hypothesis. They do not change which event a clip may be accepted for.
 
 Recommended order, subject to implementation approval:
 
-**November 25 priority update:** the user deferred Control revision work and
+**November 29 priority update:** resume the existing observation-reuse slice
+under the fixed-12B/manual-epoch decision. No Control change is a prerequisite;
+production migration, deployment and enablement remain separate approvals.
+
+**Historical November 25 priority update:** the user deferred Control revision work and
 selected paid acquisition next. The [fresh cost review](../../operations/twitter-acquisition-cost-2026-11-25.md)
 reproduces heavy repeat retrieval. Continue with the versioned live-scan/window
 work below; keep OCR reuse off and preserve its handoff. The original order
@@ -353,15 +359,15 @@ event evaluation, not the generic observation.
 On November 24, `/v1/models` exposed real ID `gemma-4-12b` and
 `contract_version=5`, but no immutable effective-model/runtime revision. Source
 inspection confirms five is the gateway contract-schema version, not a weights
-or runtime digest. This is the one cross-project activation dependency: Control
-must identify the effective revision and bind actual requests while allowing
-independent model changes. The [November 25 decision](../../decisions/2026-11-25-model-revisions-follow-control.md)
-rules out manual coordinated epochs. A worker Git SHA, arbitrary TTL or locally
-invented global convention cannot substitute for that agreement.
+or runtime digest. The [November 25 decision](../../decisions/2026-11-25-model-revisions-follow-control.md)
+originally required Control to identify the effective revision and bind actual
+requests across independent model changes. The November 29 fixed-12B decision
+defers that contract and accepts an explicit local epoch and manual invalidation
+for planned changes. Neither the epoch nor a TTL proves served-runtime identity.
 
-Keep observation reuse off until that boundary is agreed and qualified. This
-does not require changing model capacity, prompts or scheduling. Implementation
-and offline tests can proceed before production activation.
+Keep observation reuse off until its production migration, compatible release
+and enablement are approved. No Control integration, capacity, prompt or
+scheduling change is required for the limited fixed-model release.
 
 ### Minimal storage and failure protocol
 

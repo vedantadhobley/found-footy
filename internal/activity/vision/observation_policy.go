@@ -9,7 +9,8 @@ import (
 	dvision "github.com/vedantadhobley/found-footy/internal/domain/vision"
 )
 
-// ObservationRuntime identifies the currently owner-approved inference deployment.
+// ObservationRuntime identifies the configured gateway, model and manually managed cache epoch.
+// It does not detect same-name upstream runtime changes under the fixed-12B policy.
 // Disabling new reuse does not erase this identity for already pinned work.
 type ObservationRuntime struct {
 	Namespace     string
@@ -25,7 +26,7 @@ func CurrentObservationRuntime(reuse config.VisionReuseConfig, cfg config.LLMCon
 	}
 }
 
-// NewObservationPolicy pins only explicitly enabled, owner-versioned model contracts.
+// NewObservationPolicy pins only explicitly enabled contracts with an explicit cache epoch.
 // The revision is not inferred from Control's unrelated public API schema version.
 func NewObservationPolicy(reuse config.VisionReuseConfig, cfg config.VisionConfig, llmCfg config.LLMConfig, model string) (*dvision.ObservationPolicy, error) {
 	if !reuse.Enabled {

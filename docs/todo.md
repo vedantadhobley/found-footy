@@ -177,12 +177,20 @@ the current branch.
   recovery preserve ownership. Legacy/default-off paths and evidence v1 remain;
   evidence v2 retains original inference provenance. No query, support,
   popularity, visibility, dHash, prompt or model-setting changes are included.
+- **Resumed processing priority (November 29):** the user selected completing
+  exact-media OCR reuse after cadence activation. The existing implementation
+  remains default off and undeployed. The user then explicitly selected the
+  [fixed-12B/manual-epoch policy](./decisions/2026-11-29-ocr-reuse-assumes-fixed-12b.md)
+  and backlogged automatic Control revision tracking. Both workers' loaded
+  model and sampled successful responses are `gemma-4-12b`, not 31B. Preserve
+  exact media/images/contracts and independent event verdicts; prepare existing
+  reuse for its separately approved migration, compatible release and enablement.
 - **Isolated acceptance:** one real 12B call produced a verified Gueye result;
   the exact copy reused it, and another event's 70-minute expectation rejected
   those same observations. One shared attempt served three evaluations; no
   production writes or paid searches ran. See the
   [recorded result](./vision-observations.md#november-25-isolated-public-gateway-acceptance).
-- **Current priority (November 25):** the user deferred Control work to focus
+- **Historical priority (November 25):** the user deferred Control work to focus
   on paid Twitter acquisition. The [fresh review](./operations/twitter-acquisition-cost-2026-11-25.md)
   found 2,411 repeats among 2,998 returned observations for Adeyemi 55′;
   161 reservations completed fifteen usable scans. The approved
@@ -208,12 +216,13 @@ the current branch.
   ID despite HTTP 200/provider success; this does not establish deletion or
   explain the earlier omissions. No source-policy change or production deployment
   ran, and both bounded tests have stopped.
-- **Deferred reuse activation:** settle the [Control-owned revision contract](./design/audits/control-ocr-observation-revision-handoff-2026-11-25.md)
-  and its FF consumer integration before enabling reuse. The last catalog check
-  exposes only schema version five; the manual FF revision does not detect an
-  unchanged-model-name backend transition. The user selected independent Control
-  model changes: automatic discovery/request identity is required; manual
-  coordinated bumps are not an activation option. Production migration and API/worker
+- **Deferred automatic revision tracking:** the
+  [Control-owned revision contract](./design/audits/control-ocr-observation-revision-handoff-2026-11-25.md)
+  and its FF consumer integration remain unimplemented. The manual epoch cannot
+  detect an unchanged-model-name backend transition. The user accepts that limit
+  for the fixed-12B release; automatic discovery, request fencing and transition
+  tests are not its prerequisites. Revisit before allowing independent runtime
+  changes with automatic invalidation. Production migration and API/worker
   release remain separate approvals. Live
   elapsed timing, bounded-query acceptance and stricter singleton policy remain
   separate switches. No new paid acceptance is included. Weighted graph
