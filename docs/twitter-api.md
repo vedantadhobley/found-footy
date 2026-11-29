@@ -34,7 +34,30 @@ raw. Retained candidate text is UTF-8 bounded to 1 KiB per tweet, without droppi
 candidate identities. The complete encoded state is capped at 1.5 MiB to leave
 room below Temporal payload limits. V1 retains its existing text/cursor contract.
 
-## Deployed version-one collector
+### Configurable cadence — local, not deployed
+
+The [minute-schedule decision](./decisions/2026-11-28-live-search-pins-minute-schedules.md)
+adds worker-owned `TWITTERAPI_IO_LIVE_SEARCH_MINUTES`. Blank/unset retains the
+deployed fixed policy. For example, `0,1,2,4,6,9,12,16,20` creates nine
+opportunities: an immediate initial range, seven recent ranges and one final
+full-period query at minute twenty. Existing two-minute grace sets the new-send
+cutoff at twenty-two; already-owned receipts and candidate processing still drain.
+
+Offsets are relative to durable activation. Ordinary lower bounds use the
+previous scheduled upper minus overlap, not a fixed two-minute width. The list
+and independent one-minute retry cooldown are pinned in existing v2 JSONB;
+future config/restarts cannot change a running event. Old v2 JSON still generates
+seventeen windows. Typed slice copying and value-based equality preserve the
+existing ownership fence. New policy forms reject contradictory old geometry.
+
+Spaces around commas are accepted. Invalid/non-increasing offsets, missing
+initial zero, more than twenty entries or a final offset outside 15–30 minutes
+fail worker validation. The API and other binaries do not parse this setting.
+After compatible readers are deployed to both workers, future schedule changes
+need an environment edit and approved worker reload, not an image rebuild.
+No production configuration or release changed with the local implementation.
+
+## Retained version-one collector
 
 **State:** workers run `eaa142bd` after the
 [fixture-freshness release](./operations/fixture-freshness-rollout-2026-11-24.md), retaining the
@@ -94,11 +117,10 @@ paid live search, processing reuse and support/visibility; historical backfill
 is deferred. The fifteen-scan policy, existing query and pinned running state
 below remain unchanged.
 
-The [API-native collection proposal](./design/proposals/twitter-live-windows.md)
-now specifies bounded overlapping query windows, independent new-head and
-unfinished-window progress, and version-one compatibility. It is not implemented
-or enabled. Numerical timing and near-live cost/recall acceptance remain pending;
-no mandatory extra whole-history search pass is selected.
+The [API-native collection design](./design/proposals/twitter-live-windows.md)
+superseded this historical v1 baseline in the November 26 rollout described
+above. Its separate configurable-cadence extension is local and unshipped;
+the fixed production policy and retained v1 histories are not changed by it.
 
 On November 24 the user forwarded a provider incident notice: recent search
 503s were acknowledged, recent recovery was reported at 98–99% success, and

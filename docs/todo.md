@@ -93,8 +93,45 @@ the current branch.
   a twenty-minute request deadline. Natural/operator purpose and enabled/disabled
   policy are durable; old v1/replays cannot upgrade. Existing processing and public
   contracts remain. Fast gates, focused race tests, real browser/v1 API prefix
-  replay and scoped PostgreSQL regressions pass. Release and enablement remain
-  pending; no production change has run.
+  replay and scoped PostgreSQL regressions pass. The
+  [worker-only rollout](./operations/twitter-live-rollout-2026-11-26.md) deployed
+  `18ff63a3` and enabled new natural operations without a migration. All eight
+  current readers recovered; Álvaro Rodríguez's first v2 operation completed
+  its initial range in one request and produced a verified public clip.
+  The [completed-cohort review](./operations/twitter-window-value-2026-11-27.md)
+  reconciles fourteen surviving operations: overlap first found 38 accepted
+  sightings; final catch-up found three older and twelve newly created accepted
+  sightings. Even 45-second overlap excludes Olaitan's current primary exact
+  variant in retained pages. The older full-period revisit has lower observed
+  yield; compare recent-tail intake and explicit unfinished-range repair next.
+  Two busy operations retain capped/unresolved ranges. Exhaustive recall and
+  realized savings remain unproven; no policy change is approved by this review.
+  The user requested a broader [acquisition-policy rethink](./design/proposals/twitter-live-windows.md#november-27-reopen-the-acquisition-policy-not-only-overlap-constants),
+  comparing front-loaded/batched discovery and delayed publication ranges,
+  query breadth and conditional fixture sharing—not only trimming catch-up.
+  Preserve early clips and later improvements; evaluate paid returned volume,
+  recall evidence and discovery latency before selecting new settings.
+  The [November 28 follow-up](./operations/twitter-window-value-2026-11-27.md#november-28-newer-cohort-and-cadence-comparison)
+  compares early minute-spaced collection then two-minute ranges. The newer
+  124-operation cohort has 114 accepted first discoveries in final catch-up
+  and 26 variants with no other accepted source. Separate cadence from removing
+  old-period recovery; no lossless-saving claim or new policy is approved.
+  Larger ranges increase cap pressure; targeted repair needs explicit capped
+  cursor retention and final-tail termination behavior before implementation.
+  The user then proposed `0,1,2,4,6,9,12,16,20`, keeping a final full-period
+  catch-up, and requested [configurable-cadence planning](./design/proposals/twitter-live-cadence.md)
+  initially **without implementation**, then approved the local slice. It now
+  accepts `TWITTERAPI_IO_LIVE_SEARCH_MINUTES` with an empty default; new scheduled
+  operations own their offsets, while old policy/query/cursor recovery stays
+  pinned and retries remain independent of search gaps. This narrower slice
+  does not require targeted-repair revival. The
+  [decision](./decisions/2026-11-28-live-search-pins-minute-schedules.md) keeps
+  production rollout and explicit configuration activation pending.
+  Include [pre-download media metadata](./design/proposals/live-media-discovery.md#november-27-pre-download-provider-metadata):
+  current decoding drops richer fields, known-duration checks depend on dimensions,
+  and the legacy resolver can mix metadata/variants across attachments. Validate
+  optional per-item fields before new filtering; metadata cannot replace file
+  identity, clock validation or measured quality. No runtime change is approved.
 - **Plan:** the focused [live-media design](./design/proposals/live-media-discovery.md)
   separates paid live-window acquisition, exact-input OCR observation reuse,
   source support and public eligibility. It owns the current design detail;
@@ -406,6 +443,15 @@ also mapped protocol-404/transport warnings to ten November 21–22 matches stil
 `active` despite `ft`. That rollout changed only Twitter source configuration;
 it did not repair native reader retirement or establish its root cause.
 
+The November 27 match-day inspection at approximately **19:00 UTC** found twenty
+older terminal fixtures still `active`, with accepted final timestamps from
+November 21–26. In the **17:00–18:57:30 UTC** worker-log window, their readers
+generated 1,844 warnings, mainly protocol 404 and catch-up timeouts; the two
+current Turkish readers were fresh and outside that warning set. Duplicate
+feed-start warnings were `AlreadyStarted`, not failed event discoveries. This
+remains a retirement/recovery follow-up, not evidence of a new outage in today's
+video pipeline. No fixture state or reader was manually changed.
+
 - **Status:** `validating` — ESPN selected; pure observations, native decoder and
   bounded reader implemented/tested offline November 6; source-storage foundation
   added locally November 7; atomic native incident reconciliation added locally
@@ -637,12 +683,43 @@ it did not repair native reader retirement or establish its root cause.
   titles stay unknown; protected/completed rows need a separately approved repair.
   The [stage rollout](./operations/espn-stage-label-rollout-2026-11-24.md)
   verifies `League Phase` on live Galatasaray–Villa and all six remaining UCL
-  fixtures after the normal 18:30 refresh. FF-113 records why farther-ahead
-  owned staging rows still wait for the refresh horizon; completed MLS metadata
-  remains a separate verified repair unless a new enrichment rule is approved.
+  fixtures after the normal 18:30 refresh. The later FF-113 rollout removed the
+  old horizon and independently fills verified blank descriptions when normal
+  acquisition visits the exact current source; manual historical repair remains
+  separate.
   New-fixture domestic matchweeks remain unsourced. Six checked European
   domestic league resources expose country; four checked MLS/international
   resources do not.
+  The [November 27 diagnosis](./espn.md#domestic-byline-diagnosis--november-27)
+  confirms seven domestic rounds remain blank despite fresh polling, while MLS
+  playoff labels reach REST. Fresh EPL/Bundesliga/Ligue 1 summaries still supply
+  no explicit matchweek in the checked fields. Tests permit these unknowns; they
+  do not prove nonblank-byline coverage. This is an unresolved sourcing gap,
+  not a recurrence of the repaired erase/refresh defect or a frontend mapping fix.
+  [Expanded research](./design/audits/espn-matchweek-research-2026-11-27.md)
+  subsequently found no authoritative fixture matchweek in six domestic
+  scoreboards, alternate summaries/team schedule, four fixture-linked Core
+  graphs or accessible localized website/bootstrap data. Ticket descriptions
+  and past cup rounds are false-positive sources. Next select a truthful
+  byline fallback or research a supplementary round source; neither is approved
+  or implemented by the investigation. Do not guess numbers from dates/counts.
+  The [November 28 mapping pass](./design/audits/espn-matchweek-research-2026-11-27.md#november-28-fixture-to-matchweek-mapping-pass)
+  still finds no ESPN-only mapping after exact Core/query/client checks, but
+  verifies official Premier League `matchWeek=12` for ESPN `401879225` and
+  explicit weeks on the first 100 official season fixtures. This is a separate
+  supplementary source, not implemented or proven across all competitions;
+  identity, access/stability and remaining-league coverage need review.
+  On November 28 the user parked this metadata-sourcing work in favor of
+  FF-114's Twitter cost improvements; no byline fallback or supplementary
+  provider integration was selected.
+  The report's historical provenance pass traces Bayern/Troyes/Athletic/Newcastle
+  numbered rounds to pre-cutover state and the explicit November 20 snapshot
+  restoration, not demonstrated ESPN delivery/removal. October summaries and
+  fresh same-fixture comparisons also lack header rounds. Four older completed
+  MLS fixtures (`1649979`–`1649981`, `1649986`) instead have verified explicit
+  playoff stages upstream and remain eligible for a separately approved targeted
+  metadata fill/publication; no repair ran during the research. Source score/order
+  and team-abbreviation use remain distinct improvement opportunities below.
   All 22 native-origin staging fixtures had blank country/round at 20:38 UTC.
   No fixture matchweek was found in the bounded resources for today's three
   domestic games; do not infer it from dates or stage IDs. Legacy preservation

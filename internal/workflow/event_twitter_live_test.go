@@ -128,6 +128,76 @@ func TestEventTwitterLiveStreamsBeforePagingAndSkipsOwnedIDs(t *testing.T) {
 	}
 }
 
+// TestEventTwitterScheduledLiveUsesPinnedIrregularTimers proves configuration
+// replacement cannot change the recorded opportunities or append a catch-up.
+func TestEventTwitterScheduledLiveUsesPinnedIrregularTimers(t *testing.T) {
+	var suite testsuite.WorkflowTestSuite
+	minutes := []int{0, 1, 2, 4, 6, 9, 12, 16, 20}
+	policy, err := discoverycontract.ScheduledTwitterLivePolicy(minutes, 100*time.Millisecond, 35*time.Second)
+	require.NoError(t, err)
+	replacement, err := discoverycontract.ScheduledTwitterLivePolicy([]int{0, 3, 6, 15, 30}, time.Second, 10*time.Second)
+	require.NoError(t, err)
+	cfg := twitterAPIWorkflowConfig()
+	cfg.TwitterLivePolicy = &replacement
+	env := twitterAPIWorkflowEnv(&suite, cfg, discoveryactivity.LoadEventRecoveryStateOutput{TwitterLivePolicy: &policy}, sdkworkflow.Version(1))
+	env.OnGetVersion(liveTwitterChangeID, sdkworkflow.DefaultVersion, sdkworkflow.Version(1)).Return(sdkworkflow.Version(1)).Once()
+	startedAt := time.Date(2026, 9, 9, 20, 0, 0, 0, time.UTC)
+	env.SetStartTime(startedAt)
+	var state discoverycontract.TwitterLiveSearchState
+	var observedMinutes []int
+	env.OnActivity("StartTwitterLiveSearch", mock.Anything, mock.Anything).Return(func(_ context.Context, in discoveryactivity.TwitterLiveSearchInput) (discoveryactivity.TwitterLiveSearchOutput, error) {
+		require.Equal(t, policy, in.Policy, "recovery's pinned schedule wins over fresh configuration")
+		var err error
+		state, err = discoverycontract.NewTwitterLiveSearch(strings.Repeat("a", 64), in.Query, in.Window.EarliestTweetAt, startedAt, in.Policy)
+		require.NoError(t, err)
+		state.OwnerRunID = in.RunID
+		require.Equal(t, startedAt.Add(22*time.Minute), state.DeadlineAt)
+		return discoveryactivity.TwitterLiveSearchOutput{State: state.Clone()}, nil
+	}).Once()
+	env.OnActivity("FetchTwitterLivePage", mock.Anything, mock.Anything).Return(func(_ context.Context, in discoveryactivity.FetchTwitterLivePageInput) (discoveryactivity.FetchTwitterLivePageOutput, error) {
+		require.Equal(t, state.Revision, in.ExpectedRevision)
+		now := env.Now().UTC()
+		due, err := state.Prepare(now)
+		require.NoError(t, err)
+		if !due.IsZero() {
+			return discoveryactivity.FetchTwitterLivePageOutput{State: state.Clone(), DeferredUntil: due}, nil
+		}
+		require.False(t, state.Stopped)
+		require.NoError(t, state.Reserve(now))
+		state.Revision++
+		state.RequestInFlight = false
+		w := state.ActiveWindow()
+		require.Equal(t, w.DueAt, now, "Temporal must wait for the next pinned offset")
+		observedMinutes = append(observedMinutes, int(now.Sub(startedAt)/time.Minute))
+		state.Receipt = &discoverycontract.TwitterLivePageReceipt{
+			WindowOrdinal: w.Ordinal, BoundsValid: true,
+			Page: discoverycontract.TwitterAPIPageReceipt{ReceivedAt: now},
+		}
+		state.Revision++
+		return discoveryactivity.FetchTwitterLivePageOutput{State: state.Clone()}, nil
+	}).Times(2*len(minutes) - 1)
+	env.OnActivity("AckTwitterLivePage", mock.Anything, mock.Anything).Return(func(_ context.Context, in discoveryactivity.AckTwitterLivePageInput) (discoveryactivity.TwitterLiveSearchOutput, error) {
+		require.Equal(t, state.Revision, in.ExpectedRevision)
+		require.Equal(t, state.Receipt.WindowOrdinal, in.WindowOrdinal)
+		require.NoError(t, state.Acknowledge(env.Now()))
+		state.Revision++
+		return discoveryactivity.TwitterLiveSearchOutput{State: state.Clone()}, nil
+	}).Times(len(minutes))
+	env.ExecuteWorkflow(ffworkflow.EventWorkflow, stdDiscoveryInput())
+	require.NoError(t, env.GetWorkflowError())
+	require.Equal(t, minutes, observedMinutes)
+	require.Equal(t, startedAt.Add(20*time.Minute), env.Now().UTC(), "exhausting the final catch-up ends acquisition without waiting for grace")
+	var out ffworkflow.EventWorkflowOutput
+	require.NoError(t, env.GetWorkflowResult(&out))
+	require.Zero(t, out.CandidatesFound)
+	require.Equal(t, len(minutes), out.TwitterAcquisition.RequestsMade)
+	require.Equal(t, len(minutes), out.TwitterAcquisition.EnumeratedWindows)
+	require.Equal(t, "catchup_enumerated", out.TwitterAcquisition.FinalReason)
+	env.AssertNotCalled(t, "StartTwitterAPISearch", mock.Anything, mock.Anything)
+	env.AssertNotCalled(t, "DownloadAndStage", mock.Anything, mock.Anything)
+	env.AssertExpectations(t)
+}
+
 // TestEventTwitterLiveDoesNotUpgradeLegacyOrPinnedDisabled protects old command histories and operator policy.
 func TestEventTwitterLiveDoesNotUpgradeLegacyOrPinnedDisabled(t *testing.T) {
 	for _, tc := range []struct {

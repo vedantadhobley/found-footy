@@ -141,14 +141,74 @@ consumer contract; offline tests cover the path through public reads and later
 live omission preservation. Both workers run this code at `44a17fde` from
 18:18:32 UTC. Galatasaray–Villa `1649987` naturally acquired `League Phase`;
 reader readiness and the REST label pass. The normal 18:30 UTC refresh then
-filled the six remaining UCL fixtures; targeted REST labels also pass. Tomorrow's
-later kickoffs remain outside slow refresh's 24-hour horizon. The
+filled the six remaining UCL fixtures; targeted REST labels also pass. At that
+inspection, tomorrow's later kickoffs remained outside slow refresh's old
+24-hour horizon. The
 [acquisition review](./design/proposals/source-acquisition-refresh.md) records
 FF-113's interaction between early ownership and metadata refresh eligibility.
-Existing protected or completed rows are not automatically repaired; that
-requires a separately approved metadata operation. META-04's domestic matchweek
-gap remains open. The [rollout receipt](./operations/espn-stage-label-rollout-2026-11-24.md)
+The subsequent [FF-113 rollout](./operations/fixture-freshness-rollout-2026-11-24.md)
+removed that horizon and deployed authority/season-checked descriptive blank
+fills independently of reader lifecycle, including completed fixtures visited
+by normal acquisition. It does not rescan all history or supply unknown facts.
+Manual historical repair remains separately approved. META-04's domestic
+matchweek gap remains open. The [rollout receipt](./operations/espn-stage-label-rollout-2026-11-24.md)
 separates observed live/scheduled acceptance from pending backfill coverage.
+
+### Domestic byline diagnosis — November 27
+
+At **20:05 UTC**, all seven November 27 domestic fixtures (`1650021`–`1650027`)
+have empty stored rounds. Targeted REST returns empty `round_label` and
+`round_kind=unknown` for the five currently live European domestic fixtures.
+Their poll timestamps are fresh; this is not the removed 24-hour cutoff or a
+frontend-only loss. The two scheduled MLS fixtures (`1650028`/`1650029`) retain
+their explicit conference playoff labels through storage and REST.
+
+Four fresh public summary GETs checked EPL `401879225`, Bundesliga `401884720`,
+Ligue 1 `401876392` and MLS control `401933727`. The three domestic headers name
+only their season; no explicit week/round/stage field was found in the scoped
+header/season/game-info check. The MLS season title explicitly names Eastern
+Conference Playoffs - Round One. This confirms the deployed parser's source
+distinction, not the absence of matchweeks from every possible ESPN resource.
+
+The consumer forwards and renders `league.round_label` directly. Existing
+tests permit unknown domestic rounds; they do not establish the user's desired
+nonblank-byline coverage. Preservation and explicit-stage acquisition are fixed,
+but fixture-specific domestic matchweek sourcing remains unresolved. Do not
+describe bylines as fully fixed or replace missing matchweeks with guessed
+numbers or an unapproved generic season fallback. No runtime code, production
+data, configuration or deployment changed during this diagnosis.
+
+The subsequent [expanded matchweek research](./design/audits/espn-matchweek-research-2026-11-27.md)
+checks six domestic scoreboards, alternate site-web summaries, a team schedule,
+fixture-linked Core resources and localized website/bootstrap data. No reliable
+fixture matchweek was found. Empty Core week collections, opaque season IDs,
+ticket descriptions and previous cup-match labels do not supply the missing
+fact. This is a source-coverage/product-boundary decision, not an identified
+parser regression; a season fallback or supplementary round source remains
+unselected and unimplemented.
+
+The same report's [historical provenance pass](./design/audits/espn-matchweek-research-2026-11-27.md#historical-provenance-did-espn-supply-the-earlier-numbers)
+traces four earlier numbered bylines to pre-cutover retained state and the
+explicit November 20 restoration. October/November ESPN captures do not show
+those numbers, so a sudden upstream removal is not demonstrated. Four older
+MLS completed rows separately have verified stage text still available upstream
+but never backfilled. The report also distinguishes currently used ESPN facts
+from unused source score/order, abbreviations and richer conditional statistics.
+
+The report's November 28 follow-up also checks explicit-season Core calendars
+and US/Brazilian competition schedule pages: the observed grouping is by dates,
+not matchweeks. This still establishes only that no reliable public source was
+found in the inspected routes, not that ESPN cannot possess the data internally
+or expose it elsewhere. Do not state universal absence as a confirmed fact.
+
+The [fixture-mapping follow-up](./design/audits/espn-matchweek-research-2026-11-27.md#november-28-fixture-to-matchweek-mapping-pass)
+also checked exact Core competitions, season event collections, plausible week
+filters and actual schedule client assets without finding an ESPN-only mapping.
+A separate official Premier League response explicitly supplies `matchWeek=12`
+for Nottingham Forest–Chelsea, matching ESPN `401879225` by season, oriented
+teams and kickoff. Its season response supplies explicit weeks on the first
+100 fixtures. This is a verified supplementary-source lead, not an integrated
+ESPN field or complete cross-league solution; production remains unchanged.
 
 ### Optional country enrichment
 

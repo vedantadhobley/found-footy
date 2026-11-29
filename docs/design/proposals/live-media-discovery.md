@@ -1,10 +1,12 @@
 # Live media discovery, processing reuse and visibility
 
-**Date:** November 24, 2026. **Status:** the retained-data baseline is complete;
-the [incremental Twitter collector](./twitter-live-windows.md) is implemented
-default off under the November 26 decision. Production enablement remains pending.
-OCR reuse and visibility changes remain separate proposals in this release.
-Track delivery in
+**Date:** November 24, 2026; acquisition status updated November 27.
+**Status:** incremental acquisition is deployed; optional cadence support is
+implemented locally. This scoped release excludes the separate exact-media OCR
+reuse implementation and its migration. The
+[collection plan](./twitter-live-windows.md) records its selected baseline and
+the broader November 27 policy review. Remaining visibility changes are
+proposals. Track delivery in
 [FF-114](../../todo.md#ff-114--redesign-live-media-acquisition-processing-reuse-and-visibility).
 This is the focused next slice of the
 [application review](./source-acquisition-refresh.md), not another provider
@@ -26,10 +28,10 @@ Historical queries/backfill are deferred. Query names/aliases, fuzzy-match
 thresholds, graph quality/coverage policy, prompts, model settings, concurrency
 limits, fixture lifecycle and retention policy are not implicitly changed.
 
-## Verified current behavior
+## Verified November 24 baseline
 
 The [API discovery ledger](../../twitter-api.md) owns the as-built request loop.
-It still targets fifteen usable scans, with separate unavailable/page/call
+At this baseline it targeted fifteen usable scans, with separate unavailable/page/call
 bounds, an unchanged query, a fixed client-side lower floor and a finite
 lifetime derived from the browser timeout. It is not a strict fifteen-minute
 collection contract. Production account admission is 100 ms across workers;
@@ -46,7 +48,9 @@ The [fixed-window test](../../operations/twitter-fixed-window-comparison-2026-11
 recovered every known in-window tweet in its two cases and excluded the fresh
 outside-window controls. It supports designing live windowing experiments; it
 does not establish complete live recall or a safe indexing-delay allowance.
-Production still adds neither time operator.
+That baseline added neither time operator. The November 26 deployed v2 policy
+uses frozen server-side time bounds; this historical baseline is not its current
+contract. Old v1/operator operations retain their recorded behavior.
 
 At the bounded production inspection around **21:53 UTC**:
 
@@ -99,6 +103,42 @@ Code-verified opportunities, not yet measured savings:
    drops dimensions and combines multiple media durations. Any earlier rejection
    needs per-media evidence; the longest attachment cannot disqualify a valid
    shorter attachment. Missing metadata must remain unknown.
+6. The [syndication resolver](../../../internal/infra/syndication/video.go)
+   flattens variants across attachments while taking the first available
+   dimensions/duration. A multi-video post can therefore pair one item's
+   metadata with another item's chosen MP4. This is a code-level risk, not a
+   confirmed production incident; keep metadata attached to the selected item.
+
+### November 27: pre-download provider metadata
+
+The provider's [video-search guide](https://twitterapi.io/blog/twitter-search-videos-api-guide)
+describes per-media objects, poster images and MP4 variants with bitrate and
+delivery URLs, alongside author and engagement metadata. Its
+[native-video examples](https://twitterapi.io/blog/how-to-embed-video-on-twitter)
+also show duration, aspect ratio, `media_key` and original-source post identity
+for borrowed videos. Examples establish capabilities, not field completeness
+for our search cohort; verify actual search-field coverage before enforcing
+new filters or relying on media identity. Do not follow the guides' unrelated
+search/time/pricing examples over the current endpoint contract and our probes.
+
+The current [decoder](../../../internal/infra/twitterapi/decode.go) retains only
+tweet ID/text/time, native MP4 presence and maximum attachment duration. It
+discards the richer metadata. Candidate duration is retained as provenance but
+is not passed into the download activity as a filter. Browser discovery had
+tweet/time/text and best-effort DOM duration; both paths still call syndication
+for dimensions, duration and highest-bitrate MP4 selection before download.
+Thus richer metadata is available earlier, rather than every field being new
+to the application as a whole.
+
+Preserving safe, per-item search metadata could support earlier filtering and
+better rendition/source handling. Keep fresh delivery locators worker-local;
+do not add signed URLs to durable receipts. Original upload dimensions or URL
+resolution hints are not measured rendition dimensions, effective frame rate,
+visual quality, or file fingerprints. A source media key is not automatically
+proof of identical encoded bytes and cannot silently bypass exact-media OCR
+reuse rules or event-specific validation. Tweet engagement is not our direct
+source-support score. Earlier client filtering may save resolver/download/GPU
+work, but cannot refund the paid search result. No runtime code changed.
 
 ## Support and visibility: separate concepts
 

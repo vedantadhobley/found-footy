@@ -8,6 +8,7 @@ import "time"
 type TwitterAPIConfig struct {
 	Enabled            bool          `env:"TWITTERAPI_IO_ENABLED" envDefault:"false"`
 	LiveWindowsEnabled bool          `env:"TWITTERAPI_IO_LIVE_WINDOWS_ENABLED" envDefault:"false"`
+	LiveSearchMinutes  MinuteOffsets `env:"TWITTERAPI_IO_LIVE_SEARCH_MINUTES"`
 	APIKey             string        `env:"TWITTERAPI_IO_API_KEY"`
 	RequestTimeout     time.Duration `env:"TWITTERAPI_IO_REQUEST_TIMEOUT" envDefault:"35s"`
 	MinRequestInterval time.Duration `env:"TWITTERAPI_IO_MIN_REQUEST_INTERVAL" envDefault:"6s"`

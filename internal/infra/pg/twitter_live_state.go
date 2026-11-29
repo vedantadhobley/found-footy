@@ -44,7 +44,7 @@ func (p *Pool) ResolveTwitterLivePolicy(ctx context.Context, eventID uuid.UUID, 
 		return nil, err
 	}
 	if present {
-		if metadata.live != nil && (pinned == nil || *pinned != metadata.live.Policy) {
+		if metadata.live != nil && (pinned == nil || !pinned.Equal(metadata.live.Policy)) {
 			return nil, ErrTwitterAPIStateConflict
 		}
 		return pinned, tx.Commit(ctx)
@@ -72,7 +72,10 @@ func (p *Pool) ResolveTwitterLivePolicy(ctx context.Context, eventID uuid.UUID, 
 		return nil, err
 	}
 	if metadata.state == nil && purpose == event.DiscoveryPurposeNaturalLive && !suppressed && completed == 0 && unavailable == 0 {
-		pinned = proposed
+		if proposed != nil {
+			policy := proposed.Clone()
+			pinned = &policy
+		}
 	}
 	encoded, err := json.Marshal(pinned)
 	if err != nil {
@@ -134,7 +137,7 @@ func (p *Pool) StartTwitterLiveSearch(ctx context.Context, eventID uuid.UUID, wo
 	var owner string
 	if metadata.live == nil {
 		pinned, present, err := twitterLivePinnedPolicy(metadata.root)
-		if err != nil || !present || pinned == nil || *pinned != initial.Policy || initial.Revision != 0 || initial.OwnerRunID != "" {
+		if err != nil || !present || pinned == nil || !pinned.Equal(initial.Policy) || initial.Revision != 0 || initial.OwnerRunID != "" {
 			return zero, ErrTwitterAPIStateConflict
 		}
 		var purpose event.DiscoveryPurpose

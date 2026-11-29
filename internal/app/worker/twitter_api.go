@@ -2,6 +2,7 @@
 package worker
 
 import (
+	"fmt"
 	"strings"
 
 	discoveryactivity "github.com/vedantadhobley/found-footy/internal/activity/discovery"
@@ -23,7 +24,7 @@ func newTwitterAPIClient(deps *bootstrap.Deps) (*twitterapi.Client, error) {
 
 // configureTwitterDiscovery keeps source selection in recorded workflow config,
 // not in the historical SearchTweets activity's implementation.
-func configureTwitterDiscovery(acts *discoveryactivity.Activities, cfg *config.Config, browser *twitter.Client, api *twitterapi.Client) {
+func configureTwitterDiscovery(acts *discoveryactivity.Activities, cfg *config.Config, browser *twitter.Client, api *twitterapi.Client) error {
 	// Concrete nil pointers must not turn interface fields into non-nil sources.
 	if browser != nil {
 		acts.Twitter = browser
@@ -39,11 +40,19 @@ func configureTwitterDiscovery(acts *discoveryactivity.Activities, cfg *config.C
 	acts.TwitterLivePolicy = nil
 	if cfg.TwitterAPI.LiveWindowsEnabled {
 		policy := discoverycontract.DefaultTwitterLivePolicy(cfg.TwitterAPI.MinRequestInterval, cfg.TwitterAPI.RequestTimeout)
+		if len(cfg.TwitterAPI.LiveSearchMinutes) > 0 {
+			var err error
+			policy, err = discoverycontract.ScheduledTwitterLivePolicy(cfg.TwitterAPI.LiveSearchMinutes, cfg.TwitterAPI.MinRequestInterval, cfg.TwitterAPI.RequestTimeout)
+			if err != nil {
+				return fmt.Errorf("configure Twitter live-search schedule: %w", err)
+			}
+		}
 		policy.MaxPages = cfg.TwitterAPI.MaxPages
 		policy.MaxPageAttempts = cfg.TwitterAPI.MaxPageAttempts
 		acts.TwitterLivePolicy = &policy
 	}
 	acts.FleetEnabled = browserDiscoveryFleetEnabled(cfg)
+	return nil
 }
 
 // browserDiscoveryFleetEnabled suppresses new provisioning in API mode while

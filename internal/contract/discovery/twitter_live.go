@@ -39,6 +39,9 @@ type TwitterLivePolicy struct {
 	MaxUnavailableAttempts int           `json:"max_unavailable_attempts"`
 	MaxPages               int           `json:"max_pages"`
 	MaxPageAttempts        int           `json:"max_page_attempts"`
+	// Absent in retained fixed-cadence policies; explicit offsets never inherit process defaults.
+	ScheduleMinutes []int         `json:"schedule_minutes,omitempty"`
+	RetryCooldown   time.Duration `json:"retry_cooldown,omitempty"`
 }
 
 // DefaultTwitterLivePolicy keeps the accepted collection horizon separate from account pacing.
@@ -53,15 +56,28 @@ func DefaultTwitterLivePolicy(interval, timeout time.Duration) TwitterLivePolicy
 
 // Validate rejects unbounded or subsecond query geometry before any paid send.
 func (p TwitterLivePolicy) Validate() error {
-	if p.Cadence < time.Second || p.Cadence > time.Minute || p.Cadence%time.Second != 0 ||
-		p.CollectionDuration < 15*time.Minute || p.CollectionDuration > 30*time.Minute || p.CollectionDuration%p.Cadence != 0 ||
-		p.CollectionDuration/p.Cadence+2 > 20 || p.Overlap < 0 || p.Overlap > 3*time.Minute || p.Overlap%time.Second != 0 ||
-		p.CatchupDelay < p.Cadence || p.CatchupDelay > 5*time.Minute || p.CatchupDelay%time.Second != 0 ||
+	if p.Overlap < 0 || p.Overlap > 3*time.Minute || p.Overlap%time.Second != 0 ||
 		p.Grace < time.Second || p.Grace > 5*time.Minute || p.Grace%time.Second != 0 ||
 		p.RequestTimeout <= 0 || p.RequestTimeout > time.Minute || p.RequestInterval <= 0 ||
 		p.MaxRequests < 1 || p.MaxRequests > 165 || p.MaxUnavailableAttempts < 1 || p.MaxUnavailableAttempts > 15 ||
 		p.MaxPages < 1 || p.MaxPages > 10 || p.MaxPageAttempts < 1 || p.MaxPageAttempts > 3 {
 		return fmt.Errorf("invalid Twitter live-search policy")
+	}
+	if p.ScheduleMinutes != nil {
+		if err := ValidateTwitterLiveSchedule(p.ScheduleMinutes); err != nil {
+			return err
+		}
+		// Fail closed in older readers, which ignore unknown JSON fields.
+		if p.Cadence != 0 || p.CollectionDuration != 0 || p.CatchupDelay != 0 ||
+			p.RetryCooldown < time.Second || p.RetryCooldown > time.Minute || p.RetryCooldown%time.Second != 0 {
+			return fmt.Errorf("invalid scheduled Twitter live-search policy")
+		}
+		return nil
+	}
+	if p.RetryCooldown != 0 || p.Cadence < time.Second || p.Cadence > time.Minute || p.Cadence%time.Second != 0 ||
+		p.CollectionDuration < 15*time.Minute || p.CollectionDuration > 30*time.Minute || p.CollectionDuration%p.Cadence != 0 ||
+		p.CollectionDuration/p.Cadence+2 > 20 || p.CatchupDelay < p.Cadence || p.CatchupDelay > 5*time.Minute || p.CatchupDelay%time.Second != 0 {
+		return fmt.Errorf("invalid fixed-cadence Twitter live-search policy")
 	}
 	return nil
 }
@@ -136,20 +152,22 @@ func NewTwitterLiveSearch(account, query string, floor, started time.Time, polic
 	if floor.IsZero() || started.IsZero() || !floor.Before(started.Truncate(time.Second)) || query == "" {
 		return TwitterLiveSearchState{}, fmt.Errorf("invalid Twitter live-search initialization")
 	}
+	policy = policy.Clone()
+	offsets := policy.searchOffsets()
 	s := TwitterLiveSearchState{
 		Version: TwitterLiveSearchVersion, Revision: 1, AccountID: account, BaseQuery: query, QueryType: "Latest",
-		EarliestTweetAt: floor, StartedAt: started, DeadlineAt: started.Add(policy.CollectionDuration + policy.CatchupDelay + policy.Grace), Policy: policy,
+		EarliestTweetAt: floor, StartedAt: started, DeadlineAt: started.Add(offsets[len(offsets)-1] + policy.Grace), Policy: policy,
 	}
-	for i := 0; i <= int(policy.CollectionDuration/policy.Cadence)+1; i++ {
-		due := started.Add(time.Duration(i) * policy.Cadence)
-		catchup := i == int(policy.CollectionDuration/policy.Cadence)+1
-		if catchup {
-			due = started.Add(policy.CollectionDuration + policy.CatchupDelay)
-		}
+	for i, offset := range offsets {
+		due := started.Add(offset)
+		catchup := i == len(offsets)-1
 		upper := due.Truncate(time.Second)
-		lower := upper.Add(-policy.Cadence - policy.Overlap)
-		if i == 0 || catchup || lower.Before(floor) {
-			lower = floor
+		lower := floor
+		if i > 0 && !catchup {
+			lower = started.Add(offsets[i-1]).Truncate(time.Second).Add(-policy.Overlap)
+			if lower.Before(floor) {
+				lower = floor
+			}
 		}
 		// Flooring the lower bound includes its fractional second; intake still checks the original event floor.
 		lower = lower.Truncate(time.Second)
@@ -198,7 +216,7 @@ func SameTwitterLiveImmutable(current, next TwitterLiveSearchState) bool {
 	if current.Version != next.Version || current.AccountID != next.AccountID || current.BaseQuery != next.BaseQuery ||
 		current.QueryType != next.QueryType || !current.EarliestTweetAt.Equal(next.EarliestTweetAt) ||
 		!current.StartedAt.Equal(next.StartedAt) || !current.DeadlineAt.Equal(next.DeadlineAt) ||
-		current.Policy != next.Policy || len(current.Windows) != len(next.Windows) {
+		!current.Policy.Equal(next.Policy) || len(current.Windows) != len(next.Windows) {
 		return false
 	}
 	for i, a := range current.Windows {

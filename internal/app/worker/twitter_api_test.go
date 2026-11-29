@@ -13,6 +13,7 @@ import (
 	monitoractivity "github.com/vedantadhobley/found-footy/internal/activity/monitor"
 	"github.com/vedantadhobley/found-footy/internal/bootstrap"
 	"github.com/vedantadhobley/found-footy/internal/config"
+	discoverycontract "github.com/vedantadhobley/found-footy/internal/contract/discovery"
 	"github.com/vedantadhobley/found-footy/internal/infra/twitter"
 	"github.com/vedantadhobley/found-footy/internal/infra/twitterapi"
 	"github.com/vedantadhobley/found-footy/internal/observability/logging"
@@ -48,23 +49,79 @@ func TestTwitterLiveWiringPinsNonsecretDefaultOffPolicy(t *testing.T) {
 		MaxPages: 10, MaxPageAttempts: 3,
 	}}
 	acts := &discoveryactivity.Activities{}
-	configureTwitterDiscovery(acts, cfg, nil, nil)
+	require.NoError(t, configureTwitterDiscovery(acts, cfg, nil, nil))
 	require.Nil(t, acts.TwitterLivePolicy)
 	cfg.TwitterAPI.LiveWindowsEnabled = true
-	configureTwitterDiscovery(acts, cfg, nil, nil)
+	require.NoError(t, configureTwitterDiscovery(acts, cfg, nil, nil))
 	require.NotNil(t, acts.TwitterLivePolicy)
 	require.NoError(t, acts.TwitterLivePolicy.Validate())
 	require.Equal(t, time.Minute, acts.TwitterLivePolicy.Overlap)
 	require.Equal(t, 15*time.Minute, acts.TwitterLivePolicy.CollectionDuration)
 	require.Equal(t, 3*time.Minute, acts.TwitterLivePolicy.CatchupDelay)
 	require.Equal(t, 165, acts.TwitterLivePolicy.MaxRequests)
+	require.Nil(t, acts.TwitterLivePolicy.ScheduleMinutes)
+	require.Zero(t, acts.TwitterLivePolicy.RetryCooldown)
 	out, err := acts.GetDiscoveryConfig(context.Background(), discoveryactivity.GetDiscoveryConfigInput{})
 	require.NoError(t, err)
 	require.Equal(t, acts.TwitterLivePolicy, out.TwitterLivePolicy)
 	// Reconfiguration cannot accidentally retain a previously enabled pointer.
 	cfg.TwitterAPI.LiveWindowsEnabled = false
-	configureTwitterDiscovery(acts, cfg, nil, nil)
+	require.NoError(t, configureTwitterDiscovery(acts, cfg, nil, nil))
 	require.Nil(t, acts.TwitterLivePolicy)
+}
+
+// TestTwitterLiveWiringBuildsIndependentScheduledPolicy protects startup ownership and recorded nonsecret policy.
+func TestTwitterLiveWiringBuildsIndependentScheduledPolicy(t *testing.T) {
+	minutes := config.MinuteOffsets{0, 1, 2, 4, 6, 9, 12, 16, 20}
+	cfg := &config.Config{TwitterAPI: config.TwitterAPIConfig{
+		Enabled: true, LiveWindowsEnabled: true, LiveSearchMinutes: minutes,
+		RequestTimeout: 35 * time.Second, MinRequestInterval: 100 * time.Millisecond,
+		MaxPages: 7, MaxPageAttempts: 2,
+	}}
+	acts := &discoveryactivity.Activities{}
+	require.NoError(t, configureTwitterDiscovery(acts, cfg, nil, nil))
+	require.NotNil(t, acts.TwitterLivePolicy)
+	require.NoError(t, acts.TwitterLivePolicy.Validate())
+	require.Equal(t, []int(minutes), acts.TwitterLivePolicy.ScheduleMinutes)
+	require.Equal(t, time.Minute, acts.TwitterLivePolicy.RetryCooldown)
+	require.Equal(t, 7, acts.TwitterLivePolicy.MaxPages)
+	require.Equal(t, 2, acts.TwitterLivePolicy.MaxPageAttempts)
+	out, err := acts.GetDiscoveryConfig(context.Background(), discoveryactivity.GetDiscoveryConfigInput{})
+	require.NoError(t, err)
+	require.Equal(t, acts.TwitterLivePolicy, out.TwitterLivePolicy)
+	cfg.TwitterAPI.LiveSearchMinutes[1] = 3
+	require.Equal(t, 1, acts.TwitterLivePolicy.ScheduleMinutes[1], "config cannot mutate the composed policy")
+	acts.TwitterLivePolicy.ScheduleMinutes[2] = 5
+	require.Equal(t, 2, cfg.TwitterAPI.LiveSearchMinutes[2], "policy cannot mutate its startup source")
+	cfg.TwitterAPI.LiveWindowsEnabled = false
+	require.NoError(t, configureTwitterDiscovery(acts, cfg, nil, nil))
+	require.Nil(t, acts.TwitterLivePolicy, "disabling new policy must clear earlier composition")
+}
+
+// TestTwitterLiveScheduleRemainsInertWithoutOptIn prevents a configured CSV from enabling paid discovery.
+func TestTwitterLiveScheduleRemainsInertWithoutOptIn(t *testing.T) {
+	for _, enabled := range []bool{false, true} {
+		cfg := &config.Config{TwitterAPI: config.TwitterAPIConfig{
+			Enabled: enabled, LiveSearchMinutes: config.MinuteOffsets{0, 15},
+		}}
+		acts := &discoveryactivity.Activities{}
+		require.NoError(t, configureTwitterDiscovery(acts, cfg, nil, nil))
+		require.Nil(t, acts.TwitterLivePolicy)
+		require.Equal(t, enabled, acts.TwitterAPIEnabled)
+	}
+}
+
+// TestTwitterLiveWiringRejectsInvalidSchedule refuses fallback even when callers bypass startup validation.
+func TestTwitterLiveWiringRejectsInvalidSchedule(t *testing.T) {
+	cfg := &config.Config{TwitterAPI: config.TwitterAPIConfig{
+		Enabled: true, LiveWindowsEnabled: true, LiveSearchMinutes: config.MinuteOffsets{0, 14},
+		RequestTimeout: 35 * time.Second, MinRequestInterval: 100 * time.Millisecond,
+		MaxPages: 10, MaxPageAttempts: 3,
+	}}
+	prior := discoverycontract.DefaultTwitterLivePolicy(time.Second, time.Second)
+	acts := &discoveryactivity.Activities{TwitterLivePolicy: &prior}
+	require.ErrorContains(t, configureTwitterDiscovery(acts, cfg, nil, nil), "configure Twitter live-search schedule")
+	require.Nil(t, acts.TwitterLivePolicy, "failed composition must not retain an old policy")
 }
 
 // TestTwitterDiscoveryWiringRecordsAPIMode keeps new source selection outside
@@ -80,7 +137,7 @@ func TestTwitterDiscoveryWiringRecordsAPIMode(t *testing.T) {
 			FirefoxFleet: config.FirefoxFleetConfig{Enabled: true},
 		}
 		acts := &discoveryactivity.Activities{}
-		configureTwitterDiscovery(acts, cfg, browser, api)
+		require.NoError(t, configureTwitterDiscovery(acts, cfg, browser, api))
 		require.Same(t, browser, acts.Twitter)
 		require.Same(t, api, acts.TwitterAPI)
 		require.Equal(t, enabled, acts.TwitterAPIEnabled)
@@ -107,7 +164,7 @@ func TestTwitterDiscoveryWiringRecordsAPIMode(t *testing.T) {
 // TestTwitterDiscoveryWiringDoesNotAssignTypedNil preserves activity nil guards.
 func TestTwitterDiscoveryWiringDoesNotAssignTypedNil(t *testing.T) {
 	acts := &discoveryactivity.Activities{}
-	configureTwitterDiscovery(acts, &config.Config{}, nil, nil)
+	require.NoError(t, configureTwitterDiscovery(acts, &config.Config{}, nil, nil))
 	require.Nil(t, acts.Twitter)
 	require.Nil(t, acts.TwitterAPI)
 	require.False(t, acts.FleetEnabled)

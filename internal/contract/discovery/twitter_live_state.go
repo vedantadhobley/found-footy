@@ -10,6 +10,7 @@ import (
 // Clone isolates slice-backed checkpoints before a caller mutates the proposed next revision.
 func (s TwitterLiveSearchState) Clone() TwitterLiveSearchState {
 	next := s
+	next.Policy = s.Policy.Clone()
 	next.Windows = slices.Clone(s.Windows)
 	for i := range next.Windows {
 		next.Windows[i].SeenCursorHashes = slices.Clone(s.Windows[i].SeenCursorHashes)
@@ -140,13 +141,14 @@ func (s *TwitterLiveSearchState) RecordFailure(class string, retryable bool, now
 		s.stop("source_failure")
 		return
 	}
+	cooldown := s.Policy.retryCooldown()
 	delay := time.Second
 	if w.PageAttempts >= s.Policy.MaxPageAttempts {
 		w.PageAttempts = 0
-		delay = s.Policy.Cadence
+		delay = cooldown
 	} else {
-		for attempt := 1; attempt < w.PageAttempts && delay < s.Policy.Cadence; attempt++ {
-			delay = min(2*delay, s.Policy.Cadence)
+		for attempt := 1; attempt < w.PageAttempts && delay < cooldown; attempt++ {
+			delay = min(2*delay, cooldown)
 		}
 	}
 	w.RetryAt = now.Add(delay)
