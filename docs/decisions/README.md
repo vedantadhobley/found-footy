@@ -17,7 +17,7 @@ New decisions after the frozen archive:
 - [OCR reuse assumes a fixed 12B deployment](./2026-11-29-ocr-reuse-assumes-fixed-12b.md)
   — defer automatic Control revision tracking; use the existing manual cache
   epoch under an explicit fixed-model assumption, preserving exact inputs and
-  independent event verdicts; production release remains pending.
+  independent event verdicts; compatible release deployed, activation pending.
 - [Live search pins elapsed-minute schedules](./2026-11-28-live-search-pins-minute-schedules.md)
   — optional CSV offsets, one final wide query, independent retries and retained
   old-policy recovery; support deployed as `e2ff7779`, with explicit cadence
@@ -35,9 +35,8 @@ New decisions after the frozen archive:
 - [OCR reuse requires exact media identity](./2026-11-24-ocr-reuse-requires-exact-media.md)
   — accepted FF-114 design constraint: exact media plus identical sampled
   inputs/vision contract; never dHash or sampled-frame coincidence alone;
-  implemented locally default off, with durable shared attempts and independent
-  event evidence; production migration applied, application release and activation
-  remain pending.
+  deployed default off, with durable shared attempts and independent event
+  evidence; production migration and compatible release complete, activation pending.
 - [Native fixture freshness follows the published inventory](./2026-11-24-native-fixture-freshness-follows-published-inventory.md)
   — FF-113 removes the hidden refresh horizon and shares guarded schedule writes
   with rediscovery; bounded concurrency and live/played protection remain, deployed.

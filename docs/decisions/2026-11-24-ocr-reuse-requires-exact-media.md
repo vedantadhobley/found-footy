@@ -3,8 +3,8 @@
 ## Status
 
 Accepted for FF-114 on November 24, 2026; implemented locally on November 25,
-default off. Production migration was applied November 29; compatible application
-deployment and enablement remain pending. The
+default off. Production migration and compatible application deployment completed
+November 29; enablement remains pending. The
 [observation ledger](../vision-observations.md) owns the implementation and
 release gates; the [live-media proposal](../design/proposals/live-media-discovery.md)
 retains the separate acquisition and visibility proposals.

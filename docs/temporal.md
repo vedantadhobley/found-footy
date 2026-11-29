@@ -131,14 +131,14 @@ occurs within execution and can time out. The general worker retains vision
 `ValidateClip` registration for histories on the old routing contract. See the
 [decision and rollback boundary](./decisions/2026-10-15-vision-capacity-waits-in-temporal.md).
 
-The local, default-off [FF-114 observation path](./vision-observations.md)
+The deployed, default-off [FF-114 observation path](./vision-observations.md)
 registers `ObserveClip` only on the capped vision lane and
 `ReadClipObservation` only on the general lane. The latter performs no media or
 model calls. Durable timers release execution slots while inference is pending;
 PostgreSQL owns finite shared attempts and fenced leases. A new version marker
 preserves old commands; pinned policy controls new histories.
 
-### TwitterAPI.io page search (FF-109; local, not deployed)
+### TwitterAPI.io page search (FF-109; deployed)
 
 FF-110 keeps retry and normal-cadence waits in the same durable timer path.
 After a bounded unavailable-page burst, activities clear incomplete pagination

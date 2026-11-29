@@ -6,11 +6,12 @@ which are stubs, which adapters are live, which domain packages have
 what. It's the ledger against which [`../rebuild-plan.md`](design/rebuild-plan.md)
 is the intent.
 
-The local, default-off [FF-114 exact-media observation slice](./vision-observations.md)
+The deployed, default-off [FF-114 exact-media observation slice](./vision-observations.md)
 adds domain request/result/binding contracts, one PostgreSQL generation table,
 durable candidate receipts and versioned observe/read activities on the existing
 worker queues. It shares generic inference only, never event verdicts or public
-selection. It is not migrated, deployed or enabled in production.
+selection. Production migration and compatible API/worker release are complete
+at `d35e5bdb`; reuse remains disabled pending explicit activation.
 
 The deployed [media discovery](./media-discovery.md) adds stable candidate
 references, optional ESPN intake and source-aware resolution inside existing
@@ -43,7 +44,8 @@ checks no longer confuse mutable search counters with immutable operation
 identity. See the [decision](./decisions/2026-11-23-replays-pin-search-source.md).
 
 The November 24 [worker release](./operations/fixture-freshness-rollout-2026-11-24.md)
-is `eaa142bd`; API remains on `942f2a21`. ESPN owns football acquisition and the
+used `eaa142bd` with API `942f2a21`; both now run `d35e5bdb` as recorded above.
+ESPN owns football acquisition and the
 three native schedules are enabled; legacy source schedules remain paused. The
 [source-cutover ledger](./operations/football-source-cutover.md) records the
 reviewed bindings, schema and enforce/on native permission. This is separate

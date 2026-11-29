@@ -2,9 +2,10 @@
 
 ## Status and boundary
 
-FF-114's observation-reuse slice is implemented locally and default off. Its
-production migration was applied on November 29 at **22:39:30 UTC**; compatible
-API/worker deployment and reuse enablement remain pending. The broader
+FF-114's observation-reuse slice is deployed and default off. Its production
+migration was applied on November 29 at **22:39:30 UTC**; compatible API and both
+workers were deployed as `d35e5bdb` at **23:01:16 UTC**. Reuse enablement remains
+pending. The broader
 [live-media proposal](./design/proposals/live-media-discovery.md) still owns
 unimplemented acquisition, support and visibility work.
 
@@ -21,8 +22,8 @@ retains the later independent-model-transition design. Same-name runtime changes
 are not detected automatically. Before a planned inference-affecting change,
 drain affected observation work and change the epoch on both workers. Disabling
 new reuse alone does not invalidate already-pinned work. Reuse mechanics already
-exist; the separately approved migration is complete, while application
-deployment and enablement still need approval.
+exist; the separately approved migration and application deployment are
+complete, while enablement still needs approval.
 
 This adds no service, scheduler, queue or inference model. Search queries,
 cadence, request budgets, downloads, media fingerprinting, dHash matching,
@@ -149,8 +150,8 @@ Before production activation:
    proposed workers, and accept the fixed-model/manual-invalidation limitation.
 2. Prepare API, worker and compatible rollback images. The verifier rejects
    unknown newer migrations; additive SQL does not make old binaries valid rollbacks.
-3. Production migration was separately approved and applied November 29;
-   obtain approval for the compatible API/worker deployment.
+3. Production migration and compatible API/worker deployment were separately
+   approved and completed November 29; retain those compatible images.
 4. Obtain approval for configuration/enablement and bounded acceptance. Compare
    real requests, hits/joins, goal verdicts and publication behavior.
 
@@ -179,8 +180,8 @@ API and both workers require compatible binaries after migration. Prior images
 are not valid post-migration restart/rollback binaries; disable new reuse on
 the compatible release if necessary while already-pinned work drains.
 
-The subsequently approved migration is recorded below. API/worker recreation
-and enablement remain unapproved.
+The subsequently approved migration and API/worker rollout are recorded below.
+Enablement remains unapproved.
 Proposed activation uses `VISION_REUSE_ENABLED=true` and local epoch
 `gemma-4-12b-fixed-v1`, preserving all other loaded values, including Twitter
 cadence. Twitter/VNC, frontend, operator UI, Garage and Temporal are outside
@@ -208,12 +209,39 @@ database transaction was present at preflight. All protected container IDs,
 images, start times and restart counts remained unchanged, as did the private
 dotenv. Both workers and API returned HTTP 200 from `/healthz` after the change.
 
-Workers still run `e2ff7779` and API still runs `942f2a21`; OCR reuse remains off.
-These pre-migration images cannot pass the new ledger on a future restart.
-Next is a separately approved API/worker-only rollout of the compatible prepared
-images, followed by explicit enablement. Do not restart the old images, change
-Control, enable reuse or recreate adjacent services under the migration approval.
+At migration completion, workers still ran `e2ff7779` and API `942f2a21`, with
+reuse off. Those pre-migration images cannot pass the new ledger on restart;
+the separately approved compatible rollout below resolves that boundary. The
+migration approval did not authorize application recreation or activation.
 Private command/preflight/postflight evidence is beside the preparation logs.
+
+### November 29 compatible API/worker deployment
+
+The user separately approved deploying the prepared images while leaving reuse
+off. The scoped Compose recreation started at **23:01:13 UTC** and verified at
+**23:01:16 UTC**. API and both workers report
+`d35e5bdb75dc0ae03bed697b8b8b72a1d3bb5f10`, the prepared immutable image IDs
+and **22:08:17 UTC** build time, with zero restarts. No rebuild, pull or further
+migration ran. Health checks and targeted fixture REST control `1650080` passed.
+Both workers started their base, vision and ESPN-reader polling lanes.
+
+Preflight caught older Twitter settings in the API's loaded environment. Before
+any recreation, a private Compose override preserved its exact existing values
+instead of importing worker-only changes from the current dotenv. The complete
+rendered and loaded environment comparisons allow only `IMAGE_TAG` to change
+on each target. The worker fleet image, 12B model, current Twitter cadence and
+dotenv remain unchanged. Protected Twitter/VNC, Garage, database, Temporal and
+operator-UI identities, images, start times and restart counts are unchanged.
+
+Postflight at **23:02:30 UTC** found no recent active discovery, no enabled reuse
+policy and zero shared observations. The old August smoke checklist remains
+untouched. This proves compatible startup/read access, not natural clip recovery
+or cache hits. Enabling reuse still requires explicit approval for the worker
+settings and reload; neither this rollout nor migration enables it implicitly.
+
+Private deployment results and overrides remain beside the preparation logs.
+The API environment-preservation files contain credentials; never print or
+commit them. The directory is temporary, not a durable archive.
 
 ### November 25 implementation verification
 

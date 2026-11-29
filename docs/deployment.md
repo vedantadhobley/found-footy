@@ -16,9 +16,12 @@ commit.
 
 The [November 29 OCR-cache migration](./vision-observations.md#november-29-production-migration)
 applied `20261125_01_vision_observations` without recreating any application or
-stateful service. Compatible API/worker images are prepared at `d35e5bdb`;
-deployment and reuse enablement still require separate approval. The running
-older images remain healthy but cannot pass the new ledger on a future restart.
+stateful service. The subsequently approved
+[compatible API/worker rollout](./vision-observations.md#november-29-compatible-apiworker-deployment)
+deployed the prepared `d35e5bdb` images at 23:01:16 UTC, preserving every loaded
+value except release identity and all adjacent services. Reuse remains off;
+enablement requires separate approval. Pre-migration images are not valid
+restart/rollback binaries against the new ledger.
 
 The [November 29 support-only rollout](./operations/twitter-cadence-support-rollout-2026-11-29.md)
 deployed `e2ff7779` to both workers with no migration or initial dotenv change.
