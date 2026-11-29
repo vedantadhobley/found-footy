@@ -40,6 +40,7 @@ or rewrite their provenance to make a transition appear complete.
 
 Automatic detection and queued-request revision guarantees belong to the
 deferred [Control handoff](../design/audits/control-ocr-observation-revision-handoff-2026-11-25.md).
-The [observation ledger](../vision-observations.md) retains release prerequisites:
-production migration, compatible API/worker deployment and enablement still
-require separate approval. This decision changes no production state.
+The [observation ledger](../vision-observations.md) records the separately
+approved production migration, compatible API/worker deployment and activation.
+This decision alone authorizes no production change; future mutations still
+need their own approval.

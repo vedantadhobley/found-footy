@@ -39,10 +39,11 @@ decision supersedes an older target design).
   deployed behavior, the shipped FF-113 metadata/schedule slice and wider proposals.
   Its focused next slice is the [live-media design](./design/proposals/live-media-discovery.md)
   — paid live search, OCR reuse, support semantics and singleton visibility;
-  historical backfill is deferred. Exact-media OCR reuse is implemented default
-  off; the [fixed-12B decision](./decisions/2026-11-29-ocr-reuse-assumes-fixed-12b.md)
-  defers automatic Control revision tracking, not exact-input checks. Production
-  behavior has not changed. The focused
+  historical backfill is deferred. Exact-media OCR reuse is enabled for new
+  production operations; code defaults remain off. The
+  [fixed-12B decision](./decisions/2026-11-29-ocr-reuse-assumes-fixed-12b.md)
+  defers automatic Control revision tracking, not exact-input checks or
+  independent event verdicts. Natural cache-hit acceptance is pending. The focused
   [API-native Twitter collection plan](./design/proposals/twitter-live-windows.md)
   specifies frozen windows, overlap, unfinished work and cost/recall acceptance;
   its November 26 implementation is deployed for new natural events; the
@@ -106,10 +107,10 @@ decision supersedes an older target design).
   after the source-pinned Bouanga trial completed through public placement.
 - [Media discovery](./media-discovery.md) — stable candidate provenance and
   optional ESPN media; deployed, enabled and naturally verified through publication.
-- [Exact-media vision observations](./vision-observations.md) — default-off
+- [Exact-media vision observations](./vision-observations.md) — default-off code,
   shared inference, independent event verdicts, durable ownership and release gates;
-  migration and compatible API/worker release completed November 29;
-  enablement remains pending.
+  migration, compatible release and new-operation enablement completed November
+  29; natural cache-hit acceptance remains pending.
 - [`testing.md`](./testing.md) — test tiers and git test gates
 - [Public repository security](./security.md) — staged/outgoing secret gates,
   scanner isolation, historical credential limits and third-party references

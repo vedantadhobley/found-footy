@@ -16,8 +16,13 @@ clear semantic health, bypass Retry-After or transfer a fixture; production
 apply requires its own explicit approval. Its constraint/index migration was
 applied in the [November 19 schema operation](./operations/espn-schema-migration-2026-11-19.md).
 
-The [November 29 worker release](./operations/twitter-cadence-support-rollout-2026-11-29.md)
-is `e2ff7779`; API remains on `942f2a21`. The separately approved CSV activation
+API and workers now run `d35e5bdb` after the
+[November 29 compatible OCR release](./vision-observations.md#november-29-compatible-apiworker-deployment).
+The separately approved worker-only activation enables exact-media reuse for
+new operations under the fixed-12B/manual-epoch policy; natural cache-hit
+acceptance remains pending. The earlier
+[November 29 cadence release](./operations/twitter-cadence-support-rollout-2026-11-29.md)
+used workers `e2ff7779` with API `942f2a21`. Its separately approved CSV activation
 uses `0,1,2,4,6,9,12,16,20` for new natural operations; running events keep their
 pinned policy. The
 [November 26 release](./operations/twitter-live-rollout-2026-11-26.md)

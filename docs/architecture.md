@@ -11,7 +11,9 @@ adds domain request/result/binding contracts, one PostgreSQL generation table,
 durable candidate receipts and versioned observe/read activities on the existing
 worker queues. It shares generic inference only, never event verdicts or public
 selection. Production migration and compatible API/worker release are complete
-at `d35e5bdb`; reuse remains disabled pending explicit activation.
+at `d35e5bdb`; separately approved worker-only activation enables reuse for new
+operations under the fixed-12B/manual-epoch policy. Code defaults remain off;
+natural cache-hit acceptance is pending.
 
 The deployed [media discovery](./media-discovery.md) adds stable candidate
 references, optional ESPN intake and source-aware resolution inside existing

@@ -5,7 +5,7 @@
 Accepted consumer requirement on November 25, 2026. The user confirmed that
 Control may change the deployed 12B model independently of Found Footy.
 The automatic wire contract and consumer integration are not implemented;
-production observation reuse remains disabled.
+production reuse follows the later fixed-12B/manual-epoch decision instead.
 
 **Superseded for initial activation on November 29:** the user selected a
 [fixed 12B assumption and manual cache epoch](./2026-11-29-ocr-reuse-assumes-fixed-12b.md).

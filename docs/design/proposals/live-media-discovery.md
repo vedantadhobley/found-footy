@@ -283,8 +283,9 @@ a hypothesis. They do not change which event a clip may be accepted for.
 Recommended order, subject to implementation approval:
 
 **November 29 priority update:** resume the existing observation-reuse slice
-under the fixed-12B/manual-epoch decision. No Control change is a prerequisite;
-production migration, deployment and enablement remain separate approvals.
+under the fixed-12B/manual-epoch decision. No Control change is a prerequisite.
+Production migration, compatible deployment and new-operation enablement are
+complete under separate approvals; natural cache-hit acceptance remains pending.
 
 **Historical November 25 priority update:** the user deferred Control revision work and
 selected paid acquisition next. The [fresh cost review](../../operations/twitter-acquisition-cost-2026-11-25.md)
@@ -305,7 +306,8 @@ below records the earlier recommendation, not the current priority.
 
 ### First implementation: share observations, not event decisions
 
-This design is implemented locally, default off. The
+This design is deployed with code defaults off and enabled for new production
+operations under the fixed-12B/manual-epoch policy. The
 [as-built ledger](../../vision-observations.md) records the final policy and
 review refinements: pending-only cancellation, runtime-revision dispatch fencing,
 first-owner execution limits, and bounded refusal of protected expired work.
@@ -365,9 +367,10 @@ requests across independent model changes. The November 29 fixed-12B decision
 defers that contract and accepts an explicit local epoch and manual invalidation
 for planned changes. Neither the epoch nor a TTL proves served-runtime identity.
 
-Keep observation reuse off until its production migration, compatible release
-and enablement are approved. No Control integration, capacity, prompt or
-scheduling change is required for the limited fixed-model release.
+Production migration, compatible release and enablement are now complete under
+separate approvals; natural cache-hit acceptance is pending. No Control
+integration, capacity, prompt or scheduling change is required for the limited
+fixed-model release. Future production mutations still need explicit approval.
 
 ### Minimal storage and failure protocol
 

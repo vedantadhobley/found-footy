@@ -131,7 +131,8 @@ occurs within execution and can time out. The general worker retains vision
 `ValidateClip` registration for histories on the old routing contract. See the
 [decision and rollback boundary](./decisions/2026-10-15-vision-capacity-waits-in-temporal.md).
 
-The deployed, default-off [FF-114 observation path](./vision-observations.md)
+The deployed [FF-114 observation path](./vision-observations.md), enabled for
+new production operations with code defaults off,
 registers `ObserveClip` only on the capped vision lane and
 `ReadClipObservation` only on the general lane. The latter performs no media or
 model calls. Durable timers release execution slots while inference is pending;

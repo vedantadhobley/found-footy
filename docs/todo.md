@@ -86,7 +86,9 @@ the current branch.
 - **Status:** `confirmed`, P2 improvement/design scope. Exact-media OCR reuse
   is deployed behind a default-off flag. Its separately approved production
   migration was applied November 29 at 22:39:30 UTC; compatible API and workers
-  were deployed as `d35e5bdb` at 23:01:16 UTC. Enablement remains unapproved.
+  were deployed as `d35e5bdb` at 23:01:16 UTC. A separately approved worker-only
+  activation enabled new operations at 23:13:30 UTC with epoch
+  `gemma-4-12b-fixed-v1`. Natural cache-hit/processing-savings acceptance is pending.
 - **Incremental acquisition (November 26):** the user selected
   [recent frozen ranges and one final catch-up](./decisions/2026-11-26-live-search-uses-incremental-ranges.md).
   Local implementation is default off: immediate intake, one-minute cadence and
@@ -180,15 +182,16 @@ the current branch.
   popularity, visibility, dHash, prompt or model-setting changes are included.
 - **Resumed processing priority (November 29):** the user selected completing
   exact-media OCR reuse after cadence activation. The existing implementation
-  remains default off and undeployed. The user then explicitly selected the
+  was already implemented default off. The user then explicitly selected the
   [fixed-12B/manual-epoch policy](./decisions/2026-11-29-ocr-reuse-assumes-fixed-12b.md)
   and backlogged automatic Control revision tracking. Both workers' loaded
   model and sampled successful responses are `gemma-4-12b`, not 31B. Preserve
-  exact media/images/contracts and independent event verdicts; prepare existing
-  reuse for enablement; the separately approved
+  exact media/images/contracts and independent event verdicts. The separately approved
   [cache migration](./vision-observations.md#november-29-production-migration)
   and [compatible release](./vision-observations.md#november-29-compatible-apiworker-deployment)
-  are complete, with all non-release settings and protected services unchanged.
+  and [worker activation](./vision-observations.md#november-29-production-enablement)
+  are complete. Only the release identities and two approved OCR settings changed;
+  protected services and all other settings stayed unchanged.
 - **Isolated acceptance:** one real 12B call produced a verified Gueye result;
   the exact copy reused it, and another event's 70-minute expectation rejected
   those same observations. One shared attempt served three evaluations; no
@@ -227,7 +230,7 @@ the current branch.
   for the fixed-12B release; automatic discovery, request fencing and transition
   tests are not its prerequisites. Revisit before allowing independent runtime
   changes with automatic invalidation. Production migration is complete;
-  compatible API/worker release is complete and enablement still needs approval. Live
+  compatible API/worker release and fixed-model enablement are complete. Live
   elapsed timing, bounded-query acceptance and stricter singleton policy remain
   separate switches. No new paid acceptance is included. Weighted graph
   quality, query aliases, fixture lifecycle and historical repair remain separate.

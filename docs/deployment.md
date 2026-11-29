@@ -19,8 +19,10 @@ applied `20261125_01_vision_observations` without recreating any application or
 stateful service. The subsequently approved
 [compatible API/worker rollout](./vision-observations.md#november-29-compatible-apiworker-deployment)
 deployed the prepared `d35e5bdb` images at 23:01:16 UTC, preserving every loaded
-value except release identity and all adjacent services. Reuse remains off;
-enablement requires separate approval. Pre-migration images are not valid
+value except release identity and all adjacent services. The separately approved
+[worker-only activation](./vision-observations.md#november-29-production-enablement)
+enabled reuse for new operations at 23:13:30 UTC with exactly two OCR settings
+and unchanged images. Natural cache-hit acceptance is pending. Pre-migration images are not valid
 restart/rollback binaries against the new ledger.
 
 The [November 29 support-only rollout](./operations/twitter-cadence-support-rollout-2026-11-29.md)

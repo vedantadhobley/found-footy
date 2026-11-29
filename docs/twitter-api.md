@@ -5,7 +5,8 @@
 The FF-114 implementation defaults to `TWITTERAPI_IO_LIVE_WINDOWS_ENABLED=false`.
 Production enables it on both workers, now running `d35e5bdb` with API after the
 [compatible OCR release](./vision-observations.md#november-29-compatible-apiworker-deployment).
-That rollout leaves all Twitter settings unchanged and OCR reuse off. The
+That rollout preserved all Twitter settings; the subsequently approved
+worker-only OCR activation also leaves search behavior unchanged. The
 [November 29 cadence rollout](./operations/twitter-cadence-support-rollout-2026-11-29.md)
 deployed support first, then activated `0,1,2,4,6,9,12,16,20` for new natural
 operations at 17:23:39 UTC. Existing operations retain their saved policy.
