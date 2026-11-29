@@ -134,6 +134,145 @@ func TestTwitterLiveStatePinsQueriesAndRejectsVersionReplacement(t *testing.T) {
 	require.Error(t, err)
 }
 
+// TestTwitterLiveScheduledPolicyPinsIndependentCopies keeps mutable configuration
+// and returned views from rewriting an operation's durable schedule.
+func TestTwitterLiveScheduledPolicyPinsIndependentCopies(t *testing.T) {
+	ctx, pool, eventID, workflowID, initial := setupTwitterLiveState(t)
+	minutes := []int{0, 1, 2, 4, 6, 9, 12, 16, 20}
+	policy, err := discoverycontract.ScheduledTwitterLivePolicy(minutes, 100*time.Millisecond, 35*time.Second)
+	require.NoError(t, err)
+	expected := policy.Clone()
+	pinned, err := pool.ResolveTwitterLivePolicy(ctx, eventID, workflowID, &policy)
+	require.NoError(t, err)
+	require.Equal(t, expected, *pinned)
+	policy.ScheduleMinutes[1] = 99
+	require.Equal(t, expected, *pinned, "returned policy must not alias the proposed configuration")
+	pinned.ScheduleMinutes[2] = 99
+	minutes[3] = 99
+
+	replacement, err := discoverycontract.ScheduledTwitterLivePolicy([]int{0, 3, 6, 10, 16, 25}, time.Second, 10*time.Second)
+	require.NoError(t, err)
+	for _, proposed := range []*discoverycontract.TwitterLivePolicy{&replacement, nil} {
+		loaded, err := pool.ResolveTwitterLivePolicy(ctx, eventID, workflowID, proposed)
+		require.NoError(t, err)
+		require.Equal(t, expected, *loaded, "neither configuration edits nor disablement can replace a pinned policy")
+	}
+	initial.Policy = replacement
+	_, err = pool.StartTwitterLiveSearch(ctx, eventID, workflowID, "run-1", initial)
+	require.ErrorIs(t, err, pg.ErrTwitterAPIStateConflict, "initialization must match the exact pinned schedule")
+	initial.Policy = expected.Clone()
+	state, err := pool.StartTwitterLiveSearch(ctx, eventID, workflowID, "run-1", initial)
+	require.NoError(t, err)
+	require.Len(t, state.Windows, len(expected.ScheduleMinutes))
+	require.Equal(t, state.StartedAt.Add(22*time.Minute), state.DeadlineAt)
+	require.True(t, state.Windows[len(state.Windows)-1].Catchup)
+	state.Policy.ScheduleMinutes[1] = 99
+	loaded, err := pool.LoadTwitterLiveSearch(ctx, eventID, workflowID)
+	require.NoError(t, err)
+	require.Equal(t, expected, loaded.Policy, "a returned state's mutable schedule is not durable state")
+}
+
+// TestTwitterLiveScheduledRecoveryKeepsGeometryAndPaidCursor preserves a paid
+// prefix and uncertainty accounting when a replacement starts with new config.
+func TestTwitterLiveScheduledRecoveryKeepsGeometryAndPaidCursor(t *testing.T) {
+	ctx, pool, eventID, workflowID, initial := setupTwitterLiveState(t)
+	policy, err := discoverycontract.ScheduledTwitterLivePolicy([]int{0, 1, 2, 4, 6, 9, 12, 16, 20}, 100*time.Millisecond, 35*time.Second)
+	require.NoError(t, err)
+	initial.Policy = policy
+	_, err = pool.ResolveTwitterLivePolicy(ctx, eventID, workflowID, &policy)
+	require.NoError(t, err)
+	state, err := pool.StartTwitterLiveSearch(ctx, eventID, workflowID, "run-1", initial)
+	require.NoError(t, err)
+	reserved := state.Clone()
+	_, err = reserved.Prepare(state.StartedAt)
+	require.NoError(t, err)
+	require.NoError(t, reserved.Reserve(state.StartedAt))
+	reserved.Revision++
+	reserved, err = pool.ReserveTwitterLivePage(ctx, eventID, workflowID, "run-1", state.Revision, reserved)
+	require.NoError(t, err)
+	page := reserved.Clone()
+	page.RequestInFlight = false
+	page.Revision++
+	page.Receipt = &discoverycontract.TwitterLivePageReceipt{
+		WindowOrdinal: page.ActiveOrdinal, RawReturnedCount: 1, BoundsValid: true,
+		Witnesses: []discoverycontract.TwitterLiveTweetWitness{{ID: "1234567890123456789", CreatedAt: page.ActiveWindow().Upper.Add(-time.Second)}},
+		Page:      discoverycontract.TwitterAPIPageReceipt{TweetsParsed: 1, HasNextPage: true, NextCursor: "retained-cursor", ReceivedAt: time.Now().UTC()},
+	}
+	page, err = pool.SaveTwitterLiveSearch(ctx, eventID, workflowID, "run-1", reserved.Revision, page)
+	require.NoError(t, err)
+	ack := page.Clone()
+	require.NoError(t, ack.Acknowledge(time.Now().UTC()))
+	ack.Revision++
+	ack, err = pool.SaveTwitterLiveSearch(ctx, eventID, workflowID, "run-1", page.Revision, ack)
+	require.NoError(t, err)
+	uncertain := ack.Clone()
+	_, err = uncertain.Prepare(time.Now().UTC())
+	require.NoError(t, err)
+	require.NoError(t, uncertain.Reserve(time.Now().UTC()))
+	uncertain.Revision++
+	uncertain, err = pool.ReserveTwitterLivePage(ctx, eventID, workflowID, "run-1", ack.Revision, uncertain)
+	require.NoError(t, err)
+
+	replacement, err := discoverycontract.ScheduledTwitterLivePolicy([]int{0, 2, 5, 15, 30}, time.Second, 10*time.Second)
+	require.NoError(t, err)
+	claim := initial
+	claim.Policy = replacement
+	claim.OwnerRunID, claim.Revision = uncertain.OwnerRunID, uncertain.Revision
+	recovered, err := pool.StartTwitterLiveSearch(ctx, eventID, workflowID, "run-2", claim)
+	require.NoError(t, err)
+	require.Equal(t, policy, recovered.Policy)
+	require.Equal(t, uncertain.StartedAt, recovered.StartedAt)
+	require.Equal(t, uncertain.DeadlineAt, recovered.DeadlineAt)
+	require.True(t, discoverycontract.SameTwitterLiveImmutable(uncertain, recovered))
+	require.Equal(t, "retained-cursor", recovered.ActiveWindow().Cursor)
+	require.Equal(t, 2, recovered.RequestsMade)
+	require.Equal(t, 1, recovered.ReturnedItems)
+	require.Equal(t, 1, recovered.UnavailableAttempts)
+	require.Equal(t, "uncertain_request", recovered.LastErrorClass)
+	require.False(t, recovered.RequestInFlight)
+	require.False(t, recovered.ActiveWindow().RetryAt.IsZero())
+	changed := recovered.Clone()
+	changed.Policy.ScheduleMinutes[3] = 5
+	changed.Revision++
+	require.Equal(t, 4, recovered.Policy.ScheduleMinutes[3], "checkpoint clones must own their schedule slice")
+	_, err = pool.SaveTwitterLiveSearch(ctx, eventID, workflowID, "run-2", recovered.Revision, changed)
+	require.Error(t, err, "a valid but different schedule cannot rewrite frozen geometry")
+	loaded, err := pool.LoadTwitterLiveSearch(ctx, eventID, workflowID)
+	require.NoError(t, err)
+	require.Equal(t, recovered, *loaded)
+}
+
+// TestTwitterLiveLegacyJSONDoesNotUpgradeToSchedule keeps pre-schedule policy
+// bytes and seventeen-window geometry authoritative during replacement.
+func TestTwitterLiveLegacyJSONDoesNotUpgradeToSchedule(t *testing.T) {
+	ctx, pool, eventID, workflowID, initial := setupTwitterLiveState(t)
+	_, err := pool.ResolveTwitterLivePolicy(ctx, eventID, workflowID, &initial.Policy)
+	require.NoError(t, err)
+	state, err := pool.StartTwitterLiveSearch(ctx, eventID, workflowID, "run-1", initial)
+	require.NoError(t, err)
+	raw, err := json.Marshal(state)
+	require.NoError(t, err)
+	require.NotContains(t, string(raw), "schedule_minutes")
+	require.NotContains(t, string(raw), "retry_cooldown")
+	scheduled, err := discoverycontract.ScheduledTwitterLivePolicy([]int{0, 2, 4, 8, 12, 16, 20}, time.Second, 10*time.Second)
+	require.NoError(t, err)
+	pinned, err := pool.ResolveTwitterLivePolicy(ctx, eventID, workflowID, &scheduled)
+	require.NoError(t, err)
+	require.Equal(t, initial.Policy, *pinned)
+	claim := initial
+	claim.Policy = scheduled
+	claim.OwnerRunID, claim.Revision = state.OwnerRunID, state.Revision
+	recovered, err := pool.StartTwitterLiveSearch(ctx, eventID, workflowID, "run-2", claim)
+	require.NoError(t, err)
+	require.Equal(t, state.Policy, recovered.Policy)
+	require.Len(t, recovered.Windows, 17)
+	require.Equal(t, state.StartedAt.Add(20*time.Minute), recovered.DeadlineAt)
+	require.True(t, discoverycontract.SameTwitterLiveImmutable(state, recovered))
+	old, err := pool.LoadTwitterAPISearch(ctx, eventID, workflowID)
+	require.NoError(t, err)
+	require.Nil(t, old)
+}
+
 // TestTwitterLiveStateConcurrentReservationsAndRecoveryOwnOnePaidSend exercises independent worker pools and a lost completion.
 func TestTwitterLiveStateConcurrentReservationsAndRecoveryOwnOnePaidSend(t *testing.T) {
 	ctx, first, eventID, workflowID, initial := setupTwitterLiveState(t)

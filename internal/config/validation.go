@@ -15,6 +15,8 @@ import (
 	"strings"
 	"time"
 	"unicode"
+
+	discoverycontract "github.com/vedantadhobley/found-footy/internal/contract/discovery"
 )
 
 const maxRecordedSearchAttempt = 20
@@ -215,6 +217,15 @@ func validateTwitterClient(v *validator, cfg TwitterConfig) {
 // execution settings for retained API histories as well as new discoveries.
 func validateTwitterAPI(v *validator, cfg TwitterAPIConfig) {
 	v.check(!cfg.LiveWindowsEnabled || cfg.Enabled, "TWITTERAPI_IO_LIVE_WINDOWS_ENABLED requires TWITTERAPI_IO_ENABLED")
+	if len(cfg.LiveSearchMinutes) > 0 {
+		if err := discoverycontract.ValidateTwitterLiveSchedule(cfg.LiveSearchMinutes); err != nil {
+			v.errs = append(v.errs, fmt.Errorf("TWITTERAPI_IO_LIVE_SEARCH_MINUTES: %w", err))
+		} else if cfg.LiveWindowsEnabled {
+			if _, err := discoverycontract.ScheduledTwitterLivePolicy(cfg.LiveSearchMinutes, cfg.MinRequestInterval, cfg.RequestTimeout); err != nil {
+				v.errs = append(v.errs, fmt.Errorf("TWITTERAPI_IO_LIVE_SEARCH_MINUTES policy: %w", err))
+			}
+		}
+	}
 	if !cfg.Enabled && strings.TrimSpace(cfg.APIKey) == "" {
 		return
 	}

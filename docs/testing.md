@@ -23,11 +23,17 @@ paid page without another request. No billable/provider or model calls are part
 of these tests; offline success is not measured live recall or invoice savings.
 
 `event_twitter_live_replay_test.go` also runs the real SDK WorkflowReplayer on
-sanitized retained browser and v1 API prefixes through the first search/page
-command. These verify old source selection and recovery command order; they
+sanitized retained browser, v1 API and fixed-cadence v2 prefixes through the
+first search/page command. These verify old source selection and recovery command order; they
 are not full-operation replays. Fixtures exclude media/model responses and
 credentials, anonymize public event identity, and replace the private account
 fingerprint with a fixed test scope.
+
+The optional minute-schedule extension adds strict spaced-CSV and binary-scope
+tests, exact irregular window/timer geometry, independent retry cooldown, slice
+ownership, legacy JSON, pinned configuration changes and paid-cursor takeover.
+Focused real PostgreSQL, short/race tests, SDK prefix replay, vet and the worker
+build pass locally; no production enablement or measured savings is implied.
 
 The default-off [exact-media OCR-reuse slice](./vision-observations.md)
 uses existing unit/activity/workflow and disposable-PostgreSQL tiers. It tests

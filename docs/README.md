@@ -46,6 +46,9 @@ decision supersedes an older target design).
   its November 26 implementation is deployed for new natural events; the
   [worker rollout](./operations/twitter-live-rollout-2026-11-26.md) records the
   migration-free source and first natural clip. Code defaults remain off.
+  The [configurable-cadence plan](./design/proposals/twitter-live-cadence.md)
+  records comma-separated elapsed-minute offsets and old-policy recovery;
+  implemented locally with an empty default, not deployed or enabled.
 - **Retired Python source and docs — Git history.** The old `archive/` tree
   is preserved at revision `bfcbc42`; use the retrieval guide above. The frozen
   behavioral specification remains under `docs/design/`. Neither is a supported
@@ -117,6 +120,9 @@ decision supersedes an older target design).
 
 ## Historical evidence
 
+- [Overlap and catch-up value](./operations/twitter-window-value-2026-11-27.md)
+  — reconciled completed v2 receipts, accepted-source/variant contribution,
+  shorter-overlap counterfactuals and old-revisit versus new-tail cost.
 - [Incremental Twitter rollout](./operations/twitter-live-rollout-2026-11-26.md)
   — worker-only v2 enablement, unchanged schema/model/services, reader recovery
   and the first natural bounded search through public clip projection.

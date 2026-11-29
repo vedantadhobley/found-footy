@@ -80,8 +80,72 @@ returned items and zero unavailable outcomes. It kept collecting after its
 public clip appeared. New Amine Gouiri and Jota Silva operations also initialized
 v2 naturally. Final catch-up and complete-operation acceptance had not yet occurred.
 
+The subsequent [completed-cohort review](./twitter-window-value-2026-11-27.md)
+reconciles saved receipts and measures overlap/late-revisit value. It separates
+older recovery from new tail coverage and records busy-event caps; it does not
+establish exhaustive recall or change the deployed collection policy.
+
 Continue observing minute-spaced heads, the final catch-up, raw returned-item
 counts, unique candidates and unresolved ranges. No paired paid traffic is
 required by this rollout. Disabling new initialization requires a separate
 approved configuration change; retain a v2-capable image until existing v2
 operations drain rather than rolling those operations back to a v1-only binary.
+
+## Retained query-precision review
+
+At **22:07 UTC**, a scoped read-only review froze the completed Orkun Kökçü
+and Junior Olaitan operations for Beşiktaş, fixture `1650004`. It made no paid
+search, lookup, download or model call and changed no production state.
+
+The provider documents **up to twenty tweets per search page**, with only
+`query`, `queryType` and `cursor` as search parameters. There is no documented
+page-size control. Its [search contract](https://docs.twitterapi.io/api-reference/endpoint/tweet_advanced_search)
+and [pricing](https://docs.twitterapi.io/pricing) distinguish pagination from
+cost: smaller nonempty pages would not reduce the per-tweet charge when the
+same inventory is enumerated. The successful-request minimum is a floor, not
+an additional charge on every nonempty page. Fewer returned irrelevant or
+repeated items, not merely fewer items per page, is the cost objective.
+
+| Completed operation | Request reservations | Returned items | Owned Twitter candidates | Accepted sightings | Accepted variants |
+|---|---:|---:|---:|---:|---:|
+| Orkun Kökçü | 165 | 2,851 | 1,512 | 60 | 25 |
+| Junior Olaitan | 143 | 2,463 | 1,679 | 56 | 31 |
+
+Orkun ended at the request cap, not proven exhaustion. Junior ended with the
+catch-up enumerated. Returned items include repeats; owned candidates are
+unique within each event. Accepted sightings include promoted, duplicate and
+superseded outcomes; variants count their distinct `observed_asset_id` values.
+These are pipeline decisions, not independently verified clip authenticity.
+
+An offline caption-clue test folded case and diacritics and compared the exact
+recorded player tokens against `besiktas`. It excluded non-Twitter source
+references. Across both events, **1,911 of 3,191 captions** mentioned the team
+but neither player token. Requiring a player token and the team retained
+caption clues for only **18 of 116 accepted sightings**, covering **nine of
+56 accepted variants**. Player-only matching retained 33 sightings across
+seventeen variants. Neither alternative is established as a safe replacement.
+
+Removing only standalone `junior` clues excluded 55 owned captions and no
+additional accepted sightings under this model. The corresponding `orkun`
+change excluded 194 captions, including three accepted sightings and the last
+matching captions for two accepted variants. Dropping first-name positions
+universally is therefore not supported by this sample. Club-only traffic is
+the larger observed contribution here; generic `junior` alone is not its cause.
+
+These are **caption counterfactuals, not provider-search replay or measured
+savings**. Author identity, quoted/indexed content and search normalization can
+explain matches absent from retained text. Twelve captions hit the retained
+1,024-byte boundary. Even the existing OR terms were absent from 450 captions,
+including 23 accepted sightings; a text-only simulator cannot establish recall.
+Support changes can alter selection and singleton visibility even if a clip
+remains available through another sighting. No query policy changed.
+
+Future grouped-query experiments must also fix one extraction seam:
+`QueryTerms` deduplicates across player and team groups, which is safe for their
+current OR union but can empty a required team group when its term also occurs
+in the player name. Preserve current behavior until an explicitly tested grouped
+policy separates within-group deduplication. Compare accepted media/support
+coverage as well as returned-item cost before enabling any narrower query.
+
+Private retained rows and the aggregate report are under
+`/tmp/found-footy-query-precision.DRDL3m/`; they are not a durable data store.

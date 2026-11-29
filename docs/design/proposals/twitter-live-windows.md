@@ -26,6 +26,71 @@ No new service, account scheduler, broker or database table is proposed.
 
 ## Evidence and its limits
 
+### November 27: reopen the acquisition policy, not only overlap constants
+
+The user requested a broader review of how and when paid discovery runs. The
+[completed-cohort measurement](../../operations/twitter-window-value-2026-11-27.md)
+does not settle that design: ordinary overlap recovered useful sources, while
+the old-period catch-up mostly repeated inventory. Useful recovery is not proof
+that the current scheduling policy is cost-effective.
+
+Keep the selected deployed policy below as the production baseline. Reassess
+cadence, range geometry, query breadth and overlapping event acquisition together
+before choosing a replacement; do not silently adopt another overlap constant
+or treat fifteen searches as a product requirement. The existing minimum live
+collection horizon and immediate post-confirmation intake remain constraints.
+
+Compare two candidate strategies against the same outcomes:
+
+- **Front-loaded acquisition, then less frequent larger ranges.** Preserve an
+  early responsive phase, then batch newly published inventory while continuing
+  to seek better-quality alternatives. Fewer requests save materially only if
+  they reduce repeated returned inventory. Later clips may arrive more slowly.
+- **Immediate seed, then delayed non-overlapping ranges.** Give each publication
+  interval time to become searchable before querying it once, with a bounded
+  recovery policy. This reduces intentional rereading but adds discovery delay;
+  no observed settlement interval guarantees stable provider results. Optional
+  fast-head checks also reintroduce paid overlap and must justify their cost.
+
+Treat query precision separately from cadence. Timing cannot eliminate unique
+but unsuitable results, and a blind player-AND-team replacement excludes accepted
+source evidence in retained captions. Shared fixture retrieval is a conditional
+option for simultaneous incident searches, not a settled new workflow/service.
+An offline join of the same surviving cohort found 4,030 event/tweet pairs and
+3,891 fixture/tweet pairs; the two busiest Beşiktaş operations shared no owned
+tweet IDs and did not overlap in collection time. Fixture sharing alone does
+not explain or solve this cohort's dominant repeat retrieval.
+
+Evaluate time to first usable clip, latency of later quality improvements,
+accepted variants/support retained, incomplete ranges and estimated paid volume.
+Do not optimize request count alone or stop discovery when the first clip
+appears. An early phase must be bounded independently of slow candidate/OCR
+completion. Preserve immediate candidate processing, event-specific validation,
+exact-media identity, direct support and public update behavior.
+
+Different-time/bound queries can change provider inventory; retained filtering
+can identify tradeoffs but cannot certify live recall or exact future charges.
+Concrete timings and cost/latency acceptance targets remain to be selected.
+No replacement policy, implementation or production mutation is authorized by
+this review.
+
+The [configurable-cadence plan](./twitter-live-cadence.md) records the user's
+later candidate `0,1,2,4,6,9,12,16,20`, with the last entry as the full-period
+catch-up. The user subsequently approved local implementation of the CSV
+setting, stable per-operation policy, old-v2 compatibility and T+22m request
+cutoff. It is implemented with an empty default; no deployment or production
+activation is approved by that implementation request.
+
+The [November 28 follow-up](../../operations/twitter-window-value-2026-11-27.md#november-28-newer-cohort-and-cadence-comparison)
+compares early minute-spaced heads followed by two-minute ranges as the next
+design candidate. Eleven versus seventeen opportunities is not eleven versus
+seventeen paid pages, and wider ranges increase cap pressure. The newer 124-event
+cohort has 114 accepted first discoveries in final catch-up and 26 variants with
+no other accepted source; do not assume old-period recovery is negligible.
+Cadence and removing the full revisit are separate coverage decisions. Targeted
+repair requires explicit cursor/cap/termination behavior, not just new bounds.
+The numerical replacement, compatibility tests and rollout remain unapproved.
+
 The [current API ledger](../../twitter-api.md) owns production behavior. Same
 tweet IDs within an event are skipped before download/OCR, including terminal
 candidates restored on recovery. Repeated retrieval still incurs provider cost.

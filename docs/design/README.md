@@ -47,6 +47,9 @@ isolated fixture projection; it does not apply production mappings or select ESP
 The [November 20 public metadata audit](./audits/espn-public-metadata-2026-11-20.md)
 maps every existing public field to its source or derivation and separates
 acquisition gaps, partial-refresh defects and optional source richness.
+The [November 27 matchweek research](./audits/espn-matchweek-research-2026-11-27.md)
+checks six domestic scoreboards, fixture-linked Core resources and localized
+website/embedded JSON; no authoritative domestic matchweek source was found.
 
 ## Proposal disposition
 
@@ -57,7 +60,9 @@ hypotheses and undecided policies. The accepted FF-113 metadata and
 fixture-freshness slices are deployed; wider proposals authorize no runtime rollout.
 The current focused [live-media design](./proposals/live-media-discovery.md)
 records FF-114's paid acquisition, OCR demand/reuse and support/visibility review.
-Design and read-only measurement are approved; historical replay is deferred.
+The [optional minute-schedule slice](./proposals/twitter-live-cadence.md) is
+implemented locally after separate approval; production activation is pending.
+Wider design/measurement remains separate, and historical replay is deferred.
 
 [`proposals/README.md`](./proposals/README.md) classifies every proposal as an
 active design, shipped rationale, superseded topology, or a retired subsystem.

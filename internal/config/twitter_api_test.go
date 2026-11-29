@@ -14,6 +14,7 @@ func TestTwitterAPIDefaultsStayDisabled(t *testing.T) {
 		"TWITTERAPI_IO_ENABLED", "TWITTERAPI_IO_API_KEY", "TWITTERAPI_IO_REQUEST_TIMEOUT",
 		"TWITTERAPI_IO_MIN_REQUEST_INTERVAL", "TWITTERAPI_IO_MAX_PAGES", "TWITTERAPI_IO_MAX_PAGE_ATTEMPTS",
 		"TWITTERAPI_IO_LIVE_WINDOWS_ENABLED",
+		"TWITTERAPI_IO_LIVE_SEARCH_MINUTES",
 	} {
 		t.Setenv(key, "")
 	}
@@ -22,7 +23,7 @@ func TestTwitterAPIDefaultsStayDisabled(t *testing.T) {
 		t.Fatalf("LoadFor(worker): %v", err)
 	}
 	got := cfg.TwitterAPI
-	if got.Enabled || got.LiveWindowsEnabled || got.APIKey != "" || got.RequestTimeout != 35*time.Second ||
+	if got.Enabled || got.LiveWindowsEnabled || len(got.LiveSearchMinutes) != 0 || got.APIKey != "" || got.RequestTimeout != 35*time.Second ||
 		got.MinRequestInterval != 6*time.Second || got.MaxPages != 10 || got.MaxPageAttempts != 3 {
 		t.Fatalf("TwitterAPI defaults differ from disabled, bounded settings")
 	}

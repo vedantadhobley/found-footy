@@ -1,4 +1,4 @@
-// A retained real browser-history prefix protects old command routing when live-window markers are introduced.
+// Retained real history prefixes protect browser, paid-page and fixed-cadence live command routing.
 package workflow_test
 
 import (
@@ -29,4 +29,16 @@ func TestEventTwitterLiveReplaysRetainedAPIPrefix(t *testing.T) {
 	replayer := worker.NewWorkflowReplayer()
 	replayer.RegisterWorkflow(ffworkflow.EventWorkflow)
 	require.NoError(t, replayer.ReplayWorkflowHistoryFromJSONFile(nil, "testdata/twitter_live_legacy_api_prefix.json"))
+}
+
+// TestEventTwitterLiveReplaysRetainedFixedCadencePrefix keeps a real November 28
+// v2 initialization authoritative after optional schedules enter the policy.
+// Events 1–89 retain the full task that scheduled the first FetchTwitterLivePage,
+// including recorded fixed policy, recovery and seventeen frozen query windows.
+// Worker identities are blank; UUIDs, names, queries and account scope use
+// consistent synthetic values. No provider page, cursor or media locator is kept.
+func TestEventTwitterLiveReplaysRetainedFixedCadencePrefix(t *testing.T) {
+	replayer := worker.NewWorkflowReplayer()
+	replayer.RegisterWorkflow(ffworkflow.EventWorkflow)
+	require.NoError(t, replayer.ReplayWorkflowHistoryFromJSONFile(nil, "testdata/twitter_live_fixed_cadence_prefix.json"))
 }

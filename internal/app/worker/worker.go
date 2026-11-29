@@ -183,7 +183,9 @@ func Run(ctx context.Context, deps *bootstrap.Deps) error {
 		LongMaxGapFrames: deps.Cfg.Dedup.LongMaxGapFrames,
 		ESPNEnabled:      deps.Cfg.MediaDiscovery.ESPNEnabled,
 	}
-	configureTwitterDiscovery(discoveryActs, deps.Cfg, twitterClient, twitterAPIClient)
+	if err := configureTwitterDiscovery(discoveryActs, deps.Cfg, twitterClient, twitterAPIClient); err != nil {
+		return err
+	}
 
 	// Per-candidate video activities run DownloadAndStage and
 	// HashVideo. The ffmpeg client is constructed here,
