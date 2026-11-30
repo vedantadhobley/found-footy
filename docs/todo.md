@@ -89,6 +89,16 @@ the current branch.
   were deployed as `d35e5bdb` at 23:01:16 UTC. A separately approved worker-only
   activation enabled new operations at 23:13:30 UTC with epoch
   `gemma-4-12b-fixed-v1`. Natural cache-hit/processing-savings acceptance is pending.
+- **Native-video filter (November 30):** locally implemented and tested for
+  fresh API operations only, with legacy replay and exact saved-query recovery.
+  Production rollout is pending; no cadence, name, budget, processing or schema
+  change is included. The [decision](./decisions/2026-11-30-api-searches-native-video.md)
+  records provider-documented GIF/external-card exclusion, not measured savings.
+  The [retained-text estimate](./operations/twitter-query-precision-2026-11-30.md)
+  covers 265 completed natural operations: dropping the first significant player
+  token prunes 8.53% of retained Twitter candidates but removes all accepted-source
+  evidence for two events. This is not a safe surname policy or an invoice forecast;
+  no narrower name policy is selected.
 - **Incremental acquisition (November 26):** the user selected
   [recent frozen ranges and one final catch-up](./decisions/2026-11-26-live-search-uses-incremental-ranges.md).
   Local implementation is default off: immediate intake, one-minute cadence and

@@ -1,10 +1,11 @@
 # Live media discovery, processing reuse and visibility
 
-**Date:** November 24, 2026; acquisition status updated November 27.
-**Status:** exact-media OCR reuse implemented locally, default off. The
+**Date:** November 24, 2026; delivery status updated November 30.
+**Status:** exact-media OCR reuse is deployed and enabled for new operations
+under the fixed-12B/manual-epoch policy, with natural cache-hit acceptance pending. The
 [observation ledger](../../vision-observations.md) owns that as-built slice;
-its production migration, deployment and enablement have not been approved or
-run. Incremental acquisition is separately deployed; the
+its production migration, compatible deployment and activation completed under
+separate approvals. Incremental acquisition is separately deployed; the
 [collection plan](./twitter-live-windows.md) records its selected baseline and
 the broader November 27 policy review. Remaining visibility changes are
 proposals. Track delivery in
@@ -28,6 +29,11 @@ service or a GPU scheduler. Control continues to own shared model admission.
 Historical queries/backfill are deferred. Query names/aliases, fuzzy-match
 thresholds, graph quality/coverage policy, prompts, model settings, concurrency
 limits, fixture lifecycle and retention policy are not implicitly changed.
+
+The separately accepted [native-video filter](../../decisions/2026-11-30-api-searches-native-video.md)
+narrows only new API query media type; its production rollout is pending. A
+retained-text comparison of narrower name queries is diagnostic only. No name,
+engagement or team-co-occurrence restriction is approved for production.
 
 ## Verified November 24 baseline
 

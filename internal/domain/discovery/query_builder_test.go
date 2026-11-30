@@ -25,6 +25,40 @@ func TestBuild_AllPlayerTokens(t *testing.T) {
 	}
 }
 
+// TestBuildNativeVideoPreservesLegacyTerms changes only the media predicate, never the recall-oriented name terms.
+func TestBuildNativeVideoPreservesLegacyTerms(t *testing.T) {
+	for _, input := range []struct {
+		player, team string
+		aliases      []string
+	}{
+		{"Kevin Schade", "Brentford", nil},
+		{"N. Dorsch", "Toronto FC", []string{"city", "tfc", "york9"}},
+		{"Son Heung-min", "Los Angeles FC", nil},
+	} {
+		t.Run(input.player, func(t *testing.T) {
+			legacy, err := Build(input.player, input.team, input.aliases)
+			if err != nil {
+				t.Fatal(err)
+			}
+			native, err := BuildNativeVideo(input.player, input.team, input.aliases)
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := strings.TrimSuffix(legacy, " filter:videos") + " filter:native_video"
+			if native != want {
+				t.Fatalf("native query = %q; want identical terms with native predicate %q", native, want)
+			}
+		})
+	}
+	for _, input := range []struct{ player, team string }{{"", "Liverpool"}, {"de la", ""}} {
+		_, legacyErr := Build(input.player, input.team, nil)
+		_, nativeErr := BuildNativeVideo(input.player, input.team, nil)
+		if !errors.Is(nativeErr, legacyErr) {
+			t.Errorf("native error = %v, want legacy validation error %v", nativeErr, legacyErr)
+		}
+	}
+}
+
 // TestBuild_CanonicalQuoted_GenericsDropped — the crux of the rework. Canonical
 // "Manchester City" is emitted as a QUOTED phrase; the bare generics `city` +
 // `blues` are dropped; the distinctive `citizens` + `mcfc` survive. The

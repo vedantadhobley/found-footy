@@ -189,8 +189,8 @@ var genSuffixes = map[string]struct{}{
 	"junior": {}, "jr": {}, "jnr": {},
 }
 
-// stripGenSuffix drops trailing generational-suffix tokens so the surname is
-// the significant name. Never strips to empty — a mononym that IS a suffix word
+// stripGenSuffix drops trailing generational-suffix tokens from the significant
+// name terms. Never strips to empty — a mononym that IS a suffix word
 // ("Neto", "Junior") keeps its single token.
 func stripGenSuffix(toks []string) []string {
 	for len(toks) > 1 {
@@ -215,9 +215,10 @@ func quoteTerm(s string) string {
 
 // QueryTerms returns the distinct player terms and team terms the query is
 // built from — deduped (case-insensitive, ignoring surrounding quotes), in
-// emission order. player is the surname (last significant token); team is the
-// quoted canonical name + derived abbreviation + distinctive aliases (bare
-// generics and canonical-name duplicates dropped).
+// emission order. Player terms are all significant name tokens after trailing
+// generational suffix removal. Team terms are the quoted canonical name +
+// derived abbreviation + distinctive aliases (bare generics and canonical-name
+// duplicates dropped).
 //
 // Exposed so experiments can recombine the SAME terms under different query
 // STRUCTURES (OR-of-all vs player-AND-team) without re-implementing — and
@@ -287,11 +288,19 @@ func QueryTerms(in QueryInput) (player, team []string) {
 	return player, team
 }
 
+// videoSearchFilter keeps the legacy browser predicate distinct from new API native-video searches.
+type videoSearchFilter string
+
+const (
+	legacyVideoSearchFilter videoSearchFilter = "filter:videos"
+	nativeVideoSearchFilter videoSearchFilter = "filter:native_video"
+)
+
 // BuildTwitterQuery composes the distinctive-terms OR query — the OR of the
-// player and team terms from QueryTerms. Player slot is the surname; team slot
-// is the quoted canonical name + derived abbreviation (+ distinctive aliases
-// when the caller supplies them; prod now passes nil — see decisions.md
-// 2026-08-16).
+// player and team terms from QueryTerms. Player terms are all significant
+// tokens; team terms are the quoted canonical name + derived abbreviation
+// (+ distinctive aliases when the caller supplies them; prod now passes nil —
+// see decisions.md 2026-08-16).
 //
 // Returns:
 //   - (query, nil) on success
@@ -299,6 +308,11 @@ func QueryTerms(in QueryInput) (player, team []string) {
 //   - ("", ErrEmptyQuery) if no terms survive (player fully skip-listed AND no
 //     usable team terms)
 func BuildTwitterQuery(in QueryInput) (string, error) {
+	return buildTwitterQuery(in, legacyVideoSearchFilter)
+}
+
+// buildTwitterQuery shares name extraction and validation so media filtering cannot change query terms.
+func buildTwitterQuery(in QueryInput, filter videoSearchFilter) (string, error) {
 	if strings.TrimSpace(in.PlayerName) == "" {
 		return "", ErrEmptyPlayerName
 	}
@@ -314,7 +328,8 @@ func BuildTwitterQuery(in QueryInput) (string, error) {
 	b.WriteString(strings.Join(terms, " OR "))
 	b.WriteByte(')')
 	if in.VideoOnly {
-		b.WriteString(" filter:videos")
+		b.WriteByte(' ')
+		b.WriteString(string(filter))
 	}
 	return b.String(), nil
 }
@@ -328,6 +343,17 @@ func Build(playerName, teamCanonicalName string, teamAliases []string) (string, 
 		TeamAliases:       teamAliases,
 		VideoOnly:         true,
 	})
+}
+
+// BuildNativeVideo restricts new API searches to native uploads without changing name matching.
+// Build and BuildTwitterQuery retain filter:videos for browser and recorded-history compatibility.
+func BuildNativeVideo(playerName, teamCanonicalName string, teamAliases []string) (string, error) {
+	return buildTwitterQuery(QueryInput{
+		PlayerName:        playerName,
+		TeamCanonicalName: teamCanonicalName,
+		TeamAliases:       teamAliases,
+		VideoOnly:         true,
+	}, nativeVideoSearchFilter)
 }
 
 // LengthWarn reports whether the query exceeds the warn threshold (400 chars).

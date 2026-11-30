@@ -125,6 +125,9 @@ decision supersedes an older target design).
 
 ## Historical evidence
 
+- [Retained query-precision estimate](./operations/twitter-query-precision-2026-11-30.md)
+  — offline name-query pruning versus accepted-source/variant risks; not provider
+  search replay, public reselection or invoice savings.
 - [Twitter cadence support rollout](./operations/twitter-cadence-support-rollout-2026-11-29.md)
   — worker-only `e2ff7779`, unchanged schema/protected services, followed by
   separately approved CSV activation on the same image.

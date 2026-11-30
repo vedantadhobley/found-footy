@@ -14,6 +14,10 @@ its historical heading anchors valid.
 
 New decisions after the frozen archive:
 
+- [API discovery searches for native video](./2026-11-30-api-searches-native-video.md)
+  — narrow only new API queries; versioned replay and saved queries preserve
+  existing operations. Name-policy changes and provider savings remain unproven;
+  production rollout pending.
 - [OCR reuse assumes a fixed 12B deployment](./2026-11-29-ocr-reuse-assumes-fixed-12b.md)
   — defer automatic Control revision tracking; use the existing manual cache
   epoch under an explicit fixed-model assumption, preserving exact inputs and

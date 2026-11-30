@@ -121,6 +121,7 @@ const (
 	replaySearchSourceChangeID        = "ff-109-replay-search-source-v1"
 	sharedVisionObservationChangeID   = "ff-114-shared-vision-observations-v1"
 	twitterLiveSearchChangeID         = "ff-114-twitter-live-windows-v1"
+	twitterNativeVideoQueryChangeID   = "ff-114-twitter-native-video-query-v1"
 
 	// Pre-FF-061 histories retain FF-017's roughly 0/10/30/60 activity retry
 	// chain for replay compatibility. New histories use one activity attempt
@@ -271,7 +272,6 @@ func EventWorkflow(ctx workflow.Context, in EventWorkflowInput) (EventWorkflowOu
 			return finalizeEvent(ctx, in, out, log, cfgOut.FleetEnabled, eventUpdateContract, startedAt)
 		}
 	}
-	log.Info("query built", "query", query, "length", len(query))
 
 	// Step 3: the pipeline — a PRODUCER coroutine (the discovery search loop,
 	// submitting each new candidate) running concurrently with the CONSUMER
@@ -489,7 +489,25 @@ func EventWorkflow(ctx workflow.Context, in EventWorkflowInput) (EventWorkflowOu
 	if useTwitterAPI {
 		cfgOut.FleetEnabled = false
 		instanceAddr = ""
+		// Old histories retain their exact query commands. New executions may
+		// narrow fresh API searches, but replacement runs must keep the query
+		// already bound to a paid cursor and cumulative acquisition state.
+		if query != "" && workflow.GetVersion(ctx, twitterNativeVideoQueryChangeID,
+			workflow.DefaultVersion, workflow.Version(1)) != workflow.DefaultVersion {
+			switch {
+			case recoveryOut.TwitterLive != nil:
+				query = recoveryOut.TwitterLive.BaseQuery
+			case recoveryOut.TwitterAPI != nil:
+				query = recoveryOut.TwitterAPI.Query
+			default:
+				query, err = ddiscovery.BuildNativeVideo(in.PlayerName, canonicalName, nil)
+				if err != nil {
+					return out, err
+				}
+			}
+		}
 	}
+	log.Info("query built", "query", query, "length", len(query))
 
 	// Exclusions are now durable across failed executions, not only replay of
 	// one execution. Pending candidates are the crash window between Store and

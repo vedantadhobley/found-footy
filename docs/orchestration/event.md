@@ -11,12 +11,20 @@ is returned separately as optional `twitter_acquisition` in the Temporal output,
 not a public REST/NATS change. It is deployed and enabled for new natural events
 as `18ff63a3`; code defaults remain off.
 
-The local, default-off [FF-114 observation path](../vision-observations.md)
+The [FF-114 observation path](../vision-observations.md), enabled for new
+production operations with code defaults off,
 adds `ObserveClip` on the capped vision lane and `ReadClipObservation` on the
 general lane, with workflow timers for pending shared work. Candidates and exact
 followers remain in flight until independent event evaluation finishes.
 Policy/generation/context survive failed-run replacement. Old histories and
-disabled policies keep `ValidateClip`; production has not enabled this path.
+disabled policies keep `ValidateClip`; natural cache-hit acceptance remains pending.
+
+The locally tested [native-video query slice](../twitter-api.md#native-video-query-selection--local-release-pending)
+uses `filter:native_video` only for fresh API operations. The
+`ff-114-twitter-native-video-query-v1` marker preserves old command inputs;
+replacement executions keep the exact query from saved v1/v2 acquisition state.
+Browser queries, player/team terms, cadence, windows and processing stay unchanged.
+Production rollout is pending; no new workflow, activity, queue or schema is added.
 
 The deployed [ESPN media producer](../media-discovery.md) adds independent
 intake/progress and joined completion. It is enabled for new production event

@@ -47,11 +47,15 @@ func twitterAPIWorkflowEnv(s *testsuite.WorkflowTestSuite, cfg discoveryactivity
 }
 
 // twitterAPIWorkflowState verifies the first request's immutable contract and supplies its durable owner.
-func twitterAPIWorkflowState(t *testing.T, in discoveryactivity.TwitterAPISearchInput) discoverycontract.TwitterAPISearchState {
+func twitterAPIWorkflowState(t *testing.T, in discoveryactivity.TwitterAPISearchInput, expectedQuery ...string) discoverycontract.TwitterAPISearchState {
 	t.Helper()
 	require.NotEmpty(t, in.RunID)
 	require.NotEmpty(t, in.WorkflowID)
-	require.Equal(t, "(salah OR Liverpool) filter:videos", in.Query)
+	wantQuery := "(salah OR Liverpool) filter:native_video"
+	if len(expectedQuery) > 0 {
+		wantQuery = expectedQuery[0]
+	}
+	require.Equal(t, wantQuery, in.Query)
 	require.Equal(t, time.Date(2026, 9, 9, 19, 57, 0, 0, time.UTC), in.Window.EarliestTweetAt)
 	require.False(t, in.Window.AllowSeenStop)
 	require.Empty(t, in.ExpectedOwnerRunID)
@@ -234,7 +238,7 @@ func TestEventTwitterAPIRecoveredReceiptClaimsOwnerWithoutRefetch(t *testing.T) 
 		Window: twittercontract.SearchWindow{EarliestTweetAt: time.Date(2026, 9, 9, 19, 57, 0, 0, time.UTC)},
 		Policy: discoverycontract.TwitterAPISearchPolicy{MaxAttempts: 1, MaxUnavailableAttempts: 3, AttemptSpacing: time.Minute, MaxPages: 3, MaxPageAttempts: 2,
 			RequestTimeout: 35 * time.Second, RequestInterval: 6 * time.Second, MaxDuration: 12 * time.Minute}}
-	state := twitterAPIWorkflowPage(twitterAPIWorkflowState(t, start), in, "", "4444444444444444444")
+	state := twitterAPIWorkflowPage(twitterAPIWorkflowState(t, start, start.Query), in, "", "4444444444444444444")
 	state.Revision = 8
 	pinned := state
 	cfg.TwitterAPIEnabled, cfg.TwitterAPIMaxPages, cfg.MaxAgeMinutes = false, 2, 9

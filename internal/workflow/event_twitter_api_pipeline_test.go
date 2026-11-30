@@ -63,7 +63,7 @@ func TestEventTwitterAPIRetainsNormalPipeline(t *testing.T) {
 			tweetURL := discoverycontract.TwitterTweetURL(tweetID)
 			evidence := discoverycontract.CandidateEvidence{
 				EventID: in.EventID, FixtureID: in.FixtureID, SearchAttempt: 1,
-				Query: "(salah OR Liverpool) filter:videos", TweetURL: tweetURL, VideoPageURL: tweetURL,
+				Query: "(salah OR Liverpool) filter:native_video", TweetURL: tweetURL, VideoPageURL: tweetURL,
 				TweetText: "goal clip", DurationSeconds: 9,
 			}
 			var state discoverycontract.TwitterAPISearchState

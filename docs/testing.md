@@ -984,6 +984,15 @@ command graph. FF-085 separately proves a no-candidate workflow publishes its
 durable `searching -> complete` transition, while its default-version test
 retains the historical `PublishEventVideo` activity name and command count.
 
+The native-video query regressions require fresh API v1/v2 operations to use
+`filter:native_video`, while DefaultVersion histories and browser searches retain
+`filter:videos`. Recovered v1/v2 operations preserve either saved filter and the
+exact saved name terms, even when current API enablement is off. Builder tests
+prove that changing the filter does not change name extraction or validation.
+Both complete short package suites and the three retained SDK replay prefixes
+(browser, API v1 and incremental v2) passed. These tests issue no paid provider
+or model calls and do not establish live recall or GIF exclusion.
+
 ## Tier 2 — adapter integration (testcontainers)
 
 Integration coverage currently includes `pg`, `s3`, `nats`, and `temporal`.

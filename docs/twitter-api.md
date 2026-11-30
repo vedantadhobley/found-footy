@@ -158,6 +158,23 @@ reload, completed at 16:29:11 UTC. This does not replay earlier missed events.
 
 ## Request boundary
 
+### Native-video query selection — local release pending
+
+The [November 30 decision](./decisions/2026-11-30-api-searches-native-video.md)
+selects `filter:native_video` for new API operations only. Its implementation
+shares existing query terms, adds a history version gate and preserves the exact
+base query from recovered v1/v2 state. Legacy browser and old-version histories
+keep `filter:videos`; saved paid operations never upgrade their filter. No
+configuration variable, schema, time-window, cadence, name-policy, source-support
+or processing change is included. Production still runs `d35e5bdb` with the old
+filter; provider recall and savings have not been measured for the new filter.
+After native histories exist, rollback must retain the new version marker and
+saved-query handling; a pre-change worker is not a proven rollback. The
+[retained-text estimate](./operations/twitter-query-precision-2026-11-30.md)
+does not approve a narrower name policy or establish bill savings.
+
+### HTTP and candidate contract
+
 `internal/infra/twitterapi` calls only the fixed official HTTPS origin and
 `/twitter/tweet/advanced_search`. Each activity issues one `SearchPage` call
 with `queryType=Latest`, the unchanged query builder output and an opaque cursor;
