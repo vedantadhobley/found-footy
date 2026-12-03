@@ -120,12 +120,40 @@ func (s *TwitterLiveSearchState) Reserve(now time.Time) error {
 		w.PageAttempts >= s.Policy.MaxPageAttempts {
 		return fmt.Errorf("invalid Twitter live-search reservation")
 	}
+	if w.Catchup && w.RequestsMade == 0 {
+		if err := s.resolveFinalRange(w); err != nil {
+			return err
+		}
+	}
 	s.RequestsMade++
 	w.RequestsMade++
 	w.PageAttempts++
 	s.LastRequestRevision = s.Revision
 	s.RequestInFlight = true
 	return nil
+}
+
+// resolveFinalRange moves only the lower bound, and only if prior scans enumerated the whole excluded interval.
+// The caller persists the choice with the first reservation, before any HTTP send.
+func (s TwitterLiveSearchState) resolveFinalRange(w *TwitterLiveWindow) error {
+	if !s.Policy.GuardedFinalCutoff || !w.Catchup || len(s.Windows) < 2 {
+		return nil
+	}
+	lower := s.StartedAt.Truncate(time.Second).Add(2 * time.Minute)
+	ordinary := s.Windows[:len(s.Windows)-1]
+	if !lower.After(w.Lower) || !lower.Before(w.Upper) || ordinary[len(ordinary)-1].Upper.Before(lower) {
+		return nil
+	}
+	for _, prior := range ordinary {
+		if prior.Status != TwitterLiveWindowEnumerated {
+			return nil
+		}
+	}
+	query, err := TwitterLiveQuery(s.BaseQuery, lower, w.Upper)
+	if err == nil {
+		w.Query, w.Lower = query, lower
+	}
+	return err
 }
 
 // RecordFailure preserves the exact cursor while applying a bounded retry burst and cumulative failure limit.

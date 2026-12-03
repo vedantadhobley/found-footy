@@ -35,6 +35,10 @@ ownership, legacy JSON, pinned configuration changes and paid-cursor takeover.
 Focused real PostgreSQL, short/race tests, SDK prefix replay, vet and the worker
 build pass locally; no production enablement or measured savings is implied.
 
+The [guarded final-window decision](./decisions/2026-12-03-guard-final-twitter-window.md)
+adds cases for first-reservation range selection, incomplete earlier windows,
+saved policy compatibility, cursor stability and replacement-owner recovery.
+
 The default-off [exact-media OCR-reuse slice](./vision-observations.md)
 uses existing unit/activity/workflow and disposable-PostgreSQL tiers. It tests
 exact request/media identity, strict complete responses, independent verdicts,

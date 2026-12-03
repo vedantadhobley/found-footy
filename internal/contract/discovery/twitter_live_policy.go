@@ -39,8 +39,14 @@ func (p TwitterLivePolicy) Equal(other TwitterLivePolicy) bool {
 		p.RequestTimeout == other.RequestTimeout && p.RequestInterval == other.RequestInterval &&
 		p.MaxRequests == other.MaxRequests && p.MaxUnavailableAttempts == other.MaxUnavailableAttempts &&
 		p.MaxPages == other.MaxPages && p.MaxPageAttempts == other.MaxPageAttempts &&
-		p.RetryCooldown == other.RetryCooldown && (p.ScheduleMinutes == nil) == (other.ScheduleMinutes == nil) &&
+		p.RetryCooldown == other.RetryCooldown && p.GuardedFinalCutoff == other.GuardedFinalCutoff &&
+		(p.ScheduleMinutes == nil) == (other.ScheduleMinutes == nil) &&
 		slices.Equal(p.ScheduleMinutes, other.ScheduleMinutes)
+}
+
+// SupportsGuardedFinalCutoff limits the optimization to the cadence tested against retained footage.
+func (p TwitterLivePolicy) SupportsGuardedFinalCutoff() bool {
+	return slices.Equal(p.ScheduleMinutes, []int{0, 1, 2, 4, 6, 9, 12, 16, 20})
 }
 
 // Clone prevents mutable configuration or checkpoint copies from changing a pinned schedule.

@@ -46,6 +46,9 @@ func configureTwitterDiscovery(acts *discoveryactivity.Activities, cfg *config.C
 			if err != nil {
 				return fmt.Errorf("configure Twitter live-search schedule: %w", err)
 			}
+			// Propose the measured rule only for fresh discoveries. Recorded
+			// activity results and the operation's durable policy win on recovery.
+			policy.GuardedFinalCutoff = policy.SupportsGuardedFinalCutoff()
 		}
 		policy.MaxPages = cfg.TwitterAPI.MaxPages
 		policy.MaxPageAttempts = cfg.TwitterAPI.MaxPageAttempts

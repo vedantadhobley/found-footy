@@ -14,6 +14,8 @@ its historical heading anchors valid.
 
 New decisions after the frozen archive:
 
+- [Guard the last Twitter search window](./2026-12-03-guard-final-twitter-window.md)
+  — pin a minute-2 lower bound only after complete earlier paging on the measured cadence.
 - [API discovery searches for native video](./2026-11-30-api-searches-native-video.md)
   — narrow only new API queries; versioned replay and saved queries preserve
   existing operations. Name-policy changes and provider savings remain unproven;

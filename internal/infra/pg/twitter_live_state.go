@@ -219,7 +219,7 @@ func (p *Pool) saveTwitterLiveSearch(ctx context.Context, eventID uuid.UUID, wor
 		return zero, err
 	}
 	current := metadata.live
-	if !metadata.pending || current == nil || current.OwnerRunID != runID || !discoverycontract.SameTwitterLiveImmutable(*current, next) {
+	if !metadata.pending || current == nil || current.OwnerRunID != runID {
 		return zero, ErrTwitterAPIStateConflict
 	}
 	if err := validateTwitterSearchFixedFloor(metadata.root, next.EarliestTweetAt); err != nil {
@@ -235,6 +235,8 @@ func (p *Pool) saveTwitterLiveSearch(ctx context.Context, eventID uuid.UUID, wor
 		next.RequestsMade != current.RequestsMade+1 || next.LastRequestRevision != current.Revision) {
 		return zero, ErrTwitterAPIStateConflict
 	}
+	// The contract verifies immutable inputs and the one allowed range choice at
+	// first final reservation. Ordinary checkpoints cannot change a query.
 	if current.Revision != expectedRevision || !discoverycontract.MonotonicTwitterLiveState(*current, next) {
 		return zero, ErrTwitterAPIStateConflict
 	}

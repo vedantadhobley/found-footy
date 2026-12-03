@@ -60,6 +60,7 @@ func TestTwitterLiveWiringPinsNonsecretDefaultOffPolicy(t *testing.T) {
 	require.Equal(t, 3*time.Minute, acts.TwitterLivePolicy.CatchupDelay)
 	require.Equal(t, 165, acts.TwitterLivePolicy.MaxRequests)
 	require.Nil(t, acts.TwitterLivePolicy.ScheduleMinutes)
+	require.False(t, acts.TwitterLivePolicy.GuardedFinalCutoff)
 	require.Zero(t, acts.TwitterLivePolicy.RetryCooldown)
 	out, err := acts.GetDiscoveryConfig(context.Background(), discoveryactivity.GetDiscoveryConfigInput{})
 	require.NoError(t, err)
@@ -83,6 +84,7 @@ func TestTwitterLiveWiringBuildsIndependentScheduledPolicy(t *testing.T) {
 	require.NotNil(t, acts.TwitterLivePolicy)
 	require.NoError(t, acts.TwitterLivePolicy.Validate())
 	require.Equal(t, []int(minutes), acts.TwitterLivePolicy.ScheduleMinutes)
+	require.True(t, acts.TwitterLivePolicy.GuardedFinalCutoff)
 	require.Equal(t, time.Minute, acts.TwitterLivePolicy.RetryCooldown)
 	require.Equal(t, 7, acts.TwitterLivePolicy.MaxPages)
 	require.Equal(t, 2, acts.TwitterLivePolicy.MaxPageAttempts)
@@ -93,6 +95,9 @@ func TestTwitterLiveWiringBuildsIndependentScheduledPolicy(t *testing.T) {
 	require.Equal(t, 1, acts.TwitterLivePolicy.ScheduleMinutes[1], "config cannot mutate the composed policy")
 	acts.TwitterLivePolicy.ScheduleMinutes[2] = 5
 	require.Equal(t, 2, cfg.TwitterAPI.LiveSearchMinutes[2], "policy cannot mutate its startup source")
+	cfg.TwitterAPI.LiveSearchMinutes = config.MinuteOffsets{0, 1, 2, 4, 6, 9, 12, 15, 20}
+	require.NoError(t, configureTwitterDiscovery(acts, cfg, nil, nil))
+	require.False(t, acts.TwitterLivePolicy.GuardedFinalCutoff, "an unmeasured cadence keeps full catch-up")
 	cfg.TwitterAPI.LiveWindowsEnabled = false
 	require.NoError(t, configureTwitterDiscovery(acts, cfg, nil, nil))
 	require.Nil(t, acts.TwitterLivePolicy, "disabling new policy must clear earlier composition")

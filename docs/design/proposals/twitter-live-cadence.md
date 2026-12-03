@@ -8,6 +8,8 @@ Natural timing/cost/coverage acceptance remains pending. Track this slice under
 [FF-114](../../todo.md#ff-114--redesign-live-media-acquisition-processing-reuse-and-visibility).
 The [current collector ledger](../../twitter-api.md) owns deployed behavior;
 the [incremental-range design](./twitter-live-windows.md) preserves its rationale.
+The [December 3 follow-up](../../decisions/2026-12-03-guard-final-twitter-window.md)
+supersedes only the full-period final lower bound for fresh guarded policies.
 
 ## Operator contract
 

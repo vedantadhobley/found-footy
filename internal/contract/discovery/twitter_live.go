@@ -42,6 +42,8 @@ type TwitterLivePolicy struct {
 	// Absent in retained fixed-cadence policies; explicit offsets never inherit process defaults.
 	ScheduleMinutes []int         `json:"schedule_minutes,omitempty"`
 	RetryCooldown   time.Duration `json:"retry_cooldown,omitempty"`
+	// Absent in older policies: only newly opted-in searches can shorten the final revisit.
+	GuardedFinalCutoff bool `json:"guarded_final_cutoff,omitempty"`
 }
 
 // DefaultTwitterLivePolicy keeps the accepted collection horizon separate from account pacing.
@@ -56,6 +58,9 @@ func DefaultTwitterLivePolicy(interval, timeout time.Duration) TwitterLivePolicy
 
 // Validate rejects unbounded or subsecond query geometry before any paid send.
 func (p TwitterLivePolicy) Validate() error {
+	if p.GuardedFinalCutoff && !p.SupportsGuardedFinalCutoff() {
+		return fmt.Errorf("guarded Twitter final cutoff requires the measured schedule")
+	}
 	if p.Overlap < 0 || p.Overlap > 3*time.Minute || p.Overlap%time.Second != 0 ||
 		p.Grace < time.Second || p.Grace > 5*time.Minute || p.Grace%time.Second != 0 ||
 		p.RequestTimeout <= 0 || p.RequestTimeout > time.Minute || p.RequestInterval <= 0 ||
@@ -142,7 +147,7 @@ type TwitterLiveSearchState struct {
 	Receipt                  *TwitterLivePageReceipt `json:"receipt,omitempty"`
 }
 
-// NewTwitterLiveSearch freezes every query up front so retries cannot move timestamp boundaries.
+// NewTwitterLiveSearch freezes scheduled ranges; the guarded final range can narrow once at first reservation.
 func NewTwitterLiveSearch(account, query string, floor, started time.Time, policy TwitterLivePolicy) (TwitterLiveSearchState, error) {
 	if err := policy.Validate(); err != nil {
 		return TwitterLiveSearchState{}, err
@@ -211,8 +216,13 @@ func (s *TwitterLiveSearchState) ActiveWindow() *TwitterLiveWindow {
 	return &s.Windows[s.ActiveOrdinal-1]
 }
 
-// SameTwitterLiveImmutable protects policy and the complete frozen schedule across checkpoint writes.
+// SameTwitterLiveImmutable compares exact pinned geometry, including the final range chosen for pagination.
 func SameTwitterLiveImmutable(current, next TwitterLiveSearchState) bool {
+	return sameTwitterLiveGeometry(current, next, false)
+}
+
+// sameTwitterLiveGeometry checks all immutable fields, resolving the final range only on its first reservation.
+func sameTwitterLiveGeometry(current, next TwitterLiveSearchState, reserveFinal bool) bool {
 	if current.Version != next.Version || current.AccountID != next.AccountID || current.BaseQuery != next.BaseQuery ||
 		current.QueryType != next.QueryType || !current.EarliestTweetAt.Equal(next.EarliestTweetAt) ||
 		!current.StartedAt.Equal(next.StartedAt) || !current.DeadlineAt.Equal(next.DeadlineAt) ||
@@ -221,6 +231,11 @@ func SameTwitterLiveImmutable(current, next TwitterLiveSearchState) bool {
 	}
 	for i, a := range current.Windows {
 		b := next.Windows[i]
+		if reserveFinal && i == len(current.Windows)-1 && a.RequestsMade == 0 {
+			if err := current.resolveFinalRange(&a); err != nil {
+				return false
+			}
+		}
 		if a.Ordinal != b.Ordinal || a.Catchup != b.Catchup || a.Query != b.Query || !a.Lower.Equal(b.Lower) || !a.Upper.Equal(b.Upper) || !a.DueAt.Equal(b.DueAt) {
 			return false
 		}
@@ -230,14 +245,15 @@ func SameTwitterLiveImmutable(current, next TwitterLiveSearchState) bool {
 
 // MonotonicTwitterLiveState prevents refunded budgets, rewritten receipts and revived terminal windows.
 func MonotonicTwitterLiveState(current, next TwitterLiveSearchState) bool {
-	if !SameTwitterLiveImmutable(current, next) || next.RequestsMade < current.RequestsMade || next.RequestsMade > current.RequestsMade+1 ||
+	reserved := next.RequestsMade == current.RequestsMade+1
+	if !sameTwitterLiveGeometry(current, next, reserved && next.ActiveOrdinal == len(current.Windows)) ||
+		next.RequestsMade < current.RequestsMade || next.RequestsMade > current.RequestsMade+1 ||
 		next.UnavailableAttempts < current.UnavailableAttempts || next.UnavailableAttempts > current.UnavailableAttempts+1 ||
 		next.ReturnedItems < current.ReturnedItems || next.LastRequestRevision < current.LastRequestRevision ||
 		next.LastAcknowledgedRevision < current.LastAcknowledgedRevision ||
 		(current.Stopped && (!next.Stopped || next.FinalReason != current.FinalReason)) {
 		return false
 	}
-	reserved := next.RequestsMade == current.RequestsMade+1
 	acknowledged := current.Receipt != nil && next.Receipt == nil
 	if reserved != (!current.RequestInFlight && next.RequestInFlight) ||
 		(reserved && (current.Receipt != nil || next.LastRequestRevision != current.Revision)) ||

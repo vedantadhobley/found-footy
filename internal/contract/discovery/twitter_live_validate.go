@@ -25,6 +25,14 @@ func (s TwitterLiveSearchState) Validate() error {
 		return fmt.Errorf("invalid Twitter live-search state")
 	}
 	expected, err := NewTwitterLiveSearch(s.AccountID, s.BaseQuery, s.EarliestTweetAt, s.StartedAt, s.Policy)
+	// A broad reservation may outlive unfinished earlier work. Never infer a new range for it.
+	// A claimed narrow reservation must be reproducible from policy and terminal enumeration.
+	if err == nil && len(s.Windows) == len(expected.Windows) {
+		last := len(s.Windows) - 1
+		if w := s.Windows[last]; w.RequestsMade > 0 && !w.Lower.Equal(expected.Windows[last].Lower) {
+			err = s.resolveFinalRange(&expected.Windows[last])
+		}
+	}
 	if err != nil || !SameTwitterLiveImmutable(s, expected) {
 		return fmt.Errorf("invalid Twitter live-search immutable geometry")
 	}

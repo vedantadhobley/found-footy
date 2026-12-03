@@ -68,6 +68,12 @@ reload activated that list on both workers without rebuilding. The initial
 seven active discoveries retained their old policies; natural new-policy
 timing, clip coverage and cost acceptance remain to be observed.
 
+**Local follow-up, not deployed:** the [guarded final window](./decisions/2026-12-03-guard-final-twitter-window.md)
+keeps those nine opportunities. New operations on this exact cadence narrow only
+the last window, to minutes 2–20, if all earlier windows finished paging before
+the first final reservation. Otherwise it searches the full period. Its chosen
+query stays fixed for retries and cursor pages. Older operations do not upgrade.
+
 ## Retained version-one collector
 
 **Prior release:** workers ran `eaa142bd` after the

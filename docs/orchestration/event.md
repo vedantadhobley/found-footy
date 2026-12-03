@@ -11,6 +11,10 @@ is returned separately as optional `twitter_acquisition` in the Temporal output,
 not a public REST/NATS change. It is deployed and enabled for new natural events
 as `18ff63a3`; code defaults remain off.
 
+The local [guarded final-window policy](../decisions/2026-12-03-guard-final-twitter-window.md)
+changes only the paid collector's final lower bound on newly pinned nine-search
+operations. Event confirmation, workflow timing and per-event intake are unchanged.
+
 The [FF-114 observation path](../vision-observations.md), enabled for new
 production operations with code defaults off,
 adds `ObserveClip` on the capped vision lane and `ReadClipObservation` on the

@@ -83,6 +83,16 @@ the current branch.
 
 ### FF-114 — redesign live media acquisition, processing reuse and visibility
 
+- **Guarded final window:** the [December 3 decision and receipt replay](./decisions/2026-12-03-guard-final-twitter-window.md)
+  specify a minutes 2–20 final search after complete earlier paging, otherwise
+  the full period. Check live per-page costs and clip coverage after a separate
+  worker rollout; do not treat the replay as measured savings.
+- **Shared fixture retrieval (research only):** in 65 recoverable operations, 26
+  pairs had overlapping searches for the same club in the same fixture; none had
+  identical windows. Grouping known tweets by fixture and team instead of event
+  removes 1,761 repeated event/tweet identities, not necessarily 1,761 billable
+  returns. Compare query-union pagination, player-only recall, first-clip latency
+  and independent event attribution before changing the acquisition owner.
 - **Status:** `confirmed`, P2 improvement/design scope. Exact-media OCR reuse
   is deployed behind a default-off flag. Its separately approved production
   migration was applied November 29 at 22:39:30 UTC; compatible API and workers

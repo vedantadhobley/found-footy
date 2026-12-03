@@ -152,7 +152,9 @@ func TestTwitterLiveScheduledPolicyPinsIndependentCopies(t *testing.T) {
 
 	replacement, err := discoverycontract.ScheduledTwitterLivePolicy([]int{0, 3, 6, 10, 16, 25}, time.Second, 10*time.Second)
 	require.NoError(t, err)
-	for _, proposed := range []*discoverycontract.TwitterLivePolicy{&replacement, nil} {
+	guarded := expected.Clone()
+	guarded.GuardedFinalCutoff = true
+	for _, proposed := range []*discoverycontract.TwitterLivePolicy{&guarded, &replacement, nil} {
 		loaded, err := pool.ResolveTwitterLivePolicy(ctx, eventID, workflowID, proposed)
 		require.NoError(t, err)
 		require.Equal(t, expected, *loaded, "neither configuration edits nor disablement can replace a pinned policy")
@@ -170,6 +172,58 @@ func TestTwitterLiveScheduledPolicyPinsIndependentCopies(t *testing.T) {
 	loaded, err := pool.LoadTwitterLiveSearch(ctx, eventID, workflowID)
 	require.NoError(t, err)
 	require.Equal(t, expected, loaded.Policy, "a returned state's mutable schedule is not durable state")
+}
+
+// TestTwitterLiveGuardedReservationSurvivesTakeover binds the first final request's narrowed
+// query to its existing DB owner/revision fence, even when the request result is lost.
+func TestTwitterLiveGuardedReservationSurvivesTakeover(t *testing.T) {
+	ctx, pool, eventID, workflowID, initial := setupTwitterLiveState(t)
+	policy, err := discoverycontract.ScheduledTwitterLivePolicy([]int{0, 1, 2, 4, 6, 9, 12, 16, 20}, 100*time.Millisecond, 35*time.Second)
+	require.NoError(t, err)
+	policy.GuardedFinalCutoff = true
+	initial.Policy = policy
+	_, err = pool.ResolveTwitterLivePolicy(ctx, eventID, workflowID, &policy)
+	require.NoError(t, err)
+	state, err := pool.StartTwitterLiveSearch(ctx, eventID, workflowID, "run-1", initial)
+	require.NoError(t, err)
+
+	for _, window := range state.Windows {
+		next := state.Clone()
+		_, err = next.Prepare(window.DueAt)
+		require.NoError(t, err)
+		require.NoError(t, next.Reserve(window.DueAt))
+		next.Revision++
+		previous := state
+		state, err = pool.ReserveTwitterLivePage(ctx, eventID, workflowID, "run-1", previous.Revision, next)
+		require.NoError(t, err)
+		if window.Catchup {
+			require.Equal(t, state.StartedAt.Truncate(time.Second).Add(2*time.Minute), state.ActiveWindow().Lower)
+			_, err = pool.ReserveTwitterLivePage(ctx, eventID, workflowID, "run-1", previous.Revision, next)
+			require.ErrorIs(t, err, pg.ErrTwitterAPIStateConflict, "reservation retry must not authorize another send")
+			break
+		}
+		page := state.Clone()
+		page.RequestInFlight = false
+		page.Receipt = &discoverycontract.TwitterLivePageReceipt{WindowOrdinal: window.Ordinal, BoundsValid: true,
+			Page: discoverycontract.TwitterAPIPageReceipt{ReceivedAt: window.DueAt}}
+		page.Revision++
+		page, err = pool.SaveTwitterLiveSearch(ctx, eventID, workflowID, "run-1", state.Revision, page)
+		require.NoError(t, err)
+		ack := page.Clone()
+		require.NoError(t, ack.Acknowledge(window.DueAt))
+		ack.Revision++
+		state, err = pool.SaveTwitterLiveSearch(ctx, eventID, workflowID, "run-1", page.Revision, ack)
+		require.NoError(t, err)
+	}
+
+	initial.OwnerRunID, initial.Revision = state.OwnerRunID, state.Revision
+	initial.Policy.GuardedFinalCutoff = false // A replacement worker's proposal cannot widen paid work.
+	recovered, err := pool.StartTwitterLiveSearch(ctx, eventID, workflowID, "run-2", initial)
+	require.NoError(t, err)
+	require.True(t, recovered.Policy.GuardedFinalCutoff)
+	require.Equal(t, state.Windows[len(state.Windows)-1].Query, recovered.Windows[len(recovered.Windows)-1].Query)
+	require.Equal(t, state.RequestsMade, recovered.RequestsMade)
+	require.Equal(t, "uncertain_request", recovered.LastErrorClass)
 }
 
 // TestTwitterLiveScheduledRecoveryKeepsGeometryAndPaidCursor preserves a paid
