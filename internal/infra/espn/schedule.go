@@ -126,7 +126,7 @@ func (c *ScheduleClient) Discover(ctx context.Context, from, until time.Time, tr
 	first := time.Date(from.Year(), from.Month(), from.Day(), 0, 0, 0, 0, time.UTC).AddDate(0, 0, -1)
 	lastDay := until.Add(-time.Nanosecond)
 	last := time.Date(lastDay.Year(), lastDay.Month(), lastDay.Day(), 0, 0, 0, 0, time.UTC).AddDate(0, 0, 1)
-	all := make(map[football.MatchID]scheduleIdentity)
+	all := make(map[football.MatchID]scheduleBoardRow)
 	for date := first; !date.After(last); date = date.AddDate(0, 0, 1) {
 		query := url.Values{"dates": {date.Format("20060102")}, "limit": {strconv.Itoa(scheduleInventoryLimit)}}
 		raw, err := c.get(ctx, scheduleSiteBase+"all/scoreboard?"+query.Encode(), "scoreboard")
@@ -138,15 +138,22 @@ func (c *ScheduleClient) Discover(ctx context.Context, from, until time.Time, tr
 			return nil, err
 		}
 		for _, row := range rows {
-			if old, exists := all[row.id]; exists && old != row {
-				return nil, &ScheduleError{Reason: ScheduleConflict, Stage: "scoreboard"}
+			if old, exists := all[row.id]; exists {
+				if old.scheduleIdentity != row.scheduleIdentity {
+					return nil, &ScheduleError{Reason: ScheduleConflict, Stage: "scoreboard"}
+				}
+				// A slot label on either adjacent date disqualifies that side only.
+				row.homePlaceholder = row.homePlaceholder || old.homePlaceholder
+				row.awayPlaceholder = row.awayPlaceholder || old.awayPlaceholder
 			}
 			all[row.id] = row
 		}
 	}
-	selected := make([]scheduleIdentity, 0)
+	selected := make([]scheduleBoardRow, 0)
 	for _, row := range all {
-		if !row.kickoff.Before(from) && row.kickoff.Before(until) && (ids[row.home] || ids[row.away]) {
+		// Tracked IDs can come from a cached roster or an older activity input.
+		trackedTeam := (ids[row.home] && !row.homePlaceholder) || (ids[row.away] && !row.awayPlaceholder)
+		if !row.kickoff.Before(from) && row.kickoff.Before(until) && trackedTeam {
 			selected = append(selected, row)
 		}
 	}
@@ -166,11 +173,15 @@ func (c *ScheduleClient) Discover(ctx context.Context, from, until time.Time, tr
 		if err != nil {
 			return nil, err
 		}
-		match, err := decodeScheduleSummary(raw, row)
+		match, err := decodeScheduleSummary(raw, row.scheduleIdentity)
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, match)
+		// The summary corroborates IDs but can carry newer participant labels.
+		if (ids[match.Home.ID] && !row.homePlaceholder && !schedulePlaceholder(match.Home.ID, match.Home.Name)) ||
+			(ids[match.Away.ID] && !row.awayPlaceholder && !schedulePlaceholder(match.Away.ID, match.Away.Name)) {
+			out = append(out, match)
+		}
 	}
 	for i := range out {
 		c.enrichCompetition(ctx, &out[i])

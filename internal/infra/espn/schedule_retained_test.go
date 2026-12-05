@@ -71,7 +71,7 @@ func TestRetainedScheduleInventories(t *testing.T) {
 				"id": event["id"], "season": event["season"], "competitions": event["competitions"],
 				"league": map[string]any{"id": string(row.competition), "slug": "retained.fixture", "name": "Synthetic retained-test wrapper"},
 			}}
-			match, err := decodeScheduleSummary(nativeBytes(t, document), row)
+			match, err := decodeScheduleSummary(nativeBytes(t, document), row.scheduleIdentity)
 			if err != nil || match.Phase != football.PhaseFinished {
 				t.Fatalf("retained final %s: %+v, %v", name, match, err)
 			}

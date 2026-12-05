@@ -47,6 +47,10 @@ The membership seeds choose **teams**, not a fixture-competition whitelist.
 Untracked cup opponents and national-team friendlies remain eligible. Season is
 explicit because European and calendar-year seasons differ. Team schedules are
 not a primary dependency: their exhaustive/pagination semantics remain unproven.
+The [ESPN placeholder rule](./decisions/2026-12-05-espn-placeholder-eligibility.md)
+excludes reusable bracket slots from membership and from evidence that a
+fixture includes a tracked team. The opposing side can still be unresolved.
+This applies to new fixture discovery, not participant changes on existing bindings.
 The [independent audit](./design/audits/espn-independent-discovery-2026-11-05.md)
 records the source evidence and accepted Turkish Cup coverage gap.
 

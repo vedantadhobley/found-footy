@@ -14,6 +14,8 @@ its historical heading anchors valid.
 
 New decisions after the frozen archive:
 
+- [ESPN placeholders cannot qualify fixtures](./2026-12-05-espn-placeholder-eligibility.md)
+  — require a real tracked side without excluding unresolved opponents or changing competition scope.
 - [Guard the last Twitter search window](./2026-12-03-guard-final-twitter-window.md)
   — pin a minute-2 lower bound only after complete earlier paging on the measured cadence.
 - [API discovery searches for native video](./2026-11-30-api-searches-native-video.md)

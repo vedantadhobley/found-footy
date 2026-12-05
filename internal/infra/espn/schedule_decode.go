@@ -20,6 +20,12 @@ type scheduleIdentity struct {
 	season      int
 }
 
+// scheduleBoardRow separates participant eligibility from fixture identity.
+type scheduleBoardRow struct {
+	scheduleIdentity
+	homePlaceholder, awayPlaceholder bool
+}
+
 // schedulePage rejects source truncation without guessing undocumented pagination semantics.
 type schedulePage struct {
 	Count     *int `json:"count"`
@@ -44,6 +50,19 @@ func (p schedulePage) complete(size int) bool {
 // scheduleTeamText accepts usable display names without rewriting vendor spellings.
 func scheduleTeamText(value string) bool {
 	return strings.TrimSpace(value) != "" && len(value) <= 256 && !strings.ContainsFunc(value, unicode.IsControl)
+}
+
+// schedulePlaceholder recognizes ESPN's reusable bracket slots, not team identities.
+// Match whole labels only: eligibility must not depend on competition or a substring.
+func schedulePlaceholder(id football.TeamID, name string) bool {
+	if id == "131556" || id == "131554" {
+		return true
+	}
+	switch strings.ToLower(strings.Join(strings.Fields(name), " ")) {
+	case "tbd", "tbd home", "tbd away":
+		return true
+	}
+	return false
 }
 
 // decodeScheduleMembership requires one named seed-season and unique numeric source participants.
@@ -83,14 +102,19 @@ func decodeScheduleMembership(raw []byte, slug string, season int) ([]football.T
 			return nil, &ScheduleError{Reason: ScheduleInventory, Stage: "membership"}
 		}
 		seen[team.ID] = true
-		out = append(out, team)
+		if !schedulePlaceholder(team.ID, team.Name) {
+			out = append(out, team)
+		}
+	}
+	if len(out) == 0 {
+		return nil, &ScheduleError{Reason: ScheduleInventory, Stage: "membership"}
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
 	return out, nil
 }
 
 // decodeScheduleBoard refuses malformed rows even when they would not match the tracked set.
-func decodeScheduleBoard(raw []byte) ([]scheduleIdentity, error) {
+func decodeScheduleBoard(raw []byte) ([]scheduleBoardRow, error) {
 	var wire struct {
 		schedulePage
 		Events []struct {
@@ -120,7 +144,7 @@ func decodeScheduleBoard(raw []byte) ([]scheduleIdentity, error) {
 	if wire.Events == nil || !wire.complete(len(wire.Events)) {
 		return nil, &ScheduleError{Reason: ScheduleInventory, Stage: "scoreboard"}
 	}
-	out := make([]scheduleIdentity, 0, len(wire.Events))
+	out := make([]scheduleBoardRow, 0, len(wire.Events))
 	seen := make(map[string]bool, len(wire.Events))
 	for _, event := range wire.Events {
 		uid := strings.Split(event.UID, "~")
@@ -145,7 +169,7 @@ func decodeScheduleBoard(raw []byte) ([]scheduleIdentity, error) {
 				return nil, &ScheduleError{Reason: ScheduleConflict, Stage: "scoreboard"}
 			}
 		}
-		row := scheduleIdentity{id: football.MatchID(event.ID), competition: football.CompetitionID(strings.TrimPrefix(uid[1], "l:")), kickoff: kickoff, season: event.Season.Year}
+		row := scheduleBoardRow{scheduleIdentity: scheduleIdentity{id: football.MatchID(event.ID), competition: football.CompetitionID(strings.TrimPrefix(uid[1], "l:")), kickoff: kickoff, season: event.Season.Year}}
 		for _, competitor := range competition.Competitors {
 			if !readerMatchPattern.MatchString(competitor.ID) || competitor.ID != competitor.Team.ID || !scheduleTeamText(competitor.Team.DisplayName) {
 				return nil, &ScheduleError{Reason: ScheduleInventory, Stage: "scoreboard"}
@@ -156,11 +180,13 @@ func decodeScheduleBoard(raw []byte) ([]scheduleIdentity, error) {
 					return nil, &ScheduleError{Reason: ScheduleConflict, Stage: "scoreboard"}
 				}
 				row.home = football.TeamID(competitor.Team.ID)
+				row.homePlaceholder = schedulePlaceholder(row.home, competitor.Team.DisplayName)
 			case "away":
 				if row.away != "" {
 					return nil, &ScheduleError{Reason: ScheduleConflict, Stage: "scoreboard"}
 				}
 				row.away = football.TeamID(competitor.Team.ID)
+				row.awayPlaceholder = schedulePlaceholder(row.away, competitor.Team.DisplayName)
 			default:
 				return nil, &ScheduleError{Reason: ScheduleInventory, Stage: "scoreboard"}
 			}
