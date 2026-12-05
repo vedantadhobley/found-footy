@@ -390,10 +390,13 @@ allocating new parent IDs or changing stored priority.
 These local tests do not migrate production, change its data or authorize
 source enablement.
 
-The full integration gate sets an explicit twenty-minute per-package ceiling.
-The growing disposable-Postgres suite approaches Go's implicit ten-minute
-default; this changes the upper failure bound, not scheduling or polling delay.
-Short unit gates keep their existing timeout behavior.
+The full integration gate retains its twenty-minute per-package ceiling.
+The PostgreSQL adapter suite lazily starts one capped pgvector testcontainer.
+Each setup clones an untouched, schema-initialized template into a fresh
+database, including its extensions and seed rows. Pools close before the
+database is dropped; the package removes the container on exit. Tests can
+commit or change the schema without affecting other tests. Short unit runs do
+not start the server. This avoids paying server startup for every database.
 
 Event-presentation regressions preserve independent aggregate/event arrival,
 unknown aggregate scores, Málaga's October 18 scorer correction, late earlier

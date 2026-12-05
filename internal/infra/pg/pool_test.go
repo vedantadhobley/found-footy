@@ -10,21 +10,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/moby/moby/api/types/container"
-	"github.com/testcontainers/testcontainers-go"
-	tcpostgres "github.com/testcontainers/testcontainers-go/modules/postgres"
-
 	"github.com/vedantadhobley/found-footy/internal/config"
 	"github.com/vedantadhobley/found-footy/internal/infra/pg"
 	"github.com/vedantadhobley/found-footy/internal/observability/logging"
 	"github.com/vedantadhobley/found-footy/internal/observability/metrics"
 	"github.com/vedantadhobley/found-footy/internal/observability/vocabulary"
 )
-
-// pgvector/pgvector:pg16 = official Postgres 16 with the pgvector
-// extension preinstalled. Matches the image dev postgres runs. Using
-// the same image in tests catches any extension-availability drift.
-const pgImage = "pgvector/pgvector:pg16"
 
 // testFixture bundles a fresh metrics.Registry, TestEmitter, and
 // pg.Instruments per test. Isolated registries mean multi-pool tests
@@ -40,39 +31,6 @@ func newTestFixture() *testFixture {
 	log := &logging.TestEmitter{}
 	ins := pg.RegisterMetrics(reg, log)
 	return &testFixture{reg: reg, log: log, ins: ins}
-}
-
-// runTestPostgres starts an ephemeral Postgres container with the app
-// schema loaded from internal/infra/pg/schema.sql. Returns the
-// connection string. Registers a cleanup that terminates the container.
-func runTestPostgres(ctx context.Context, t *testing.T) string {
-	t.Helper()
-
-	pgc, err := tcpostgres.Run(ctx,
-		pgImage,
-		tcpostgres.WithDatabase("found_footy"),
-		tcpostgres.WithUsername("ffuser"),
-		tcpostgres.WithPassword("ffpass"),
-		tcpostgres.WithInitScripts("schema.sql"),
-		tcpostgres.BasicWaitStrategies(),
-		// Disposable database tests share the host with live services.
-		testcontainers.WithHostConfigModifier(func(h *container.HostConfig) { h.Memory = 512 << 20 }),
-		testcontainers.WithCmd("postgres", "-c", "shared_buffers=64MB", "-c", "work_mem=4MB", "-c", "maintenance_work_mem=64MB"),
-	)
-	if err != nil {
-		t.Fatalf("start postgres container: %v", err)
-	}
-	t.Cleanup(func() {
-		if err := testcontainers.TerminateContainer(pgc); err != nil {
-			t.Logf("terminate container: %v", err)
-		}
-	})
-
-	connStr, err := pgc.ConnectionString(ctx, "sslmode=disable")
-	if err != nil {
-		t.Fatalf("connection string: %v", err)
-	}
-	return connStr
 }
 
 // scrapeMetrics runs the metrics handler and returns the exposition body.

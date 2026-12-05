@@ -112,7 +112,7 @@ func TestProviderHealthSourceFenceWaitsForAuthorityCommit(t *testing.T) {
 			}()
 			require.Eventually(t, func() bool {
 				var waiting bool
-				err := pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE wait_event='advisory' AND query LIKE '%pg_advisory_xact_lock%')`).Scan(&waiting)
+				err := pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE datname=current_database() AND wait_event='advisory' AND query LIKE '%pg_advisory_xact_lock%')`).Scan(&waiting)
 				return err == nil && waiting
 			}, 5*time.Second, 10*time.Millisecond)
 			require.NoError(t, barrier.Commit(ctx))
