@@ -68,7 +68,7 @@ reload activated that list on both workers without rebuilding. The initial
 seven active discoveries retained their old policies; natural new-policy
 timing, clip coverage and cost acceptance remain to be observed.
 
-**Local follow-up, not deployed:** the [guarded final window](./decisions/2026-12-03-guard-final-twitter-window.md)
+**Deployed December 5 in `28fae773`:** the [guarded final window](./decisions/2026-12-03-guard-final-twitter-window.md)
 keeps those nine opportunities. New operations on this exact cadence narrow only
 the last window, to minutes 2–20, if all earlier windows finished paging before
 the first final reservation. Otherwise it searches the full period. Its chosen
@@ -164,7 +164,7 @@ reload, completed at 16:29:11 UTC. This does not replay earlier missed events.
 
 ## Request boundary
 
-### Native-video query selection — local release pending
+### Native-video query selection
 
 The [November 30 decision](./decisions/2026-11-30-api-searches-native-video.md)
 selects `filter:native_video` for new API operations only. Its implementation
@@ -172,8 +172,9 @@ shares existing query terms, adds a history version gate and preserves the exact
 base query from recovered v1/v2 state. Legacy browser and old-version histories
 keep `filter:videos`; saved paid operations never upgrade their filter. No
 configuration variable, schema, time-window, cadence, name-policy, source-support
-or processing change is included. Production still runs `d35e5bdb` with the old
-filter; provider recall and savings have not been measured for the new filter.
+or processing change is part of the filter switch. Both production workers run
+the new filter as of the [December 5 release](./deployment.md#compose-files);
+provider recall and savings have not been measured for the new filter.
 After native histories exist, rollback must retain the new version marker and
 saved-query handling; a pre-change worker is not a proven rollback. The
 [retained-text estimate](./operations/twitter-query-precision-2026-11-30.md)

@@ -167,11 +167,11 @@ field and preserve their commands. No key enters history; no activity, workflow
 type or queue is added for the scoped override. See the
 [replay source decision](./decisions/2026-11-23-replays-pin-search-source.md).
 
-The locally tested `ff-114-twitter-native-video-query-v1` marker selects
+The deployed `ff-114-twitter-native-video-query-v1` marker selects
 `filter:native_video` for fresh API operations. DefaultVersion retains legacy
 query inputs. New replacement executions preserve the exact recovered v1/v2
 query rather than rewriting paid pagination state. Browser histories are
-unchanged. No activity, queue, schedule or schema is added; deployment is pending.
+unchanged. No activity, queue, schedule or schema is added.
 After native histories exist, rollback must retain this marker and saved-query
 handling. See the [query decision](./decisions/2026-11-30-api-searches-native-video.md).
 

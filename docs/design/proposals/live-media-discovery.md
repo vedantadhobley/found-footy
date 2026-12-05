@@ -31,7 +31,7 @@ thresholds, graph quality/coverage policy, prompts, model settings, concurrency
 limits, fixture lifecycle and retention policy are not implicitly changed.
 
 The separately accepted [native-video filter](../../decisions/2026-11-30-api-searches-native-video.md)
-narrows only new API query media type; its production rollout is pending. A
+narrows only new API query media type; both workers were deployed December 5. A
 retained-text comparison of narrower name queries is diagnostic only. No name,
 engagement or team-co-occurrence restriction is approved for production.
 

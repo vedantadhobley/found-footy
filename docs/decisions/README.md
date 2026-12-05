@@ -20,8 +20,7 @@ New decisions after the frozen archive:
   — pin a minute-2 lower bound only after complete earlier paging on the measured cadence.
 - [API discovery searches for native video](./2026-11-30-api-searches-native-video.md)
   — narrow only new API queries; versioned replay and saved queries preserve
-  existing operations. Name-policy changes and provider savings remain unproven;
-  production rollout pending.
+  existing operations. Deployed December 5; provider savings remain unmeasured.
 - [OCR reuse assumes a fixed 12B deployment](./2026-11-29-ocr-reuse-assumes-fixed-12b.md)
   — defer automatic Control revision tracking; use the existing manual cache
   epoch under an explicit fixed-model assumption, preserving exact inputs and

@@ -11,7 +11,7 @@ is returned separately as optional `twitter_acquisition` in the Temporal output,
 not a public REST/NATS change. It is deployed and enabled for new natural events
 as `18ff63a3`; code defaults remain off.
 
-The local [guarded final-window policy](../decisions/2026-12-03-guard-final-twitter-window.md)
+The deployed [guarded final-window policy](../decisions/2026-12-03-guard-final-twitter-window.md)
 changes only the paid collector's final lower bound on newly pinned nine-search
 operations. Event confirmation, workflow timing and per-event intake are unchanged.
 
@@ -23,12 +23,12 @@ followers remain in flight until independent event evaluation finishes.
 Policy/generation/context survive failed-run replacement. Old histories and
 disabled policies keep `ValidateClip`; natural cache-hit acceptance remains pending.
 
-The locally tested [native-video query slice](../twitter-api.md#native-video-query-selection--local-release-pending)
+The deployed [native-video query slice](../twitter-api.md#native-video-query-selection)
 uses `filter:native_video` only for fresh API operations. The
 `ff-114-twitter-native-video-query-v1` marker preserves old command inputs;
 replacement executions keep the exact query from saved v1/v2 acquisition state.
 Browser queries, player/team terms, cadence, windows and processing stay unchanged.
-Production rollout is pending; no new workflow, activity, queue or schema is added.
+No new workflow, activity, queue or schema is added.
 
 The deployed [ESPN media producer](../media-discovery.md) adds independent
 intake/progress and joined completion. It is enabled for new production event

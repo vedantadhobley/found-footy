@@ -14,6 +14,13 @@ commit.
 
 ## Compose files
 
+On December 5 both production workers moved from `d35e5bdb` to `28fae773`.
+This worker-only release includes the [ESPN fixture eligibility rule](./decisions/2026-12-05-espn-placeholder-eligibility.md)
+and the [new Twitter search policy](./twitter-api.md#native-video-query-selection).
+The full gate passed before rollout. Both replicas reported the target SHA,
+healthy HTTP probes and all three Temporal queues. There was no migration,
+change to loaded settings other than the release tag, or historical fixture repair.
+
 The [November 29 OCR-cache migration](./vision-observations.md#november-29-production-migration)
 applied `20261125_01_vision_observations` without recreating any application or
 stateful service. The subsequently approved

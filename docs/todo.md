@@ -85,8 +85,8 @@ the current branch.
 
 - **Guarded final window:** the [December 3 decision and receipt replay](./decisions/2026-12-03-guard-final-twitter-window.md)
   specify a minutes 2–20 final search after complete earlier paging, otherwise
-  the full period. Check live per-page costs and clip coverage after a separate
-  worker rollout; do not treat the replay as measured savings.
+  the full period. Both workers were deployed December 5 as `28fae773`.
+  Check live per-page costs and clip coverage; do not treat the replay as measured savings.
 - **Shared fixture retrieval (research only):** in 65 recoverable operations, 26
   pairs had overlapping searches for the same club in the same fixture; none had
   identical windows. Grouping known tweets by fixture and team instead of event
@@ -99,9 +99,9 @@ the current branch.
   were deployed as `d35e5bdb` at 23:01:16 UTC. A separately approved worker-only
   activation enabled new operations at 23:13:30 UTC with epoch
   `gemma-4-12b-fixed-v1`. Natural cache-hit/processing-savings acceptance is pending.
-- **Native-video filter (November 30):** locally implemented and tested for
+- **Native-video filter (November 30):** deployed December 5 for
   fresh API operations only, with legacy replay and exact saved-query recovery.
-  Production rollout is pending; no cadence, name, budget, processing or schema
+  No cadence, name, budget, processing or schema
   change is included. The [decision](./decisions/2026-11-30-api-searches-native-video.md)
   records provider-documented GIF/external-card exclusion, not measured savings.
   The [retained-text estimate](./operations/twitter-query-precision-2026-11-30.md)
