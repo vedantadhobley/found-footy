@@ -75,6 +75,8 @@ type ReaderActivities struct {
 	// DestructiveAllowed is the application's default-off cap, not source trust.
 	// SQL intersects ready delivery credit with current enforced health.
 	DestructiveAllowed bool
-	// Now measures local continuously-ready time for backoff reset, not event confirmation or source leases.
+	// TerminalGracePeriod limits slow retries to already-finished matches.
+	TerminalGracePeriod time.Duration
+	// Now measures retry timing only, not event confirmation or source leases.
 	Now func() time.Time
 }

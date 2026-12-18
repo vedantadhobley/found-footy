@@ -59,34 +59,96 @@ func TestSourceCorrelationRequiresDistinctFixturesAndSpacedRounds(t *testing.T) 
 	require.Error(t, err)
 }
 
-// TestSourceRecoveryRequiresFreshWholeCoverage cannot be satisfied by a busy
-// healthy fixture while another reader supplies no new accepted evidence.
-func TestSourceRecoveryRequiresFreshWholeCoverage(t *testing.T) {
+// TestSourceRecoveryRequiresIndependentDocuments retains fixture-local
+// causes while expired topics and partial finals no longer deadlock recovery.
+func TestSourceRecoveryRequiresIndependentDocuments(t *testing.T) {
 	at := time.Date(2026, 11, 16, 12, 40, 0, 0, time.UTC)
 	coverage := []Coverage{{FixtureID: 1, Epoch: 1, Ready: true, State: coverageState(t, at, true)}, {FixtureID: 2, Epoch: 1, Ready: true, State: coverageState(t, at, true)}}
 	s := sourceRound(t, SourceState{}, at, coverage)
+	coverage = append(coverage,
+		Coverage{FixtureID: 3, Epoch: 1, TerminalEpisode: true},
+		Coverage{FixtureID: 4, Epoch: 1, Ready: true},
+		Coverage{FixtureID: 5, Epoch: 1, Ready: true, TerminalEpisode: true})
 	for i := 1; i <= 3; i++ {
 		now := at.Add(time.Duration(i) * 30 * time.Second)
-		coverage[0].State = coverageState(t, now, false)
-		coverage[0].AcceptedAt = now
-		coverage[1].State.LastAt = now
+		for _, j := range []int{0, 1, 3, 4} {
+			coverage[j].State = coverageState(t, now, false)
+			coverage[j].AcceptedAt = now
+			coverage[j].DocumentAt = now
+		}
+		coverage[1].DocumentAt = at // only heartbeats since the incident
+		coverage[3].State.Complete = false
 		s = sourceRound(t, s, now, coverage)
 		require.Equal(t, providerintegrity.PolicyPositiveOnly, s.Policy)
+		require.Empty(t, s.Probes)
 	}
 	for i := 4; i <= 6; i++ {
 		now := at.Add(time.Duration(i) * 30 * time.Second)
-		for j := range coverage {
+		for _, j := range []int{0, 1, 3, 4} {
 			coverage[j].State = coverageState(t, now, j == 1)
 			coverage[j].AcceptedAt = now
+			coverage[j].DocumentAt = now
 			if j == 1 {
 				coverage[j].State.Causes[0].Since = at
 			}
 		}
 		s = sourceRound(t, s, now, coverage)
+		if i < 6 {
+			require.Len(t, s.Probes, i-3)
+			require.Equal(t, 2, s.Probes[0].Witnesses)
+		}
 	}
 	require.Equal(t, providerintegrity.PolicyTrusted, s.Policy)
 	require.EqualValues(t, 2, s.Generation)
 	require.Equal(t, providerintegrity.PolicyPositiveOnly, coverage[1].State.Policy(), "old fixture-local causes stay independent of provider recovery")
+}
+
+// TestRecoveryCannotReusePacketsOrIgnoreLiveOutages exercises an expired
+// topic returning to live status, stale probes and new cross-match conflicts.
+func TestRecoveryCannotReusePacketsOrIgnoreLiveOutages(t *testing.T) {
+	at := time.Date(2026, 12, 17, 20, 0, 0, 0, time.UTC)
+	s := SourceState{Version: Version, Generation: 1, Policy: providerintegrity.PolicyPositiveOnly,
+		LastAt: at, IncidentAt: at, Probes: []Probe{{At: at}}}
+	step := func(i int, fresh, terminal, conflict bool) {
+		now := at.Add(time.Duration(i) * RoundInterval)
+		doc := now
+		if !fresh {
+			doc = now.Add(-RoundInterval)
+		}
+		s = sourceRound(t, s, now, []Coverage{
+			{FixtureID: 1, Epoch: 1, Ready: true, AcceptedAt: now, DocumentAt: doc, State: coverageState(t, now, false)},
+			{FixtureID: 2, Epoch: 1, Ready: true, AcceptedAt: now, DocumentAt: doc, State: coverageState(t, now, false)},
+			{FixtureID: 3, Epoch: 1, TerminalEpisode: terminal},
+			{FixtureID: 4, Epoch: 1, Ready: true, AcceptedAt: now, DocumentAt: doc, State: coverageState(t, now, conflict)},
+		})
+		require.Equal(t, providerintegrity.PolicyPositiveOnly, s.Policy)
+	}
+	step(1, true, true, false)
+	require.Len(t, s.Probes, 1, "legacy probe is discarded")
+	step(2, false, true, false)
+	require.Len(t, s.Probes, 1, "same document cannot vote again")
+	step(3, true, false, false)
+	require.Empty(t, s.Probes, "unavailable nonterminal reader")
+	step(4, true, true, false)
+	step(5, true, true, true)
+	require.Empty(t, s.Probes, "new conflict")
+	step(6, true, true, false)
+	step(10, true, true, false)
+	require.Len(t, s.Probes, 1, "expired sequence")
+}
+
+// TestAbandonedClockCannotHoldRecovery distinguishes a lingering 90+5
+// warning from a recently resumed match or an unrelated connectivity gap.
+func TestAbandonedClockCannotHoldRecovery(t *testing.T) {
+	at := time.Date(2026, 12, 16, 20, 0, 0, 0, time.UTC)
+	c := Coverage{FixtureID: 1, Epoch: 1, State: coverageState(t, at, false)}
+	require.True(t, c.blocksRecovery(at.Add(24*time.Hour)), "age alone is not proof")
+	c.State.Causes = []Cause{{Kind: CauseBoundary, Since: at, Baseline: cloneMatch(c.State.Match)}}
+	require.True(t, c.blocksRecovery(at.Add(isolatedStallAge-time.Second)))
+	require.False(t, c.blocksRecovery(at.Add(isolatedStallAge)))
+	require.False(t, c.recoveryWitness(at.Add(isolatedStallAge), at))
+	c.State.ProgressAt = at.Add(isolatedStallAge)
+	require.True(t, c.blocksRecovery(at.Add(isolatedStallAge)))
 }
 
 // TestSourceMissingCoverageAndStallsDoNotFabricateRecovery keeps empty/initial

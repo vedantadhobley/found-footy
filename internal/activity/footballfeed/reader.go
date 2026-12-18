@@ -213,6 +213,7 @@ func (s *readerSession) persist(update espn.ReaderUpdate) error {
 	}
 	failure := update.Delivery == espn.DeliveryFailure
 	failureStable := false
+	park := false
 	if failure {
 		if update.Failure == nil || update.Snapshot != nil || state != football.AcquisitionUnavailable {
 			return readerContractError()
@@ -224,6 +225,19 @@ func (s *readerSession) persist(update espn.ReaderUpdate) error {
 			fallback = 5 * time.Second
 		}
 		delay := max(update.Failure.RetryAfter, fallback)
+		// A retired topic is not proof of completion. Once both the accepted
+		// final and the current source episode have aged through grace, release
+		// the owner until the durable retry gate admits the watchdog again.
+		grace := s.activities.TerminalGracePeriod
+		if (reason == football.SourceFailureProtocol || reason == football.SourceFailureCatchUp) &&
+			grace > 0 && s.state.TerminalSince != nil && !s.now().Before(s.state.TerminalSince.Add(grace)) {
+			f, err := s.activities.Fixtures.Get(dbCtx, s.input.Authority.FixtureID)
+			if err == nil && f != nil && f.State == fixture.StateActive && f.APIStatus.Terminal() &&
+				f.TerminalObservedAt != nil && !s.now().Before(f.TerminalObservedAt.Add(grace)) {
+				delay = max(delay, time.Hour)
+				park = true
+			}
+		}
 		if reason == football.SourceFailureCanceled || reason == football.SourceFailureAccess {
 			delay = 0
 		}
@@ -241,6 +255,7 @@ func (s *readerSession) persist(update espn.ReaderUpdate) error {
 	at := s.now()
 	if failure {
 		s.stable = failureStable
+		s.stop = park && committed.RetryNotBefore != nil
 	}
 	if committed.State != football.AcquisitionReady {
 		s.readySince = time.Time{}

@@ -14,6 +14,8 @@ its historical heading anchors valid.
 
 New decisions after the frozen archive:
 
+- [Recover ESPN health from live evidence](./2026-12-17-espn-recovery-uses-live-evidence.md)
+  — separate match documents from heartbeats and park failed post-grace readers.
 - [ESPN placeholders cannot qualify fixtures](./2026-12-05-espn-placeholder-eligibility.md)
   — require a real tracked side without excluding unresolved opponents or changing competition scope.
 - [Guard the last Twitter search window](./2026-12-03-guard-final-twitter-window.md)

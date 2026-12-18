@@ -246,6 +246,92 @@ func TestNativeHealthWatchdogDoesNotInventDelivery(t *testing.T) {
 	require.True(t, read().After(before), "a new ordered delivery supplies fresh evidence")
 }
 
+// TestNativeHealthHeartbeatsDoNotCertifyRecovery separates ordered transport
+// liveness from an independent upstream match document, including upgrades.
+func TestNativeHealthHeartbeatsDoNotCertifyRecovery(t *testing.T) {
+	ctx, pool, repo, fence, observation := nativeHealthSetup(t, providerintegrity.EnforcementEnforce)
+	read := func() *time.Time {
+		var at *time.Time
+		require.NoError(t, pool.QueryRow(ctx, `SELECT (health_evidence->>'document_at')::timestamptz FROM fixture_source_state WHERE fixture_id=$1`, fence.Authority.FixtureID).Scan(&at))
+		return at
+	}
+	heartbeat := func() {
+		d, _ := nextNativeEvidenceDelivery(t, ctx, repo, fence)
+		d.Observation = nil
+		d.WireMID--
+		_, err := repo.PersistSourceDelivery(ctx, fence, d, time.Minute)
+		require.NoError(t, err)
+		_, err = repo.RefreshSourceHealth(ctx, fence.Authority)
+		require.NoError(t, err)
+	}
+	first := read()
+	require.NotNil(t, first)
+	heartbeat()
+	require.Equal(t, first, read())
+	_, err := pool.Exec(ctx, `UPDATE fixture_source_state SET health_evidence=health_evidence-'document_at' WHERE fixture_id=$1`, fence.Authority.FixtureID)
+	require.NoError(t, err)
+	heartbeat()
+	require.Nil(t, read())
+	persistNativeHealthSnapshot(t, ctx, repo, fence, observation)
+	require.True(t, read().After(*first))
+}
+
+// TestNativeHealthExpiredPeerRecovery exercises the real coverage join, probe
+// upgrade, held watchdog restart and recovery generation in disposable Postgres.
+func TestNativeHealthExpiredPeerRecovery(t *testing.T) {
+	ctx, pool, _ := setupRepo(t)
+	repo, err := pg.NewFootballSourceRepoWithHealth(pool, providerintegrity.EnforcementEnforce)
+	require.NoError(t, err)
+	var peers []football.SourceAuthority
+	for i, id := range []football.MatchID{"401900001", "401900002", "401900003"} {
+		in := nativeFeedImport()
+		in.Match.Ref.ID, in.Match.Kickoff = id, in.ObservedAt
+		created, err := repo.ImportFixture(ctx, in)
+		require.NoError(t, err)
+		target, err := repo.PrepareFixtureFeed(ctx, created.Binding, nativeFeedPolicy(in.ObservedAt))
+		require.NoError(t, err)
+		require.NotNil(t, target)
+		peers = append(peers, target.Authority)
+		session := claimRecoverySource(t, ctx, repo, target.Authority)
+		in.Match.Phase = football.PhasePlaying
+		if i == 2 {
+			in.Match.Phase, in.Match.FinalStage = football.PhaseFinished, football.FinalStageRegulation
+		}
+		d := football.SourceDelivery{Ordinal: 2, Continuity: 1, State: football.AcquisitionReady, WireMID: 1,
+			ReceivedAt: in.ObservedAt, Observation: &football.Observation{Match: in.Match,
+				Inventory: football.IncidentInventory{State: football.InventoryComplete, Incidents: []football.Incident{}}}}
+		_, err = repo.PersistSourceDelivery(ctx, session.Fence, d, time.Minute)
+		require.NoError(t, err)
+		if i == 2 {
+			d.Ordinal, d.State, d.Observation = 3, football.AcquisitionUnavailable, nil
+			d.Failure = &football.SourceFailure{Reason: football.SourceFailureProtocol, RetryAfter: time.Hour}
+			_, err = repo.PersistSourceDelivery(ctx, session.Fence, d, time.Minute)
+			require.NoError(t, err)
+			require.NoError(t, repo.ReleaseSourceSession(ctx, session.Fence))
+			held, err := repo.PrepareFixtureFeed(ctx, created.Binding, nativeFeedPolicy(in.ObservedAt))
+			require.NoError(t, err)
+			require.Nil(t, held, "watchdog must honor the parked reader's hold")
+		}
+	}
+	var now time.Time
+	require.NoError(t, pool.QueryRow(ctx, `SELECT clock_timestamp()`).Scan(&now))
+	source := footballhealth.SourceState{Version: footballhealth.Version, Generation: 1,
+		Policy: providerintegrity.PolicyPositiveOnly, LastAt: now.Add(-35 * time.Second), IncidentAt: now.Add(-2 * time.Minute),
+		Probes: []footballhealth.Probe{{At: now.Add(-70 * time.Second), Witnesses: 2}, {At: now.Add(-35 * time.Second), Witnesses: 2}}}
+	raw, err := json.Marshal(source)
+	require.NoError(t, err)
+	_, err = pool.Exec(ctx, `UPDATE football_source_health SET generation=$1,policy=$2,last_assessed_at=$3,evidence=$4 WHERE source='espn'`,
+		source.Generation, source.Policy, source.LastAt, raw)
+	require.NoError(t, err)
+	decision, err := repo.RefreshSourceHealth(ctx, peers[2])
+	require.NoError(t, err)
+	require.Equal(t, 3, decision.Requested)
+	require.Equal(t, 2, decision.Ready)
+	require.Equal(t, providerintegrity.PolicyTrusted, decision.SourcePolicy)
+	require.EqualValues(t, 2, decision.SourceGeneration)
+	require.Equal(t, providerintegrity.PolicyRejected, decision.AppliedPolicy, "expired peer must stay fenced")
+}
+
 // TestNativeHealthComponentRepositoryCannotBypassRuntimePolicy prevents an
 // accidentally unconfigured caller from ignoring an authority's retained health.
 func TestNativeHealthComponentRepositoryCannotBypassRuntimePolicy(t *testing.T) {

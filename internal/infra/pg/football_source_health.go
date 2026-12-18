@@ -51,6 +51,7 @@ type nativeHealthEnvelope struct {
 	Version          int                  `json:"version"`
 	SourceGeneration int64                `json:"source_generation"`
 	DeliveredAt      time.Time            `json:"delivered_at"`
+	DocumentAt       time.Time            `json:"document_at,omitzero"`
 	State            footballhealth.State `json:"state"`
 }
 
@@ -88,7 +89,7 @@ func loadNativeHealthTx(ctx context.Context, tx pgx.Tx, id int64) (nativeHealthE
 		return nativeHealthEnvelope{}, err
 	}
 	var envelope nativeHealthEnvelope
-	if len(raw) > 0 && (len(raw) > maximumNativeHealthBytes || json.Unmarshal(raw, &envelope) != nil || envelope.Version != 1 || envelope.SourceGeneration < 0 || envelope.State.Version != footballhealth.Version || envelope.State.Validate() != nil || envelope.DeliveredAt.After(envelope.State.LastAt)) {
+	if len(raw) > 0 && (len(raw) > maximumNativeHealthBytes || json.Unmarshal(raw, &envelope) != nil || envelope.Version != 1 || envelope.SourceGeneration < 0 || envelope.State.Version != footballhealth.Version || envelope.State.Validate() != nil || envelope.DeliveredAt.After(envelope.State.LastAt) || envelope.DocumentAt.After(envelope.DeliveredAt)) {
 		return envelope, football.ErrInvalidObservation
 	}
 	return envelope, nil
@@ -139,6 +140,15 @@ func (r *FootballSourceRepo) foldNativeHealthTx(ctx context.Context, tx pgx.Tx, 
 		deliveredAt = at
 	}
 	ready := delivery.State == football.AcquisitionReady && !deliveredAt.IsZero()
+	// Heartbeats and reconciliation can see a cached snapshot. Only an
+	// actual ordered document from this continuous ready session can vote.
+	documentAt := previous.DocumentAt
+	if !ready || previous.State.Generation != current.Fence.Generation || previous.State.Continuity != delivery.Continuity {
+		documentAt = time.Time{}
+	}
+	if ready && ordered && delivery.Observation != nil {
+		documentAt = at
+	}
 	plays, err := stableNativeHealthPlays(ctx, tx, current)
 	if err != nil {
 		return nil, err
@@ -160,7 +170,9 @@ func (r *FootballSourceRepo) foldNativeHealthTx(ctx context.Context, tx pgx.Tx, 
 		for i := range coverage {
 			if coverage[i].FixtureID == current.Fence.Authority.FixtureID {
 				coverage[i].Ready = ready
+				coverage[i].TerminalEpisode = sourceTerminalSince(current.TerminalSince, delivery.State, snapshot, at) != nil
 				coverage[i].AcceptedAt = deliveredAt
+				coverage[i].DocumentAt = documentAt
 				coverage[i].State = next
 			}
 		}
@@ -197,7 +209,7 @@ func (r *FootballSourceRepo) foldNativeHealthTx(ctx context.Context, tx pgx.Tx, 
 	if current.Fence.Generation == 0 {
 		return out, nil
 	}
-	data, err := json.Marshal(nativeHealthEnvelope{Version: 1, SourceGeneration: source.Generation, DeliveredAt: deliveredAt, State: next})
+	data, err := json.Marshal(nativeHealthEnvelope{Version: 1, SourceGeneration: source.Generation, DeliveredAt: deliveredAt, DocumentAt: documentAt, State: next})
 	if err != nil || len(data) > maximumNativeHealthBytes {
 		return nil, football.ErrInvalidObservation
 	}
@@ -209,7 +221,7 @@ func (r *FootballSourceRepo) foldNativeHealthTx(ctx context.Context, tx pgx.Tx, 
 // in one database snapshot. Unclaimed/queued/expired readers are missing coverage,
 // not healthy samples. Completed fixtures do not hold recovery open forever.
 func nativeHealthCoverage(ctx context.Context, tx pgx.Tx, at time.Time) ([]footballhealth.Coverage, error) {
-	rows, err := tx.Query(ctx, `SELECT s.fixture_id,s.authority_epoch,s.readiness='ready' AND COALESCE(s.lease_until>$1,false) AND NOT s.access_refused,s.health_evidence
+	rows, err := tx.Query(ctx, `SELECT s.fixture_id,s.authority_epoch,s.readiness='ready' AND COALESCE(s.lease_until>$1,false) AND NOT s.access_refused,s.terminal_since IS NOT NULL,s.health_evidence
 		FROM fixture_source_state s JOIN fixture_source_authorities a USING(fixture_id,authority_epoch)
 		JOIN fixture_source_refs r ON r.fixture_id=a.fixture_id AND r.source=a.source AND r.external_id=a.external_id
 		JOIN fixtures f ON f.id=s.fixture_id WHERE a.source='espn' AND r.is_current AND f.state='active' ORDER BY s.fixture_id LIMIT 1025`, at)
@@ -225,7 +237,7 @@ func nativeHealthCoverage(ctx context.Context, tx pgx.Tx, at time.Time) ([]footb
 		var sample footballhealth.Coverage
 		var raw []byte
 		var envelope nativeHealthEnvelope
-		if err := rows.Scan(&sample.FixtureID, &sample.Epoch, &sample.Ready, &raw); err != nil {
+		if err := rows.Scan(&sample.FixtureID, &sample.Epoch, &sample.Ready, &sample.TerminalEpisode, &raw); err != nil {
 			return nil, err
 		}
 		if len(raw) > 0 {
@@ -234,6 +246,7 @@ func nativeHealthCoverage(ctx context.Context, tx pgx.Tx, at time.Time) ([]footb
 			}
 			sample.State = envelope.State
 			sample.AcceptedAt = envelope.DeliveredAt
+			sample.DocumentAt = envelope.DocumentAt
 			if sample.AcceptedAt.IsZero() {
 				sample.Ready = false
 			}

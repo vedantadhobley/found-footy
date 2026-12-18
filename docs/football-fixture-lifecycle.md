@@ -87,6 +87,10 @@ Fixture projection, final incident transitions, completion and audit commit in
 one transaction with a final database-time authority/session/ordinal/revision
 fence. Expired grace with blocked work does not create a hot deadline loop.
 
+The [December 17 local reader change](./decisions/2026-12-17-espn-recovery-uses-live-evidence.md)
+parks failed post-grace topics without moving them to completed. A reader
+stopping does not prove retirement or authorize correction of historical data.
+
 ## Existing public notifications
 
 The owner compares current canonical structural inputs and status with its last

@@ -18,6 +18,7 @@ import (
 	contract "github.com/vedantadhobley/found-footy/internal/contract/footballfeed"
 	"github.com/vedantadhobley/found-footy/internal/domain/fixture"
 	"github.com/vedantadhobley/found-footy/internal/domain/football"
+	"github.com/vedantadhobley/found-footy/internal/infra/apifootball"
 	"github.com/vedantadhobley/found-footy/internal/infra/espn"
 )
 
@@ -216,6 +217,49 @@ func executeReader(t *testing.T, acts *ReaderActivities, in ReadFootballFeedInpu
 	var output ReadFootballFeedOutput
 	require.NoError(t, env.GetWorkflowResult(&output))
 	return output, nil
+}
+
+// TestExpiredFinalReaderParksAfterDurableFailure verifies the existing
+// watchdog hold is committed before the owner releases its reader lane.
+func TestExpiredFinalReaderParksAfterDurableFailure(t *testing.T) {
+	for _, tc := range []struct {
+		name            string
+		reason          espn.ReaderFailure
+		age, hint, want time.Duration
+		terminal, park  bool
+	}{
+		{"expired", espn.FailureProtocol, time.Hour, 0, time.Hour, true, true},
+		{"longer hint", espn.FailureCatchUp, 2 * time.Hour, 3 * time.Hour, 3 * time.Hour, true, true},
+		{"in grace", espn.FailureProtocol, 59 * time.Minute, 0, 5 * time.Second, true, false},
+		{"unaccepted", espn.FailureProtocol, 2 * time.Hour, 0, 5 * time.Second, false, false},
+		{"access", espn.FailureAccess, 2 * time.Hour, 0, 0, true, false},
+		{"cancellation", espn.FailureCanceled, 2 * time.Hour, 0, 0, true, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			a, in, store, _ := readerFixture()
+			a.TerminalGracePeriod = time.Hour
+			now := time.Date(2026, 11, 15, 18, 0, 0, 0, time.UTC)
+			a.Now = func() time.Time { return now }
+			at := now.Add(-tc.age)
+			store.state.TerminalSince = &at
+			if tc.terminal {
+				f := a.Fixtures.(*readerFixturesFake).fixture
+				f.APIStatus.Short = apifootball.StatusFullTime
+				f.TerminalObservedAt = &at
+			}
+			a.Reader.(*fakeFootballReader).run = func(_ context.Context, _ espn.ReaderTopic, sink func(espn.ReaderUpdate) error) error {
+				failure := readerUpdate(espn.ReaderUnavailable, espn.DeliveryFailure, 0, nil)
+				failure.Failure = &espn.ReaderError{Reason: tc.reason, RetryAfter: tc.hint}
+				return sink(failure)
+			}
+			out, err := executeReader(t, a, in, contract.FeedWorkflowID(in.Authority), nil)
+			require.NoError(t, err)
+			require.Equal(t, tc.park, out.Stop)
+			require.Equal(t, tc.want, store.deliveries[0].Failure.RetryAfter)
+			require.Equal(t, store.state.RetryNotBefore, out.RetryNotBefore)
+			require.Equal(t, 1, store.releases)
+		})
+	}
 }
 
 // TestReaderActivityPersistsBeforeYieldAndCoalescesSignals pins the normal document/control/failure bridge.

@@ -104,7 +104,8 @@ func newFootballFeedWorker(deps *bootstrap.Deps, client *temporal.Client, instru
 	w.RegisterActivity(&feedactivity.ReaderActivities{
 		Reader: reader, Sources: sources, Management: sources, Fixtures: fixtures,
 		Identities: pg.NewFootballIdentityRepo(pool), Notifier: client,
-		DestructiveAllowed: allowMutations,
+		DestructiveAllowed:  allowMutations,
+		TerminalGracePeriod: deps.Cfg.Workflows.TerminalGracePeriod,
 	})
 	return w, nil
 }

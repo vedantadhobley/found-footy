@@ -1,10 +1,11 @@
-// Source health correlates authority-scoped onsets and requires fresh whole-coverage recovery rather than counting one busy fixture's packets.
+// Source health correlates authority-scoped onsets and requires independent live documents for recovery.
 package footballhealth
 
 import (
 	"sort"
 	"time"
 
+	"github.com/vedantadhobley/found-footy/internal/domain/football"
 	"github.com/vedantadhobley/found-footy/internal/domain/providerintegrity"
 )
 
@@ -13,9 +14,14 @@ type Coverage struct {
 	FixtureID int64
 	Epoch     int64
 	Ready     bool
+	// TerminalEpisode follows the ordered phase, not the clock high-water
+	// mark, which can still say finished after a held resumption.
+	TerminalEpisode bool
 	// AcceptedAt advances only for a committed ordered source delivery, never a
 	// DB-only health assessment. LastAt is deliberately not upstream evidence.
 	AcceptedAt time.Time
+	// DocumentAt excludes transport-only deliveries, including ready heartbeats.
+	DocumentAt time.Time
 	State      State
 }
 
@@ -26,8 +32,35 @@ type Episode struct {
 	Since     time.Time
 }
 
-// Probe is a time-spaced, fresh observation of every current active authority.
-type Probe struct{ At time.Time }
+// Probe retains the witness count so old heartbeat-based probes cannot carry over.
+type Probe struct {
+	At        time.Time
+	Witnesses int
+}
+
+// Opening and clearing a provider incident both require independent matches.
+const minimumPeers = 2
+
+// An abandoned clock is not a live outage forever. Require a recorded stall
+// AND no subsequent progress for six hours, not just an old kickoff.
+const isolatedStallAge = 6 * time.Hour
+
+// blocksRecovery keeps an unavailable active peer in scope unless ordered
+// evidence already established a final or a prolonged independent stall.
+// This does not authorize any change to that match's score or lifecycle.
+func (c Coverage) blocksRecovery(at time.Time) bool {
+	if c.TerminalEpisode {
+		return false
+	}
+	if !c.State.ProgressAt.IsZero() && at.Sub(c.State.ProgressAt) >= isolatedStallAge {
+		for _, cause := range c.State.Causes {
+			if (cause.Kind == CauseBoundary || cause.Kind == CauseStalled) && at.Sub(cause.Since) >= isolatedStallAge {
+				return false
+			}
+		}
+	}
+	return true
+}
 
 // SourceState is one provider's bounded recommendation, separate from its legacy singleton.
 type SourceState struct {
@@ -66,7 +99,7 @@ func (s SourceState) Validate() error {
 	}
 	var before time.Time
 	for _, p := range s.Probes {
-		if p.At.IsZero() || p.At.After(s.LastAt) || (!before.IsZero() && p.At.Sub(before) < RoundInterval) {
+		if p.Witnesses < 0 || p.Witnesses > MaxFixtures || p.At.IsZero() || p.At.After(s.LastAt) || (!before.IsZero() && p.At.Sub(before) < RoundInterval) {
 			return ErrInvalid
 		}
 		before = p.At
@@ -74,16 +107,23 @@ func (s SourceState) Validate() error {
 	return nil
 }
 
-// AssessSource advances at most one thirty-second assessment. Recovery probes
-// also require new accepted evidence from every covered authority since the
-// prior probe, so a busy stream or a DB-only safety tick cannot certify peers.
+// recoveryWitness requires new football evidence, not a fresh connection to
+// a frozen score. A local restriction survives recovery by unrelated peers.
+func (c Coverage) recoveryWitness(at, after time.Time) bool {
+	return !c.TerminalEpisode && c.State.Complete && c.State.ObservedPhase == football.PhasePlaying &&
+		len(c.State.Causes) == 0 && c.DocumentAt.After(after) &&
+		at.Sub(c.DocumentAt) <= providerintegrity.ObservationGapLimit
+}
+
+// AssessSource keeps every authority in detection and readiness diagnostics.
+// Expired finals cannot vote for recovery or veto fresh live evidence.
 func AssessSource(previous SourceState, at time.Time, coverage []Coverage) (SourceState, bool, error) {
 	if previous.Validate() != nil || at.IsZero() || len(coverage) > MaxFixtures || at.Before(previous.LastAt) {
 		return SourceState{}, false, ErrInvalid
 	}
 	seen := make(map[int64]int64, len(coverage))
 	for _, c := range coverage {
-		if c.FixtureID < 1 || c.Epoch < 1 || seen[c.FixtureID] != 0 || c.State.Validate() != nil || c.State.LastAt.After(at) || c.AcceptedAt.After(at) || (c.Ready && (c.State.Version == 0 || c.AcceptedAt.IsZero())) {
+		if c.FixtureID < 1 || c.Epoch < 1 || seen[c.FixtureID] != 0 || c.State.Validate() != nil || c.State.LastAt.After(at) || c.AcceptedAt.After(at) || c.DocumentAt.After(c.AcceptedAt) || (c.Ready && (c.State.Version == 0 || c.AcceptedAt.IsZero())) {
 			return SourceState{}, false, ErrInvalid
 		}
 		seen[c.FixtureID] = c.Epoch
@@ -103,10 +143,13 @@ func AssessSource(previous SourceState, at time.Time, coverage []Coverage) (Sour
 			next.Recent = append(next.Recent, episode)
 		}
 	}
-	complete := len(coverage) > 0
-	fresh := true
+	witnesses := 0
+	liveOutage := false
 	newConflict := false
-	var lastProbe time.Time
+	lastProbe := previous.LastAt
+	if len(next.Probes) > 0 && (next.Probes[0].Witnesses < minimumPeers || at.Sub(next.Probes[len(next.Probes)-1].At) > providerintegrity.ObservationGapLimit) {
+		next.Probes = nil
+	}
 	if len(next.Probes) > 0 {
 		lastProbe = next.Probes[len(next.Probes)-1].At
 	}
@@ -114,9 +157,13 @@ func AssessSource(previous SourceState, at time.Time, coverage []Coverage) (Sour
 		ready := c.Ready && c.State.Ready && c.State.Known && c.State.Version == Version && at.Sub(c.AcceptedAt) <= providerintegrity.ObservationGapLimit
 		if ready {
 			next.Ready++
+			if c.recoveryWitness(at, lastProbe) {
+				witnesses++
+			}
+		} else if c.blocksRecovery(at) {
+			// Never shrink a live outage down to its surviving connections.
+			liveOutage = true
 		}
-		complete = complete && ready && c.State.Complete
-		fresh = fresh && c.AcceptedAt.After(lastProbe)
 		onset := integritySince(c.State)
 		if onset.IsZero() || at.Sub(onset) > providerintegrity.CorrelationWindow {
 			continue
@@ -134,7 +181,7 @@ func AssessSource(previous SourceState, at time.Time, coverage []Coverage) (Sour
 			}
 		}
 	}
-	if len(next.Recent) >= 2 && newConflict {
+	if len(next.Recent) >= minimumPeers && newConflict {
 		if next.Policy != providerintegrity.PolicyPositiveOnly {
 			next.Generation++
 			next.IncidentAt = at.UTC()
@@ -149,13 +196,10 @@ func AssessSource(previous SourceState, at time.Time, coverage []Coverage) (Sour
 		return next.Recent[i].Epoch < next.Recent[j].Epoch
 	})
 	if next.Policy == providerintegrity.PolicyPositiveOnly {
-		if !complete || newConflict {
+		if liveOutage || newConflict {
 			next.Probes = nil
-		} else if fresh {
-			if len(next.Probes) > 0 && at.Sub(next.Probes[len(next.Probes)-1].At) > providerintegrity.ObservationGapLimit {
-				next.Probes = nil
-			}
-			next.Probes = append(next.Probes, Probe{At: at.UTC()})
+		} else if witnesses >= minimumPeers {
+			next.Probes = append(next.Probes, Probe{At: at.UTC(), Witnesses: witnesses})
 			if len(next.Probes) >= 3 {
 				next.Policy = providerintegrity.PolicyTrusted
 				next.Generation++
