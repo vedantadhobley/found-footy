@@ -57,7 +57,7 @@ exponential owner recovery, with a deterministic per-fixture stagger. A healthy
 ready minute resets local fallback backoff. Long waits use a Temporal timer,
 not a reader slot or extended source lease.
 
-**Local December 17 change:** protocol and catch-up failures after both final
+**Deployed December 17:** protocol and catch-up failures after both final
 timestamps have passed grace use a minimum one-hour durable retry delay.
 The owner drains and exits after persistence; watchdog assurance resumes
 after the hold. This parks acquisition, never completes or edits the fixture.
@@ -96,8 +96,8 @@ Health folds before incident evidence on ordered deliveries and is rechecked
 inside reconciliation. The owner's DB-only safety tick also calls
 `RefreshSourceHealth` during acquisition outages. Assessment time can advance
 without inventing a new accepted source delivery. Source rounds are at least
-thirty seconds apart. The [local recovery change](../decisions/2026-12-17-espn-recovery-uses-live-evidence.md)
-replaces deployed whole-coverage recovery with three independent live-document
+thirty seconds apart. The [December 17 release](../decisions/2026-12-17-espn-recovery-uses-live-evidence.md)
+replaces whole-coverage recovery with three independent live-document
 rounds, not three packets from one busy fixture. Source recovery does not clear
 independent fixture causes. A source-policy generation change revokes old
 destructive credit without restarting a positive candidate's confirmation or

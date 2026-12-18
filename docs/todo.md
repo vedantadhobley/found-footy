@@ -487,12 +487,15 @@ the current branch.
 
 ### AUD-PROVIDER-ESPN — migrate the primary football provider
 
-**December 17 — production incident, local fix pending release.** Source
+**December 17 — production incident, deployed in `4f0b97ff`.** Source
 `positive_only` since December 16 19:33 UTC; 79 terminal fixtures remained
 active and one stayed at 90+5. [Recovery and reader parking](./decisions/2026-12-17-espn-recovery-uses-live-evidence.md)
 break the whole-coverage dependency without bypassing fixture permissions.
-Verify three independent live rounds, source generation change, resumed
-ordinary retirement and durable post-grace retry holds after deployment.
+Both workers passed health and queue checks. All 66 unavailable readers
+(62 protocol, four catch-up timeouts) acquired durable one-hour retry holds;
+14 ready readers recorded document times. Parking did not retire fixtures.
+Source remained `positive_only` at generation 1. Verify three independent
+live rounds, source generation change and resumed ordinary retirement.
 Separately reconcile expired finals against authoritative match history;
 do not mass-complete by age, force trust or replay media on a stale event.
 Review Reus–Real Sociedad (1650296, stuck clock), Atalanta–Mjällby

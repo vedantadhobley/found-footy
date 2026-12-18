@@ -33,7 +33,7 @@ accepted facts. Actor enrichment cannot create hybrid identifiers/names.
 - `football_source_health`: one source-keyed policy/generation, assessment time
   and bounded versioned correlation/recovery evidence.
 - `fixture_source_state.health_evidence`: one authority envelope with original
-  cause baselines, source generation, ordered delivery time and (locally)
+  cause baselines, source generation, ordered delivery time and
   separate ready-document receipt time.
 
 Envelopes are limited to 256 KiB; pure state also bounds causes, plays, coverage
@@ -84,9 +84,8 @@ service or ESPN request. Other packets reuse source policy without rereading
 every peer. Queued, expired and unobserved readers remain missing coverage.
 
 Two distinct fixture/authority integrity onsets within two minutes can restrict
-the source; stalls remain fixture-local. Deployed recovery requires fresh
-whole-coverage rounds. The [December 17 local change](./decisions/2026-12-17-espn-recovery-uses-live-evidence.md)
-instead requires three rounds of at least two independent, complete, cause-free
+the source; stalls remain fixture-local. The [December 17 release](./decisions/2026-12-17-espn-recovery-uses-live-evidence.md)
+requires three rounds of at least two independent, complete, cause-free
 playing documents. New conflicts or unavailable nonterminal peers reset probes,
 except for independently stranded clocks as defined in that decision. Terminal
 readers remain in diagnostics. Heartbeats and DB ticks cannot vote.

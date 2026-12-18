@@ -1,6 +1,6 @@
 # Recover ESPN health from independent live match documents
 
-**December 17, 2026 — local change, not a production recovery or data repair.**
+**December 17, 2026 — deployed in `4f0b97ff`; live recovery validation pending.**
 Supersedes the whole-coverage recovery rule in the
 [native health decision](./2026-11-16-native-health-keeps-source-and-authority-scope.md).
 
