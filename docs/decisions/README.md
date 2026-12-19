@@ -14,6 +14,8 @@ its historical heading anchors valid.
 
 New decisions after the frozen archive:
 
+- [Use public Twitter MP4s from search](./2026-12-19-twitter-native-renditions.md)
+  — remove the extra metadata dependency without changing candidate identity or validation.
 - [Recover ESPN health from live evidence](./2026-12-17-espn-recovery-uses-live-evidence.md)
   — separate match documents from heartbeats and park failed post-grace readers.
 - [ESPN placeholders cannot qualify fixtures](./2026-12-05-espn-placeholder-eligibility.md)

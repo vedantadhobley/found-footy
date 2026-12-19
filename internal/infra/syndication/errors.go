@@ -24,11 +24,9 @@ var (
 	// Permanent for this candidate.
 	ErrVideoNotAvailable = errors.New("syndication: video not available (deleted or private)")
 
-	// ErrGeoRestricted — 403 from the syndication metadata endpoint: the
-	// tweet is inaccessible from our vantage point. Permanent for this
-	// candidate (a different vantage might succeed, but retrying from here
-	// is not expected to change the result).
-	ErrGeoRestricted = errors.New("syndication: video geo-restricted (403)")
+	// ErrMetadataForbidden — metadata access was denied. The status alone
+	// does not establish why. Terminal: there is no variant URL to refresh.
+	ErrMetadataForbidden = errors.New("syndication: metadata forbidden (403)")
 
 	// ErrCDNGeoRestricted — the CDN returned a complete, bounded plain-text
 	// "Geo Forbidden" response. Terminal for this candidate from this egress;

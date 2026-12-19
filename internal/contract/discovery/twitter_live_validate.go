@@ -133,8 +133,8 @@ func (s TwitterLiveSearchState) validateReceipt() error {
 	for _, candidate := range p.Candidates {
 		id := TwitterTweetID(candidate.TweetURL)
 		witness, exists := witnesses[id]
-		if !exists || id == "" || candidate.TweetURL != TwitterTweetURL(id) || candidate.VideoPageURL != candidate.TweetURL ||
-			candidate.Reference != nil || len(candidate.TweetText) > 1024 || candidate.Query != w.Query || candidate.SearchAttempt != w.Ordinal ||
+		if !exists || !candidate.ValidTwitterAPIItem() ||
+			len(candidate.TweetText) > 1024 || candidate.Query != w.Query || candidate.SearchAttempt != w.Ordinal ||
 			witness.CreatedAt.Before(w.Lower) || !witness.CreatedAt.Before(w.Upper) || witness.CreatedAt.Before(s.EarliestTweetAt) {
 			return fmt.Errorf("invalid Twitter live-search candidate evidence")
 		}

@@ -25,6 +25,7 @@ const liveTwitterChangeID = "ff-114-twitter-live-windows-v1"
 
 // TestEventTwitterLiveStreamsBeforePagingAndSkipsOwnedIDs protects the low-latency consumer boundary.
 func TestEventTwitterLiveStreamsBeforePagingAndSkipsOwnedIDs(t *testing.T) {
+	const mp4 = "https://video.twimg.com/amplify_video/123/vid/avc1/1280x720/test.mp4?tag=12"
 	for _, lostCompletion := range []bool{false, true} {
 		t.Run(map[bool]string{false: "normal", true: "saved-response-recovery"}[lostCompletion], func(t *testing.T) {
 			var suite testsuite.WorkflowTestSuite
@@ -94,7 +95,7 @@ func TestEventTwitterLiveStreamsBeforePagingAndSkipsOwnedIDs(t *testing.T) {
 					url := discoverycontract.TwitterTweetURL(id)
 					r.Witnesses = append(r.Witnesses, discoverycontract.TwitterLiveTweetWitness{ID: id, CreatedAt: startedAt.Add(-30 * time.Second)})
 					r.Page.Candidates = append(r.Page.Candidates, discoverycontract.CandidateEvidence{EventID: in.EventID, FixtureID: in.FixtureID,
-						Query: w.Query, SearchAttempt: w.Ordinal, TweetURL: url, VideoPageURL: url, TweetText: "goal", DurationSeconds: 9})
+						Query: w.Query, SearchAttempt: w.Ordinal, TweetURL: url, VideoPageURL: mp4, TweetText: "goal", DurationSeconds: 9})
 				}
 				state.Receipt = r
 				state.Revision++
@@ -110,8 +111,12 @@ func TestEventTwitterLiveStreamsBeforePagingAndSkipsOwnedIDs(t *testing.T) {
 				state.Revision++
 				return discoveryactivity.TwitterLiveSearchOutput{State: state.Clone()}, nil
 			}).Twice()
-			env.OnActivity("StoreCandidate", mock.Anything, mock.Anything).After(2*time.Second).Return(discoveryactivity.StoreCandidateOutput{Inserted: true}, nil).Times(3)
-			env.OnActivity("DownloadAndStage", mock.Anything, mock.Anything).After(5*time.Second).Return(videoactivity.DownloadAndStageOutput{Outcome: videoactivity.OutcomeRejected, RejectReason: "test"}, nil).Times(3)
+			env.OnActivity("StoreCandidate", mock.Anything, mock.MatchedBy(func(e discoverycontract.CandidateEvidence) bool {
+				return e.ValidTwitterAPIItem() && e.VideoPageURL == mp4
+			})).After(2*time.Second).Return(discoveryactivity.StoreCandidateOutput{Inserted: true}, nil).Times(3)
+			env.OnActivity("DownloadAndStage", mock.Anything, mock.MatchedBy(func(d videoactivity.DownloadAndStageInput) bool {
+				return d.TwitterMP4 != nil && d.TwitterMP4.URL == mp4 && d.TwitterMP4.DurationSeconds == 9
+			})).After(5*time.Second).Return(videoactivity.DownloadAndStageOutput{Outcome: videoactivity.OutcomeRejected, RejectReason: "test"}, nil).Times(3)
 			env.OnActivity("UpsertCandidateOutcome", mock.Anything, mock.Anything).Return(nil).Times(3)
 			env.ExecuteWorkflow(ffworkflow.EventWorkflow, in)
 			require.NoError(t, env.GetWorkflowError())

@@ -74,7 +74,7 @@ func TestTwitterAPIReceiptAllOldFloorDoesNotTrustFirstOldPost(t *testing.T) {
 	require.Empty(t, r.Candidates)
 }
 
-// TestTwitterAPIReceiptCanonicalEvidenceAndUTF8 excludes delivery locators,
+// TestTwitterAPIReceiptCanonicalEvidenceAndUTF8 excludes signed locators,
 // bounds text on a rune boundary and attributes the current logical cycle.
 func TestTwitterAPIReceiptCanonicalEvidenceAndUTF8(t *testing.T) {
 	state := twitterAPIUnitState()
@@ -82,6 +82,7 @@ func TestTwitterAPIReceiptCanonicalEvidenceAndUTF8(t *testing.T) {
 	eventID := uuid.New()
 	text := strings.Repeat("⚽", 6000) + string([]byte{0xff})
 	tweet := twitterapi.Tweet{ID: "1790000000000000001", Text: text, CreatedAt: state.EarliestTweetAt, HasVideo: true, DurationSeconds: 12.5}
+	tweet.MP4 = "https://video.twimg.com/amplify_video/123/vid/avc1/1280x720/test.mp4?signature=PRIVATE"
 	r, err := twitterAPIReceipt(twitterapi.Page{Tweets: []twitterapi.Tweet{tweet, tweet}}, state, eventID, 42, state.EarliestTweetAt.Add(time.Minute))
 	require.NoError(t, err)
 	require.Len(t, r.Candidates, 1)
@@ -97,6 +98,13 @@ func TestTwitterAPIReceiptCanonicalEvidenceAndUTF8(t *testing.T) {
 	require.LessOrEqual(t, len(candidate.TweetText), 16384)
 	require.True(t, utf8.ValidString(candidate.TweetText))
 	require.True(t, utf8.ValidString(twitterAPIText(string([]byte{0xff}))))
+	tweet.MP4 = "https://video.twimg.com/amplify_video/123/vid/avc1/1280x720/test.mp4?tag=12"
+	r, err = twitterAPIReceipt(twitterapi.Page{Tweets: []twitterapi.Tweet{tweet}}, state, eventID, 42, state.EarliestTweetAt.Add(time.Minute))
+	require.NoError(t, err)
+	require.Len(t, r.Candidates, 1)
+	require.Equal(t, candidate.TweetURL, r.Candidates[0].TweetURL)
+	require.Equal(t, tweet.MP4, r.Candidates[0].VideoPageURL)
+	require.True(t, r.Candidates[0].ValidTwitterAPIItem())
 }
 
 // TestTwitterAPIFailureBurstYieldsWithoutResettingBudgets keeps the third

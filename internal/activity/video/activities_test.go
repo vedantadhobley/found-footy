@@ -33,13 +33,17 @@ type fakeSynd struct {
 	dlBytes        []byte
 	dlErr          error
 	downloadCalled bool
+	downloadURL    string
+	resolveCalled  bool
 }
 
 func (f *fakeSynd) ResolveVideo(context.Context, string) (*syndication.ResolvedVideo, error) {
+	f.resolveCalled = true
 	return f.rv, f.rvErr
 }
-func (f *fakeSynd) Download(_ context.Context, _ string, w io.Writer) (int64, error) {
+func (f *fakeSynd) Download(_ context.Context, url string, w io.Writer) (int64, error) {
 	f.downloadCalled = true
+	f.downloadURL = url
 	if f.dlErr != nil {
 		return 0, f.dlErr
 	}
@@ -161,6 +165,53 @@ func requireDownloadFailure(
 
 // --- DownloadAndStage ---
 
+// TestDownloadAndStage_DirectMP4 skips only metadata, not prefilter,
+// post-probe validation, hashing or staging. No denial retries via metadata.
+func TestDownloadAndStage_DirectMP4(t *testing.T) {
+	const mp4 = "https://video.twimg.com/amplify_video/123/vid/avc1/1920x1080/clip.mp4?tag=12"
+	for _, tc := range []struct {
+		name, url, reject string
+		download, denied  bool
+	}{
+		{"ok", mp4, "", true, false},
+		{"malformed", mp4 + "&sig=secret", "invalid_media_reference", false, false},
+		{"portrait", strings.Replace(mp4, "1920x1080", "720x1280", 1), "aspect_too_narrow", false, false},
+		{"denied", mp4, "", true, true},
+		{"probe disagrees", mp4, "aspect_too_narrow", true, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			in := input()
+			in.TweetURL = "https://x.com/i/status/1790000000000000001"
+			in.TwitterMP4 = &TwitterRendition{URL: tc.url, DurationSeconds: 11.5}
+			s := &fakeSynd{rvErr: syndication.ErrMetadataForbidden, dlBytes: []byte("test-video")}
+			if tc.denied {
+				s.dlErr = syndication.ErrCDNForbidden
+			}
+			ff := &fakeFFmpeg{md: &ffmpeg.VideoMetadata{Width: 1280, Height: 720, DurationSecs: 11.5, FrameRate: 25, Bitrate: 2_000_000}}
+			if tc.download && tc.reject != "" {
+				ff.md.Width, ff.md.Height = 720, 1280
+			}
+			storage := &fakeS3{}
+			out, err := newActs(t, s, ff, storage).DownloadAndStage(context.Background(), in)
+			if s.resolveCalled || s.downloadCalled != tc.download || (tc.download && s.downloadURL != mp4) {
+				t.Fatal("unexpected metadata or CDN request")
+			}
+			switch {
+			case tc.denied:
+				requireDownloadFailure(t, err, DownloadFailureCDNDownload, DownloadFailureForbidden)
+			case tc.reject != "":
+				if err != nil || out.Outcome != OutcomeRejected || !strings.Contains(out.RejectReason, tc.reject) || len(storage.uploaded) > 0 {
+					t.Fatalf("want rejection %s, got %+v, %v", tc.reject, out, err)
+				}
+			default:
+				if err != nil || out.Outcome != OutcomePassed || out.MD5 == "" || out.Width != 1280 || len(storage.uploaded) != 1 {
+					t.Fatalf("expected probed, staged video, got %+v, %v", out, err)
+				}
+			}
+		})
+	}
+}
+
 func TestDownloadAndStage_Passed(t *testing.T) {
 	body := []byte("fake-mp4-bytes")
 	s := &fakeSynd{
@@ -220,14 +271,17 @@ func TestDownloadAndStage_PreFilterSkipsDownload(t *testing.T) {
 	}
 }
 
-func TestDownloadAndStage_GeoIsOutcomeNotError(t *testing.T) {
-	s := &fakeSynd{rvErr: syndication.ErrGeoRestricted}
-	out, err := newActs(t, s, &fakeFFmpeg{}, &fakeS3{}).DownloadAndStage(context.Background(), input())
-	if err != nil {
-		t.Fatalf("geo should be an outcome, not error: %v", err)
+// TestDownloadAndStage_MetadataForbidden rejects without scheduling retries
+// or inferring geographic restrictions from a metadata status code.
+func TestDownloadAndStage_MetadataForbidden(t *testing.T) {
+	s := &fakeSynd{rvErr: fmt.Errorf("resolve: %w", syndication.ErrMetadataForbidden)}
+	ff, storage := &fakeFFmpeg{}, &fakeS3{}
+	out, err := newActs(t, s, ff, storage).DownloadAndStage(context.Background(), input())
+	if err != nil || out.Outcome != OutcomeRejected || out.RejectReason != "metadata_forbidden" {
+		t.Fatalf("metadata denial = %+v, %v; want rejected/metadata_forbidden", out, err)
 	}
-	if out.Outcome != OutcomeRejected || out.RejectReason != "geo_restricted" {
-		t.Fatalf("out=%+v, want rejected geo_restricted", out)
+	if s.downloadCalled || out.MD5 != "" || out.StagingKey != "" || len(storage.uploaded) != 0 || ff.fingerprintCalled {
+		t.Fatalf("denied candidate reached downstream processing: %+v", out)
 	}
 }
 

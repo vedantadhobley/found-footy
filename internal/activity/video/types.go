@@ -88,6 +88,12 @@ func (d DownloadFailureDetail) Valid() bool {
 	}
 }
 
+// TwitterRendition is optional so old commands still resolve tweet metadata.
+type TwitterRendition struct {
+	URL             string
+	DurationSeconds float64
+}
+
 // DownloadAndStageInput identifies one candidate to fetch + fingerprint.
 type DownloadAndStageInput struct {
 	EventID   uuid.UUID
@@ -95,7 +101,8 @@ type DownloadAndStageInput struct {
 	TweetURL  string
 	// Reference selects an explicit source without persisting a signed locator.
 	// Nil preserves existing Twitter histories and activity payloads exactly.
-	Reference *discoverycontract.CandidateReference `json:"Reference,omitempty"`
+	Reference  *discoverycontract.CandidateReference `json:"Reference,omitempty"`
+	TwitterMP4 *TwitterRendition                     `json:"TwitterMP4,omitempty"`
 	// New Temporal histories may request the versioned encoded-media identity.
 	// Omitempty preserves old activity command payloads on replay.
 	ComputeMediaFingerprint bool `json:"ComputeMediaFingerprint,omitempty"`

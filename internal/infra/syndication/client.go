@@ -44,8 +44,12 @@ func NewClient(cfg config.SyndicationConfig, ins *Instruments) (*Client, error) 
 		return nil, fmt.Errorf("syndication.NewClient: SYNDICATION_USER_AGENT not set")
 	}
 	return &Client{
-		http:      &http.Client{Timeout: cfg.Timeout},
-		dl:        &http.Client{Timeout: downloadTimeout},
+		http: &http.Client{Timeout: cfg.Timeout},
+		dl: &http.Client{
+			Timeout: downloadTimeout,
+			// A validated rendition must not redirect the worker to another target.
+			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+		},
 		ins:       ins,
 		baseURL:   strings.TrimRight(cfg.BaseURL, "/"),
 		userAgent: cfg.UserAgent,

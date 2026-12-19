@@ -42,11 +42,16 @@ func (p *pipeline) spawnCandidate(gctx workflow.Context, evidence discoverycontr
 	}
 	p.spawned++
 	if p.preHashMD5Claim {
+		var mp4 *videoactivity.TwitterRendition
+		if evidence.VideoPageURL != tweetURL && evidence.ValidTwitterAPIItem() {
+			mp4 = &videoactivity.TwitterRendition{URL: evidence.VideoPageURL, DurationSeconds: evidence.DurationSeconds}
+		}
 		fut := workflow.ExecuteActivity(p.downloadCtx,
 			(*videoactivity.Activities).DownloadAndStage,
 			videoactivity.DownloadAndStageInput{
 				EventID: p.in.EventID, FixtureID: p.in.FixtureID, TweetURL: tweetURL,
 				Reference:               evidence.Reference,
+				TwitterMP4:              mp4,
 				ComputeMediaFingerprint: p.mediaIdentity,
 			})
 		p.inFlight++

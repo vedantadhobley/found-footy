@@ -1,4 +1,4 @@
-// API-search receipts keep paid page ownership and retry budgets durable without storing delivery URLs.
+// API-search receipts keep paid page ownership and retry budgets durable without signed URLs.
 package discovery
 
 import (
@@ -179,8 +179,7 @@ func (s TwitterAPISearchState) Validate() error {
 			}
 		}
 		for _, candidate := range r.Candidates {
-			id := TwitterTweetID(candidate.TweetURL)
-			if id == "" || candidate.TweetURL != TwitterTweetURL(id) || candidate.VideoPageURL != candidate.TweetURL || candidate.Reference != nil || len(candidate.TweetText) > 16384 || candidate.Query != s.Query || candidate.SearchAttempt != s.CompletedAttempts+1 {
+			if !candidate.ValidTwitterAPIItem() || len(candidate.TweetText) > 16384 || candidate.Query != s.Query || candidate.SearchAttempt != s.CompletedAttempts+1 {
 				return fmt.Errorf("invalid durable Twitter API candidate")
 			}
 		}

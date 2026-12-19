@@ -14,6 +14,8 @@ type Tweet struct {
 	CreatedAt       time.Time
 	HasVideo        bool
 	DurationSeconds float64
+	MP4             string
+	bitrate         int64
 }
 
 // Page contains one complete provider response, never an accumulated scan.

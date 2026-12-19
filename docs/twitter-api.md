@@ -86,8 +86,10 @@ approved Bouanga trial completed through a public clock-verified clip. The
 additive gate migration is also applied; static Twitter and VNC were not
 replaced. See the
 [enablement receipt](./operations/twitterapi-release-preparation-2026-11-23.md#production-api-enablement--november-24).
-TwitterAPI.io replaces only X search. It does not replace the existing media
-resolver, validation, selection, storage or public update path. Live explicit
+The initial TwitterAPI.io release replaced only X search. The
+[direct MP4 change](./decisions/2026-12-19-twitter-native-renditions.md)
+also uses the returned rendition; validation, selection, storage and public
+updates stay unchanged. Live explicit
 Latest succeeded after an unchanged retry; its cursor request returned 503.
 The subsequent [bounded live run](./operations/twitterapi-acceptance-2026-11-22.md)
 passed cursor recovery and three ordinary MP4 downloads. All three were portrait
@@ -203,7 +205,10 @@ identity. Historical author/domain URLs collapse by native tweet ID. Repeated
 results cannot add another candidate or support credit within the event.
 Signed delivery URLs are never stored in receipts or Temporal payloads.
 
-The normal Syndication resolver obtains fresh delivery metadata, followed by
+For new results keep the highest-bitrate allowlisted public MP4 and its own
+duration. Both the paid receipt and pending candidate retain it in
+`VideoPageURL`, distinct from the canonical tweet identity. Only missing or
+unsupported renditions still require Syndication metadata. All paths share
 download, probe/filter, encoded-media fingerprint, dHash, OCR, graph selection
 and placement. API search metadata proves neither media access nor that the
 clip depicts the event. Existing content and clock gates remain mandatory.

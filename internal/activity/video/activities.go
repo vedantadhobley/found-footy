@@ -284,8 +284,8 @@ func classifySyndication(err error) (reason string, terminal bool) {
 		return "truncated_snowflake", true
 	case errors.Is(err, syndication.ErrVideoNotAvailable):
 		return "not_available", true
-	case errors.Is(err, syndication.ErrGeoRestricted):
-		return "geo_restricted", true
+	case errors.Is(err, syndication.ErrMetadataForbidden):
+		return "metadata_forbidden", true
 	case errors.Is(err, syndication.ErrCDNGeoRestricted):
 		return RejectCDNGeoRestricted, true
 	case errors.Is(err, syndication.ErrNoVideoVariants):

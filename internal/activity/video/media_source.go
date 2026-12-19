@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"os"
 	"path/filepath"
 
@@ -29,8 +30,26 @@ type resolvedCandidate struct {
 	download      func(context.Context, io.Writer) (int64, error)
 }
 
-// resolveCandidate never infers a provider from TweetURL; nil means legacy Twitter.
+// resolveCandidate accepts a direct rendition only for canonical Twitter API
+// evidence. Missing renditions retain the legacy metadata resolution path.
 func (a *Activities) resolveCandidate(ctx context.Context, in DownloadAndStageInput) (resolvedCandidate, error) {
+	if mp4 := in.TwitterMP4; mp4 != nil {
+		id := discoverycontract.TwitterTweetID(in.TweetURL)
+		width, height, ok := discoverycontract.TwitterMP4Dimensions(mp4.URL)
+		if !ok || in.Reference != nil || id == "" || in.TweetURL != discoverycontract.TwitterTweetURL(id) {
+			return resolvedCandidate{}, errInvalidMediaReference
+		}
+		if a.Syndication == nil {
+			return resolvedCandidate{}, errMediaSourceUnavailable
+		}
+		url := mp4.URL
+		return resolvedCandidate{
+			storageID: id, width: width, height: height, durationMS: int(math.Round(mp4.DurationSeconds * 1000)),
+			download: func(ctx context.Context, w io.Writer) (int64, error) {
+				return a.Syndication.Download(ctx, url, w)
+			},
+		}, nil
+	}
 	if in.Reference != nil {
 		if err := in.Reference.Validate(in.TweetURL); err != nil {
 			return resolvedCandidate{}, errInvalidMediaReference

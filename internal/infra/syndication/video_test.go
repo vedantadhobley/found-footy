@@ -101,7 +101,7 @@ func TestResolveVideo_StatusTaxonomy(t *testing.T) {
 		want error
 	}{
 		{http.StatusNotFound, syndication.ErrVideoNotAvailable},
-		{http.StatusForbidden, syndication.ErrGeoRestricted},
+		{http.StatusForbidden, syndication.ErrMetadataForbidden},
 		{http.StatusTooManyRequests, syndication.ErrRateLimited},
 	} {
 		t.Run(fmt.Sprintf("status-%d", tc.code), func(t *testing.T) {
@@ -111,6 +111,22 @@ func TestResolveVideo_StatusTaxonomy(t *testing.T) {
 				t.Fatalf("status %d: want %v, got %v", tc.code, tc.want, err)
 			}
 		})
+	}
+}
+
+// TestResolveVideo_MetadataForbidden keeps the CDN body rule out of metadata
+// resolution and prevents denial bodies and request URLs from escaping.
+func TestResolveVideo_MetadataForbidden(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/plain")
+		w.WriteHeader(http.StatusForbidden)
+		_, _ = w.Write([]byte("Geo Forbidden"))
+	}))
+	defer srv.Close()
+
+	rv, err := newClient(t, srv.URL).ResolveVideo(context.Background(), goodTweet)
+	if rv != nil || !errors.Is(err, syndication.ErrMetadataForbidden) || err.Error() != syndication.ErrMetadataForbidden.Error() {
+		t.Fatalf("metadata denial = %+v, %v; want only ErrMetadataForbidden", rv, err)
 	}
 }
 
@@ -143,6 +159,24 @@ func TestResolveVideo_FallbackVideoField(t *testing.T) {
 	}
 }
 
+// TestDownload_RejectRedirect prevents an allowlisted URL turning into a
+// request to an arbitrary target, including one on the same origin.
+func TestDownload_RejectRedirect(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/" {
+			t.Error("download followed a redirect")
+			return
+		}
+		http.Redirect(w, r, "/target?token=private", http.StatusFound)
+	}))
+	defer server.Close()
+	var buf bytes.Buffer
+	_, err := newClient(t, server.URL).Download(context.Background(), server.URL, &buf)
+	if !errors.Is(err, syndication.ErrInvalidResponse) || strings.Contains(err.Error(), "private") || buf.Len() > 0 {
+		t.Fatalf("unexpected redirect handling: %v", err)
+	}
+}
+
 func TestDownload_SuccessSetsHeaders(t *testing.T) {
 	const body = "fake-mp4-bytes-\x00\x01\x02"
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -170,8 +204,8 @@ func TestDownload_CDN403IsTransientForbidden(t *testing.T) {
 	if !errors.Is(err, syndication.ErrCDNForbidden) {
 		t.Fatalf("want ErrCDNForbidden on CDN 403, got %v", err)
 	}
-	if errors.Is(err, syndication.ErrGeoRestricted) {
-		t.Fatalf("CDN 403 must not be terminal ErrGeoRestricted: %v", err)
+	if errors.Is(err, syndication.ErrMetadataForbidden) {
+		t.Fatalf("CDN 403 must not be terminal ErrMetadataForbidden: %v", err)
 	}
 }
 
@@ -219,7 +253,7 @@ func TestDownload_DenialClassification(t *testing.T) {
 			if tc.want == other {
 				other = syndication.ErrCDNForbidden
 			}
-			if errors.Is(err, other) || errors.Is(err, syndication.ErrGeoRestricted) {
+			if errors.Is(err, other) || errors.Is(err, syndication.ErrMetadataForbidden) {
 				t.Fatalf("denial conflated with another class: %v", err)
 			}
 			if n != 0 || dst.Len() != 0 || strings.Contains(err.Error(), "PRIVATE_") || strings.Contains(err.Error(), "Geo Forbidden") {

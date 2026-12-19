@@ -338,9 +338,13 @@ func twitterAPIReceipt(page twitterapi.Page, state discoverycontract.TwitterAPIS
 		if tweet.CreatedAt.Before(state.EarliestTweetAt) {
 			continue
 		}
+		videoURL := url
+		if _, _, ok := discoverycontract.TwitterMP4Dimensions(tweet.MP4); ok {
+			videoURL = tweet.MP4
+		}
 		r.Candidates = append(r.Candidates, discoverycontract.CandidateEvidence{
 			EventID: eventID, FixtureID: fixtureID, SearchAttempt: state.CompletedAttempts + 1,
-			Query: state.Query, TweetURL: url, VideoPageURL: url, TweetText: twitterAPIText(tweet.Text),
+			Query: state.Query, TweetURL: url, VideoPageURL: videoURL, TweetText: twitterAPIText(tweet.Text),
 			DurationSeconds: tweet.DurationSeconds, AgeMinutesAtDiscovery: max(0, now.Sub(tweet.CreatedAt).Minutes()),
 		})
 	}

@@ -118,6 +118,9 @@ Code-verified opportunities, not yet measured savings:
 
 ### November 27: pre-download provider metadata
 
+Historical baseline: the [December 19 decision](../../decisions/2026-12-19-twitter-native-renditions.md)
+supersedes the decoder and metadata dependency described below.
+
 The provider's [video-search guide](https://twitterapi.io/blog/twitter-search-videos-api-guide)
 describes per-media objects, poster images and MP4 variants with bitrate and
 delivery URLs, alongside author and engagement metadata. Its

@@ -415,7 +415,8 @@ func TestTwitterLiveSavedReceiptSurvivesTakeoverAndBindsParentAndWindow(t *testi
 			TweetsParsed: 1, ReceivedAt: time.Now().UTC(), HasNextPage: true, NextCursor: "second-page",
 			VideoTweetIDs: []string{tweetID},
 			Candidates: []discoverycontract.CandidateEvidence{{EventID: eventID, FixtureID: 97123,
-				Query: window.Query, SearchAttempt: window.Ordinal, TweetURL: url, VideoPageURL: url}},
+				Query: window.Query, SearchAttempt: window.Ordinal, TweetURL: url,
+				VideoPageURL: "https://video.twimg.com/amplify_video/123/vid/avc1/1280x720/test.mp4?tag=12"}},
 		},
 	}
 	invalid := page.Clone()

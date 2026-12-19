@@ -20,6 +20,32 @@ func oneTweetPage(tweet, suffix string) string {
 // must remain visible even though no media metadata is available.
 const validWireTweet = `{"id":"1790000000000000001","text":"goal","createdAt":"2026-11-22T20:00:00Z"}`
 
+// TestDecodePagePublicRendition keeps the best native variant and its own
+// duration even when a duplicate tweet or another attachment is longer.
+func TestDecodePagePublicRendition(t *testing.T) {
+	const best = "https://video.twimg.com/ext_tw_video/123/pu/vid/avc1/1920x1080/Hi_2-a.mp4?tag=12"
+	const low = "https://video.twimg.com/amplify_video/123/vid/avc1/640x360/Lo.mp4"
+	base := strings.TrimSuffix(validWireTweet, "}") + `,"extendedEntities":{"media":[`
+	first := base + `{"type":"video","video_info":{"duration_millis":35000,"variants":[
+		{"content_type":"video/mp4","url":"` + low + `","bitrate":200000}]}}]}}`
+	second := base + `{"type":"video","video_info":{"duration_millis":9130,"variants":[
+		{"content_type":"video/mp4","url":"` + best + `","bitrate":3000000},
+		{"content_type":"video/mp4","url":"` + low + `","bitrate":200000}]}},
+		{"type":"video","video_info":{"duration_millis":60000,"variants":[
+		{"content_type":"video/mp4","url":"` + low + `?signature=PRIVATE","bitrate":5000000},
+		{"content_type":"video/mp4","url":{},"bitrate":"bad"}]}},
+		{"type":"animated_gif","video_info":{"variants":[
+		{"content_type":"video/mp4","url":"` + low + `","bitrate":6000000}]}}]}}`
+	for _, tweets := range []string{first + "," + second, second + "," + first} {
+		page, err := decodePage([]byte(oneTweetPage(tweets, "")), "")
+		require.NoError(t, err)
+		require.Len(t, page.Tweets, 1)
+		require.True(t, page.Tweets[0].HasVideo)
+		require.Equal(t, best, page.Tweets[0].MP4)
+		require.Equal(t, 9.13, page.Tweets[0].DurationSeconds)
+	}
+}
+
 // TestDecodePageEmptyAndNonvideoKeepDifferentMeanings permits explicit empty
 // pages and retains nonvideo evidence instead of substituting a video subset.
 func TestDecodePageEmptyAndNonvideoKeepDifferentMeanings(t *testing.T) {

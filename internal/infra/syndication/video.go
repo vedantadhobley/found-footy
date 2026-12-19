@@ -181,6 +181,9 @@ func (c *Client) fetchTweetResult(ctx context.Context, id string, dst *tweetResu
 	}
 	defer func() { _ = resp.Body.Close() }()
 
+	if resp.StatusCode == http.StatusForbidden {
+		return ErrMetadataForbidden
+	}
 	if err := statusToErr(resp.StatusCode, id); err != nil {
 		return err
 	}
@@ -198,7 +201,7 @@ func (c *Client) Download(ctx context.Context, variantURL string, w io.Writer) (
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, variantURL, nil)
 	if err != nil {
-		return 0, fmt.Errorf("%w: build download request: %v", ErrInvalidResponse, err)
+		return 0, fmt.Errorf("%w: build download request", ErrInvalidResponse)
 	}
 	req.Header.Set("User-Agent", c.userAgent)
 	req.Header.Set("Referer", refererHeader)
@@ -207,9 +210,9 @@ func (c *Client) Download(ctx context.Context, variantURL string, w io.Writer) (
 	resp, err := c.dl.Do(req)
 	if err != nil {
 		if isTimeout(err) {
-			return 0, fmt.Errorf("%w: download: %v", ErrCDNTimeout, err)
+			return 0, ErrCDNTimeout
 		}
-		return 0, fmt.Errorf("%w: download: %v", ErrTransport, err)
+		return 0, ErrTransport
 	}
 	defer func() { _ = resp.Body.Close() }()
 
@@ -243,7 +246,7 @@ func classifyCDNDenial(resp *http.Response) error {
 	return ErrCDNForbidden
 }
 
-// statusToErr maps a non-2xx status to the typed taxonomy. 2xx → nil.
+// statusToErr maps shared statuses after each endpoint handles its own 403.
 func statusToErr(code int, id string) error {
 	if code >= 200 && code < 300 {
 		return nil
@@ -251,8 +254,6 @@ func statusToErr(code int, id string) error {
 	switch code {
 	case http.StatusNotFound:
 		return fmt.Errorf("%w: tweet_id=%s", ErrVideoNotAvailable, id)
-	case http.StatusForbidden:
-		return fmt.Errorf("%w: tweet_id=%s", ErrGeoRestricted, id)
 	case http.StatusTooManyRequests:
 		return fmt.Errorf("%w: tweet_id=%s", ErrRateLimited, id)
 	default:

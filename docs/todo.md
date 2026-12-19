@@ -1505,6 +1505,16 @@ video pipeline. No fixture state or reader was manually changed.
 ### FF-089 — video-CDN denials still exhaust download retries
 
 - **Status:** `confirmed`
+- **December 18 metadata incident (fix not yet deployed):** 555 candidates
+  across 25 events recorded the old `geo_restricted` label. Of these, 408
+  candidates (322 distinct tweets) belonged to 22 surviving events without
+  video. This was a metadata 403, not proof of CDN geography. The
+  [direct rendition change](./decisions/2026-12-19-twitter-native-renditions.md)
+  found allowed MP4s for all 52 distinct native video tweets in five saved
+  pages. One of four affected posts yielded a complete 720p download, one
+  exceeded the test size limit, one lacked video and one returned CDN 403.
+  Validate new events first. Review targeted reprocessing by known tweet ID
+  separately: terminal rejects are neither transient failures nor new tweets.
 - **Severity:** P2
 - **Evidence:** All 1,149 pre-rollout September `download_error` outcomes
   across 148 events are durably classified `cdn_download/forbidden`.

@@ -189,7 +189,7 @@ func (p *pipeline) acceptTwitterCandidates(ctx, storeCtx workflow.Context, candi
 	var observed []discoverycontract.CandidateEvidence
 	for _, evidence := range candidates {
 		id := discoverycontract.TwitterTweetID(evidence.TweetURL)
-		if id == "" || evidence.TweetURL != discoverycontract.TwitterTweetURL(id) || evidence.EventID != p.in.EventID || evidence.FixtureID != p.in.FixtureID || evidence.Query != query || evidence.SearchAttempt != attempt || evidence.Reference != nil {
+		if !evidence.ValidTwitterAPIItem() || evidence.EventID != p.in.EventID || evidence.FixtureID != p.in.FixtureID || evidence.Query != query || evidence.SearchAttempt != attempt {
 			return fmt.Errorf("invalid Twitter API candidate evidence")
 		}
 		if _, duplicate := known[id]; duplicate {

@@ -108,15 +108,16 @@ versioned `VideoWorkflow` child command sequence.
 Old histories retain the wall-clock `max_age_minutes` filter; new FF-091
 histories use the fixed search-window contract below.
 
-`DownloadAndStage` resolves the tweet and downloads its selected CDN variant
-inside one retryable activity. A 403 from the metadata endpoint is terminal
-`geo_restricted`. A complete, bounded plain-text `Geo Forbidden` CDN response
+`DownloadAndStage` uses the [approved public MP4](../decisions/2026-12-19-twitter-native-renditions.md)
+from new API search evidence when present. Otherwise it resolves the tweet
+inside the same retryable activity. A 403 from the metadata endpoint is terminal
+`metadata_forbidden` (historically `geo_restricted`). A complete, bounded plain-text `Geo Forbidden` CDN response
 is terminal `cdn_geo_restricted`: the existing rejected-outcome path persists
 the reason after one download attempt, with no hashing, vision or staging.
 Only this explicit evidence bypasses retries; unknown CDN 403s remain transient
 `ErrCDNForbidden`. They consume the normal four activity attempts,
-rerunning resolution before every download so an expired or edge-rejected
-variant URL can refresh (FF-029). Exhaustion still follows FF-002's correlated
+retrying the same public rendition or refreshing metadata for legacy inputs
+(FF-029). Exhaustion still follows FF-002's correlated
 `download_error` path. New histories retain FF-060's bounded stage/class in
 `outcome_detail.failure` without persisting the raw error or signed variant.
 The [explicit-denial decision](../decisions/2026-10-15-explicit-cdn-geographic-denials.md)

@@ -1,4 +1,4 @@
-// Strict page decoding retains stable tweet evidence but discards native delivery URLs.
+// Strict page decoding retains one approved public MP4 per root tweet.
 package twitterapi
 
 import (
@@ -6,6 +6,8 @@ import (
 	"errors"
 	"math"
 	"time"
+
+	"github.com/vedantadhobley/found-footy/internal/contract/discovery"
 )
 
 // errInvalidPage is deliberately fixed: parser diagnostics may quote provider
@@ -24,7 +26,7 @@ type wirePage struct {
 	Errors      json.RawMessage `json:"errors"`
 }
 
-// wireTweet deliberately has no locator or quoted/retweeted-tweet field.
+// wireTweet deliberately excludes quoted and retweeted videos.
 type wireTweet struct {
 	ID        string  `json:"id"`
 	Text      *string `json:"text"`
@@ -35,7 +37,9 @@ type wireTweet struct {
 			VideoInfo *struct {
 				DurationMillis *float64 `json:"duration_millis"`
 				Variants       []struct {
-					ContentType string `json:"content_type"`
+					ContentType string          `json:"content_type"`
+					URL         json.RawMessage `json:"url"`
+					Bitrate     json.RawMessage `json:"bitrate"`
 				} `json:"variants"`
 			} `json:"video_info"`
 		} `json:"media"`
@@ -89,10 +93,15 @@ func decodePage(body []byte, requestedCursor string) (Page, error) {
 					}
 				}
 				for _, variant := range media.VideoInfo.Variants {
-					if variant.ContentType == "video/mp4" {
-						out.HasVideo = true
-						out.DurationSeconds = max(out.DurationSeconds, duration)
+					if variant.ContentType != "video/mp4" {
+						continue
 					}
+					var url string
+					var bitrate int64
+					if json.Unmarshal(variant.URL, &url) != nil || (len(variant.Bitrate) > 0 && json.Unmarshal(variant.Bitrate, &bitrate) != nil) {
+						url = ""
+					}
+					out.considerMP4(url, bitrate, duration)
 				}
 			}
 		}
@@ -101,8 +110,9 @@ func decodePage(body []byte, requestedCursor string) (Page, error) {
 			if !existing.CreatedAt.Equal(out.CreatedAt) {
 				return Page{}, errInvalidPage
 			}
-			existing.HasVideo = existing.HasVideo || out.HasVideo
-			existing.DurationSeconds = max(existing.DurationSeconds, out.DurationSeconds)
+			if out.HasVideo {
+				existing.considerMP4(out.MP4, out.bitrate, out.DurationSeconds)
+			}
 			if existing.Text == "" {
 				existing.Text = out.Text
 			}
@@ -112,6 +122,19 @@ func decodePage(body []byte, requestedCursor string) (Page, error) {
 		page.Tweets = append(page.Tweets, out)
 	}
 	return page, nil
+}
+
+// considerMP4 keeps duration paired with the highest-bitrate safe rendition.
+// Without one, preserve metadata-only nomination for the legacy resolver.
+func (t *Tweet) considerMP4(url string, bitrate int64, duration float64) {
+	t.HasVideo = true
+	if _, _, ok := discovery.TwitterMP4Dimensions(url); ok && bitrate >= 0 {
+		if t.MP4 == "" || bitrate > t.bitrate {
+			t.MP4, t.bitrate, t.DurationSeconds = url, bitrate, duration
+		}
+	} else if t.MP4 == "" {
+		t.DurationSeconds = max(t.DurationSeconds, duration)
+	}
 }
 
 // semanticError recognizes the empty diagnostic forms without rendering them.

@@ -710,12 +710,13 @@ Adapter-specific notes:
   FF-087 adds typed local-admission interruption, separate wait/request timers,
   and queued versus admitted-call gauges without changing the request contract.
 - **syndication**: metadata resolution and CDN byte download use separate 403
-  classes. Metadata 403 is terminal `ErrGeoRestricted`; an explicit, bounded
+  classes. Search-supplied [public MP4s](./decisions/2026-12-19-twitter-native-renditions.md)
+  skip metadata. Metadata 403 is terminal `ErrMetadataForbidden`; an explicit, bounded
   plain-text `Geo Forbidden` CDN response is terminal `ErrCDNGeoRestricted`
   and becomes candidate reason `cdn_geo_restricted` (FF-089). Denial inspection
   caps the body at 256 bytes plus one overflow byte and the read at two seconds;
   incomplete or unknown evidence remains retryable `ErrCDNForbidden`. That
-  retry resolves a fresh variant URL; denial errors expose neither signed URL
+  retry uses the public MP4 again or resolves a fresh legacy variant; denial errors expose neither signed URL
   nor response body (FF-029). Transport,
   invalid-response, and response-stream sentinels let FF-060 persist bounded
   stage/class evidence after retry exhaustion.
