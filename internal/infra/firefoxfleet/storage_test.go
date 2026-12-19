@@ -10,6 +10,46 @@ import (
 	"github.com/google/uuid"
 )
 
+// TestSessionMountChangeRefusesReuse keeps a previous profile inaccessible
+// without preventing a separately authorized release by its owner.
+func TestSessionMountChangeRefusesReuse(t *testing.T) {
+	for _, running := range []bool{false, true} {
+		ctx := context.Background()
+		daemon := newFakeDocker()
+		cfg := fleetConfig(devScope)
+		old, err := newWithClient(cfg, daemon)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := old.Provision(ctx, evA); err != nil {
+			t.Fatal(err)
+		}
+		name := InstanceName(devScope, evA)
+		previous := daemon.containers[name]
+		previous.running = running
+		cfg.CookieVolume = "isolated-session"
+		current, err := newWithClient(cfg, daemon)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if addr, err := current.Provision(ctx, evA); err == nil || addr != "" ||
+			daemon.containers[name] != previous || previous.running != running {
+			t.Fatalf("previous browser (running=%t) adopted or mutated", running)
+		}
+		if err := current.Release(ctx, evA); err != nil {
+			t.Fatal(err)
+		}
+		for range 2 {
+			if _, err := current.Provision(ctx, evA); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if binds := daemon.containers[name].binds; len(binds) != 1 || binds[0] != "isolated-session:/config" {
+			t.Fatalf("unexpected session mount: %v", binds)
+		}
+	}
+}
+
 // TestFleet_ProfileStorageLifecycle requires every removal path to clean old
 // anonymous profiles while provisioning only the shared cookie-directory bind.
 func TestFleet_ProfileStorageLifecycle(t *testing.T) {

@@ -1120,6 +1120,12 @@ publication, and the secret-free ready status without a network or host mount.
 A real raw-Firefox X login remains FF-059's dev acceptance probe; neither unit
 tests nor the synthetic smoke claim that external proof.
 
+`test/twitter_supervisor_test.go` exercises normal closure and both child
+failures with inert subprocesses. Fleet tests reject stale session mounts on
+running and stopped browsers; the Docker storage test also checks named-volume
+reuse and release using only temporary resources. Browser-service tests require
+both process loss and terminal replacement errors to notify the supervisor.
+
 The mtime-detection cases deliberately cross one-second filesystem timestamp
 granularity and dominate this package's unit-test runtime.
 
@@ -1133,7 +1139,8 @@ Twitter variable sets from the same struct tags used at startup. It requires
 every non-defaulted Go variable in `.env.example`, rejects stale template keys,
 checks required Compose interpolation, and verifies that application services
 route only owned explicit overrides. It also preserves the environment-scoped
-Firefox network, worker-only `EVENT_ENV`, and parent-directory cookie mount.
+Firefox network, worker-only `EVENT_ENV`, dev-only browser volume and
+parent-directory cookie mount. Dev browser containers must not load `.env`.
 The API profile test also supplies a malformed NATS setting and proves the API
 ignores it while the worker rejects it. These tests parse repository files and
 process-local environment only and are part of `make test-short`.
@@ -1228,6 +1235,15 @@ FF-060 extends those layers: adapter tests type invalid responses and stream
 failures, activity tests decode bounded resolve/download/probe/staging detail,
 and EventWorkflow tests require the terminal candidate JSON while a version
 test preserves the pre-FF-060 payload.
+
+FF-089's opt-in `TestLive_PairedMedia` in
+[`video_live_test.go`](../internal/infra/syndication/video_live_test.go)
+compares two independent paths for the same accepted candidate. Supply its
+`LIVE_TWEET_URL`, allowlisted `LIVE_TWITTER_MP4` and hex `LIVE_RAW_MD5` under
+the `live` build tag. The direct subtest streams up to 96 MiB into a digest,
+without storing the clip. The metadata subtest resolves the tweet separately.
+A denial in one subtest does not short-circuit the other. No browser session,
+paid query, model or database connection is required by the test.
 
 FF-089 adds local HTTP regressions for the literal plain-text geographic
 denial, media-type parameters, empty/unknown/non-text/oversized/truncated

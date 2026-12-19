@@ -331,6 +331,15 @@ func TestEnsureAuthenticated_ReplaceCookiesFails(t *testing.T) {
 	if state, _ := svc.State(); state != StateFailed {
 		t.Errorf("state = %s, want failed", state)
 	}
+	select {
+	case <-svc.Failed():
+	default:
+		t.Fatal("terminal replacement failure did not wake the supervisor")
+	}
+	svc.MarkBrowserExited()
+	if _, reason := svc.State(); reason == "browser process exited" {
+		t.Fatal("late browser exit overwrote the first failure reason")
+	}
 }
 
 // TestEnsureAuthenticated_ConcurrentCalls_SerializedByAuthMu — five

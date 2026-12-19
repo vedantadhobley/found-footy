@@ -11,15 +11,11 @@ import (
 func TestWaitForBrowserOrServer_BrowserExitIsFatal(t *testing.T) {
 	browserDone := make(chan struct{})
 	serverDone := make(chan error)
-	marked := 0
 	close(browserDone)
 
-	err := waitForBrowserOrServer(browserDone, serverDone, func() { marked++ })
-	if !errors.Is(err, errBrowserExited) {
-		t.Fatalf("error = %v, want browser-exited sentinel", err)
-	}
-	if marked != 1 {
-		t.Fatalf("failure transition calls = %d, want 1", marked)
+	err := waitForBrowserOrServer(browserDone, serverDone)
+	if !errors.Is(err, errBrowserFailed) {
+		t.Fatalf("error = %v, want browser-failed sentinel", err)
 	}
 }
 
@@ -27,7 +23,7 @@ func TestWaitForBrowserOrServer_ServerResultWins(t *testing.T) {
 	browserDone := make(chan struct{})
 	serverDone := make(chan error, 1)
 	serverDone <- http.ErrServerClosed
-	if err := waitForBrowserOrServer(browserDone, serverDone, nil); err != nil {
+	if err := waitForBrowserOrServer(browserDone, serverDone); err != nil {
 		t.Fatalf("graceful server close = %v, want nil", err)
 	}
 }

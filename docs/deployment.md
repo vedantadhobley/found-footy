@@ -311,8 +311,14 @@ command `docker compose -f docker-compose.prod.yml --profile vnc up -d
 twitter-vnc`. A bare `docker compose` command is invalid here because the
 repository deliberately has no default Compose file (FF-018).
 
-**Cookie storage + host perms (load-bearing — host state, NOT in the repo).**
-The shared Twitter cookie file lives on the host at `FIREFOXFLEET_COOKIE_HOST_PATH`
+**Cookie storage.** Dev uses the named volume `found-footy-dev-twitter-session`
+at `/config` and a fresh project-local `twitter-login-profile` for raw Firefox.
+The worker receives the volume name through `FIREFOXFLEET_COOKIE_VOLUME` from
+the same Compose declaration. Do not put it in a shared environment file.
+Use newly created dev containers, not restarted legacy containers. Dev volume
+deletion can destroy this login. See the [isolation decision](./decisions/2026-12-19-isolate-dev-browser-sessions.md).
+
+Production retains its host file at `FIREFOXFLEET_COOKIE_HOST_PATH`
 (default `~/.config/found-footy/twitter_cookies.json`), bind-mounted into `twitter`,
 `twitter-vnc`, and the per-event fleet containers. Three requirements — get any
 wrong and cookie write-back or VNC capture fails to persist. Search-service

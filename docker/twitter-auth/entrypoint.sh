@@ -2,6 +2,28 @@
 # Start the raw Firefox login terminal, VNC bridge, and cookie-capture service.
 set -euo pipefail
 
+# Only a normal Firefox close permits capture to continue on its own.
+# Keep the failing child's exit status instead of reporting a working login.
+supervise_login() {
+    local firefox_pid=$1 auth_pid=$2 exited status=0
+    wait -n -p exited "$firefox_pid" "$auth_pid" || status=$?
+    if [[ ${exited:-} == "$firefox_pid" && $status == 0 ]]; then
+        wait "$auth_pid"
+        return $?
+    fi
+    if [[ ${exited:-} == "$firefox_pid" ]]; then
+        printf 'raw Firefox exited unexpectedly: status=%d\n' "$status" >&2
+        kill "$auth_pid" 2>/dev/null || true
+    else
+        kill "$firefox_pid" 2>/dev/null || true
+    fi
+    return "$status"
+}
+
+# Offline tests source only the supervisor, without starting a display.
+if [[ ${BASH_SOURCE[0]} != "$0" ]]; then return 0; fi
+/usr/local/bin/twitter-auth --check-config
+
 readonly display_number=:99
 readonly profile_dir="${TWITTER_AUTH_PROFILE_DIR:-/data/firefox-profile}"
 readonly login_url="${TWITTER_AUTH_LOGIN_URL:-https://x.com/i/flow/login}"
@@ -24,7 +46,7 @@ export MOZ_CRASHREPORTER_DISABLE=1
 export NO_AT_BRIDGE=1
 
 fluxbox >/dev/null 2>&1 &
-x11vnc -display "$display_number" -forever -shared -rfbport 5900 -nopw -bg -q
+x11vnc -display "$display_number" -localhost -forever -shared -rfbport 5900 -nopw -bg -q
 websockify --web=/usr/share/novnc 6080 localhost:5900 >/dev/null 2>&1 &
 
 firefox-esr --no-remote --new-instance --profile "$profile_dir" "$login_url" \
@@ -33,16 +55,4 @@ firefox_pid=$!
 /usr/local/bin/twitter-auth &
 auth_pid=$!
 
-# If the capture service exits, the container is incomplete and Firefox stops.
-# If Firefox exits normally after login, keep capture alive: closing Firefox is
-# what releases its exclusive cookies.sqlite lock for the atomic export.
-set +e
-wait -n "$firefox_pid" "$auth_pid"
-status=$?
-if kill -0 "$auth_pid" 2>/dev/null; then
-    wait "$auth_pid"
-    exit $?
-fi
-kill "$firefox_pid" 2>/dev/null || true
-wait "$firefox_pid" 2>/dev/null || true
-exit "$status"
+supervise_login "$firefox_pid" "$auth_pid"

@@ -92,6 +92,8 @@ func TestLoadForWorkerRejectsSemanticErrors(t *testing.T) {
 		{name: "zero unavailable budget", values: map[string]string{"DISCOVERY_MAX_UNAVAILABLE_ATTEMPTS": "0"}, want: "DISCOVERY_MAX_UNAVAILABLE_ATTEMPTS"},
 		{name: "pool floor exceeds cap", values: map[string]string{"PG_MIN_CONNS": "11"}, want: "PG_MIN_CONNS must be <= PG_MAX_CONNS"},
 		{name: "enabled fleet has no capacity", values: map[string]string{"FIREFOXFLEET_ENABLED": "true", "FIREFOXFLEET_MAX_INSTANCES": "0"}, want: "FIREFOXFLEET_MAX_INSTANCES"},
+		{name: "volume cannot inject a bind", values: map[string]string{"FIREFOXFLEET_ENABLED": "true", "FIREFOXFLEET_COOKIE_VOLUME": "/shared:/config"}, want: "FIREFOXFLEET_COOKIE_VOLUME"},
+		{name: "fleet cannot ignore a different filename", values: map[string]string{"FIREFOXFLEET_ENABLED": "true", "FIREFOXFLEET_COOKIE_HOST_PATH": "/shared/dev.json"}, want: "FIREFOXFLEET_COOKIE_HOST_PATH"},
 		{name: "dedup misses consume window", values: map[string]string{"DEDUP_MAX_GAP_FRAMES": "30"}, want: "DEDUP_MAX_GAP_FRAMES must be < DEDUP_MIN_RUN_FRAMES"},
 		{name: "long dedup misses consume window", values: map[string]string{"DEDUP_LONG_MAX_GAP_FRAMES": "50"}, want: "DEDUP_LONG_MAX_GAP_FRAMES must be < DEDUP_LONG_MIN_RUN_FRAMES"},
 		{name: "long dedup window below primary", values: map[string]string{"DEDUP_LONG_MIN_RUN_FRAMES": "29"}, want: "DEDUP_LONG_MIN_RUN_FRAMES must be >= DEDUP_MIN_RUN_FRAMES"},

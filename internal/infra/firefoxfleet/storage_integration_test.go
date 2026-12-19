@@ -65,7 +65,7 @@ func TestFleet_RemovesOnlyAnonymousStorage(t *testing.T) {
 		Volumes: map[string]struct{}{"/data": {}},
 		Labels:  map[string]string{labelFleet: "firefox", labelScope: scope, labelEvent: eventID.String()},
 	}, &container.HostConfig{
-		Binds:          []string{manual.Name + ":/manual-profile"},
+		Binds:          []string{manual.Name + ":/config"},
 		Resources:      container.Resources{Memory: 128 << 20, NanoCPUs: 1_000_000_000},
 		ReadonlyRootfs: true, CapDrop: []string{"ALL"},
 		SecurityOpt: []string{"no-new-privileges"},
@@ -105,9 +105,23 @@ func TestFleet_RemovesOnlyAnonymousStorage(t *testing.T) {
 	if anonymous == "" || anonymous == manual.Name {
 		t.Fatal("test did not create a distinct anonymous profile volume")
 	}
-	f, err := newWithClient(fleetConfig(scope), d)
+	cfg := fleetConfig(scope)
+	cfg.CookieVolume = manual.Name
+	f, err := newWithClient(cfg, d)
 	if err != nil {
 		t.Fatal(err)
+	}
+	// Verify Docker's actual inspect representation before testing cleanup.
+	if _, err := f.Provision(ctx, eventID); err != nil {
+		t.Fatalf("matching named session rejected: %v", err)
+	}
+	cfg.CookieVolume = manual.Name + "-different"
+	other, err := newWithClient(cfg, d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := other.Provision(ctx, eventID); err == nil {
+		t.Fatal("browser from another session was reused")
 	}
 	if err := f.Release(ctx, eventID); err != nil {
 		t.Fatal(err)

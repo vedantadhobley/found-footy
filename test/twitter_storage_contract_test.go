@@ -167,6 +167,9 @@ func TestTwitterComposeStorageOwnership(t *testing.T) {
 	for _, name := range []string{"docker-compose.dev.yml", "docker-compose.prod.yml"} {
 		t.Run(name, func(t *testing.T) {
 			var compose struct {
+				Volumes map[string]struct {
+					Name string `yaml:"name"`
+				} `yaml:"volumes"`
 				Services map[string]struct {
 					Volumes []string `yaml:"volumes"`
 				} `yaml:"services"`
@@ -174,12 +177,20 @@ func TestTwitterComposeStorageOwnership(t *testing.T) {
 			if err := yaml.Unmarshal([]byte(readToolingFile(t, repositoryRoot(t), name)), &compose); err != nil {
 				t.Fatal(err)
 			}
+			session, profile := "~/.config/found-footy:/config", "twitter-vnc-profile:/data"
+			if name == "docker-compose.dev.yml" {
+				session, profile = "twitter-session:/config", "twitter-login-profile:/data"
+				if compose.Volumes["twitter-session"].Name != "found-footy-dev-twitter-session" ||
+					compose.Volumes["twitter-login-profile"].Name != "" {
+					t.Fatal("dev must use its own session and project-local raw profile")
+				}
+			}
 			search := compose.Services["twitter"].Volumes
-			if len(search) != 1 || search[0] != "~/.config/found-footy:/config" {
-				t.Fatalf("headless storage = %v, want only the cookie-directory bind", search)
+			if len(search) != 1 || search[0] != session {
+				t.Fatalf("headless storage = %v, want only %s", search, session)
 			}
 			login := compose.Services["twitter-vnc"].Volumes
-			want := map[string]bool{"twitter-vnc-profile:/data": true, "~/.config/found-footy:/config": true}
+			want := map[string]bool{profile: true, session: true}
 			if len(login) != len(want) {
 				t.Fatalf("login storage = %v, want explicit profile and cookie mounts", login)
 			}

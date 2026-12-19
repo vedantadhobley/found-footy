@@ -102,10 +102,11 @@ change the explicit approval boundary for any production mutation. The
 [FF-001 release evidence](./history/issue-register-2026-08-17.md#ff-001--firefox-fleet-is-not-environment-scoped)
 records the original failure and rollout.
 
-The shared cookie file is `~/.config/found-footy/twitter_cookies.json`. Both
-environments use the same Twitter account and cookie channel. Environment
-isolation applies to browser ownership and lifecycle, not authentication
-identity.
+Dev and production intentionally use the same account, with independent
+sessions. Production retains its legacy cookie directory. Dev now has a
+[separate session volume and raw profile](./decisions/2026-12-19-isolate-dev-browser-sessions.md).
+Do not restart an old dev browser to switch sessions: it retains its original
+mounts and profile. Do not copy credentials between environments.
 
 ## Local inference after a host restart
 

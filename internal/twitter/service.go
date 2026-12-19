@@ -132,6 +132,7 @@ const (
 // splitting the concurrency boundary.
 type Service struct {
 	browser sessionBrowser
+	failed  chan struct{}
 
 	// Config (immutable post-construction — no lock needed).
 	cookieFile          string
@@ -204,6 +205,7 @@ func NewService(b sessionBrowser, opts ServiceOptions) *Service {
 		opts.ScrollJitterMax = 500 * time.Millisecond
 	}
 	svc := &Service{
+		failed:              make(chan struct{}),
 		browser:             b,
 		cookieFile:          opts.CookieFile,
 		reauthURL:           opts.ReauthURL,
@@ -242,7 +244,7 @@ func NewService(b sessionBrowser, opts ServiceOptions) *Service {
 func (s *Service) SetState(newState State, reason string) {
 	s.mu.Lock()
 	prevState := s.state
-	if prevState == StateFailed && newState != StateFailed {
+	if prevState == StateFailed {
 		s.mu.Unlock()
 		return
 	}
@@ -254,6 +256,11 @@ func (s *Service) SetState(newState State, reason string) {
 	lastLoadedMtime := s.lastLoadedMtime
 	s.mu.Unlock()
 
+	if newState == StateFailed {
+		// Only the first terminal transition gets here. Publish the failure
+		// after its audit record, before the process supervisor exits.
+		defer close(s.failed)
+	}
 	if s.auditEmit == nil {
 		return
 	}
@@ -272,6 +279,10 @@ func (s *Service) SetState(newState State, reason string) {
 		})
 	}
 }
+
+// Failed closes once for an unrecoverable service failure, even when the
+// browser process itself is still connected. Auth expiry is recoverable.
+func (s *Service) Failed() <-chan struct{} { return s.failed }
 
 // MarkBrowserExited records loss of the service's critical Firefox child.
 // cmd/twitter exits non-zero after this transition so Docker can rebuild the

@@ -5,6 +5,13 @@
 // DNS on the shared network, and released on event completion / decay.
 package config
 
+import (
+	"fmt"
+	"path/filepath"
+	"regexp"
+	"strings"
+)
+
 // FirefoxFleetConfig configures internal/infra/firefoxfleet.
 type FirefoxFleetConfig struct {
 	// Enabled gates the whole per-event-instance path. When false the
@@ -28,7 +35,11 @@ type FirefoxFleetConfig struct {
 	// sets the matching FIREFOXFLEET_NETWORK explicitly.
 	Network string `env:"FIREFOXFLEET_NETWORK" envDefault:"found-footy-dev"`
 
-	// CookieHostPath is the HOST path to the shared cookie file. fleet.go
+	// CookieVolume selects a daemon-local named volume instead of the legacy
+	// host bind. Compose supplies the same volume to both static browsers.
+	CookieVolume string `env:"FIREFOXFLEET_COOKIE_VOLUME" envDefault:""`
+
+	// CookieHostPath is the legacy HOST path to the shared cookie file. fleet.go
 	// bind-mounts its PARENT DIR read-write at /config in each instance (so
 	// the file lands at /config/twitter_cookies.json) — the dir, not the file,
 	// because the backup's atomic temp+rename would EBUSY on a single-file
@@ -52,4 +63,24 @@ type FirefoxFleetConfig struct {
 	// Python tested ~8; >8 is beyond that range, so watch for auth
 	// flapping if this is raised. Provision blocks-and-waits at cap.
 	MaxInstances int `env:"FIREFOXFLEET_MAX_INSTANCES" envDefault:"16"`
+}
+
+var volumeName = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_.-]+$`)
+
+// CookieSource resolves the single Docker mount source. The browser reads a
+// fixed filename, so accepting a different basename would silently use a
+// different snapshot. Never fall back to a bind when a volume is malformed.
+func (c FirefoxFleetConfig) CookieSource() (string, error) {
+	if c.CookieVolume != "" {
+		if !volumeName.MatchString(c.CookieVolume) {
+			return "", fmt.Errorf("FIREFOXFLEET_COOKIE_VOLUME must be a Docker volume name")
+		}
+		return c.CookieVolume, nil
+	}
+	dir := filepath.Dir(c.CookieHostPath)
+	if !filepath.IsAbs(dir) || dir == "/" || strings.Contains(dir, ":") ||
+		filepath.Join(dir, "twitter_cookies.json") != c.CookieHostPath {
+		return "", fmt.Errorf("FIREFOXFLEET_COOKIE_HOST_PATH must be an absolute path to twitter_cookies.json in a dedicated directory")
+	}
+	return dir, nil
 }

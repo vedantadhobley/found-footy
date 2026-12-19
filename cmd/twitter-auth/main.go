@@ -4,6 +4,7 @@ package main
 import (
 	"context"
 	"errors"
+	"flag"
 	"log/slog"
 	"net/http"
 	"os"
@@ -20,12 +21,19 @@ var (
 	builtAt = "unknown"
 )
 
+// main also validates the exact capture configuration before the display
+// stack starts, without opening a profile or serving HTTP.
 func main() {
+	check := flag.Bool("check-config", false, "validate configuration and exit")
+	flag.Parse()
 	log := slog.New(slog.NewJSONHandler(os.Stdout, nil))
 	cfg, err := config.LoadFor(config.BinaryTwitterAuth)
 	if err != nil {
 		log.Error("configuration rejected", "action", "config_error", "error", err)
 		os.Exit(1)
+	}
+	if *check {
+		return
 	}
 	authCfg := cfg.TwitterAuth
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)

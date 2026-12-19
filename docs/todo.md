@@ -363,6 +363,13 @@ the current branch.
   81.457 seconds after detection, including deliberate confirmation. This is one
   ordinary-event success, not sustained multi-event reliability, invoiced spend,
   exact-event proof for unverified clips or independently observed React receipt.
+- **December 19 Firefox audit (source only):** The same account is intentional;
+  [dev session isolation](./decisions/2026-12-19-isolate-dev-browser-sessions.md)
+  prevents cross-environment writes. Terminal failures now reach the supervisor.
+  No account migrated or source enabled. Before any authorized browser trial,
+  restrict the noVNC web surface to the operator, verify fresh mounts and
+  address the metadata failure in FF-089. Keep the retired session out of tests
+  and deployments.
 - **Paid pacing follow-up:** verified purchase and approved
   [worker-only rollout](./operations/twitterapi-paid-pacing-rollout-2026-11-24.md)
   completed at 18:04:24 UTC with worker `de256d0d`. The later
@@ -1518,6 +1525,14 @@ video pipeline. No fixture state or reader was manually changed.
 ### FF-089 — video-CDN denials still exhaust download retries
 
 - **Status:** `confirmed`
+- **December 19 paired check:** All three promoted controls (fixtures
+  `1650318`, `1650319`, `1650323`) failed cookieless tweet resolution with
+  HTTP 403. All three retained public MP4s matched the original raw MD5
+  (1,919,946; 789,568; 88,105,524 bytes). Only the last direct transfer
+  needed a rerun after the initial 64 MiB test cap. No discovery or login ran.
+  The retained Firefox path supplies tweet links only, so successful search
+  alone cannot restore this path. This does not establish availability for
+  other clips or the cause of the metadata denials.
 - **December 18 metadata incident (workers fixed in `69ea627e`):** 555 candidates
   across 25 events recorded the old `geo_restricted` label. Of these, 408
   candidates (322 distinct tweets) belonged to 22 surviving events without

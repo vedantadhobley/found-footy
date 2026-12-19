@@ -22,8 +22,11 @@ path. Headless event browsers only consume and refresh an existing session.
 The opt-in VNC image runs raw Firefox ESR and a separate cookie-capture service;
 it contains no Playwright or search endpoint.
 
-The Go client and service are live and have been verified end-to-end against
-real Twitter.
+This is a retained browser path, not the selected production source.
+Manual search success does not prove automated search or media delivery.
+The browser returns tweet links, not the direct MP4 renditions supported by
+[API discovery](./twitter-api.md). The worker's separate metadata lookup can
+fail with `metadata_forbidden` even when a tweet is visible.
 
 ## Deployment shape
 
@@ -36,10 +39,12 @@ real Twitter.
   Firefox ESR + Xvfb/noVNC and `cmd/twitter-auth`. Firefox owns the persistent
   environment-specific profile; the Go companion reads `cookies.sqlite` and
   publishes a browser-neutral snapshot. It never searches X.
-- Both mount the **shared cookie parent directory** (`~/.config/found-footy/`
-  → `/config`); the backup remains `/config/twitter_cookies.json`. The
-  directory mount lets atomic temp-file replacement work and survives
-  container recreation.
+- The intended account is shared, not the browser sessions. Each environment
+  shares a directory at `/config` internally. Dev mounts
+  `found-footy-dev-twitter-session` and uses a fresh raw login profile.
+  Production retains the legacy host bind. Dev browser services no longer
+  load the application environment file. See the
+  [isolation decision](./decisions/2026-12-19-isolate-dev-browser-sessions.md).
 
 **FF-090 (deployed 2026-09-09 as `a7c9f53`):** Fleet release requests anonymous
 volume removal for containers created from older images. This does not remove
@@ -71,12 +76,13 @@ readiness, and Temporal retries transient startup or connectivity failures
 
 Fleet provisioning returns after Docker create+start, without waiting for
 browser health; Firefox warms behind the event debounce. Temporal retries are
-idempotent by scoped event name. An existing running container is reused, while
+idempotent by scoped event name. A missing or different session mount blocks
+reuse but not owner cleanup. A matching running container is reused, while
 a stopped container must restart successfully—Docker start failure is returned
 to Temporal rather than exposing a dead event address (FF-033).
 
 Firefox is a critical child of the Go service (FF-017). Playwright context
-closure or browser disconnection immediately changes service state to
+closure, browser disconnection or terminal cookie replacement failure changes state to
 `failed`, emits `twitter.browser_failed`, and makes Go PID 1 exit non-zero.
 Compose-managed headless Twitter already uses `restart: unless-stopped`.
 Dynamically provisioned event containers use Docker `on-failure`, so the
@@ -197,7 +203,7 @@ state machine with the other binaries' lifecycle contract.
 
 ## Auth + cookie fleet model
 
-Cookies are **shared across the fleet via one bind-mounted file**; the filesystem
+Cookies are **shared within one environment via a directory mount**; the filesystem
 is the coordination channel (no NATS / pg NOTIFY — decisions.md 2026-07-21):
 
 - **mtime = "cookies changed" signal.** `EnsureAuthenticated` (`auth.go`) runs a
@@ -255,8 +261,10 @@ Status contains state, reason, attempt/capture timestamps, auth expiry, cookie
 count, fingerprint, last error, and build identity; it never contains values.
 After capture, an operator posts to the static search service's `/auth/verify`
 to prove that Playwright loaded and can use the snapshot. The login terminal is
-profile-gated and uses `restart: no`. Closing Firefox leaves the capture and
-status process running; a capture-process failure ends the incomplete unit.
+profile-gated and uses `restart: no`. Configuration validation precedes profile
+creation and display startup. Only a normal Firefox exit leaves capture running;
+a browser crash or capture failure ends the unit. Raw VNC listens on loopback
+inside the container. This does not restrict access to the noVNC web proxy.
 
 ### Fixture-independent maintenance
 

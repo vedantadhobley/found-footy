@@ -259,8 +259,9 @@ func validateFirefoxFleet(v *validator, cfg FirefoxFleetConfig) {
 	}
 	required(v, "FIREFOXFLEET_IMAGE", cfg.Image)
 	required(v, "FIREFOXFLEET_NETWORK", cfg.Network)
-	v.check(filepath.IsAbs(cfg.CookieHostPath),
-		"FIREFOXFLEET_COOKIE_HOST_PATH must be an absolute host path")
+	if _, err := cfg.CookieSource(); err != nil {
+		v.check(false, err.Error())
+	}
 	v.check(cfg.InstanceMemLimit > 0, "FIREFOXFLEET_INSTANCE_MEM_BYTES must be > 0")
 	v.check(cfg.MaxInstances > 0, "FIREFOXFLEET_MAX_INSTANCES must be > 0")
 }

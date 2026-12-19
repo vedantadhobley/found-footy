@@ -76,7 +76,11 @@ func TestComposeRoutesOnlyOwnedApplicationEnvironment(t *testing.T) {
 				t.Errorf("%s is missing application service %s", name, serviceName)
 				continue
 			}
-			if !containsDotenv(service.EnvFile) {
+			if name == "docker-compose.dev.yml" && (binary == BinaryTwitter || binary == BinaryTwitterAuth) {
+				if service.EnvFile != nil {
+					t.Errorf("dev browser %s must not inherit application secrets", serviceName)
+				}
+			} else if !containsDotenv(service.EnvFile) {
 				t.Errorf("%s service %s does not load .env", name, serviceName)
 			}
 			owned, err := variablesFor(binary)
@@ -105,6 +109,8 @@ func TestComposePreservesEnvironmentAndCookieOwnership(t *testing.T) {
 	prod := parseComposeContract(t, filepath.Join(root, "docker-compose.prod.yml"))
 
 	requireEnvironmentValue(t, dev, "worker", "FIREFOXFLEET_NETWORK", "found-footy-dev")
+	requireEnvironmentValue(t, dev, "worker", "FIREFOXFLEET_COOKIE_VOLUME", "found-footy-dev-twitter-session")
+	requireEnvironmentValue(t, dev, "worker", "TWITTER_SERVICE_URL", "http://twitter:8888")
 	requireEnvironmentValue(t, prod, "worker", "FIREFOXFLEET_NETWORK", "found-footy-prod")
 	requireEnvironmentValue(t, prod, "worker", "EVENT_ENV", "prod")
 	for _, compose := range []composeContract{dev, prod} {

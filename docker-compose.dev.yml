@@ -27,7 +27,11 @@ volumes:
   temporal-postgres-data:
   garage-data:
   garage-meta:
-  twitter-vnc-profile:   # dedicated to twitter-vnc (opt-in `vnc` profile)
+  # Start empty: neither the legacy login profile nor the host cookie bind
+  # is a valid seed. Dynamic browsers use the identical daemon volume name.
+  twitter-login-profile:
+  twitter-session:
+    name: &twitter-session found-footy-dev-twitter-session
   # NOTE: headless twitter's Firefox profile lives in the container's
   # writable layer, NOT a shared volume — matches Python-shape ephemeral
   # profiles. Firefox refuses to run two processes against the same
@@ -203,6 +207,8 @@ services:
       # Compose owns the deployment partition. The fleet treats this network
       # as an opaque scope; it does not branch on a dev/prod environment value.
       FIREFOXFLEET_NETWORK: found-footy-dev
+      FIREFOXFLEET_COOKIE_VOLUME: *twitter-session
+      TWITTER_SERVICE_URL: http://twitter:8888
     depends_on:
       postgres:
         condition: service_healthy
@@ -219,8 +225,7 @@ services:
       # via the Docker API (internal/infra/firefoxfleet). Root-equivalent
       # access, scoped to this dev worker; the fleet is constructed only
       # when FIREFOXFLEET_ENABLED=true (default false → this mount sits
-      # unused). Bind sources for provisioned instances resolve on the
-      # host, which is why FIREFOXFLEET_COOKIE_HOST_PATH is a host path.
+      # unused). Event browsers mount the named dev session volume.
       - /var/run/docker.sock:/var/run/docker.sock
       # NATS creds mount removed 2026-07-07: workspace NATS runs no-auth
       # (accounts section commented in ~/workspace/nats/nats.conf). Re-add
@@ -271,7 +276,6 @@ services:
       dockerfile: docker/twitter/Dockerfile
     image: found-footy-dev-twitter:latest
     container_name: found-footy-dev-twitter
-    env_file: .env
     # Firefox is the one real memory consumer. With the cache-bounding prefs
     # (cmd/twitter/main.go) a long-lived instance should stay well under 2g;
     # 8g is generous headroom so normal work never chokes. NOTE: hitting
@@ -301,16 +305,8 @@ services:
       TWITTER_VNC_URL: http://found-footy-dev-twitter-vnc.luv
       TWITTER_VNC_START_CMD: "docker compose -f docker-compose.dev.yml --profile vnc up -d twitter-vnc"
     volumes:
-      # Cookie backup file — shared with twitter-vnc. Read-write so
-      # the service can save refreshed cookies mid-session (per
-      # twitter-spec §2). Bind mount to host so it survives full
-      # docker-compose down + volume prune.
-      #
-      # NOTE (decisions.md 2026-07-23): headless twitter's Firefox
-      # profile lives in the container's writable layer, NOT a shared
-      # volume. Firefox's .parentlock guard would refuse to start
-      # replicas 2+ if all mounted the same profile dir.
-      - ~/.config/found-footy:/config  # parent dir required for atomic cookie replacement
+      # Share only the dev snapshot directory, never a browser profile.
+      - twitter-session:/config
     networks:
       - found-footy-dev
     restart: unless-stopped
@@ -330,15 +326,14 @@ services:
     container_name: found-footy-dev-twitter-vnc
     profiles: [vnc]
     mem_limit: 8g  # host-budget ceiling (see twitter note); same Firefox shape + VNC stack
-    env_file: .env
     security_opt:
       - seccomp:unconfined
     shm_size: 1gb
     volumes:
       # Separate profile dir from headless — visible Firefox's SQLite
       # writes shouldn't race with the headless Playwright context.
-      - twitter-vnc-profile:/data
-      - ~/.config/found-footy:/config  # parent dir required for atomic cookie replacement
+      - twitter-login-profile:/data
+      - twitter-session:/config
     networks:
       - found-footy-dev
       - proxy       # Caddy fronts noVNC:6080 as twitter-vnc.luv

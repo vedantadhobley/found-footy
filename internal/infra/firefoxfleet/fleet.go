@@ -15,7 +15,6 @@ package firefoxfleet
 import (
 	"context"
 	"fmt"
-	"path/filepath"
 	"regexp"
 	"strings"
 	"time"
@@ -126,6 +125,11 @@ func InstanceAddr(eventID uuid.UUID) string {
 // a stopped instance must restart successfully. Blocks-and-waits (bounded by
 // ctx / the activity timeout) when the fleet is at MaxInstances.
 func (f *Fleet) Provision(ctx context.Context, eventID uuid.UUID) (string, error) {
+	source, err := f.cfg.CookieSource()
+	if err != nil {
+		return "", fmt.Errorf("firefoxfleet.Provision: %w", err)
+	}
+	bind := source + ":/config"
 	name := InstanceName(f.cfg.Network, eventID)
 	addr := InstanceAddr(eventID)
 
@@ -135,6 +139,11 @@ func (f *Fleet) Provision(ctx context.Context, eventID uuid.UUID) (string, error
 	if inst, ok, err := f.find(ctx, eventID); err != nil {
 		return "", err
 	} else if ok {
+		// A restarted container keeps its profile and original mounts. Scope
+		// ownership permits cleanup, but does not authorize session adoption.
+		if inst.cookieBind != bind {
+			return "", fmt.Errorf("firefoxfleet.Provision: %s has a different session mount; refusing reuse", name)
+		}
 		if !inst.Running {
 			if err := f.cli.ContainerStart(ctx, inst.ID, container.StartOptions{}); err != nil {
 				return "", fmt.Errorf("firefoxfleet.Provision: restart %s: %w", name, err)
@@ -168,7 +177,7 @@ func (f *Fleet) Provision(ctx context.Context, eventID uuid.UUID) (string, error
 		// bind MOUNTPOINT returns EBUSY — so a file mount silently drops every
 		// cookie write-back and re-auth. A dir mount keeps the rename inside
 		// the mount. Container path (/config/twitter_cookies.json) is unchanged.
-		Binds: []string{filepath.Dir(f.cfg.CookieHostPath) + ":/config"},
+		Binds: []string{bind},
 		// Firefox's user-namespace clone3()/unshare() is blocked by the
 		// default seccomp profile (mirrors the compose twitter service).
 		SecurityOpt: []string{"seccomp=unconfined"},
@@ -205,8 +214,9 @@ func (f *Fleet) Provision(ctx context.Context, eventID uuid.UUID) (string, error
 // container. Provision needs Running to distinguish its no-op idempotent path
 // from a prior create-success/start-failure retry.
 type instanceRef struct {
-	ID      string
-	Running bool
+	ID         string
+	Running    bool
+	cookieBind string
 }
 
 // find inspects the scope-qualified container name and verifies its ownership
@@ -237,7 +247,12 @@ func (f *Fleet) inspect(ctx context.Context, ref string, eventID uuid.UUID) (ins
 		return instanceRef{}, false, fmt.Errorf("firefoxfleet.inspect %s: container is not attached to scope network %q", ref, f.cfg.Network)
 	}
 	running := insp.State != nil && insp.State.Running
-	return instanceRef{ID: insp.ID, Running: running}, true, nil
+	inst := instanceRef{ID: insp.ID, Running: running}
+	// Provision always creates exactly one explicit bind, for /config.
+	if insp.HostConfig != nil && len(insp.HostConfig.Binds) == 1 {
+		inst.cookieBind = insp.HostConfig.Binds[0]
+	}
+	return inst, true, nil
 }
 
 // listFilters selects only fleet containers owned by this Compose network.

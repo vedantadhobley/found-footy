@@ -22,7 +22,7 @@ import (
 var (
 	gitSHA           = "dev"
 	builtAt          = "unknown"
-	errBrowserExited = errors.New("twitter browser process exited")
+	errBrowserFailed = errors.New("twitter browser service failed")
 )
 
 // idleCPUFirefoxPrefs — Firefox preferences that reduce idle CPU
@@ -163,9 +163,8 @@ func main() {
 		ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 		defer cancel()
 		if err := svc.EnsureAuthenticated(ctx); err != nil {
-			// State is already set by EnsureAuthenticated (unauth /
-			// failed / etc.). Log for visibility; process stays up so
-			// a new cookie snapshot can recover it without a restart.
+			// Expired credentials can recover in place. The supervisor
+			// handles terminal browser failures separately.
 			printJSON("initial_auth_failed", map[string]string{"err": err.Error()})
 		}
 	}()
@@ -187,10 +186,10 @@ func main() {
 	srv := &http.Server{Addr: twitterCfg.ListenAddr, Handler: mux, ReadHeaderTimeout: 5 * time.Second}
 	serverDone := make(chan error, 1)
 	go func() { serverDone <- srv.ListenAndServe() }()
-	if err := waitForBrowserOrServer(browser.Done(), serverDone, svc.MarkBrowserExited); err != nil {
+	if err := waitForBrowserOrServer(svc.Failed(), serverDone); err != nil {
 		action := "server_error"
-		if errors.Is(err, errBrowserExited) {
-			action = "browser_exited"
+		if errors.Is(err, errBrowserFailed) {
+			action = "browser_failed"
 		}
 		printJSON(action, map[string]string{"err": err.Error()})
 		os.Exit(1)
@@ -201,16 +200,12 @@ func main() {
 // service state changes before the caller exits non-zero, allowing health and
 // audit observers to see the cause while Docker restarts the container unit.
 func waitForBrowserOrServer(
-	browserDone <-chan struct{},
+	failed <-chan struct{},
 	serverDone <-chan error,
-	markBrowserFailed func(),
 ) error {
 	select {
-	case <-browserDone:
-		if markBrowserFailed != nil {
-			markBrowserFailed()
-		}
-		return errBrowserExited
+	case <-failed:
+		return errBrowserFailed
 	case err := <-serverDone:
 		if errors.Is(err, http.ErrServerClosed) {
 			return nil

@@ -178,7 +178,8 @@ func (d *fakeDocker) ContainerInspect(_ context.Context, ref string) (types.Cont
 	return types.ContainerJSON{
 		ContainerJSONBase: &types.ContainerJSONBase{
 			ID: c.id, Name: "/" + c.name,
-			State: &types.ContainerState{Running: c.running},
+			State:      &types.ContainerState{Running: c.running},
+			HostConfig: &container.HostConfig{Binds: c.binds},
 		},
 		Config:          &container.Config{Labels: labels},
 		NetworkSettings: &types.NetworkSettings{Networks: c.networks},

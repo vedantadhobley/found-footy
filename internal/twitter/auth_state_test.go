@@ -111,6 +111,11 @@ func TestBrowserExitTransitionsHealthAndEmitsOnce(t *testing.T) {
 		AuditEmit: func(action string, _ map[string]any) { emits <- action },
 	})
 	svc.SetState(StateHealthy, "verified")
+	select {
+	case <-svc.Failed():
+		t.Fatal("healthy browser signaled a terminal failure")
+	default:
+	}
 	close(fake.done)
 
 	deadline := time.Now().Add(time.Second)
@@ -143,8 +148,12 @@ func TestBrowserExitTransitionsHealthAndEmitsOnce(t *testing.T) {
 	case <-time.After(time.Second):
 		t.Fatal("browser failure audit was not emitted")
 	}
-	// The main process also marks the state synchronously before exit. It must
-	// not duplicate the watcher event.
+	select {
+	case <-svc.Failed():
+	case <-time.After(time.Second):
+		t.Fatal("browser disconnection did not wake the supervisor")
+	}
+	// Repeated failures must not close the supervisor channel twice.
 	svc.MarkBrowserExited()
 	svc.SetState(StateHealthy, "late auth completion must not revive a dead browser")
 	if state, _ := svc.State(); state != StateFailed {
