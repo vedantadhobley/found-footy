@@ -176,11 +176,12 @@ browser and returned snapshots may differ in observation time; join by
 Prometheus counter claims these observations are proven upstream quota debits.
 See the [accounting decision](./decisions/2026-10-16-twitter-admission-starts-with-passive-accounting.md).
 
-The [TwitterAPI.io adapter](./twitter-api.md) is deployed and enabled; its code
-default remains off. The incremental live collector is deployed as `18ff63a3`
-for new natural events; old operations retain their previous source protocol.
-It adds `found_footy_twitterapi_calls_total{outcome}` with bounded HTTP outcome
-classes and `found_footy_twitterapi_call_duration_seconds`. Adapter logs reuse
+The [X search adapters](./twitter-api.md) retain the metric families
+`found_footy_twitterapi_calls_total{provider,outcome}` and
+`found_footy_twitterapi_call_duration_seconds{provider}`. The provider label
+(`twitterapi_io` or `socialdata`) is new and not deployed. Live workflow
+measurements use the pinned vendor as source. HTTP 410 is terminal
+`endpoint_gone`. Adapter logs reuse
 InfraTwitter search actions with provider, outcome, status and elapsed time.
 EventWorkflow page measurements record page/request/outage counters, deferral
 and elapsed duration. These new adapter/page measurements exclude API keys,

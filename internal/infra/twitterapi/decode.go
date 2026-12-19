@@ -12,7 +12,7 @@ import (
 
 // errInvalidPage is deliberately fixed: parser diagnostics may quote provider
 // data and must not leak into a caller's Temporal history or audit logs.
-var errInvalidPage = errors.New("invalid TwitterAPI.io page")
+var errInvalidPage = errors.New("invalid Twitter search page")
 
 // wirePage makes the array and flag mandatory while tolerating unrelated
 // provider metadata. Semantic failure fields cannot masquerade as empty data.
@@ -28,22 +28,25 @@ type wirePage struct {
 
 // wireTweet deliberately excludes quoted and retweeted videos.
 type wireTweet struct {
-	ID        string  `json:"id"`
-	Text      *string `json:"text"`
-	CreatedAt string  `json:"createdAt"`
-	Extended  *struct {
-		Media []struct {
-			Type      string `json:"type"`
-			VideoInfo *struct {
-				DurationMillis *float64 `json:"duration_millis"`
-				Variants       []struct {
-					ContentType string          `json:"content_type"`
-					URL         json.RawMessage `json:"url"`
-					Bitrate     json.RawMessage `json:"bitrate"`
-				} `json:"variants"`
-			} `json:"video_info"`
-		} `json:"media"`
-	} `json:"extendedEntities"`
+	ID        string        `json:"id"`
+	Text      *string       `json:"text"`
+	CreatedAt string        `json:"createdAt"`
+	Extended  *wireEntities `json:"extendedEntities"`
+}
+
+// wireEntities is the common root attachment shape. Nested posts are not sources.
+type wireEntities struct {
+	Media []struct {
+		Type      string `json:"type"`
+		VideoInfo *struct {
+			DurationMillis *float64 `json:"duration_millis"`
+			Variants       []struct {
+				ContentType string          `json:"content_type"`
+				URL         json.RawMessage `json:"url"`
+				Bitrate     json.RawMessage `json:"bitrate"`
+			} `json:"variants"`
+		} `json:"video_info"`
+	} `json:"media"`
 }
 
 // decodePage rejects incomplete envelopes instead of inferring an empty
@@ -60,13 +63,19 @@ func decodePage(body []byte, requestedCursor string) (Page, error) {
 	if err := json.Unmarshal(raw.Tweets, &tweets); err != nil || tweets == nil {
 		return Page{}, errInvalidPage
 	}
-	page := Page{Tweets: make([]Tweet, 0, len(tweets)), HasNextPage: *raw.HasNextPage, RawReturnedCount: len(tweets)}
+	var cursor string
 	if raw.NextCursor != nil {
-		page.NextCursor = *raw.NextCursor
-		if !validCursor(page.NextCursor, !page.HasNextPage) {
-			return Page{}, errInvalidPage
-		}
+		cursor = *raw.NextCursor
 	}
+	return normalizePage(tweets, *raw.HasNextPage, cursor, requestedCursor)
+}
+
+// normalizePage applies the same identity, pagination and media checks to every vendor.
+func normalizePage(tweets []wireTweet, hasNext bool, nextCursor, requestedCursor string) (Page, error) {
+	if !validCursor(nextCursor, !hasNext) {
+		return Page{}, errInvalidPage
+	}
+	page := Page{Tweets: make([]Tweet, 0, len(tweets)), HasNextPage: hasNext, NextCursor: nextCursor, RawReturnedCount: len(tweets)}
 	if page.HasNextPage && (len(tweets) == 0 || page.NextCursor == "" || page.NextCursor == requestedCursor) {
 		return Page{}, errInvalidPage
 	}

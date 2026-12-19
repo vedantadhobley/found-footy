@@ -61,6 +61,63 @@ func readyTwitterLiveActivity(t *testing.T, ctx context.Context, pool *pg.Pool, 
 	return stored
 }
 
+// TestTwitterLiveProviderDispatch follows a paid cursor across default changes and receipt redelivery.
+func TestTwitterLiveProviderDispatch(t *testing.T) {
+	ctx, pool, fixtures := setupRepo(t)
+	fixture := makeStaging(8893, time.Now().Add(-time.Hour))
+	require.NoError(t, fixtures.Insert(ctx, fixture))
+	a, legacy, ioSource := newTwitterAPIActivityEvent(t, ctx, pool, fixture.ID)
+	_, err := pool.Exec(ctx, `UPDATE event_downstream_workflows SET metadata='{"discovery_purpose":"natural_live"}'::jsonb
+		WHERE event_id=$1 AND workflow_id=$2`, legacy.EventID, legacy.WorkflowID)
+	require.NoError(t, err)
+	policy := discoverycontract.DefaultTwitterLivePolicy(time.Millisecond, time.Second)
+	policy.Provider = discoverycontract.TwitterProviderSocialData
+	_, err = pool.ResolveTwitterLivePolicy(ctx, legacy.EventID, legacy.WorkflowID, &policy)
+	require.NoError(t, err)
+	in := discoveryactivity.TwitterLiveSearchInput{EventID: legacy.EventID, FixtureID: legacy.FixtureID, WorkflowID: legacy.WorkflowID,
+		RunID: legacy.RunID, Query: legacy.Query, Window: legacy.Window, Policy: policy}
+	_, err = a.StartTwitterLiveSearch(ctx, in)
+	require.ErrorContains(t, err, "not configured")
+	social := &fakeTwitterAPIPageSource{account: strings.Repeat("a", 64)}
+	a.TwitterSources[policy.Provider] = social
+	started, err := a.StartTwitterLiveSearch(ctx, in)
+	require.NoError(t, err)
+	require.Equal(t, social.account, started.State.AccountID)
+	w := started.State.Windows[0]
+	social.search = func(_ context.Context, query, cursor string) (twitterapi.Page, error) {
+		require.Equal(t, w.Query, query)
+		if cursor != "" {
+			return twitterapi.Page{}, &twitterapi.APIError{Class: twitterapi.ClassGone, StatusCode: 410, Retryable: true}
+		}
+		return twitterapi.Page{RawReturnedCount: 1, HasNextPage: true, NextCursor: "social-only", Tweets: []twitterapi.Tweet{
+			{ID: "1790000000000000001", CreatedAt: w.Lower.Add(time.Second)},
+		}}, nil
+	}
+	first := twitterLiveFetchInput(in, started.State.Revision)
+	page, err := a.FetchTwitterLivePage(ctx, first)
+	require.NoError(t, err)
+	require.NotNil(t, page.State.Receipt)
+	delete(a.TwitterSources, policy.Provider)
+	redelivered, err := a.FetchTwitterLivePage(ctx, first)
+	require.NoError(t, err)
+	require.Equal(t, page.State.Receipt, redelivered.State.Receipt)
+	ack, err := a.AckTwitterLivePage(ctx, twitterLiveAckInput(in, page.State))
+	require.NoError(t, err)
+	state := readyTwitterLiveActivity(t, ctx, pool, in, ack.State)
+	second := twitterLiveFetchInput(in, state.Revision)
+	_, err = a.FetchTwitterLivePage(ctx, second)
+	require.Error(t, err)
+	require.Empty(t, ioSource.cursors)
+	a.TwitterSources[policy.Provider] = social
+	failed, err := a.FetchTwitterLivePage(ctx, second)
+	require.NoError(t, err)
+	require.True(t, failed.State.Stopped)
+	require.Equal(t, "endpoint_gone", failed.State.LastErrorClass)
+	require.Equal(t, 2, failed.State.RequestsMade)
+	require.Equal(t, []string{"", "social-only"}, social.cursors)
+	require.Empty(t, ioSource.cursors)
+}
+
 // TestTwitterLiveActivitiesDurablePages protects receipt recovery, explicit bounds and shared account coordination.
 func TestTwitterLiveActivitiesDurablePages(t *testing.T) {
 	ctx, pool, fixtures := setupRepo(t)

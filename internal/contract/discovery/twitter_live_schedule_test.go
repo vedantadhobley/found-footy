@@ -127,6 +127,7 @@ func TestTwitterLiveLegacyPolicyJSON(t *testing.T) {
 	require.JSONEq(t, string(raw), string(encoded))
 	require.NotContains(t, string(encoded), "schedule_minutes")
 	require.NotContains(t, string(encoded), "retry_cooldown")
+	require.NotContains(t, string(encoded), "provider")
 	s := liveContractState(t)
 	rebuilt, err := discovery.NewTwitterLiveSearch(s.AccountID, s.BaseQuery, s.EarliestTweetAt, s.StartedAt, p)
 	require.NoError(t, err)

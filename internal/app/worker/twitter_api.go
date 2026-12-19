@@ -3,7 +3,6 @@ package worker
 
 import (
 	"fmt"
-	"strings"
 
 	discoveryactivity "github.com/vedantadhobley/found-footy/internal/activity/discovery"
 	"github.com/vedantadhobley/found-footy/internal/bootstrap"
@@ -13,25 +12,49 @@ import (
 	"github.com/vedantadhobley/found-footy/internal/infra/twitterapi"
 )
 
-// newTwitterAPIClient retains the source after disabling new API discovery so
-// already-recorded API tasks can finish. Construction never calls the provider.
-func newTwitterAPIClient(deps *bootstrap.Deps) (*twitterapi.Client, error) {
-	if !deps.Cfg.TwitterAPI.Enabled && strings.TrimSpace(deps.Cfg.TwitterAPI.APIKey) == "" {
+// twitterSources is keyed by pinned vendor, not preference or failover order.
+type twitterSources map[discoverycontract.TwitterProvider]discoveryactivity.TwitterPageSource
+
+// newTwitterSources keeps configured vendors available to drain retained work.
+// Client construction never makes a request or grants permission to search.
+func newTwitterSources(deps *bootstrap.Deps) (twitterSources, error) {
+	cfg := deps.Cfg.TwitterAPI
+	if !cfg.Enabled && cfg.APIKey == "" && cfg.SocialDataKey == "" {
 		return nil, nil
 	}
-	return twitterapi.NewClient(deps.Cfg.TwitterAPI, twitterapi.RegisterMetrics(deps.Metrics, deps.Log))
+	if !cfg.Provider.Valid() {
+		return nil, fmt.Errorf("invalid Twitter search provider")
+	}
+	ins := twitterapi.RegisterMetrics(deps.Metrics, deps.Log)
+	sources := make(twitterSources)
+	for _, vendor := range []discoverycontract.TwitterProvider{discoverycontract.TwitterProviderIO, discoverycontract.TwitterProviderSocialData} {
+		configured := vendor == discoverycontract.TwitterProviderIO && cfg.APIKey != "" ||
+			vendor == discoverycontract.TwitterProviderSocialData && cfg.SocialDataKey != ""
+		if !configured {
+			continue
+		}
+		clientCfg := cfg
+		clientCfg.Provider = vendor
+		client, err := twitterapi.NewClient(clientCfg, ins)
+		if err != nil {
+			return nil, fmt.Errorf("configure %s: %w", vendor, err)
+		}
+		sources[vendor] = client
+	}
+	if cfg.Enabled && sources[cfg.Provider.Effective()] == nil {
+		return nil, fmt.Errorf("selected Twitter search provider is not configured")
+	}
+	return sources, nil
 }
 
 // configureTwitterDiscovery keeps source selection in recorded workflow config,
 // not in the historical SearchTweets activity's implementation.
-func configureTwitterDiscovery(acts *discoveryactivity.Activities, cfg *config.Config, browser *twitter.Client, api *twitterapi.Client) error {
+func configureTwitterDiscovery(acts *discoveryactivity.Activities, cfg *config.Config, browser *twitter.Client, sources twitterSources) error {
 	// Concrete nil pointers must not turn interface fields into non-nil sources.
 	if browser != nil {
 		acts.Twitter = browser
 	}
-	if api != nil {
-		acts.TwitterAPI = api
-	}
+	acts.TwitterSources = sources
 	acts.TwitterAPIEnabled = cfg.TwitterAPI.Enabled
 	acts.TwitterAPIMaxPages = cfg.TwitterAPI.MaxPages
 	acts.TwitterAPIMaxPageAttempts = cfg.TwitterAPI.MaxPageAttempts
@@ -39,18 +62,21 @@ func configureTwitterDiscovery(acts *discoveryactivity.Activities, cfg *config.C
 	acts.TwitterAPIInterval = cfg.TwitterAPI.MinRequestInterval
 	acts.TwitterLivePolicy = nil
 	if cfg.TwitterAPI.LiveWindowsEnabled {
-		policy := discoverycontract.DefaultTwitterLivePolicy(cfg.TwitterAPI.MinRequestInterval, cfg.TwitterAPI.RequestTimeout)
+		interval := cfg.TwitterAPI.LiveInterval()
+		policy := discoverycontract.DefaultTwitterLivePolicy(interval, cfg.TwitterAPI.RequestTimeout)
 		if len(cfg.TwitterAPI.LiveSearchMinutes) > 0 {
 			var err error
-			policy, err = discoverycontract.ScheduledTwitterLivePolicy(cfg.TwitterAPI.LiveSearchMinutes, cfg.TwitterAPI.MinRequestInterval, cfg.TwitterAPI.RequestTimeout)
+			policy, err = discoverycontract.ScheduledTwitterLivePolicy(cfg.TwitterAPI.LiveSearchMinutes, interval, cfg.TwitterAPI.RequestTimeout)
 			if err != nil {
 				return fmt.Errorf("configure Twitter live-search schedule: %w", err)
 			}
-			// Propose the measured rule only for fresh discoveries. Recorded
-			// activity results and the operation's durable policy win on recovery.
-			policy.GuardedFinalCutoff = policy.SupportsGuardedFinalCutoff()
-			policy.ESPNFinalCutoff = policy.GuardedFinalCutoff
 		}
+		if cfg.TwitterAPI.Provider.Effective() != discoverycontract.TwitterProviderIO {
+			policy.Provider = cfg.TwitterAPI.Provider
+		}
+		// Only propose measured rules for fresh discoveries. Saved policy wins on recovery.
+		policy.GuardedFinalCutoff = policy.SupportsGuardedFinalCutoff()
+		policy.ESPNFinalCutoff = policy.GuardedFinalCutoff
 		policy.MaxPages = cfg.TwitterAPI.MaxPages
 		policy.MaxPageAttempts = cfg.TwitterAPI.MaxPageAttempts
 		acts.TwitterLivePolicy = &policy

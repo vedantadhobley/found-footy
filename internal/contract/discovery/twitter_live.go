@@ -28,17 +28,19 @@ const (
 
 // TwitterLivePolicy pins wall-clock collection and finite allowances independently of usable-scan counters.
 type TwitterLivePolicy struct {
-	Cadence                time.Duration `json:"cadence"`
-	CollectionDuration     time.Duration `json:"collection_duration"`
-	Overlap                time.Duration `json:"overlap"`
-	CatchupDelay           time.Duration `json:"catchup_delay"`
-	Grace                  time.Duration `json:"grace"`
-	RequestTimeout         time.Duration `json:"request_timeout"`
-	RequestInterval        time.Duration `json:"request_interval"`
-	MaxRequests            int           `json:"max_requests"`
-	MaxUnavailableAttempts int           `json:"max_unavailable_attempts"`
-	MaxPages               int           `json:"max_pages"`
-	MaxPageAttempts        int           `json:"max_page_attempts"`
+	// Absent in retained TwitterAPI.io policies; cursors and paid receipts never move between vendors.
+	Provider               TwitterProvider `json:"provider,omitempty"`
+	Cadence                time.Duration   `json:"cadence"`
+	CollectionDuration     time.Duration   `json:"collection_duration"`
+	Overlap                time.Duration   `json:"overlap"`
+	CatchupDelay           time.Duration   `json:"catchup_delay"`
+	Grace                  time.Duration   `json:"grace"`
+	RequestTimeout         time.Duration   `json:"request_timeout"`
+	RequestInterval        time.Duration   `json:"request_interval"`
+	MaxRequests            int             `json:"max_requests"`
+	MaxUnavailableAttempts int             `json:"max_unavailable_attempts"`
+	MaxPages               int             `json:"max_pages"`
+	MaxPageAttempts        int             `json:"max_page_attempts"`
 	// Absent in retained fixed-cadence policies; explicit offsets never inherit process defaults.
 	ScheduleMinutes []int         `json:"schedule_minutes,omitempty"`
 	RetryCooldown   time.Duration `json:"retry_cooldown,omitempty"`
@@ -60,6 +62,9 @@ func DefaultTwitterLivePolicy(interval, timeout time.Duration) TwitterLivePolicy
 
 // Validate rejects unbounded or subsecond query geometry before any paid send.
 func (p TwitterLivePolicy) Validate() error {
+	if !p.Provider.Valid() {
+		return fmt.Errorf("invalid Twitter live-search provider")
+	}
 	if p.ESPNFinalCutoff && !p.GuardedFinalCutoff {
 		return fmt.Errorf("ESPN final cutoff requires guarded Twitter coverage")
 	}

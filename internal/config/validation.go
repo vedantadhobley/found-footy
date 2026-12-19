@@ -216,20 +216,31 @@ func validateTwitterClient(v *validator, cfg TwitterConfig) {
 // validateTwitterAPI keeps disabled defaults inert while requiring bounded
 // execution settings for retained API histories as well as new discoveries.
 func validateTwitterAPI(v *validator, cfg TwitterAPIConfig) {
+	v.check(cfg.Provider.Valid(), "TWITTER_SEARCH_PROVIDER must be twitterapi_io or socialdata")
+	social := cfg.Provider == discoverycontract.TwitterProviderSocialData
+	v.check(!social || (cfg.Enabled && cfg.LiveWindowsEnabled), "socialdata requires API discovery and live windows enabled")
+	if social {
+		required(v, "SOCIALDATA_API_KEY", cfg.SocialDataKey)
+		positiveDuration(v, "SOCIALDATA_MIN_REQUEST_INTERVAL", cfg.SocialDataInterval)
+	}
+	if cfg.SocialDataKey != "" {
+		v.check(len(cfg.SocialDataKey) <= 4096 && strings.IndexFunc(cfg.SocialDataKey, unicode.IsSpace) < 0 &&
+			strings.IndexFunc(cfg.SocialDataKey, unicode.IsControl) < 0, "SOCIALDATA_API_KEY must be a valid header credential")
+	}
 	v.check(!cfg.LiveWindowsEnabled || cfg.Enabled, "TWITTERAPI_IO_LIVE_WINDOWS_ENABLED requires TWITTERAPI_IO_ENABLED")
 	if len(cfg.LiveSearchMinutes) > 0 {
 		if err := discoverycontract.ValidateTwitterLiveSchedule(cfg.LiveSearchMinutes); err != nil {
 			v.errs = append(v.errs, fmt.Errorf("TWITTERAPI_IO_LIVE_SEARCH_MINUTES: %w", err))
 		} else if cfg.LiveWindowsEnabled {
-			if _, err := discoverycontract.ScheduledTwitterLivePolicy(cfg.LiveSearchMinutes, cfg.MinRequestInterval, cfg.RequestTimeout); err != nil {
+			if _, err := discoverycontract.ScheduledTwitterLivePolicy(cfg.LiveSearchMinutes, cfg.LiveInterval(), cfg.RequestTimeout); err != nil {
 				v.errs = append(v.errs, fmt.Errorf("TWITTERAPI_IO_LIVE_SEARCH_MINUTES policy: %w", err))
 			}
 		}
 	}
-	if !cfg.Enabled && strings.TrimSpace(cfg.APIKey) == "" {
+	if !cfg.Enabled && strings.TrimSpace(cfg.APIKey) == "" && cfg.SocialDataKey == "" {
 		return
 	}
-	if cfg.Enabled {
+	if cfg.Enabled && !social {
 		required(v, "TWITTERAPI_IO_API_KEY", cfg.APIKey)
 	}
 	v.check(len(cfg.APIKey) <= 4096 && strings.TrimSpace(cfg.APIKey) == cfg.APIKey &&

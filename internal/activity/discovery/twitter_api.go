@@ -78,13 +78,17 @@ func (a *Activities) StartTwitterAPISearch(ctx context.Context, in TwitterAPISea
 			}
 		}
 	}
-	if !twitterAPIIdentityValid(a, in.EventID, in.FixtureID, in.WorkflowID, in.RunID) || a.TwitterAPI == nil ||
+	if !twitterAPIIdentityValid(a, in.EventID, in.FixtureID, in.WorkflowID, in.RunID) ||
 		in.Query == "" || len(in.Query) > 512 || in.Window.Validate() != nil || in.Policy.Validate() != nil || in.Policy.MaxDuration <= 0 {
 		return TwitterAPISearchOutput{}, fmt.Errorf("invalid Twitter API search initialization")
 	}
+	source := a.TwitterSources[discoverycontract.TwitterProviderIO]
+	if source == nil {
+		return TwitterAPISearchOutput{}, fmt.Errorf("legacy Twitter API provider is not configured")
+	}
 	state, err := a.Pool.StartTwitterAPISearch(ctx, in.EventID, in.WorkflowID, in.RunID,
 		discoverycontract.TwitterAPISearchState{
-			Version: discoverycontract.TwitterAPISearchVersion, AccountID: a.TwitterAPI.AccountID(),
+			Version: discoverycontract.TwitterAPISearchVersion, AccountID: source.AccountID(),
 			OwnerRunID: in.ExpectedOwnerRunID, Revision: in.ExpectedRevision,
 			Query: in.Query, QueryType: "Latest", EarliestTweetAt: in.Window.EarliestTweetAt.UTC(), Policy: in.Policy,
 		})
@@ -96,7 +100,7 @@ func (a *Activities) StartTwitterAPISearch(ctx context.Context, in TwitterAPISea
 // return that receipt instead of billing another request.
 func (a *Activities) FetchTwitterAPIPage(ctx context.Context, in FetchTwitterAPIPageInput) (FetchTwitterAPIPageOutput, error) {
 	defer heartbeat.Keepalive(ctx, heartbeat.Interval)()
-	if !twitterAPIIdentityValid(a, in.EventID, in.FixtureID, in.WorkflowID, in.RunID) || a.TwitterAPI == nil || in.ExpectedRevision < 1 {
+	if !twitterAPIIdentityValid(a, in.EventID, in.FixtureID, in.WorkflowID, in.RunID) || in.ExpectedRevision < 1 {
 		return FetchTwitterAPIPageOutput{}, fmt.Errorf("invalid Twitter API page request")
 	}
 	current, err := a.Pool.LoadTwitterAPISearch(ctx, in.EventID, in.WorkflowID)
@@ -136,7 +140,8 @@ func (a *Activities) FetchTwitterAPIPage(ctx context.Context, in FetchTwitterAPI
 	if now.Before(state.NextRequestAt) {
 		return FetchTwitterAPIPageOutput{State: state, DeferredUntil: twitterAPIDeferUntil(state, state.NextRequestAt)}, nil
 	}
-	if state.AccountID != a.TwitterAPI.AccountID() {
+	source := a.TwitterSources[discoverycontract.TwitterProviderIO]
+	if source == nil || state.AccountID != source.AccountID() {
 		return FetchTwitterAPIPageOutput{}, fmt.Errorf("twitter API account scope changed")
 	}
 	admission, err := a.Pool.AcquireTwitterAPIRequest(ctx, state.AccountID, state.Policy.RequestInterval)
@@ -156,7 +161,7 @@ func (a *Activities) FetchTwitterAPIPage(ctx context.Context, in FetchTwitterAPI
 		return FetchTwitterAPIPageOutput{}, err // A consumed gate alone never authorizes HTTP.
 	}
 	requestCtx, cancel := context.WithTimeout(ctx, state.Policy.RequestTimeout)
-	page, searchErr := a.TwitterAPI.SearchPage(requestCtx, state.Query, state.Cursor)
+	page, searchErr := source.SearchPage(requestCtx, state.Query, state.Cursor)
 	canceled := requestCtx.Err()
 	cancel()
 	if ctx.Err() != nil {
@@ -297,7 +302,7 @@ func twitterAPIFailureClass(err error) (string, bool) {
 		return string(twitterapi.ClassTransport), true
 	}
 	switch sourceErr.Class {
-	case twitterapi.ClassUnauthorized, twitterapi.ClassCreditsExhausted, twitterapi.ClassInvalidRequest, twitterapi.ClassRedirect:
+	case twitterapi.ClassUnauthorized, twitterapi.ClassCreditsExhausted, twitterapi.ClassInvalidRequest, twitterapi.ClassRedirect, twitterapi.ClassGone:
 		return string(sourceErr.Class), false
 	case twitterapi.ClassRateLimited, twitterapi.ClassUpstream, twitterapi.ClassTransport, twitterapi.ClassTimeout,
 		twitterapi.ClassInvalidResponse, twitterapi.ClassBodyLimit:

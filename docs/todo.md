@@ -348,6 +348,14 @@ the current branch.
 
 ### FF-109 — restore broad video discovery after X search suspension
 
+- **December 19 — blocked, P1.** TwitterAPI.io returned HTTP 410 across
+  search, lookup and account endpoints. The first 80 affected natural
+  operations returned no X candidates. ESPN remained independent. The
+  [vendor binding and SocialData adapter](./twitter-api.md#vendor-selection)
+  passed offline decoder and provider isolation checks; not deployed.
+  Next: bounded, separately approved live acceptance of current credentials,
+  query bounds, paging, terminal cursor, media and charges before any switch.
+
 - **Natural acceptance:** Deniz Gül's 77′ goal completed on November 24 with
   [44 provider requests, 666 unique candidates and five public clips](./operations/first-natural-api-goal-2026-11-24.md).
   There were no unavailable API requests or failed/timed-out activities; all
@@ -365,7 +373,7 @@ the current branch.
   recovery passes; new natural multi-event throughput/reliability acceptance
   remains. Queries, budgets and semantic gates are unchanged; FF-112/FF-003
   remain open. Stage acquisition shipped separately at 18:18:32 UTC.
-- **Status:** `validating`, P1; replacement integration is deployed in production
+- **November deployment:** replacement integration was deployed in production
   API/workers at `942f2a21`, enabled for new events on both workers. Both loaded
   the retained key, and the approved source-pinned Bouanga trial completed with a public
   clock-verified clip and no pending candidates. The user

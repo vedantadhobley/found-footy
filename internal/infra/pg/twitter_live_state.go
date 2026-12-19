@@ -102,6 +102,18 @@ func twitterLivePinnedPolicy(root map[string]json.RawMessage) (*discoverycontrac
 	return &policy, true, nil
 }
 
+// validateTwitterLivePinnedPolicy refuses inconsistent policy copies before restoring or changing paid work.
+func validateTwitterLivePinnedPolicy(metadata twitterAPIStateMetadata) error {
+	if metadata.live == nil {
+		return nil
+	}
+	pinned, present, err := twitterLivePinnedPolicy(metadata.root)
+	if err != nil || !present || pinned == nil || !pinned.Equal(metadata.live.Policy) {
+		return ErrTwitterAPIStateConflict
+	}
+	return nil
+}
+
 // LoadTwitterLiveSearch reads v2 while allowing the version-aware recovery caller to retain a v1 lane.
 func (p *Pool) LoadTwitterLiveSearch(ctx context.Context, eventID uuid.UUID, workflowID string) (*discoverycontract.TwitterLiveSearchState, error) {
 	if err := validateTwitterAPIStateIdentity(eventID, workflowID, ""); err != nil {
@@ -109,6 +121,9 @@ func (p *Pool) LoadTwitterLiveSearch(ctx context.Context, eventID uuid.UUID, wor
 	}
 	metadata, err := loadTwitterAPIStateMetadata(ctx, p, eventID, workflowID, false)
 	if err != nil {
+		return nil, err
+	}
+	if err := validateTwitterLivePinnedPolicy(metadata); err != nil {
 		return nil, err
 	}
 	return metadata.live, nil
@@ -131,6 +146,9 @@ func (p *Pool) StartTwitterLiveSearch(ctx context.Context, eventID uuid.UUID, wo
 	}
 	if !metadata.pending || metadata.state != nil {
 		return zero, ErrTwitterAPIStateConflict
+	}
+	if err := validateTwitterLivePinnedPolicy(metadata); err != nil {
+		return zero, err
 	}
 	var next discoverycontract.TwitterLiveSearchState
 	var revision int64
@@ -155,7 +173,8 @@ func (p *Pool) StartTwitterLiveSearch(ctx context.Context, eventID uuid.UUID, wo
 		next.OwnerRunID = runID
 	} else {
 		current := *metadata.live
-		if current.AccountID != initial.AccountID || !current.EarliestTweetAt.Equal(initial.EarliestTweetAt) {
+		if current.AccountID != initial.AccountID || !current.EarliestTweetAt.Equal(initial.EarliestTweetAt) ||
+			current.Policy.Provider.Effective() != initial.Policy.Provider.Effective() {
 			return zero, ErrTwitterAPIStateConflict
 		}
 		if current.OwnerRunID == runID {
@@ -221,6 +240,9 @@ func (p *Pool) saveTwitterLiveSearch(ctx context.Context, eventID uuid.UUID, wor
 	current := metadata.live
 	if !metadata.pending || current == nil || current.OwnerRunID != runID {
 		return zero, ErrTwitterAPIStateConflict
+	}
+	if err := validateTwitterLivePinnedPolicy(metadata); err != nil {
+		return zero, err
 	}
 	if err := validateTwitterSearchFixedFloor(metadata.root, next.EarliestTweetAt); err != nil {
 		return zero, err

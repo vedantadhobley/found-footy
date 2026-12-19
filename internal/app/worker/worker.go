@@ -111,7 +111,7 @@ func Run(ctx context.Context, deps *bootstrap.Deps) error {
 	if err != nil {
 		return err
 	}
-	twitterAPIClient, err := newTwitterAPIClient(deps)
+	searchSources, err := newTwitterSources(deps)
 	if err != nil {
 		return err
 	}
@@ -183,7 +183,7 @@ func Run(ctx context.Context, deps *bootstrap.Deps) error {
 		LongMaxGapFrames: deps.Cfg.Dedup.LongMaxGapFrames,
 		ESPNEnabled:      deps.Cfg.MediaDiscovery.ESPNEnabled,
 	}
-	if err := configureTwitterDiscovery(discoveryActs, deps.Cfg, twitterClient, twitterAPIClient); err != nil {
+	if err := configureTwitterDiscovery(discoveryActs, deps.Cfg, twitterClient, searchSources); err != nil {
 		return err
 	}
 

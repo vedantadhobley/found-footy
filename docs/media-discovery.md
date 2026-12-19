@@ -2,12 +2,9 @@
 
 **State:** source references and ESPN discovery shipped at `39e94571`, enabled
 in production with US/desktop context. Natural ESPN processing/publication has
-passed; browser receipt was not inspected. TwitterAPI.io search is now deployed
-and enabled for new events; its approved trial produced a public clock-verified
-clip. Current workers are `eaa142bd` after the
-[fixture-freshness release](./operations/fixture-freshness-rollout-2026-11-24.md);
-the [Twitter API ledger](./twitter-api.md)
-owns release identity, shared pacing and remaining sustained-load acceptance.
+passed; browser receipt was not inspected. TwitterAPI.io remains selected
+but returned HTTP 410 on December 19. The [Twitter API ledger](./twitter-api.md)
+owns vendor selection, shared pacing and replacement acceptance.
 Both sources use the same candidate pipeline. Browser commands remain for
 retained histories; Reddit has no accepted feed or implemented adapter.
 The [first natural post-release goal](./operations/first-natural-api-goal-2026-11-24.md)
@@ -19,8 +16,8 @@ and the [rollout record](./operations/espn-media-rollout-2026-11-22.md).
 
 The later [SocialData trial](./operations/socialdata-acceptance-2026-11-22.md)
 returned four successful pages and two upstream HTTP-500 errors; two clips
-downloaded and one passed metadata filtering. It is not an implemented adapter
-or a production provider change. Neither small, nonconcurrent vendor sample
+downloaded and one passed metadata filtering. The adapter is now implemented,
+not enabled in production. Neither small, nonconcurrent vendor sample
 establishes sustained reliability. [FF-110](./todo.md#ff-110--failed-api-continuations-can-starve-fresh-searches)
 is fixed in the deployed code: bounded continuation failure yields to fresh Latest
 without losing candidates or refunding request budgets. The user approved

@@ -1,5 +1,43 @@
 # Twitter API discovery
 
+## Vendor selection
+
+**December 19:** production is still configured for TwitterAPI.io, which
+returned HTTP 410 and announced discontinuation. The replacement below is
+implemented locally, not deployed. Older rollout and pricing evidence below
+describes the original vendor, not current availability.
+
+The [vendor binding](./decisions/2026-12-19-pin-twitter-search-vendor.md)
+applies only to fresh natural v2 operations. The existing enablement switches
+retain their original names for compatibility. Both must be true for SocialData.
+Select `TWITTER_SEARCH_PROVIDER=socialdata` and supply `SOCIALDATA_API_KEY`
+privately. Its independent `SOCIALDATA_MIN_REQUEST_INTERVAL` defaults to six
+seconds, not the original vendor's paid override. Never set the legacy API
+switch to false to select a new vendor: that selects browser mode.
+
+Worker bootstrap registers configured accounts without a network call. A
+credential alone never selects a vendor. Queued operations use the saved
+policy, not current defaults. Keep old keys through drain. If a pinned client
+is missing or its account changed, restore the original configuration before
+resuming; an ownership/configuration error can leave the workflow pending.
+V1 and operator searches cannot use SocialData. No schema or UI changes.
+
+Acceptance before enabling:
+
+1. Verify account access, allowance and intended spend separately. The
+   [November trial](./operations/socialdata-acceptance-2026-11-22.md)
+   provided six retained responses. The new decoder recovered 80 distinct
+   posts with approved MP4s and durations from four pages and rejected both
+   error envelopes offline. This does not test fresh URLs or search recall.
+2. Run a separately approved bounded live probe: native video with both Unix
+   time bounds, continuation, exhaustion (including empty results), media
+   delivery and observed charges. Missing cursor fields currently fail closed.
+3. Install compatible code on **both** workers before selecting SocialData.
+   Keep both accounts available for any retained work. Check a new natural
+   operation for provider, pinned interval, bounds, receipts, candidate outcomes,
+   publication and terminal completion. Never roll back to an unaware reader
+   with a SocialData policy pending.
+
 ## Incremental collector — enabled for new natural events
 
 The FF-114 implementation defaults to `TWITTERAPI_IO_LIVE_WINDOWS_ENABLED=false`.
@@ -190,10 +228,14 @@ does not approve a narrower name policy or establish bill savings.
 
 ### HTTP and candidate contract
 
-`internal/infra/twitterapi` calls only the fixed official HTTPS origin and
-`/twitter/tweet/advanced_search`. Each activity issues one `SearchPage` call
-with `queryType=Latest`, the unchanged query builder output and an opaque cursor;
-the first cursor is explicitly empty. The credential goes only in `X-API-Key`.
+`internal/infra/twitterapi` issues one `SearchPage` call per admitted request.
+TwitterAPI.io uses its fixed `/twitter/tweet/advanced_search` endpoint,
+`queryType=Latest` and `X-API-Key`. [SocialData search](https://docs.socialdata.tools/reference/get-search-results/)
+uses `https://api.socialdata.tools/twitter/search`, `type=Latest` and Bearer
+authentication. Both get the frozen query and opaque cursor (initially empty).
+SocialData uses `id_str`, `full_text`, `tweet_created_at` and root `entities.media`.
+Explicit null or empty `next_cursor` means exhaustion; a nonempty value
+continues. HTTP 410 is terminal `endpoint_gone`, not a query syntax failure.
 Redirects are refused. The client has no retry loop, quota semaphore or sleeps.
 Errors omit response bodies, request URLs, cursors and credentials.
 
@@ -304,6 +346,10 @@ These worker-only settings are recorded in [`.env.example`](../.env.example):
 
 ```dotenv
 TWITTERAPI_IO_ENABLED=false
+TWITTERAPI_IO_LIVE_WINDOWS_ENABLED=false
+TWITTER_SEARCH_PROVIDER=twitterapi_io
+SOCIALDATA_API_KEY=
+SOCIALDATA_MIN_REQUEST_INTERVAL=6s
 TWITTERAPI_IO_API_KEY=
 TWITTERAPI_IO_REQUEST_TIMEOUT=35s
 TWITTERAPI_IO_MIN_REQUEST_INTERVAL=6s

@@ -102,9 +102,8 @@ decision supersedes an older target design).
 - [`logging.md`](./logging.md) — Emit reference (how to add a Module/Action)
 - [`temporal.md`](./temporal.md) — Client/Worker adapter + registration flow
 - [`twitter-service.md`](./twitter-service.md) — Playwright search, raw-Firefox login, maintenance, and shared-cookie fleet contract
-- [Twitter API discovery](./twitter-api.md) — production-enabled Latest pages, shared
-  admission and durable receipts/recovery; production enabled for new events
-  after the source-pinned Bouanga trial completed through public placement.
+- [Twitter API discovery](./twitter-api.md) — vendor selection, shared admission,
+  durable receipts and recovery; TwitterAPI.io discontinued, SocialData awaiting acceptance.
 - [Media discovery](./media-discovery.md) — stable candidate provenance and
   optional ESPN media; deployed, enabled and naturally verified through publication.
 - [Exact-media vision observations](./vision-observations.md) — default-off code,

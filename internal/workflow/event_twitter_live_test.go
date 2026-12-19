@@ -30,6 +30,9 @@ func TestEventTwitterLiveStreamsBeforePagingAndSkipsOwnedIDs(t *testing.T) {
 		t.Run(map[bool]string{false: "normal", true: "saved-response-recovery"}[lostCompletion], func(t *testing.T) {
 			var suite testsuite.WorkflowTestSuite
 			policy := discoverycontract.DefaultTwitterLivePolicy(100*time.Millisecond, 35*time.Second)
+			if lostCompletion {
+				policy.Provider = discoverycontract.TwitterProviderSocialData
+			}
 			cfg := twitterAPIWorkflowConfig()
 			cfg.TwitterLivePolicy = &policy
 			env := twitterAPIWorkflowEnv(&suite, cfg, discoveryactivity.LoadEventRecoveryStateOutput{TwitterLivePolicy: &policy}, sdkworkflow.Version(1))
@@ -52,6 +55,7 @@ func TestEventTwitterLiveStreamsBeforePagingAndSkipsOwnedIDs(t *testing.T) {
 			starts := 0
 			env.OnActivity("StartTwitterLiveSearch", mock.Anything, mock.Anything).Return(func(_ context.Context, start discoveryactivity.TwitterLiveSearchInput) (discoveryactivity.TwitterLiveSearchOutput, error) {
 				starts++
+				require.Equal(t, policy.Provider, start.Policy.Provider)
 				if starts == 1 {
 					var err error
 					state, err = discoverycontract.NewTwitterLiveSearch(strings.Repeat("a", 64), start.Query, start.Window.EarliestTweetAt, startedAt, start.Policy)

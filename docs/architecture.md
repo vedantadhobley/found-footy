@@ -20,9 +20,10 @@ references, optional ESPN intake and source-aware resolution inside existing
 discovery/video packages. ESPN media is enabled in production; the code default
 remains off. No new service, workflow type or public endpoint is introduced.
 
-FF-109's [TwitterAPI.io search](./twitter-api.md) is deployed and enabled for
-new production events; the code default remains off. `internal/infra/twitterapi`
-performs one explicit Latest page request. Postgres shares per-account admission/
+FF-109's [X search](./twitter-api.md) pins one API vendor per natural live
+operation. Production still selects the discontinued TwitterAPI.io service;
+SocialData support is not deployed. `internal/infra/twitterapi` maps each
+vendor's explicit Latest response to the same page. Postgres shares per-account admission/
 cooldowns and keeps page receipts, pinned budgets and owner/revision CAS in
 downstream JSON metadata.
 The existing EventWorkflow and candidate pipeline consume these pages; no new
@@ -113,7 +114,7 @@ found-footy/
 │   │   ├── apifootball/                 ✓ S7 + O1a + FF-075: /status + typed /fixtures contract, exact by-ID coverage, and missing/null/empty event distinction
 │   │   ├── espn/                        ✓ native decoder, bounded schedule discovery and Fastcast reader; selected production football source
 │   │   ├── twitter/                     ✓ classified HTTP Search + forced-Verify client for the Go Twitter service + mock-backed tests
-│   │   ├── twitterapi/                  ✓ FF-109: fixed-origin single-page HTTP client, bounded typed failures and secret-free instruments; enabled production search, default-off in code
+│   │   ├── twitterapi/                  ✓ FF-109: fixed-origin vendor adapters, shared HTTP client, typed failures and secret-free instruments
 │   │   ├── syndication/                 ✓ S7 + T/f: FetchJSON + ResolveVideo/Download (cookieless mp4) + typed taxonomy + tests
 │   │   ├── event/                       ✓ N1+N5+FF-077/FF-085 NatsPublisher — 3-subject live-feed (fixture.status/update, event.update) + Envelope + source config + golden tests
 │   │   ├── ffmpeg/                      ✓ V/1 + FF-005: probe + bounded-grayscale single-pass dense extraction + faststart + semaphore + typed taxonomy + tests

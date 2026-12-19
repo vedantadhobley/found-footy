@@ -14,6 +14,8 @@ its historical heading anchors valid.
 
 New decisions after the frozen archive:
 
+- [Pin the X search vendor per live operation](./2026-12-19-pin-twitter-search-vendor.md)
+  — share page ownership and media intake without moving paid cursors across accounts.
 - [Use public Twitter MP4s from search](./2026-12-19-twitter-native-renditions.md)
   — remove the extra metadata dependency without changing candidate identity or validation.
 - [Narrow the final Twitter search with verified ESPN footage](./2026-12-18-espn-verified-final-twitter-window.md)

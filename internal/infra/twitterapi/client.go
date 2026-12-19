@@ -1,4 +1,4 @@
-// A fixed-origin one-page TwitterAPI.io client leaves retries and paid-call admission to Temporal.
+// Search vendors supply only wire encoding and decoding; HTTP safety and retry ownership are shared.
 package twitterapi
 
 import (
@@ -16,6 +16,7 @@ import (
 	"unicode"
 
 	"github.com/vedantadhobley/found-footy/internal/config"
+	"github.com/vedantadhobley/found-footy/internal/contract/discovery"
 )
 
 const (
@@ -29,6 +30,9 @@ const (
 // Client has no mutable pagination or retry state. Its only credential-bearing
 // destination is the fixed official HTTPS origin; redirects are never followed.
 type Client struct {
+	provider  discovery.TwitterProvider
+	request   func(context.Context, string, string, string) (*http.Request, error)
+	decode    func([]byte, string) (Page, error)
 	http      *http.Client
 	ins       *Instruments
 	apiKey    string
@@ -40,15 +44,31 @@ type Client struct {
 // NewClient validates local inputs without probing the provider or admitting
 // paid work. Enablement and durable rate/spend policy belong to its caller.
 func NewClient(cfg config.TwitterAPIConfig, ins *Instruments) (*Client, error) {
-	if ins == nil || ins.log == nil || ins.calls == nil || ins.callDuration == nil ||
-		cfg.APIKey == "" || len(cfg.APIKey) > 4096 || strings.TrimSpace(cfg.APIKey) != cfg.APIKey ||
-		strings.IndexFunc(cfg.APIKey, unicode.IsControl) >= 0 || cfg.RequestTimeout <= 0 {
+	provider := cfg.Provider.Effective()
+	key, request, decode := cfg.APIKey, twitterAPIRequest, decodePage
+	switch provider {
+	case discovery.TwitterProviderIO:
+	case discovery.TwitterProviderSocialData:
+		key, request, decode = cfg.SocialDataKey, socialDataRequest, decodeSocialDataPage
+	default:
 		return nil, &APIError{Class: ClassInvalidRequest}
 	}
-	fingerprint := sha256.Sum256([]byte(cfg.APIKey))
+	if ins == nil || ins.log == nil || ins.calls == nil || ins.callDuration == nil ||
+		key == "" || len(key) > 4096 || strings.IndexFunc(key, unicode.IsSpace) >= 0 ||
+		strings.IndexFunc(key, unicode.IsControl) >= 0 || cfg.RequestTimeout <= 0 {
+		return nil, &APIError{Class: ClassInvalidRequest}
+	}
+	// Legacy gates were keyed by the bare credential. Never move those gates
+	// or share their cooldowns with a vendor that happens to use the same key.
+	scope := key
+	if provider != discovery.TwitterProviderIO {
+		scope = string(provider) + "\x00" + key
+	}
+	fingerprint := sha256.Sum256([]byte(scope))
 	return &Client{
+		provider: provider, request: request, decode: decode,
 		http: &http.Client{CheckRedirect: refuseRedirect}, ins: ins,
-		apiKey: cfg.APIKey, accountID: hex.EncodeToString(fingerprint[:]),
+		apiKey: key, accountID: hex.EncodeToString(fingerprint[:]),
 		timeout: cfg.RequestTimeout, now: time.Now,
 	}, nil
 }
@@ -61,8 +81,19 @@ func refuseRedirect(_ *http.Request, _ []*http.Request) error { return http.ErrU
 // gate. It must never become a public identifier, log field or metric label.
 func (c *Client) AccountID() string { return c.accountID }
 
-// SearchPage makes exactly one explicit-Latest request, including an explicit
-// empty first-page cursor. Every returned error excludes raw HTTP error causes.
+// twitterAPIRequest preserves the original explicit empty first cursor and vendor header.
+func twitterAPIRequest(ctx context.Context, key, query, cursor string) (*http.Request, error) {
+	params := url.Values{"query": {query}, "queryType": {"Latest"}, "cursor": {cursor}}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, apiOrigin+searchPath+"?"+params.Encode(), nil)
+	if err != nil {
+		return nil, &APIError{Class: ClassInvalidRequest}
+	}
+	req.Header.Set("X-API-Key", key)
+	req.Header.Set("Accept", "application/json")
+	return req, nil
+}
+
+// SearchPage makes one explicit-Latest request and never returns raw transport errors.
 func (c *Client) SearchPage(ctx context.Context, query, cursor string) (page Page, retErr error) {
 	if err := ctx.Err(); err != nil {
 		return Page{}, err
@@ -72,13 +103,10 @@ func (c *Client) SearchPage(ctx context.Context, query, cursor string) (page Pag
 	}
 	callCtx, cancel := context.WithTimeout(ctx, c.timeout)
 	defer cancel()
-	params := url.Values{"query": {query}, "queryType": {"Latest"}, "cursor": {cursor}}
-	req, err := http.NewRequestWithContext(callCtx, http.MethodGet, apiOrigin+searchPath+"?"+params.Encode(), nil)
+	req, err := c.request(callCtx, c.apiKey, query, cursor)
 	if err != nil {
 		return Page{}, &APIError{Class: ClassInvalidRequest}
 	}
-	req.Header.Set("X-API-Key", c.apiKey)
-	req.Header.Set("Accept", "application/json")
 	started := c.now()
 	status := 0
 	defer func() {
@@ -90,7 +118,7 @@ func (c *Client) SearchPage(ctx context.Context, query, cursor string) (page Pag
 		case retErr != nil:
 			outcome = "canceled"
 		}
-		c.ins.observe(ctx, c.now().Sub(started), outcome, status)
+		c.ins.observe(ctx, c.provider, c.now().Sub(started), outcome, status)
 	}()
 	resp, err := c.http.Do(req)
 	if err != nil {
@@ -131,7 +159,7 @@ func (c *Client) SearchPage(ctx context.Context, query, cursor string) (page Pag
 	if len(body) > maxPageBodyBytes {
 		return Page{}, &APIError{Class: ClassBodyLimit, StatusCode: status, Retryable: true}
 	}
-	page, err = decodePage(body, cursor)
+	page, err = c.decode(body, cursor)
 	if err != nil {
 		return Page{}, &APIError{Class: ClassInvalidResponse, StatusCode: status, Retryable: true}
 	}
@@ -154,6 +182,8 @@ func responseError(status int, retryAfter time.Duration) *APIError {
 		err.Class = ClassUnauthorized
 	case status == http.StatusPaymentRequired:
 		err.Class = ClassCreditsExhausted
+	case status == http.StatusGone:
+		err.Class = ClassGone
 	case status == http.StatusTooManyRequests:
 		err.Class, err.Retryable = ClassRateLimited, true
 	case status == http.StatusRequestTimeout:

@@ -56,7 +56,9 @@ func newTwitterAPIActivityEvent(t *testing.T, ctx context.Context, pool *pg.Pool
 	require.NoError(t, err)
 	fingerprint := sha256.Sum256([]byte(id.String()))
 	source := &fakeTwitterAPIPageSource{account: hex.EncodeToString(fingerprint[:])}
-	activities := &discoveryactivity.Activities{Pool: pool, TwitterAPI: source}
+	activities := &discoveryactivity.Activities{Pool: pool, TwitterSources: map[discoverycontract.TwitterProvider]discoveryactivity.TwitterPageSource{
+		discoverycontract.TwitterProviderIO: source,
+	}}
 	input := discoveryactivity.TwitterAPISearchInput{
 		EventID: id, FixtureID: fixtureID, WorkflowID: workflowID, RunID: "run-one", Query: "player filter:videos",
 		Window: twittercontract.SearchWindow{EarliestTweetAt: floor},

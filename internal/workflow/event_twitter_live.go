@@ -83,7 +83,7 @@ func (p *pipeline) discoverTwitterLive(ctx workflow.Context, recovery discoverya
 		if state.Stopped {
 			out.SearchOutageExhausted = state.UnavailableAttempts >= state.Policy.MaxUnavailableAttempts || state.FinalReason == "source_failure"
 			emitWorkflowMeasurement(p.log, vocabulary.ActionEventSearchMeasured, "live Twitter acquisition completed",
-				"source", "twitterapi_io", "policy", "live_windows", "event_id", p.in.EventID,
+				"source", string(state.Policy.Provider.Effective()), "policy", "live_windows", "event_id", p.in.EventID,
 				"fixture_id", p.in.FixtureID, "requests_made", state.RequestsMade,
 				"returned_items", state.ReturnedItems, "enumerated_windows", summary.EnumeratedWindows,
 				"unresolved_windows", summary.UnresolvedWindows, "final_reason", summary.FinalReason)
@@ -120,7 +120,7 @@ func (p *pipeline) discoverTwitterLive(ctx workflow.Context, recovery discoverya
 		}
 		state = page.State
 		emitWorkflowMeasurement(p.log, vocabulary.ActionEventSearchMeasured, "live Twitter page measured",
-			"source", "twitterapi_io", "policy", "live_windows", "event_id", p.in.EventID,
+			"source", string(state.Policy.Provider.Effective()), "policy", "live_windows", "event_id", p.in.EventID,
 			"fixture_id", p.in.FixtureID, "window", state.ActiveOrdinal, "requests_made", state.RequestsMade,
 			"returned_items", state.ReturnedItems, "failure_class", state.LastErrorClass,
 			"deferred", !page.DeferredUntil.IsZero(), "duration_ms", elapsedMilliseconds(began, workflow.Now(ctx)))

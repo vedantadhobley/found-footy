@@ -32,6 +32,7 @@ type ErrorClass string
 
 const (
 	ClassInvalidRequest   ErrorClass = "invalid_request"
+	ClassGone             ErrorClass = "endpoint_gone"
 	ClassUnauthorized     ErrorClass = "unauthorized"
 	ClassCreditsExhausted ErrorClass = "credits_exhausted"
 	ClassRateLimited      ErrorClass = "rate_limited"

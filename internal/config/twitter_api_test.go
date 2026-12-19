@@ -7,6 +7,38 @@ import (
 	"time"
 )
 
+// TestSocialDataRequiresExplicitLiveSelection keeps a key or a typo from authorizing a vendor switch.
+func TestSocialDataRequiresExplicitLiveSelection(t *testing.T) {
+	setValidWorkerEnvironment(t)
+	t.Setenv("TWITTERAPI_IO_ENABLED", "true")
+	t.Setenv("TWITTERAPI_IO_LIVE_WINDOWS_ENABLED", "true")
+	t.Setenv("TWITTERAPI_IO_MIN_REQUEST_INTERVAL", "100ms")
+	t.Setenv("TWITTERAPI_IO_API_KEY", "")
+	t.Setenv("TWITTER_SEARCH_PROVIDER", "socialdata")
+	t.Setenv("SOCIALDATA_API_KEY", "fixture-social-key")
+	t.Setenv("SOCIALDATA_MIN_REQUEST_INTERVAL", "")
+	cfg, err := LoadFor(BinaryWorker)
+	if err != nil || cfg.TwitterAPI.LiveInterval() != 6*time.Second {
+		t.Fatalf("expected dedicated default interval without an old-vendor key: %v", err)
+	}
+	for _, tc := range []struct{ key, value string }{
+		{"TWITTER_SEARCH_PROVIDER", "typo"},
+		{"TWITTERAPI_IO_LIVE_WINDOWS_ENABLED", "false"},
+		{"TWITTERAPI_IO_ENABLED", "false"},
+		{"SOCIALDATA_API_KEY", ""},
+		{"SOCIALDATA_API_KEY", "bad secret"},
+		{"SOCIALDATA_MIN_REQUEST_INTERVAL", "0s"},
+	} {
+		t.Run(tc.key, func(t *testing.T) {
+			t.Setenv(tc.key, tc.value)
+			_, err := LoadFor(BinaryWorker)
+			if err == nil || strings.Contains(err.Error(), "bad secret") {
+				t.Fatal("invalid selection must fail without echoing the key")
+			}
+		})
+	}
+}
+
 // TestTwitterAPIDefaultsStayDisabled protects the no-credential startup path.
 func TestTwitterAPIDefaultsStayDisabled(t *testing.T) {
 	setValidWorkerEnvironment(t)

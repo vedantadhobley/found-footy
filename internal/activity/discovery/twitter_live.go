@@ -62,13 +62,17 @@ type AckTwitterLivePageInput struct {
 
 // StartTwitterLiveSearch pins or claims a natural operation without rewriting its policy or paid progress.
 func (a *Activities) StartTwitterLiveSearch(ctx context.Context, in TwitterLiveSearchInput) (TwitterLiveSearchOutput, error) {
-	if !twitterAPIIdentityValid(a, in.EventID, in.FixtureID, in.WorkflowID, in.RunID) || a.TwitterAPI == nil ||
+	if !twitterAPIIdentityValid(a, in.EventID, in.FixtureID, in.WorkflowID, in.RunID) ||
 		in.Query == "" || len(in.Query) > 512 || in.Window.Validate() != nil || in.Policy.Validate() != nil {
 		return TwitterLiveSearchOutput{}, fmt.Errorf("invalid Twitter live-search initialization")
 	}
+	source := a.TwitterSources[in.Policy.Provider.Effective()]
+	if source == nil {
+		return TwitterLiveSearchOutput{}, fmt.Errorf("pinned Twitter live-search provider is not configured")
+	}
 	state, err := a.Pool.StartTwitterLiveSearch(ctx, in.EventID, in.WorkflowID, in.RunID,
 		discoverycontract.TwitterLiveSearchState{
-			Version: discoverycontract.TwitterLiveSearchVersion, AccountID: a.TwitterAPI.AccountID(),
+			Version: discoverycontract.TwitterLiveSearchVersion, AccountID: source.AccountID(),
 			OwnerRunID: in.ExpectedOwnerRunID, Revision: in.ExpectedRevision,
 			BaseQuery: in.Query, QueryType: "Latest", EarliestTweetAt: in.Window.EarliestTweetAt.UTC(), Policy: in.Policy,
 		})
@@ -78,7 +82,7 @@ func (a *Activities) StartTwitterLiveSearch(ctx context.Context, in TwitterLiveS
 // FetchTwitterLivePage reserves before HTTP and saves a receipt before returning, never retrying transport itself.
 func (a *Activities) FetchTwitterLivePage(ctx context.Context, in FetchTwitterLivePageInput) (FetchTwitterLivePageOutput, error) {
 	defer heartbeat.Keepalive(ctx, heartbeat.Interval)()
-	if !twitterAPIIdentityValid(a, in.EventID, in.FixtureID, in.WorkflowID, in.RunID) || a.TwitterAPI == nil || in.ExpectedRevision < 1 {
+	if !twitterAPIIdentityValid(a, in.EventID, in.FixtureID, in.WorkflowID, in.RunID) || in.ExpectedRevision < 1 {
 		return FetchTwitterLivePageOutput{}, fmt.Errorf("invalid Twitter live-search page request")
 	}
 	current, err := a.Pool.LoadTwitterLiveSearch(ctx, in.EventID, in.WorkflowID)
@@ -109,7 +113,8 @@ func (a *Activities) FetchTwitterLivePage(ctx context.Context, in FetchTwitterLi
 	if state.Stopped || deferred.After(now) {
 		return a.savePreparedTwitterLiveFetch(ctx, in, *current, state, deferred)
 	}
-	if state.AccountID != a.TwitterAPI.AccountID() {
+	source := a.TwitterSources[state.Policy.Provider.Effective()]
+	if source == nil || state.AccountID != source.AccountID() {
 		return FetchTwitterLivePageOutput{}, fmt.Errorf("twitter live-search account scope changed")
 	}
 	admission, err := a.Pool.AcquireTwitterAPIRequest(ctx, state.AccountID, state.Policy.RequestInterval)
@@ -141,7 +146,7 @@ func (a *Activities) FetchTwitterLivePage(ctx context.Context, in FetchTwitterLi
 		return a.saveTwitterLiveFetch(ctx, in, state, next, time.Time{})
 	}
 	requestCtx, cancel := context.WithTimeout(ctx, state.Policy.RequestTimeout)
-	page, searchErr := a.TwitterAPI.SearchPage(requestCtx, window.Query, window.Cursor)
+	page, searchErr := source.SearchPage(requestCtx, window.Query, window.Cursor)
 	requestErr := requestCtx.Err()
 	cancel()
 	if ctx.Err() != nil {

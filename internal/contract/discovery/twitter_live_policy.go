@@ -34,7 +34,7 @@ func ScheduledTwitterLivePolicy(minutes []int, interval, timeout time.Duration) 
 
 // Equal compares durable policy values rather than backing-array or pointer identity.
 func (p TwitterLivePolicy) Equal(other TwitterLivePolicy) bool {
-	return p.Cadence == other.Cadence && p.CollectionDuration == other.CollectionDuration &&
+	return p.Provider == other.Provider && p.Cadence == other.Cadence && p.CollectionDuration == other.CollectionDuration &&
 		p.Overlap == other.Overlap && p.CatchupDelay == other.CatchupDelay && p.Grace == other.Grace &&
 		p.RequestTimeout == other.RequestTimeout && p.RequestInterval == other.RequestInterval &&
 		p.MaxRequests == other.MaxRequests && p.MaxUnavailableAttempts == other.MaxUnavailableAttempts &&
@@ -45,9 +45,9 @@ func (p TwitterLivePolicy) Equal(other TwitterLivePolicy) bool {
 		slices.Equal(p.ScheduleMinutes, other.ScheduleMinutes)
 }
 
-// SupportsGuardedFinalCutoff limits the optimization to the cadence tested against retained footage.
+// SupportsGuardedFinalCutoff limits the optimization to the vendor and cadence measured together.
 func (p TwitterLivePolicy) SupportsGuardedFinalCutoff() bool {
-	return slices.Equal(p.ScheduleMinutes, []int{0, 1, 2, 4, 6, 9, 12, 16, 20})
+	return p.Provider.Effective() == TwitterProviderIO && slices.Equal(p.ScheduleMinutes, []int{0, 1, 2, 4, 6, 9, 12, 16, 20})
 }
 
 // Clone prevents mutable configuration or checkpoint copies from changing a pinned schedule.

@@ -39,7 +39,10 @@ histories without changing the X budget or public contract. Historical
 nil-reference commands retain X resolution; completed events are not replayed
 by deployment.
 
-The deployed [Twitter API branch](../twitter-api.md), enabled for new events, uses
+The [vendor selection change](../twitter-api.md#vendor-selection) pins the
+vendor on the existing natural v2 policy. Start uses the pinned input and
+fetch uses the stored state. V1 and operator searches remain TwitterAPI.io.
+The deployed Twitter API branch uses
 `ff-109-twitterapi-page-search` and three separately registered activities:
 `StartTwitterAPISearch`, `FetchTwitterAPIPage` and `AckTwitterAPIPage`. It keeps
 the existing query and fixed search window, restores owner-fenced page state

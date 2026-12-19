@@ -47,10 +47,10 @@ import (
 // cmd/worker startup — see GetDiscoveryConfig below for the
 // workflow-side accessor.
 type Activities struct {
-	Pool       *pg.Pool
-	Twitter    twitterClient
-	TwitterAPI twitterAPIClient
-	Downstream event.DownstreamCompletionRepo
+	Pool           *pg.Pool
+	Twitter        twitterClient
+	TwitterSources map[discoverycontract.TwitterProvider]TwitterPageSource
+	Downstream     event.DownstreamCompletionRepo
 
 	// EventWorkflow tuning knobs, mirrored from
 	// config.DiscoveryConfig at worker init. Zero values are
@@ -219,8 +219,8 @@ type twitterClient interface {
 	Search(ctx context.Context, addr string, req twitter.SearchRequest) (*twitter.SearchResponse, error)
 }
 
-// twitterAPIClient leaves pacing and retry ownership at the durable activity boundary.
-type twitterAPIClient interface {
+// TwitterPageSource leaves pacing and retry ownership at the durable activity boundary.
+type TwitterPageSource interface {
 	SearchPage(context.Context, string, string) (twitterapi.Page, error)
 	AccountID() string
 }

@@ -18,6 +18,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/vedantadhobley/found-footy/internal/config"
+	"github.com/vedantadhobley/found-footy/internal/contract/discovery"
 	"github.com/vedantadhobley/found-footy/internal/observability/logging"
 	"github.com/vedantadhobley/found-footy/internal/observability/metrics"
 	"github.com/vedantadhobley/found-footy/internal/observability/vocabulary"
@@ -106,6 +107,37 @@ func TestSearchPageExplicitLatestKeepsNativeEvidence(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestVendorSelectionBindsBothWireDirections proves no request borrows the other vendor's credential.
+func TestVendorSelectionBindsBothWireDirections(t *testing.T) {
+	ins := RegisterMetrics(metrics.New(), &logging.TestEmitter{})
+	cfg := config.TwitterAPIConfig{Provider: discovery.TwitterProviderSocialData, APIKey: "legacy-only", RequestTimeout: time.Second}
+	_, err := NewClient(cfg, ins)
+	require.Error(t, err)
+	cfg.SocialDataKey = fixtureKey
+	client, err := NewClient(cfg, ins)
+	require.NoError(t, err)
+	calls := 0
+	client.http.Transport = roundTripFunc(func(req *http.Request) (*http.Response, error) {
+		calls++
+		require.Equal(t, "api.socialdata.tools", req.URL.Host)
+		require.Equal(t, "Bearer "+fixtureKey, req.Header.Get("Authorization"))
+		require.Empty(t, req.Header.Get("X-API-Key"))
+		if calls == 1 {
+			return fixtureResponse(200, socialDataPage(validSocialDataTweet, `"cursor"`)), nil
+		}
+		return fixtureResponse(410, "private"), nil
+	})
+	page, err := client.SearchPage(context.Background(), "query", "")
+	require.NoError(t, err)
+	require.Len(t, page.Tweets, 1)
+	_, err = client.SearchPage(context.Background(), "query", page.NextCursor)
+	var failure *APIError
+	require.ErrorAs(t, err, &failure)
+	require.Equal(t, ClassGone, failure.Class)
+	require.False(t, failure.Retryable)
+	require.Equal(t, 2, calls)
 }
 
 // TestSearchPage503RecoveryIsTwoExplicitCalls excludes hidden retries and

@@ -23,9 +23,9 @@ import (
 // TestTwitterAPIClientConstructionRetainsHistoricalDependencies makes source
 // construction independent from the new-discovery switch and provider health.
 func TestTwitterAPIClientConstructionRetainsHistoricalDependencies(t *testing.T) {
-	client, err := newTwitterAPIClient(&bootstrap.Deps{Cfg: &config.Config{}})
+	sources, err := newTwitterSources(&bootstrap.Deps{Cfg: &config.Config{}})
 	require.NoError(t, err)
-	require.Nil(t, client, "unconfigured disabled source must touch no dependencies")
+	require.Nil(t, sources, "unconfigured disabled source must touch no dependencies")
 	for _, enabled := range []bool{false, true} {
 		deps := &bootstrap.Deps{
 			Cfg: &config.Config{TwitterAPI: config.TwitterAPIConfig{
@@ -34,12 +34,46 @@ func TestTwitterAPIClientConstructionRetainsHistoricalDependencies(t *testing.T)
 			}},
 			Metrics: metrics.New(), Log: &logging.TestEmitter{},
 		}
-		client, err := newTwitterAPIClient(deps)
+		sources, err := newTwitterSources(deps)
 		require.NoError(t, err)
+		client := sources[discoverycontract.TwitterProviderIO]
 		require.NotNil(t, client)
 		require.Len(t, client.AccountID(), 64)
 		require.NotContains(t, client.AccountID(), "unit-test-key")
 	}
+}
+
+// TestTwitterSourcesPinVendorAndPacing keeps the historical account usable but out of new searches.
+func TestTwitterSourcesPinVendorAndPacing(t *testing.T) {
+	cfg := &config.Config{TwitterAPI: config.TwitterAPIConfig{
+		Enabled: true, LiveWindowsEnabled: true, Provider: discoverycontract.TwitterProviderSocialData,
+		APIKey: "fixture-key", SocialDataKey: "fixture-key", RequestTimeout: 35 * time.Second,
+		SocialDataInterval: 6 * time.Second, MinRequestInterval: 100 * time.Millisecond,
+		LiveSearchMinutes: config.MinuteOffsets{0, 1, 2, 4, 6, 9, 12, 16, 20}, MaxPages: 10, MaxPageAttempts: 3,
+	}, FirefoxFleet: config.FirefoxFleetConfig{Enabled: true}}
+	deps := &bootstrap.Deps{Cfg: cfg, Metrics: metrics.New(), Log: &logging.TestEmitter{}}
+	sources, err := newTwitterSources(deps)
+	require.NoError(t, err)
+	require.Len(t, sources, 2)
+	legacy := sources[discoverycontract.TwitterProviderIO]
+	social := sources[discoverycontract.TwitterProviderSocialData]
+	require.NotEqual(t, legacy.AccountID(), social.AccountID())
+	acts := &discoveryactivity.Activities{}
+	require.NoError(t, configureTwitterDiscovery(acts, cfg, nil, sources))
+	out, err := acts.GetDiscoveryConfig(context.Background(), discoveryactivity.GetDiscoveryConfigInput{})
+	require.NoError(t, err)
+	require.True(t, out.TwitterAPIEnabled)
+	require.False(t, out.FleetEnabled)
+	require.Equal(t, 100*time.Millisecond, out.TwitterAPIInterval)
+	require.Equal(t, discoverycontract.TwitterProviderSocialData, out.TwitterLivePolicy.Provider)
+	require.Equal(t, 6*time.Second, out.TwitterLivePolicy.RequestInterval)
+	require.False(t, out.TwitterLivePolicy.GuardedFinalCutoff)
+	require.False(t, out.TwitterLivePolicy.ESPNFinalCutoff)
+	raw, err := json.Marshal(out)
+	require.NoError(t, err)
+	require.NotContains(t, string(raw), "fixture-key")
+	require.NotContains(t, string(raw), social.AccountID())
+	require.NotContains(t, string(raw), legacy.AccountID())
 }
 
 // TestTwitterLiveWiringPinsNonsecretDefaultOffPolicy keeps local opt-in independent from old histories.
@@ -144,9 +178,9 @@ func TestTwitterDiscoveryWiringRecordsAPIMode(t *testing.T) {
 			FirefoxFleet: config.FirefoxFleetConfig{Enabled: true},
 		}
 		acts := &discoveryactivity.Activities{}
-		require.NoError(t, configureTwitterDiscovery(acts, cfg, browser, api))
+		require.NoError(t, configureTwitterDiscovery(acts, cfg, browser, twitterSources{discoverycontract.TwitterProviderIO: api}))
 		require.Same(t, browser, acts.Twitter)
-		require.Same(t, api, acts.TwitterAPI)
+		require.Same(t, api, acts.TwitterSources[discoverycontract.TwitterProviderIO])
 		require.Equal(t, enabled, acts.TwitterAPIEnabled)
 		require.Equal(t, !enabled, acts.FleetEnabled)
 		require.Equal(t, 7, acts.TwitterAPIMaxPages)
@@ -173,7 +207,7 @@ func TestTwitterDiscoveryWiringDoesNotAssignTypedNil(t *testing.T) {
 	acts := &discoveryactivity.Activities{}
 	require.NoError(t, configureTwitterDiscovery(acts, &config.Config{}, nil, nil))
 	require.Nil(t, acts.Twitter)
-	require.Nil(t, acts.TwitterAPI)
+	require.Nil(t, acts.TwitterSources)
 	require.False(t, acts.FleetEnabled)
 }
 
