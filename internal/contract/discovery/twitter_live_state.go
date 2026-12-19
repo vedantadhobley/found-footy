@@ -121,7 +121,7 @@ func (s *TwitterLiveSearchState) Reserve(now time.Time) error {
 		return fmt.Errorf("invalid Twitter live-search reservation")
 	}
 	if w.Catchup && w.RequestsMade == 0 {
-		if err := s.resolveFinalRange(w); err != nil {
+		if err := s.resolveFinalRange(w, false); err != nil {
 			return err
 		}
 	}
@@ -133,21 +133,52 @@ func (s *TwitterLiveSearchState) Reserve(now time.Time) error {
 	return nil
 }
 
-// resolveFinalRange moves only the lower bound, and only if prior scans enumerated the whole excluded interval.
-// The caller persists the choice with the first reservation, before any HTTP send.
-func (s TwitterLiveSearchState) resolveFinalRange(w *TwitterLiveWindow) error {
-	if !s.Policy.GuardedFinalCutoff || !w.Catchup || len(s.Windows) < 2 {
+// espnFinalLower is relative to activation, not the incident clock or the time ESPN published.
+func (s TwitterLiveSearchState) espnFinalLower() time.Time {
+	return s.StartedAt.Truncate(time.Second).Add(6 * time.Minute)
+}
+
+// completeEarlierPaging requires exhaustion, not just a successful first page.
+func (s TwitterLiveSearchState) completeEarlierPaging() bool {
+	if len(s.Windows) < 2 {
+		return false
+	}
+	for _, prior := range s.Windows[:len(s.Windows)-1] {
+		if prior.Status != TwitterLiveWindowEnumerated {
+			return false
+		}
+	}
+	return true
+}
+
+// NeedsESPNCheck limits the database lookup to the first eligible paid reservation.
+func (s TwitterLiveSearchState) NeedsESPNCheck() bool {
+	w := s.ActiveWindow()
+	return s.Policy.ESPNFinalCutoff && s.RequestInFlight && w != nil && w.Catchup &&
+		w.RequestsMade == 1 && s.completeEarlierPaging()
+}
+
+// ResolveESPNCutoff binds the proposal to trusted evidence before committing the reservation.
+// Always recompute from policy, never trust a caller-supplied six-minute lower bound.
+func (s *TwitterLiveSearchState) ResolveESPNCutoff(verified bool) error {
+	if !s.NeedsESPNCheck() {
+		return fmt.Errorf("invalid Twitter ESPN cutoff reservation")
+	}
+	return s.resolveFinalRange(s.ActiveWindow(), verified)
+}
+
+// resolveFinalRange reconstructs only the two permitted narrow ranges. The committed
+// query, not a second evidence lookup, remains authoritative on recovery.
+func (s TwitterLiveSearchState) resolveFinalRange(w *TwitterLiveWindow, verifiedESPN bool) error {
+	if !s.Policy.GuardedFinalCutoff || !w.Catchup || !s.completeEarlierPaging() {
 		return nil
 	}
 	lower := s.StartedAt.Truncate(time.Second).Add(2 * time.Minute)
-	ordinary := s.Windows[:len(s.Windows)-1]
-	if !lower.After(w.Lower) || !lower.Before(w.Upper) || ordinary[len(ordinary)-1].Upper.Before(lower) {
-		return nil
+	if s.Policy.ESPNFinalCutoff && verifiedESPN {
+		lower = s.espnFinalLower()
 	}
-	for _, prior := range ordinary {
-		if prior.Status != TwitterLiveWindowEnumerated {
-			return nil
-		}
+	if !lower.Before(w.Upper) || s.Windows[len(s.Windows)-2].Upper.Before(lower) {
+		return nil
 	}
 	query, err := TwitterLiveQuery(s.BaseQuery, lower, w.Upper)
 	if err == nil {

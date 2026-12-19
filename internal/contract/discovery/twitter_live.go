@@ -44,6 +44,8 @@ type TwitterLivePolicy struct {
 	RetryCooldown   time.Duration `json:"retry_cooldown,omitempty"`
 	// Absent in older policies: only newly opted-in searches can shorten the final revisit.
 	GuardedFinalCutoff bool `json:"guarded_final_cutoff,omitempty"`
+	// Keep the prior two-minute rule for already-pinned guarded operations.
+	ESPNFinalCutoff bool `json:"espn_final_cutoff,omitempty"`
 }
 
 // DefaultTwitterLivePolicy keeps the accepted collection horizon separate from account pacing.
@@ -58,6 +60,9 @@ func DefaultTwitterLivePolicy(interval, timeout time.Duration) TwitterLivePolicy
 
 // Validate rejects unbounded or subsecond query geometry before any paid send.
 func (p TwitterLivePolicy) Validate() error {
+	if p.ESPNFinalCutoff && !p.GuardedFinalCutoff {
+		return fmt.Errorf("ESPN final cutoff requires guarded Twitter coverage")
+	}
 	if p.GuardedFinalCutoff && !p.SupportsGuardedFinalCutoff() {
 		return fmt.Errorf("guarded Twitter final cutoff requires the measured schedule")
 	}
@@ -232,7 +237,7 @@ func sameTwitterLiveGeometry(current, next TwitterLiveSearchState, reserveFinal 
 	for i, a := range current.Windows {
 		b := next.Windows[i]
 		if reserveFinal && i == len(current.Windows)-1 && a.RequestsMade == 0 {
-			if err := current.resolveFinalRange(&a); err != nil {
+			if err := current.resolveFinalRange(&a, b.Lower.Equal(current.espnFinalLower())); err != nil {
 				return false
 			}
 		}

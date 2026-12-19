@@ -49,6 +49,7 @@ func configureTwitterDiscovery(acts *discoveryactivity.Activities, cfg *config.C
 			// Propose the measured rule only for fresh discoveries. Recorded
 			// activity results and the operation's durable policy win on recovery.
 			policy.GuardedFinalCutoff = policy.SupportsGuardedFinalCutoff()
+			policy.ESPNFinalCutoff = policy.GuardedFinalCutoff
 		}
 		policy.MaxPages = cfg.TwitterAPI.MaxPages
 		policy.MaxPageAttempts = cfg.TwitterAPI.MaxPageAttempts

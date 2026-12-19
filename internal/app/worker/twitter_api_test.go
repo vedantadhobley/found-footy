@@ -85,6 +85,7 @@ func TestTwitterLiveWiringBuildsIndependentScheduledPolicy(t *testing.T) {
 	require.NoError(t, acts.TwitterLivePolicy.Validate())
 	require.Equal(t, []int(minutes), acts.TwitterLivePolicy.ScheduleMinutes)
 	require.True(t, acts.TwitterLivePolicy.GuardedFinalCutoff)
+	require.True(t, acts.TwitterLivePolicy.ESPNFinalCutoff)
 	require.Equal(t, time.Minute, acts.TwitterLivePolicy.RetryCooldown)
 	require.Equal(t, 7, acts.TwitterLivePolicy.MaxPages)
 	require.Equal(t, 2, acts.TwitterLivePolicy.MaxPageAttempts)
@@ -98,6 +99,7 @@ func TestTwitterLiveWiringBuildsIndependentScheduledPolicy(t *testing.T) {
 	cfg.TwitterAPI.LiveSearchMinutes = config.MinuteOffsets{0, 1, 2, 4, 6, 9, 12, 15, 20}
 	require.NoError(t, configureTwitterDiscovery(acts, cfg, nil, nil))
 	require.False(t, acts.TwitterLivePolicy.GuardedFinalCutoff, "an unmeasured cadence keeps full catch-up")
+	require.False(t, acts.TwitterLivePolicy.ESPNFinalCutoff)
 	cfg.TwitterAPI.LiveWindowsEnabled = false
 	require.NoError(t, configureTwitterDiscovery(acts, cfg, nil, nil))
 	require.Nil(t, acts.TwitterLivePolicy, "disabling new policy must clear earlier composition")

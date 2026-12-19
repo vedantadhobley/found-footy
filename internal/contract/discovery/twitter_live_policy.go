@@ -40,6 +40,7 @@ func (p TwitterLivePolicy) Equal(other TwitterLivePolicy) bool {
 		p.MaxRequests == other.MaxRequests && p.MaxUnavailableAttempts == other.MaxUnavailableAttempts &&
 		p.MaxPages == other.MaxPages && p.MaxPageAttempts == other.MaxPageAttempts &&
 		p.RetryCooldown == other.RetryCooldown && p.GuardedFinalCutoff == other.GuardedFinalCutoff &&
+		p.ESPNFinalCutoff == other.ESPNFinalCutoff &&
 		(p.ScheduleMinutes == nil) == (other.ScheduleMinutes == nil) &&
 		slices.Equal(p.ScheduleMinutes, other.ScheduleMinutes)
 }

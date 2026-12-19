@@ -235,9 +235,21 @@ func (p *Pool) saveTwitterLiveSearch(ctx context.Context, eventID uuid.UUID, wor
 		next.RequestsMade != current.RequestsMade+1 || next.LastRequestRevision != current.Revision) {
 		return zero, ErrTwitterAPIStateConflict
 	}
-	// The contract verifies immutable inputs and the one allowed range choice at
-	// first final reservation. Ordinary checkpoints cannot change a query.
-	if current.Revision != expectedRevision || !discoverycontract.MonotonicTwitterLiveState(*current, next) {
+	if current.Revision != expectedRevision {
+		return zero, ErrTwitterAPIStateConflict
+	}
+	if !allowIdempotent && next.NeedsESPNCheck() {
+		verified, err := hasVerifiedESPNClip(ctx, tx, eventID, next.ActiveWindow().DueAt)
+		if err != nil {
+			return zero, err
+		}
+		// The caller may reuse its proposed state after a lost acknowledgement.
+		next = next.Clone()
+		if err := next.ResolveESPNCutoff(verified); err != nil {
+			return zero, err
+		}
+	}
+	if !discoverycontract.MonotonicTwitterLiveState(*current, next) {
 		return zero, ErrTwitterAPIStateConflict
 	}
 	if err := writeTwitterLiveState(ctx, tx, eventID, workflowID, metadata, expectedRevision, runID, next); err != nil {
@@ -247,6 +259,32 @@ func (p *Pool) saveTwitterLiveSearch(ctx context.Context, eventID uuid.UUID, wor
 		return zero, fmt.Errorf("commit live Twitter checkpoint: %w", err)
 	}
 	return next, nil
+}
+
+// hasVerifiedESPNClip follows the observed bytes, never the dHash winner. As in
+// loadSelectionTx, a share's original verdict wins; a never-public variant uses
+// its earliest acceptance. A delayed reservation cannot count late arrivals.
+func hasVerifiedESPNClip(ctx context.Context, tx pgx.Tx, eventID uuid.UUID, due time.Time) (bool, error) {
+	var verified bool
+	err := tx.QueryRow(ctx, `
+		SELECT EXISTS (
+			SELECT 1 FROM event_search_candidates c
+			JOIN video_assets a ON a.id=c.observed_asset_id AND a.event_id=c.event_id
+			LEFT JOIN video_shares sh ON sh.asset_id=a.id
+			WHERE c.event_id=$1 AND c.source_ref->>'source'='espn'
+			  AND c.outcome_class IN ('promoted','duplicate','superseded') AND c.outcome_at < $2
+			  AND a.width=1920 AND a.height=1080 AND a.object_reclaimed_at IS NULL
+			  AND sh.state IS DISTINCT FROM 'removed'
+			  AND COALESCE(sh.timestamp_verified, (
+				SELECT v.evidence#>>'{evaluation,Outcome}'='verified'
+				FROM video_asset_validations v WHERE v.event_id=c.event_id AND v.asset_id=a.id
+				ORDER BY v.recorded_at,v.id LIMIT 1
+			  ))
+		)`, eventID, due).Scan(&verified)
+	if err != nil {
+		return false, fmt.Errorf("check ESPN evidence for Twitter final reservation: %w", err)
+	}
+	return verified, nil
 }
 
 // writeTwitterLiveState changes only the source lane; v1 root scan counters retain their original meaning.

@@ -14,6 +14,9 @@ as `18ff63a3`; code defaults remain off.
 The deployed [guarded final-window policy](../decisions/2026-12-03-guard-final-twitter-window.md)
 changes only the paid collector's final lower bound on newly pinned nine-search
 operations. Event confirmation, workflow timing and per-event intake are unchanged.
+The [local ESPN refinement](../decisions/2026-12-18-espn-verified-final-twitter-window.md)
+resolves that lower bound in the existing reservation transaction, without
+an extra Temporal command or a wait for ESPN. Deployment is pending.
 
 The [FF-114 observation path](../vision-observations.md), enabled for new
 production operations with code defaults off,

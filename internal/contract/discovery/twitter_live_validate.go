@@ -30,7 +30,7 @@ func (s TwitterLiveSearchState) Validate() error {
 	if err == nil && len(s.Windows) == len(expected.Windows) {
 		last := len(s.Windows) - 1
 		if w := s.Windows[last]; w.RequestsMade > 0 && !w.Lower.Equal(expected.Windows[last].Lower) {
-			err = s.resolveFinalRange(&expected.Windows[last])
+			err = s.resolveFinalRange(&expected.Windows[last], w.Lower.Equal(s.espnFinalLower()))
 		}
 	}
 	if err != nil || !SameTwitterLiveImmutable(s, expected) {

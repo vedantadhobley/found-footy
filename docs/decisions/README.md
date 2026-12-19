@@ -16,6 +16,8 @@ New decisions after the frozen archive:
 
 - [Use public Twitter MP4s from search](./2026-12-19-twitter-native-renditions.md)
   — remove the extra metadata dependency without changing candidate identity or validation.
+- [Narrow the final Twitter search with verified ESPN footage](./2026-12-18-espn-verified-final-twitter-window.md)
+  — start at minute 6 only after complete paging and an accepted, clock-verified ESPN 1080p variant.
 - [Recover ESPN health from live evidence](./2026-12-17-espn-recovery-uses-live-evidence.md)
   — separate match documents from heartbeats and park failed post-grace readers.
 - [Use Qwen for production OCR](./2026-12-09-qwen-production-ocr.md)

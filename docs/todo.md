@@ -83,6 +83,11 @@ the current branch.
 
 ### FF-114 — redesign live media acquisition, processing reuse and visibility
 
+- **ESPN-aware final window (implemented, not deployed):** the
+  [December 18 decision and replay](./decisions/2026-12-18-espn-verified-final-twitter-window.md)
+  extend the guarded cutoff to minute 6 with verified ESPN 1080p evidence.
+  After worker rollout, verify the three saved ranges, retries, coverage
+  and list-price impact across a representative match mix.
 - **Guarded final window:** the [December 3 decision and receipt replay](./decisions/2026-12-03-guard-final-twitter-window.md)
   specify a minutes 2–20 final search after complete earlier paging, otherwise
   the full period. Both workers were deployed December 5 as `28fae773`.

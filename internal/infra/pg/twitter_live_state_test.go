@@ -178,9 +178,65 @@ func TestTwitterLiveScheduledPolicyPinsIndependentCopies(t *testing.T) {
 // query to its existing DB owner/revision fence, even when the request result is lost.
 func TestTwitterLiveGuardedReservationSurvivesTakeover(t *testing.T) {
 	ctx, pool, eventID, workflowID, initial := setupTwitterLiveState(t)
+	checkFinalReservation(t, ctx, pool, eventID, workflowID, initial, false, 2)
+}
+
+// TestTwitterLiveESPNReservation uses independent checklists to exercise real candidate attribution.
+func TestTwitterLiveESPNReservation(t *testing.T) {
+	ctx, pool, eventID, workflowID, initial := setupTwitterLiveState(t)
+	assets := pg.NewAssetRepo(pool)
+	winner := insertPlacementAsset(t, assets, eventID, 97123, "winner", 1)
+	insertPlacementShare(t, pg.NewShareRepo(pool), winner, 1)
+	observed := insertPlacementAsset(t, assets, eventID, 97123, "observed", 1)
+	_, err := pool.Exec(ctx, `UPDATE video_assets SET width=1920,height=1080 WHERE id=$1`, winner.ID)
+	require.NoError(t, err)
+	// The credited winner is verified HD throughout. Only the observed variant qualifies.
+	_, err = pool.Exec(ctx, `INSERT INTO event_search_candidates
+		(event_id,fixture_id,search_attempt,query,tweet_url,video_page_url,source_ref,outcome_class,outcome_at,observed_asset_id,credited_asset_id)
+		VALUES ($1,97123,1,'ESPN','https://www.espn.com/video/clip/_/id/1','video',
+		'{"source":"espn","match_id":"1","play_id":"1","id":"1"}','duplicate',now(),$2,$3)`, eventID, observed.ID, winner.ID)
+	require.NoError(t, err)
+	proof := assetValidation(observed)
+	_, err = pool.Exec(ctx, `INSERT INTO video_asset_validations (id,asset_id,event_id,fixture_id,evidence)
+		VALUES ($1,$2,$3,97123,$4)`, proof.ID, observed.ID, eventID, proof)
+	require.NoError(t, err)
+
+	check := func(name string, enabled bool, minutes int) {
+		t.Helper()
+		checklist := workflowID + "-" + name
+		_, err := pool.Exec(ctx, `INSERT INTO event_downstream_workflows(event_id,workflow_type,workflow_id,metadata)
+			SELECT event_id,workflow_type,$3,metadata FROM event_downstream_workflows WHERE event_id=$1 AND workflow_id=$2`,
+			eventID, workflowID, checklist)
+		require.NoError(t, err)
+		checkFinalReservation(t, ctx, pool, eventID, checklist, initial, enabled, minutes)
+	}
+	check("credited-only", true, 2)
+	_, err = pool.Exec(ctx, `UPDATE video_assets SET width=1920,height=1080 WHERE id=$1`, observed.ID)
+	require.NoError(t, err)
+	check("legacy", false, 2)
+	check("never-public", true, 6)
+	share := insertPlacementShare(t, pg.NewShareRepo(pool), observed, 2)
+	check("shared", true, 6)
+	_, err = pool.Exec(ctx, `UPDATE video_shares SET timestamp_verified=false WHERE id=$1`, share.ID)
+	require.NoError(t, err)
+	check("unverified-share", true, 2)
+	_, err = pool.Exec(ctx, `UPDATE video_shares SET timestamp_verified=true WHERE id=$1`, share.ID)
+	require.NoError(t, err)
+	_, err = pool.Exec(ctx, `UPDATE event_search_candidates SET outcome_at=now()+interval '21 minutes' WHERE event_id=$1`, eventID)
+	require.NoError(t, err)
+	check("late", true, 2)
+	_, err = pool.Exec(ctx, `UPDATE event_search_candidates SET outcome_at=now(),source_ref=NULL,tweet_url='https://x.com/example/status/1' WHERE event_id=$1`, eventID)
+	require.NoError(t, err)
+	check("twitter", true, 2)
+}
+
+// checkFinalReservation drives the ordinary pages before claiming a lost final reservation.
+func checkFinalReservation(t *testing.T, ctx context.Context, pool *pg.Pool, eventID uuid.UUID, workflowID string, initial discoverycontract.TwitterLiveSearchState, enabled bool, minutes int) {
+	t.Helper()
 	policy, err := discoverycontract.ScheduledTwitterLivePolicy([]int{0, 1, 2, 4, 6, 9, 12, 16, 20}, 100*time.Millisecond, 35*time.Second)
 	require.NoError(t, err)
 	policy.GuardedFinalCutoff = true
+	policy.ESPNFinalCutoff = enabled
 	initial.Policy = policy
 	_, err = pool.ResolveTwitterLivePolicy(ctx, eventID, workflowID, &policy)
 	require.NoError(t, err)
@@ -197,7 +253,8 @@ func TestTwitterLiveGuardedReservationSurvivesTakeover(t *testing.T) {
 		state, err = pool.ReserveTwitterLivePage(ctx, eventID, workflowID, "run-1", previous.Revision, next)
 		require.NoError(t, err)
 		if window.Catchup {
-			require.Equal(t, state.StartedAt.Truncate(time.Second).Add(2*time.Minute), state.ActiveWindow().Lower)
+			require.Equal(t, state.StartedAt.Truncate(time.Second).Add(time.Duration(minutes)*time.Minute), state.ActiveWindow().Lower, workflowID)
+			require.Equal(t, state.StartedAt.Truncate(time.Second).Add(2*time.Minute), next.ActiveWindow().Lower, "do not mutate the proposal")
 			_, err = pool.ReserveTwitterLivePage(ctx, eventID, workflowID, "run-1", previous.Revision, next)
 			require.ErrorIs(t, err, pg.ErrTwitterAPIStateConflict, "reservation retry must not authorize another send")
 			break
@@ -218,9 +275,11 @@ func TestTwitterLiveGuardedReservationSurvivesTakeover(t *testing.T) {
 
 	initial.OwnerRunID, initial.Revision = state.OwnerRunID, state.Revision
 	initial.Policy.GuardedFinalCutoff = false // A replacement worker's proposal cannot widen paid work.
+	initial.Policy.ESPNFinalCutoff = false
 	recovered, err := pool.StartTwitterLiveSearch(ctx, eventID, workflowID, "run-2", initial)
 	require.NoError(t, err)
 	require.True(t, recovered.Policy.GuardedFinalCutoff)
+	require.Equal(t, enabled, recovered.Policy.ESPNFinalCutoff)
 	require.Equal(t, state.Windows[len(state.Windows)-1].Query, recovered.Windows[len(recovered.Windows)-1].Query)
 	require.Equal(t, state.RequestsMade, recovered.RequestsMade)
 	require.Equal(t, "uncertain_request", recovered.LastErrorClass)

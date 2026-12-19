@@ -70,6 +70,7 @@ func TestFinalCutoffPinsQueryAtReservation(t *testing.T) {
 // TestFinalCutoffNeedsAllEarlierWindows forbids skipping coverage on any unfinished ordinary status.
 func TestFinalCutoffNeedsAllEarlierWindows(t *testing.T) {
 	base := beforeFinal(t, true)
+	base.Policy.ESPNFinalCutoff = true
 	for _, status := range []discovery.TwitterLiveWindowStatus{discovery.TwitterLiveWindowCapped, discovery.TwitterLiveWindowPending,
 		discovery.TwitterLiveWindowMissed, discovery.TwitterLiveWindowInvalid, discovery.TwitterLiveWindowUnresolved} {
 		t.Run(string(status), func(t *testing.T) {
@@ -85,6 +86,8 @@ func TestFinalCutoffNeedsAllEarlierWindows(t *testing.T) {
 			want := s.ActiveWindow().Query
 			now := s.ActiveWindow().DueAt
 			reserveLivePage(t, &s, now)
+			require.False(t, s.NeedsESPNCheck())
+			require.Error(t, s.ResolveESPNCutoff(true))
 			require.Equal(t, want, s.ActiveWindow().Query)
 			if status == discovery.TwitterLiveWindowPending {
 				s.RecordFailure("unavailable", true, now)
@@ -95,6 +98,41 @@ func TestFinalCutoffNeedsAllEarlierWindows(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestESPNFinalCutoffFreezesEvidence keeps paging and failure retries on the same paid query.
+func TestESPNFinalCutoffFreezesEvidence(t *testing.T) {
+	s := beforeFinal(t, true)
+	s.Policy.ESPNFinalCutoff = true
+	now := s.ActiveWindow().DueAt
+	before := s.Clone()
+	require.False(t, s.NeedsESPNCheck())
+	reserveLivePage(t, &s, now)
+	require.True(t, s.NeedsESPNCheck())
+	require.NoError(t, s.ResolveESPNCutoff(true))
+	lower := s.StartedAt.Truncate(time.Second).Add(6 * time.Minute)
+	want, err := discovery.TwitterLiveQuery(s.BaseQuery, lower, now.Truncate(time.Second))
+	require.NoError(t, err)
+	require.Equal(t, lower, s.ActiveWindow().Lower)
+	require.Equal(t, want, s.ActiveWindow().Query)
+	require.Equal(t, before.Windows[:8], s.Windows[:8])
+	require.NoError(t, s.Validate())
+	require.True(t, discovery.MonotonicTwitterLiveState(before, s))
+	legacy := s.Clone()
+	legacy.Policy.ESPNFinalCutoff = false
+	require.Error(t, legacy.Validate())
+
+	s.RecordFailure("unavailable", true, now)
+	s.Revision++
+	reserveLivePage(t, &s, now.Add(time.Minute))
+	require.False(t, s.NeedsESPNCheck())
+	require.Error(t, s.ResolveESPNCutoff(false))
+	receiveLivePage(t, &s, now.Add(time.Minute), true, "next")
+	acknowledgeLivePage(t, &s, now.Add(time.Minute))
+	reserveLivePage(t, &s, now.Add(time.Minute+time.Second))
+	require.False(t, s.NeedsESPNCheck())
+	require.Equal(t, want, s.ActiveWindow().Query)
+	require.Equal(t, "next", s.ActiveWindow().Cursor)
 }
 
 // TestFinalCutoffPolicyCompatibility leaves older scheduled searches untouched and rejects untested cadence opt-in.
@@ -110,6 +148,16 @@ func TestFinalCutoffPolicyCompatibility(t *testing.T) {
 	p.GuardedFinalCutoff = true
 	require.False(t, p.Equal(s.Policy))
 	require.NoError(t, p.Validate())
+	legacy := p.Clone()
+	raw, err = json.Marshal(legacy)
+	require.NoError(t, err)
+	require.NotContains(t, string(raw), "espn_final_cutoff")
+	p.ESPNFinalCutoff = true
+	require.False(t, p.Equal(legacy))
+	require.NoError(t, p.Validate())
+	p.GuardedFinalCutoff = false
+	require.Error(t, p.Validate())
+	p.GuardedFinalCutoff = true
 	p.ScheduleMinutes = []int{0, 3, 15}
 	require.Error(t, p.Validate())
 }

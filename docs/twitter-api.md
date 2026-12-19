@@ -74,6 +74,12 @@ the last window, to minutes 2–20, if all earlier windows finished paging befor
 the first final reservation. Otherwise it searches the full period. Its chosen
 query stays fixed for retries and cursor pages. Older operations do not upgrade.
 
+**Local, not deployed:** the [ESPN evidence rule](./decisions/2026-12-18-espn-verified-final-twitter-window.md)
+narrows the eligible final range to minutes 6–20 only if this event already
+has a clock-verified 1920×1080 ESPN asset accepted before the final due time.
+Without it, the minute-2 rule stands. Incomplete earlier paging always keeps
+the original floor. The database checks once at reservation, not on each page.
+
 ## Retained version-one collector
 
 **Prior release:** workers ran `eaa142bd` after the
