@@ -1505,7 +1505,7 @@ video pipeline. No fixture state or reader was manually changed.
 ### FF-089 — video-CDN denials still exhaust download retries
 
 - **Status:** `confirmed`
-- **December 18 metadata incident (fix not yet deployed):** 555 candidates
+- **December 18 metadata incident (workers fixed in `69ea627e`):** 555 candidates
   across 25 events recorded the old `geo_restricted` label. Of these, 408
   candidates (322 distinct tweets) belonged to 22 surviving events without
   video. This was a metadata 403, not proof of CDN geography. The
@@ -1513,8 +1513,18 @@ video pipeline. No fixture state or reader was manually changed.
   found allowed MP4s for all 52 distinct native video tweets in five saved
   pages. One of four affected posts yielded a complete 720p download, one
   exceeded the test size limit, one lacked video and one returned CDN 403.
-  Validate new events first. Review targeted reprocessing by known tweet ID
-  separately: terminal rejects are neither transient failures nor new tweets.
+  December 19: batched lookups returned 308 of those 322 tweet IDs, including
+  295 with eligible public MP4s. A targeted recovery selected 380 exact
+  candidate IDs across the 22 events, retaining original outcomes and disabling
+  both discovery sources. Twenty-eight rows without an eligible link stayed
+  closed. All 22 checklists closed, with zero pending rows and zero metadata
+  denials. Of 380 candidates, 273 failed duration/aspect checks, 31 had CDN
+  denials (three explicitly geographic), 31 failed other validation and 45
+  were accepted including duplicates. Six events had public clips; local
+  frame review found two scoring sequences (Laborda and likely Thuram) and
+  [four false placements](#ff-003--candidate-can-pass-without-exact-event-semantic-evidence).
+  Check the first natural search receipt separately: a replay proves
+  the downloader works but does not exercise live page decoding.
 - **Severity:** P2
 - **Evidence:** All 1,149 pre-rollout September `download_error` outcomes
   across 148 events are durably classified `cdn_download/forbidden`.
@@ -2435,6 +2445,15 @@ video pipeline. No fixture state or reader was manually changed.
 
 - **Status:** `confirmed`
 - **Severity:** P1
+- **December 19 FF-089 recovery:** Bayern–Bremen fixture `1650318`,
+  Upamecano 66′. Two posts naming the player supplied the same clockless
+  6.8-second clip. Sampled footage shows a celebration, not the goal.
+  Restoring download access and finding multiple matching posts cannot prove
+  that a clip depicts the scoring play. In contrast, the Laborda 62′ clip
+  in fixture `1650323` showed the correct match, score transition and replays.
+  The same recovery exposed an identical clockless stadium shot at Ortega
+  Conde 55′ and 60′ (`1650322`), and a reaction close-up for Bonny 83′
+  (`1650319`). Count real goal footage separately from successful placement.
 - **November 24 backfill:** [FF-112's replay](./operations/liverpool-united-backfill-2026-11-24.md)
   promoted newer clock-unverified footage while trying to reach Sunday's goal.
   Sampled media confirms a Uruguay talk show, old Newcastle football, Saudi

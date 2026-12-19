@@ -18,6 +18,8 @@ New decisions after the frozen archive:
   — remove the extra metadata dependency without changing candidate identity or validation.
 - [Recover ESPN health from live evidence](./2026-12-17-espn-recovery-uses-live-evidence.md)
   — separate match documents from heartbeats and park failed post-grace readers.
+- [Use Qwen for production OCR](./2026-12-09-qwen-production-ocr.md)
+  — pin the qualified prompt and separate cache epoch; keep worker concurrency unchanged.
 - [ESPN placeholders cannot qualify fixtures](./2026-12-05-espn-placeholder-eligibility.md)
   — require a real tracked side without excluding unresolved opponents or changing competition scope.
 - [Guard the last Twitter search window](./2026-12-03-guard-final-twitter-window.md)

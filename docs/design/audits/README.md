@@ -5,6 +5,8 @@ Every surviving finding must have a stable disposition in
 [`todo.md`](../../todo.md), and any old claim must be verified against current
 code before work begins.
 
+- [Qwen and Gemma scorebug comparison — December 9](./qwen-gemma-clock-comparison-2026-12-09.md)
+  — same-frame OCR, clip verdicts and sequential gateway latency; no production model change.
 - [Control OCR observation-revision handoff — November 25](./control-ocr-observation-revision-handoff-2026-11-25.md)
   — effective-runtime revision ownership, current manual-guard limits,
   replica/request binding and the production activation gate; no Control change.

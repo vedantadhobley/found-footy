@@ -12,12 +12,12 @@ unimplemented acquisition, support and visibility work.
 
 `VISION_REUSE_ENABLED=false` preserves ordinary `ValidateClip` processing.
 Production now sets it to `true` with
-`VISION_REUSE_MODEL_REVISION=gemma-4-12b-fixed-v1`: an explicit local cache
+`VISION_REUSE_MODEL_REVISION=qwen4-35b-a3b-independent-clock-v1`: an explicit local cache
 epoch, not Control's public API schema version or proof of the served runtime.
 The user selected the [fixed-12B policy](./decisions/2026-11-29-ocr-reuse-assumes-fixed-12b.md)
-on November 29: assume `gemma-4-12b` remains unchanged and backlog automatic
-Control revision discovery/request binding. Use the existing manual-epoch path;
-no Control change is a prerequisite for this limited release.
+on November 29. The [Qwen OCR cutover](./decisions/2026-12-09-qwen-production-ocr.md)
+replaced the model, prompt and epoch on December 9. Automatic Control revision
+tracking remains deferred; previously recorded observations keep their provenance.
 
 The [Control-owner handoff](./design/audits/control-ocr-observation-revision-handoff-2026-11-25.md)
 retains the later independent-model-transition design. Same-name runtime changes

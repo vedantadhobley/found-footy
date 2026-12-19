@@ -41,8 +41,8 @@ decision supersedes an older target design).
   — paid live search, OCR reuse, support semantics and singleton visibility;
   historical backfill is deferred. Exact-media OCR reuse is enabled for new
   production operations; code defaults remain off. The
-  [fixed-12B decision](./decisions/2026-11-29-ocr-reuse-assumes-fixed-12b.md)
-  defers automatic Control revision tracking, not exact-input checks or
+  [Qwen production contract](./decisions/2026-12-09-qwen-production-ocr.md)
+  retains manual model-revision tracking, exact-input checks and
   independent event verdicts. Natural cache-hit acceptance is pending. The focused
   [API-native Twitter collection plan](./design/proposals/twitter-live-windows.md)
   specifies frozen windows, overlap, unfinished work and cost/recall acceptance;

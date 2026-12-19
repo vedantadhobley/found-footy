@@ -122,7 +122,7 @@ before the separately approved November 20 binding batch. The command never
 changes source flags, schedules, Compose or loaded environment.
 
 Production routes vision through `http://control-joi.luv` and pins the real
-model ID `gemma-4-12b`. The private `.env` owns the loaded endpoint; the
+model ID `qwen4-35b-a3b` with the [qualified prompt and cache epoch](./decisions/2026-12-09-qwen-production-ocr.md). The private `.env` owns the loaded endpoint; the
 checked `.env.example` records the intended value. The legacy `joi.luv` route
 is an external rollback surface, not a second application configuration. See
 the [Control Joi cutover decision](./decisions/2026-08-25-control-joi-is-production-inference-route.md).

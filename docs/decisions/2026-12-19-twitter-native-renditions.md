@@ -1,5 +1,10 @@
 # Use public Twitter MP4s from search
 
+**Deployed to both production workers as `69ea627e` on December 19.** The
+worker-only rollout preserved the fleet image and all other loaded settings
+except the release tag. Both workers passed health, build identity and queue
+registration checks. No migration or other service replacement was required.
+
 On December 18, successful search pages produced candidates but the
 syndication metadata endpoint returned HTTP 403 even for control posts whose
 public MP4s still downloaded. The old classification asserted geography

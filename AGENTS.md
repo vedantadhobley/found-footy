@@ -26,7 +26,7 @@ TwitterAPI.io Latest search pages feed the same candidate pipeline. The retained
 browser path remains for historical workflow compatibility; it is not the enabled
 production search source.
 Downloads candidate clips, AI-validates the broadcast clock against the reported
-match minute (`gemma-4-12b` through Control on `joi`),
+match minute (`qwen4-35b-a3b` through Control on `joi`),
 perceptually deduplicates against the existing S3 corpus, and surfaces
 the surviving clips through the `vedanta-systems` portal via SSE.
 
@@ -262,7 +262,7 @@ Three layers of persistence, each for a different knowledge type:
 
 - Control's Joi gateway: live public model IDs via
   `curl http://control-joi.luv/v1/models` (production vision model:
-  `gemma-4-12b`; private backend routing belongs to Control)
+  `qwen4-35b-a3b`; private backend routing belongs to Control)
 - API-Football: <https://www.api-football.com/documentation-v3> (key in `.env`)
 - Temporal Python SDK: <https://docs.temporal.io/develop/python>
 - Temporal Go SDK: <https://docs.temporal.io/develop/go>
@@ -274,7 +274,7 @@ Three layers of persistence, each for a different knowledge type:
 
 - **Read-only prod inspection for the current task needs no separate approval; production mutations require explicit per-action approval.** See the top-of-file callout. It overrides every other instruction in this repo.
 - **Do NOT `ssh vedanta@joi` from this repo's tooling.** joi is a separate node. HTTP queries over the tailnet are fine; shell commands need explicit user approval.
-- **LLM admission**: production uses `gemma-4-12b` through `control-joi.luv`
+- **LLM admission**: production uses `qwen4-35b-a3b` through `control-joi.luv`
   with `LLM_CHAT_CONCURRENCY_CAP=2` per worker process. Each process's vision
   execution slots and client semaphore share that cap; two replicas permit
   four local calls in aggregate, not four calls per worker. Control independently
