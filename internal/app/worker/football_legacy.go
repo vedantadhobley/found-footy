@@ -53,6 +53,8 @@ func registerLegacyFootball(reg footballRegistrar, cfg *config.Config, pool *pg.
 		APIFootball: client, FixtureRepo: fixtures, EventRepo: events, Spawner: spawner,
 		ProviderHealth: pg.NewProviderHealthRepo(pool), ProviderMutations: mutations,
 		ActivationWindow: cfg.Workflows.ActivationWindow, TerminalGracePeriod: cfg.Workflows.TerminalGracePeriod,
-		FleetEnabled: browserDiscoveryFleetEnabled(cfg),
+		// Only legacy histories own an event-only warm-up. Explicit discovery
+		// acquires by operation even when this retired poller is selected.
+		FleetEnabled: cfg.TwitterDiscovery.Mode == "" && browserDiscoveryFleetEnabled(cfg),
 	})
 }

@@ -200,6 +200,7 @@ func (s *CandidateReplayStore) PrepareCandidateReplay(
 		) VALUES (
 			$1, 'discovery', $2,
 			jsonb_build_object(
+				'twitter_route', jsonb_build_object('version',1),
 				'discovery_purpose', 'operator',
 				'attempts_completed', $3::int,
 				'suppress_discovery', true,

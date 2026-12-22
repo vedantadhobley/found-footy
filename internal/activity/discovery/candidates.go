@@ -70,7 +70,9 @@ type LoadEventRecoveryStateInput struct {
 	LoadTwitterLiveState bool                                 `json:"load_twitter_live_state,omitempty"`
 	TwitterLivePolicy    *discoverycontract.TwitterLivePolicy `json:"twitter_live_policy,omitempty"`
 	// New histories verify an override against the exact prepared replay row.
-	LoadReplaySearchSource bool `json:"load_replay_search_source,omitempty"`
+	LoadReplaySearchSource     bool                                 `json:"load_replay_search_source,omitempty"`
+	TwitterRoute               *discoverycontract.TwitterRoute      `json:"twitter_route,omitempty"`
+	ExpectedReplaySearchSource discoverycontract.ReplaySearchSource `json:"expected_replay_search_source,omitempty"`
 	// The version marker opts into atomic enabled/disabled policy resolution.
 	LoadObservationState bool                       `json:"load_observation_state,omitempty"`
 	ObservationPolicy    *dvision.ObservationPolicy `json:"observation_policy,omitempty"`
@@ -79,6 +81,7 @@ type LoadEventRecoveryStateInput struct {
 // LoadEventRecoveryStateOutput is the durable progress a replacement
 // EventWorkflow execution restores before it starts children or searches.
 type LoadEventRecoveryStateOutput struct {
+	BrowserSearchEnded  *bool `json:"browser_search_ended,omitempty"`
 	AttemptsCompleted   int
 	UnavailableAttempts int
 	ESPNPollsCompleted  int  `json:"ESPNPollsCompleted,omitempty"`
@@ -91,6 +94,7 @@ type LoadEventRecoveryStateOutput struct {
 	TwitterLive         *discoverycontract.TwitterLiveSearchState `json:"twitter_live,omitempty"`
 	TwitterLivePolicy   *discoverycontract.TwitterLivePolicy      `json:"twitter_live_policy,omitempty"`
 	ReplaySearchSource  discoverycontract.ReplaySearchSource      `json:"replay_search_source,omitempty"`
+	TwitterRoute        *discoverycontract.TwitterRoute           `json:"twitter_route,omitempty"`
 	ObservationPolicy   *dvision.ObservationPolicy                `json:"observation_policy,omitempty"`
 }
 
@@ -109,12 +113,33 @@ func (a *Activities) LoadEventRecoveryState(
 	defer cancel()
 
 	var out LoadEventRecoveryStateOutput
-	if in.LoadTwitterLiveState {
+	if in.TwitterRoute != nil {
+		if in.WorkflowType != "discovery" || !in.LoadTwitterLiveState || !in.LoadTwitterAPIState || !in.LoadReplaySearchSource {
+			return out, fmt.Errorf("explicit Twitter route requires full discovery recovery")
+		}
+		route, policy, suppress, err := a.Pool.ResolveTwitterRoute(callCtx, in.EventID, in.WorkflowID,
+			*in.TwitterRoute, in.TwitterLivePolicy, in.ExpectedReplaySearchSource)
+		if err != nil {
+			return out, fmt.Errorf("resolve Twitter route: %w", err)
+		}
+		out.TwitterRoute, out.TwitterLivePolicy = &route, policy
+		out.SuppressDiscovery = suppress
+		if route.Mode == discoverycontract.TwitterFirefox {
+			ended, err := a.Pool.BrowserSearchEnded(callCtx, discoverycontract.BrowserOwner{EventID: in.EventID, WorkflowID: in.WorkflowID})
+			if err != nil {
+				return out, fmt.Errorf("load browser search state: %w", err)
+			}
+			out.BrowserSearchEnded = &ended
+		}
+	} else if in.LoadTwitterLiveState {
 		policy, err := a.Pool.ResolveTwitterLivePolicy(callCtx, in.EventID, in.WorkflowID, in.TwitterLivePolicy)
 		if err != nil {
 			return out, fmt.Errorf("resolve Twitter live policy: %w", err)
 		}
 		out.TwitterLivePolicy = policy
+	}
+	loadAPI := out.TwitterRoute == nil || out.TwitterRoute.Mode == discoverycontract.TwitterAPI
+	if in.LoadTwitterLiveState && loadAPI {
 		state, err := a.Pool.LoadTwitterLiveSearch(callCtx, in.EventID, in.WorkflowID)
 		if err != nil {
 			return out, fmt.Errorf("load Twitter live recovery state: %w", err)
@@ -128,7 +153,8 @@ func (a *Activities) LoadEventRecoveryState(
 		}
 		out.ObservationPolicy = policy
 	}
-	if in.SearchLookbackMinutes != 0 {
+	if in.SearchLookbackMinutes != 0 && (out.TwitterRoute == nil || out.TwitterRoute.Mode != discoverycontract.TwitterDisabled) &&
+		(out.BrowserSearchEnded == nil || !*out.BrowserSearchEnded) {
 		window, err := a.loadSearchWindow(callCtx, in)
 		if err != nil {
 			return out, err
@@ -136,6 +162,7 @@ func (a *Activities) LoadEventRecoveryState(
 		out.Window = &window
 	}
 	var evidenceJSON []byte
+	var legacySuppression bool
 	var replaySearchSource discoverycontract.ReplaySearchSource
 	if err := a.Pool.QueryRow(callCtx, `
 		SELECT COALESCE((metadata->>'attempts_completed')::int, 0),
@@ -161,13 +188,16 @@ func (a *Activities) LoadEventRecoveryState(
 		&out.AttemptsCompleted,
 		&out.UnavailableAttempts,
 		&out.ESPNPollsCompleted,
-		&out.SuppressDiscovery,
+		&legacySuppression,
 		&out.LastSearchState,
 		&evidenceJSON,
 		&replaySearchSource,
 	); err != nil {
 		return out, fmt.Errorf("discovery.LoadEventRecoveryState: checklist event=%s workflow=%s: %w",
 			in.EventID, in.WorkflowID, err)
+	}
+	if in.TwitterRoute == nil {
+		out.SuppressDiscovery = legacySuppression
 	}
 	if err := json.Unmarshal(evidenceJSON, &out.LastSearchEvidence); err != nil {
 		return out, fmt.Errorf("discovery.LoadEventRecoveryState: search evidence event=%s: %w",
@@ -273,7 +303,7 @@ func (a *Activities) LoadEventRecoveryState(
 	if err := rows.Err(); err != nil {
 		return out, fmt.Errorf("discovery.LoadEventRecoveryState: rows event=%s: %w", in.EventID, err)
 	}
-	if in.LoadTwitterAPIState {
+	if in.LoadTwitterAPIState && loadAPI {
 		state, err := a.Pool.LoadTwitterAPISearch(callCtx, in.EventID, in.WorkflowID)
 		if err != nil {
 			return out, fmt.Errorf("load Twitter API recovery state: %w", err)
@@ -281,6 +311,18 @@ func (a *Activities) LoadEventRecoveryState(
 		out.TwitterAPI = state
 	}
 	return out, nil
+}
+
+// EndBrowserSearchInput fences the end receipt against newer scan progress.
+type EndBrowserSearchInput struct {
+	Owner       discoverycontract.BrowserOwner
+	Attempts    int
+	Unavailable int
+}
+
+// EndBrowserSearch ends browser demand, not discovery or candidate ownership.
+func (a *Activities) EndBrowserSearch(ctx context.Context, in EndBrowserSearchInput) error {
+	return a.Pool.EndBrowserSearch(ctx, in.Owner, in.Attempts, in.Unavailable)
 }
 
 // RecordDiscoveryProgressInput checkpoints usable-search and unavailable-probe
@@ -366,6 +408,7 @@ func (a *Activities) RecordDiscoveryProgress(ctx context.Context, in RecordDisco
 			ELSE '{}'::jsonb
 		END
 		WHERE event_id = $1 AND workflow_type = $2 AND workflow_id = $3
+		  AND NOT (COALESCE(metadata,'{}'::jsonb) ? 'browser_search_ended')
 		  AND ($8::jsonb IS NULL OR
 		       (metadata->'search_window'->>'earliest_tweet_at')::timestamptz =
 		       ($8::jsonb->>'earliest_tweet_at')::timestamptz)

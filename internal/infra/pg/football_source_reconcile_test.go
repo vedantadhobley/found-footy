@@ -89,6 +89,8 @@ func TestNativeSourceReconcileLifecycle(t *testing.T) {
 	var purpose string
 	require.NoError(t, pool.QueryRow(ctx, `SELECT metadata->>'discovery_purpose' FROM event_downstream_workflows WHERE event_id=$1`, first.ID).Scan(&purpose))
 	require.Equal(t, "natural_live", purpose)
+	root := routeMetadata(t, ctx, pool, first.ID, "event-"+first.ID.String())
+	require.JSONEq(t, `{"version":1}`, string(root["twitter_route"]))
 	require.NoError(t, pool.QueryRow(ctx, `SELECT count(*) FROM event_monitor_workflows WHERE event_id=$1`, first.ID).Scan(&votes))
 	require.Zero(t, votes)
 

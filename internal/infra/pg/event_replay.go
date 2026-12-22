@@ -81,6 +81,7 @@ type EventReplayPlan struct {
 	WorkflowID         string                               `json:"workflow_id"`
 	Operation          string                               `json:"operation"`
 	Mode               EventReplayMode                      `json:"mode"`
+	TwitterRoute       *discoverycontract.TwitterRoute      `json:"twitter_route,omitempty"`
 	ExistingCandidates int                                  `json:"existing_candidates"`
 	SelectedCandidates int                                  `json:"selected_candidates"`
 	RetryCandidates    []EventReplayCandidate               `json:"retry_candidates"`
@@ -162,6 +163,7 @@ func (s *EventReplayStore) PrepareEventReplay(
 		attemptsCompleted = 0
 	}
 	metadataFields := map[string]any{
+		"twitter_route":       map[string]int{"version": discoverycontract.TwitterRouteVersion},
 		"discovery_purpose":   event.DiscoveryPurposeOperator,
 		"attempts_completed":  attemptsCompleted,
 		"suppress_discovery":  !in.Mode.Searches(),
@@ -228,6 +230,7 @@ func (s *EventReplayStore) PrepareEventReplay(
 		return EventReplayPlan{}, fmt.Errorf("pg.EventReplayStore.Prepare: commit: %w", err)
 	}
 	plan.AlreadyPrepared = true
+	plan.TwitterRoute = &discoverycontract.TwitterRoute{Version: discoverycontract.TwitterRouteVersion}
 	return plan, nil
 }
 
@@ -391,6 +394,28 @@ func loadEventReplayPlan(
 			return plan, err
 		}
 		plan.SelectedCandidates = selected
+		stateMetadata, err := loadTwitterAPIStateMetadata(ctx, tx, in.EventID, in.WorkflowID, false)
+		if err != nil {
+			return plan, err
+		}
+		route, enrolled, err := twitterPinnedRoute(stateMetadata.root)
+		if err != nil {
+			return plan, err
+		}
+		policy, policyPresent, err := twitterLivePinnedPolicy(stateMetadata.root)
+		if err != nil {
+			return plan, err
+		}
+		evidence, err := twitterRouteAPIEvidence(stateMetadata, policy, policyPresent)
+		if err != nil {
+			return plan, err
+		}
+		if route.Mode != "" && (!policyPresent || !twitterRouteAgrees(route, evidence, policy, !in.Mode.Searches(), in.SearchSource != discoverycontract.ReplaySearchSourceConfigured)) {
+			return plan, ErrTwitterRouteConflict
+		}
+		if route.Mode != "" || (enrolled && evidence == "" && twitterRouteFresh(stateMetadata.root, policyPresent)) {
+			plan.TwitterRoute = &route
+		}
 	}
 
 	if err := tx.QueryRow(ctx, `

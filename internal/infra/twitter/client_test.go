@@ -25,6 +25,37 @@ func newFixture() (*twitter.Instruments, *logging.TestEmitter) {
 	return twitter.RegisterMetrics(metrics.New(), log), log
 }
 
+// TestDedicatedTargetNeverRetriesShared keeps a transport failure in its own session.
+func TestDedicatedTargetNeverRetriesShared(t *testing.T) {
+	var shared atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		shared.Add(1)
+		http.Error(w, "unexpected fallback", http.StatusBadGateway)
+	}))
+	defer srv.Close()
+	ins, _ := newFixture()
+	client, err := twitter.NewClient(config.TwitterConfig{BaseURL: srv.URL, SearchTimeout: time.Second}, ins)
+	if err != nil {
+		t.Fatal(err)
+	}
+	event := mockTwitter(t, twitter.SearchResponse{})
+	event.Close()
+	for _, addr := range []string{"", srv.URL, event.URL} {
+		if _, err := client.Search(t.Context(), addr, twitter.SearchRequest{
+			Query: "goal", RequireEventTarget: true,
+		}); err == nil {
+			t.Fatalf("accepted unavailable or shared target %q", addr)
+		}
+	}
+	if shared.Load() != 0 {
+		t.Fatal("explicit search reached shared service")
+	}
+	_, _ = client.Search(t.Context(), event.URL, twitter.SearchRequest{Query: "goal"})
+	if shared.Load() != 1 {
+		t.Fatal("legacy fallback changed")
+	}
+}
+
 // mockTwitter stands up a minimal /search server.
 func mockTwitter(t *testing.T, searchResp twitter.SearchResponse) *httptest.Server {
 	t.Helper()

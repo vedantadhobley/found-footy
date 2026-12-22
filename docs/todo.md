@@ -348,13 +348,44 @@ the current branch.
 
 ### FF-109 — restore broad video discovery after X search suspension
 
+- **December 22 — [fleet capacity](./decisions/2026-12-22-firefox-capacity.md)
+  fixed locally; not deployed.** Shared admission and memory checks now
+  cover both cases below. Verify all provisioning callers use the same
+  database, network and limits before activation.
+
+- **December 22 — initial offline runtime checks.**
+  The [isolated browser check](./testing.md#ff-109-offline-runtime-check)
+  verified the two browser roles and closed-account behavior. With one
+  test slot, both stopped-owner resumption and two
+  concurrent workers reached two running instances in synthetic tests.
+  No real session, source enablement or production deployment.
+
+- **December 22 — [route selection](./decisions/2026-12-22-discovery-route.md)
+  implemented locally, not deployed.** Explicit X-off keeps ESPN and candidate
+  recovery. Firefox retains the local FF-091 floor and guarded seen-stop;
+  neither API query ranges nor its cadence transfer. [Browser lifecycle](./decisions/2026-12-22-browser-search-ownership.md)
+  is operation-scoped in source. [Shared refusal handling and session ownership](./decisions/2026-12-22-browser-account-stop.md)
+  are now implemented offline. Before activation: confirm permission, provision
+  and verify the shared stop across both environments and maintenance, capacity,
+  image compatibility and the [staged rollout gates](./design/proposals/discovery-route-and-browser-ownership.md#acceptance-and-rollout).
+
+- **December 21 — browser review, no enablement.** Leave the alternate API
+  trial on hold. Manual login and fresh visible posts do not establish usable
+  media delivery or permission for automation. See the [offline results and
+  routing risks](./twitter-service.md#browser-readiness-review).
+  Prioritize an explicit X-off selection for new work, excluding browser
+  provisioning and maintenance while preserving ESPN and recorded workflows.
+  Remove ambiguous cross-session transport retries and stop shared-account
+  traffic on restrictions before considering any authorized browser trial.
+
 - **December 19 — blocked, P1.** TwitterAPI.io returned HTTP 410 across
   search, lookup and account endpoints. The first 80 affected natural
   operations returned no X candidates. ESPN remained independent. The
   [vendor binding and SocialData adapter](./twitter-api.md#vendor-selection)
   passed offline decoder and provider isolation checks; not deployed.
-  Next: bounded, separately approved live acceptance of current credentials,
-  query bounds, paging, terminal cursor, media and charges before any switch.
+  December 19's six-call live trial failed: one empty page, five HTTP 500s.
+  If revisited: compare plain Latest against the video filter and Unix bounds, then
+  verify paging, terminal cursor, media and charges before any switch.
 
 - **Natural acceptance:** Deniz Gül's 77′ goal completed on November 24 with
   [44 provider requests, 666 unique candidates and five public clips](./operations/first-natural-api-goal-2026-11-24.md).
@@ -366,10 +397,11 @@ the current branch.
 - **December 19 Firefox audit (source only):** The same account is intentional;
   [dev session isolation](./decisions/2026-12-19-isolate-dev-browser-sessions.md)
   prevents cross-environment writes. Terminal failures now reach the supervisor.
-  No account migrated or source enabled. Before any authorized browser trial,
-  restrict the noVNC web surface to the operator, verify fresh mounts and
-  address the metadata failure in FF-089. Keep the retired session out of tests
-  and deployments.
+  [Private dev login and dispatch checks](./decisions/2026-12-19-verify-browser-dispatch.md)
+  passed offline checks. No account migrated or source enabled. Before any
+  authorized trial, verify fresh dev mounts and address the metadata failure
+  in FF-089. Production display access still needs separate review. Keep the
+  retired session out of tests and deployments.
 - **Paid pacing follow-up:** verified purchase and approved
   [worker-only rollout](./operations/twitterapi-paid-pacing-rollout-2026-11-24.md)
   completed at 18:04:24 UTC with worker `de256d0d`. The later

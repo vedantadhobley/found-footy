@@ -11,6 +11,7 @@ import (
 
 	"go.temporal.io/sdk/temporal"
 
+	discoverycontract "github.com/vedantadhobley/found-footy/internal/contract/discovery"
 	twittercontract "github.com/vedantadhobley/found-footy/internal/contract/twittersearch"
 	twitterinfra "github.com/vedantadhobley/found-footy/internal/infra/twitter"
 )
@@ -25,6 +26,7 @@ type twitterClient interface {
 // Activities retains the static Twitter client for browser-mode histories.
 type Activities struct {
 	Twitter           twitterClient
+	TwitterMode       discoverycontract.TwitterMode
 	TwitterAPIEnabled bool
 }
 
@@ -62,6 +64,9 @@ func (a *Activities) RunTwitterMaintenance(
 ) (RunTwitterMaintenanceOutput, error) {
 	// An existing create-only schedule may outlive a discovery source change.
 	// Keep the activity registered but stop before authentication or DOM work.
+	if a.TwitterMode != "" && a.TwitterMode != discoverycontract.TwitterFirefox {
+		return RunTwitterMaintenanceOutput{Skipped: true, StopReason: "twitter_discovery_" + string(a.TwitterMode)}, nil
+	}
 	if a.TwitterAPIEnabled {
 		return RunTwitterMaintenanceOutput{Skipped: true, StopReason: "twitterapi_enabled"}, nil
 	}
@@ -69,6 +74,11 @@ func (a *Activities) RunTwitterMaintenance(
 		return RunTwitterMaintenanceOutput{}, fmt.Errorf("twitter maintenance: client not wired")
 	}
 	if err := a.Twitter.Verify(ctx); err != nil {
+		if errors.Is(err, twitterinfra.ErrAccountStopped) {
+			out := RunTwitterMaintenanceOutput{StopReason: "account_stopped", ResultState: twittercontract.ResultUpstreamError,
+				Evidence: twittercontract.SearchEvidence{AccountStopped: true}}
+			return out, canaryFailure(out, "twitter maintenance: account stopped", err)
+		}
 		return RunTwitterMaintenanceOutput{}, fmt.Errorf("twitter maintenance: verify: %w", err)
 	}
 	resp, err := a.Twitter.Search(ctx, "", twitterinfra.SearchRequest{

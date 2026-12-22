@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
+	"github.com/vedantadhobley/found-footy/internal/contract/discovery"
 	"github.com/vedantadhobley/found-footy/internal/infra/firefoxfleet"
 )
 
@@ -15,6 +16,11 @@ import (
 type failingLeaseSource struct {
 	err    error
 	called bool
+}
+
+// BrowserDemand must not be reached if the initial inventory failed.
+func (*failingLeaseSource) BrowserDemand(context.Context, discovery.BrowserOwner) (bool, error) {
+	panic("unexpected browser demand check")
 }
 
 // ListLiveFleetEventIDs exposes a controlled failure without a database or daemon.

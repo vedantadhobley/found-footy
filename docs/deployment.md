@@ -610,8 +610,8 @@ All production schedule changes require separate explicit approval.
 **TwitterMaintenanceWorkflow — browser compatibility.** The retained schedule
 `twitter-maintenance-scheduled` has default cron `17 */6 * * *`, configured by
 `WORKFLOWS_TWITTER_MAINTENANCE_CRON`, overlap `SKIP` and one activity attempt.
-With `TWITTERAPI_IO_ENABLED=true`, startup creates no new maintenance schedule;
-existing runs return `Skipped=true`, `StopReason=twitterapi_enabled` before any
+With legacy API selection or [explicit disabled/API selection](./decisions/2026-12-22-discovery-route.md),
+startup creates no new maintenance schedule; existing runs skip before any
 authentication or DOM work. In browser mode only, it verifies and refreshes
 cookies through static `TWITTER_SERVICE_URL`, then checks live-search evidence.
 See the [maintenance ledger](./orchestration/twitter-maintenance.md).

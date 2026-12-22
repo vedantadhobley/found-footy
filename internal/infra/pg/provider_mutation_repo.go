@@ -757,8 +757,8 @@ func registerPresenceTx(ctx context.Context, tx pgx.Tx, workflowID string, op pr
 		return false, err
 	}
 	workflow := fmt.Sprintf("event-%s", op.EventID)
-	if _, err := tx.Exec(ctx, `INSERT INTO event_downstream_workflows(event_id,workflow_type,workflow_id)
-		VALUES ($1,'discovery',$2) ON CONFLICT DO NOTHING`, op.EventID, workflow); err != nil {
+	if _, err := tx.Exec(ctx, `INSERT INTO event_downstream_workflows(event_id,workflow_type,workflow_id,metadata)
+		VALUES ($1,'discovery',$2,'{"twitter_route":{"version":1}}'::jsonb) ON CONFLICT DO NOTHING`, op.EventID, workflow); err != nil {
 		return false, err
 	}
 	return flipped, nil

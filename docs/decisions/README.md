@@ -18,10 +18,16 @@ New decisions after the frozen archive:
   — coordinate fresh starts and restarts across workers using the same database.
 - [Share one headless account stop, isolate session writers](./2026-12-22-browser-account-stop.md)
   — stop searches and maintenance on refusal; prevent stale session publication.
+- [Release the operation's browser at search end](./2026-12-22-browser-search-ownership.md)
+  — separate Firefox demand from candidate draining and protect successor instances.
+- [Pin the discovery route per operation](./2026-12-22-discovery-route.md)
+  — separate X source selection from fleet capability and keep ESPN independent.
 - [Revalidate expired ESPN finals](./2026-12-21-espn-terminal-revalidation.md)
   — let a fresh, matching terminal inventory restore eligibility for normal completion.
 - [Retain eligible public MP4s in browser results](./2026-12-19-browser-public-renditions.md)
   — reuse the direct-file path without changing tweet identity or paid receipt policy.
+- [Verify browser targets and restrict the dev display](./2026-12-19-verify-browser-dispatch.md)
+  — check the session at dispatch and move dev noVNC behind an operator tunnel.
 - [Isolate dev browser sessions](./2026-12-19-isolate-dev-browser-sessions.md)
   — separate the dev snapshot and login profile; refuse stale fleet mounts.
 - [Pin the X search vendor per live operation](./2026-12-19-pin-twitter-search-vendor.md)

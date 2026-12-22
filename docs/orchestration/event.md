@@ -3,6 +3,16 @@
 Current behavior for per-event discovery and video processing. See the
 [orchestration index](./README.md) for the complete workflow map.
 
+The [explicit X route](../decisions/2026-12-22-discovery-route.md) is local,
+not deployed. A non-null config route records `ff-109-twitter-route-v1`;
+`LoadEventRecoveryState` binds or restores the checklist route and policy
+before X query construction, window initialization and candidate intake.
+An absent or contradictory recovery result fails closed. Older config
+responses retain alias lookup before recovery and the original command order.
+Disabled X requires no aliases or time window. It still restores candidates,
+runs enabled ESPN and joins intake once. Candidate-only replays skip both
+producers. Neither skip consumes an unavailable-search attempt.
+
 The [incremental API collector](../twitter-api.md#incremental-collector--enabled-for-new-natural-events)
 adds a versioned natural-event producer with frozen recent queries and one
 final catch-up. Existing histories/operator work stay v1. Both producers share
@@ -607,13 +617,32 @@ first terminalizes pending candidates, then closes the checklist as
 `event_removed`; asynchronous Temporal cancellation is resource cleanup, not
 the database correctness boundary.
 
-**Per-event Firefox fleet binding (#160, gated on `FleetEnabled`; live in prod).**
+**Operation-owned Firefox (FF-109, local only).** The
+[browser ownership decision](../decisions/2026-12-22-browser-search-ownership.md)
+applies to explicit Firefox histories with `ff-109-browser-ownership-v1`.
+After recovery the producer acquires its event/workflow target only if
+there is more search work. Every dispatch checks the pinned Docker ID.
+The producer retains Firefox's local time filter and seen-post stop;
+it does not send API time ranges. Login or a recorded timeline 401, 403
+or 429 ends that operation's search, not the independent ESPN producer.
+
+`EndBrowserSearch` checks the last persisted scan counters and records
+`browser_search_ended` in the pending checklist metadata. Release follows
+that write without waiting for downloads, vision or uploads. Recovery can
+still drain those candidates without acquiring Firefox again. Cancellation
+requests bounded cleanup; the reaper retries cleanup when demand ends.
+Only normal checklist finalization publishes completion.
+
+**Legacy per-event Firefox fleet binding (#160, browser histories only).**
 When `GetDiscoveryConfig` returns `FleetEnabled=true`, the producer derives
 `instanceAddr := fleetactivity.InstanceAddr(EventID)` — a pure function of the
 event ID, no registry lookup — and threads it through every
-`SearchTweetsInput.InstanceAddr`, so this event's searches hit its own dedicated
-Firefox (provisioned back at debounce count=1). Empty when disabled → searches
-fall back to the shared twitter service. `finalizeEvent` calls
+`SearchTweetsInput.InstanceAddr`. On each attempt, the activity verifies the
+recorded address, running container, event/scope labels, network attachment
+and configured session mount before calling the full scoped container name.
+Verification failure cannot fall back to static Twitter. Only legacy requests
+allow an empty address or transport retry against the shared service. An
+explicit Firefox pin requires a verified event target. `finalizeEvent` calls
 `ReleaseFirefox(EventID)` on normal completion when `FleetEnabled`, the
 happy-path teardown; the monitor's Step 4.5 release covers an event that never
 reaches finalize (decay/VAR cancellation). Both are idempotent.

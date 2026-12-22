@@ -19,6 +19,7 @@ type twitterSources map[discoverycontract.TwitterProvider]discoveryactivity.Twit
 // Client construction never makes a request or grants permission to search.
 func newTwitterSources(deps *bootstrap.Deps) (twitterSources, error) {
 	cfg := deps.Cfg.TwitterAPI
+	cfg.Enabled = deps.Cfg.TwitterAPIEnabled()
 	if !cfg.Enabled && cfg.APIKey == "" && cfg.SocialDataKey == "" {
 		return nil, nil
 	}
@@ -50,18 +51,32 @@ func newTwitterSources(deps *bootstrap.Deps) (twitterSources, error) {
 // configureTwitterDiscovery keeps source selection in recorded workflow config,
 // not in the historical SearchTweets activity's implementation.
 func configureTwitterDiscovery(acts *discoveryactivity.Activities, cfg *config.Config, browser *twitter.Client, sources twitterSources) error {
+	acts.TwitterRoute = nil
+	if mode := cfg.TwitterDiscovery.Mode; mode != "" {
+		route := discoverycontract.TwitterRoute{Version: discoverycontract.TwitterRouteVersion, Mode: mode}
+		if mode == discoverycontract.TwitterAPI {
+			route.Provider = cfg.TwitterAPI.Provider.Effective()
+		}
+		if err := route.Validate(); err != nil {
+			return fmt.Errorf("configure Twitter discovery route: %w", err)
+		}
+		if mode == discoverycontract.TwitterFirefox && !cfg.FirefoxFleet.Enabled {
+			return fmt.Errorf("configure Twitter discovery route: Firefox requires fleet capability")
+		}
+		acts.TwitterRoute = &route
+	}
 	// Concrete nil pointers must not turn interface fields into non-nil sources.
 	if browser != nil {
 		acts.Twitter = browser
 	}
 	acts.TwitterSources = sources
-	acts.TwitterAPIEnabled = cfg.TwitterAPI.Enabled
+	acts.TwitterAPIEnabled = cfg.TwitterAPIEnabled()
 	acts.TwitterAPIMaxPages = cfg.TwitterAPI.MaxPages
 	acts.TwitterAPIMaxPageAttempts = cfg.TwitterAPI.MaxPageAttempts
 	acts.TwitterAPIRequestTimeout = cfg.TwitterAPI.RequestTimeout
 	acts.TwitterAPIInterval = cfg.TwitterAPI.MinRequestInterval
 	acts.TwitterLivePolicy = nil
-	if cfg.TwitterAPI.LiveWindowsEnabled {
+	if cfg.TwitterAPIEnabled() && cfg.TwitterAPI.LiveWindowsEnabled {
 		interval := cfg.TwitterAPI.LiveInterval()
 		policy := discoverycontract.DefaultTwitterLivePolicy(interval, cfg.TwitterAPI.RequestTimeout)
 		if len(cfg.TwitterAPI.LiveSearchMinutes) > 0 {
@@ -85,8 +100,8 @@ func configureTwitterDiscovery(acts *discoveryactivity.Activities, cfg *config.C
 	return nil
 }
 
-// browserDiscoveryFleetEnabled suppresses new provisioning in API mode while
-// leaving the configured fleet adapter available for recorded legacy cleanup.
+// browserDiscoveryFleetEnabled suppresses new provisioning outside Firefox
+// mode while retaining the configured fleet adapter for recorded cleanup.
 func browserDiscoveryFleetEnabled(cfg *config.Config) bool {
-	return cfg.FirefoxFleet.Enabled && !cfg.TwitterAPI.Enabled
+	return cfg.FirefoxFleet.Enabled && cfg.BrowserDiscoveryEnabled()
 }

@@ -64,20 +64,40 @@ func TestEventReplayOptionsPreserveIdentityAndDefaultShape(t *testing.T) {
 	require.Equal(t, discoverycontract.ReplaySearchSourceConfigured, legacyRetry.request.SearchSource)
 }
 
-// TestReplayNeedsFirefoxUsesPreparedSource never warms Firefox for an explicitly prepared API replay.
+// TestReplayNeedsFirefoxUsesPreparedSource separates cleanup capability from search ownership.
 func TestReplayNeedsFirefoxUsesPreparedSource(t *testing.T) {
+	const (
+		disabled = discoverycontract.TwitterDisabled
+		api      = discoverycontract.TwitterAPI
+		firefox  = discoverycontract.TwitterFirefox
+	)
+	enrolled := &discoverycontract.TwitterRoute{Version: 1}
 	for _, tc := range []struct {
-		enabled bool
-		source  discoverycontract.ReplaySearchSource
-		want    bool
+		name       string
+		mode       pg.EventReplayMode
+		configured discoverycontract.TwitterMode
+		pin        *discoverycontract.TwitterRoute
+		override   discoverycontract.ReplaySearchSource
+		want       bool
 	}{
-		{enabled: false, source: discoverycontract.ReplaySearchSourceConfigured, want: false},
-		{enabled: true, source: discoverycontract.ReplaySearchSourceConfigured, want: true},
-		{enabled: false, source: discoverycontract.ReplaySearchSourceTwitterAPI, want: false},
-		{enabled: true, source: discoverycontract.ReplaySearchSourceTwitterAPI, want: false},
-		{enabled: true, source: discoverycontract.ReplaySearchSource("invalid"), want: false},
+		{"legacy browser", pg.EventReplayRecover, "", nil, "", true},
+		{"unproven legacy", pg.EventReplayRecover, firefox, nil, "", false},
+		{"new browser", pg.EventReplayFreshSearch, firefox, enrolled, "", false},
+		{"api", pg.EventReplayRecover, api, enrolled, "", false},
+		{"off", pg.EventReplayRecover, disabled, enrolled, "", false},
+		{"candidates", pg.EventReplayRetryTransient, firefox, enrolled, "", false},
+		{"override", pg.EventReplayRecover, firefox, enrolled, discoverycontract.ReplaySearchSourceTwitterAPI, false},
+		{"invalid", pg.EventReplayRecover, firefox, enrolled, "invalid", false},
+		{"saved off", pg.EventReplayRecover, firefox, &discoverycontract.TwitterRoute{Version: 1, Mode: disabled}, "", false},
+		{"saved api", pg.EventReplayRecover, firefox, &discoverycontract.TwitterRoute{Version: 1, Mode: api, Provider: discoverycontract.TwitterProviderIO}, "", false},
+		{"saved browser", pg.EventReplayRecover, api, &discoverycontract.TwitterRoute{Version: 1, Mode: firefox}, "", false},
 	} {
-		require.Equal(t, tc.want, replayNeedsFirefox(tc.enabled, tc.source))
+		t.Run(tc.name, func(t *testing.T) {
+			plan := pg.EventReplayPlan{Mode: tc.mode, TwitterRoute: tc.pin}
+			plan.Input.ReplaySearchSource = tc.override
+			require.Equal(t, tc.want, replayNeedsFirefox(true, tc.configured, plan))
+			require.False(t, replayNeedsFirefox(false, tc.configured, plan))
+		})
 	}
 }
 

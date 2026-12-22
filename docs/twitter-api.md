@@ -2,6 +2,12 @@
 
 ## Vendor selection
 
+The [route selector](./decisions/2026-12-22-discovery-route.md) is local,
+not deployed. `TWITTER_DISCOVERY_SOURCE=api` selects API acquisition, not
+a vendor. A supplied legacy enable flag must agree. With the selector unset,
+the older switches below still select the route. Keep credentials for
+in-flight API work even if new searches are disabled.
+
 **December 19:** production is still configured for TwitterAPI.io, which
 returned HTTP 410 and announced discontinuation. The replacement below is
 implemented locally, not deployed. Older rollout and pricing evidence below
@@ -21,6 +27,19 @@ policy, not current defaults. Keep old keys through drain. If a pinned client
 is missing or its account changed, restore the original configuration before
 resuming; an ownership/configuration error can leave the workflow pending.
 V1 and operator searches cannot use SocialData. No schema or UI changes.
+
+**December 19 live trial: failed.** Six isolated Latest requests used the
+worker client and Unix bounds with `filter:native_video`. Raphinha 1′ full
+catch-up returned HTTP 200, zero tweets and explicit null cursor. Raphinha 5′
+and Woltemade 42′ initial windows each returned HTTP 500 twice, including
+the identical retry. A deliberately empty control using the same operators
+also returned 500. No pagination, downloads, OCR, publication or production
+changes occurred. Returned-item count was zero; billing was not measured.
+The [search contract](https://docs.socialdata.tools/reference/get-search-results/)
+documents both time operators and distinguishes server errors from empty
+results. No plain-keyword control ran, so this does not distinguish upstream
+availability from operator-specific failures. Compare plain Latest, video
+filter and bounded queries before another acceptance attempt.
 
 Acceptance before enabling:
 
@@ -342,10 +361,12 @@ the existing finite request allowance still applies without refunds.
 
 ## Configuration and history compatibility
 
-These worker-only settings are recorded in [`.env.example`](../.env.example):
+The worker and replay CLI share the first two settings in
+[`.env.example`](../.env.example). Only workers need the vendor settings:
 
 ```dotenv
-TWITTERAPI_IO_ENABLED=false
+TWITTER_DISCOVERY_SOURCE=disabled
+TWITTERAPI_IO_ENABLED=
 TWITTERAPI_IO_LIVE_WINDOWS_ENABLED=false
 TWITTER_SEARCH_PROVIDER=twitterapi_io
 SOCIALDATA_API_KEY=
@@ -357,8 +378,9 @@ TWITTERAPI_IO_MAX_PAGES=10
 TWITTERAPI_IO_MAX_PAGE_ATTEMPTS=3
 ```
 
-The checked template and code default remain off. The separately approved
-private production override is `TWITTERAPI_IO_ENABLED=true` on both workers.
+The checked template disables X. **Omitting the selector does not disable X**:
+it restores the legacy API/browser choice. The previously approved production
+override is `TWITTERAPI_IO_ENABLED=true` on both workers.
 
 Failure retries start at one second and double within the existing page retry
 burst, independently of this admission interval, capped by normal scan spacing.

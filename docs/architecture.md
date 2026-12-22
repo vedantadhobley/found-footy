@@ -20,7 +20,13 @@ references, optional ESPN intake and source-aware resolution inside existing
 discovery/video packages. ESPN media is enabled in production; the code default
 remains off. No new service, workflow type or public endpoint is introduced.
 
-FF-109's [X search](./twitter-api.md) pins one API vendor per natural live
+FF-109's [explicit discovery route](./decisions/2026-12-22-discovery-route.md)
+adds a per-operation checklist pin in source, not yet deployed. Worker
+configuration chooses a default; PostgreSQL binds the selection and the live
+policy atomically. EventWorkflow restores them before dispatch. No other
+producer needs to implement the API paging protocol.
+
+The [X search](./twitter-api.md) pins one API vendor per natural live
 operation. Production still selects the discontinued TwitterAPI.io service;
 SocialData support is not deployed. `internal/infra/twitterapi` maps each
 vendor's explicit Latest response to the same page. Postgres shares per-account admission/

@@ -14,16 +14,22 @@ and search DOM every six hours without keeping event browsers warm.
 - Browser-mode target: static `TWITTER_SERVICE_URL`; no fleet provision or release
 - Activity attempts: one; the next schedule tick is the next automatic attempt
 
-Worker startup creates the schedule idempotently only when
-`TWITTERAPI_IO_ENABLED=false`. API mode installs no new schedule and does not
-pause or delete an existing one. A retained execution returns `Skipped=true`
-with `StopReason=twitterapi_enabled` before contacting the browser. This is a
-successful no-op, not authentication or DOM-health evidence.
+Worker startup creates the schedule idempotently only for browser discovery.
+The [new selector](../decisions/2026-12-22-discovery-route.md) leaves existing
+schedules intact. In explicit disabled or API mode, the activity returns
+`Skipped=true` with `twitter_discovery_disabled` or `twitter_discovery_api`
+before contacting the browser. With the selector omitted, legacy API mode
+retains `twitterapi_enabled`. A skip is not authentication or DOM-health evidence.
 
 An existing definition is not reconciled when configuration changes; FF-009
 owns that shared schedule-control defect.
 
 ## Execution contract
+
+The local [shared stop](../decisions/2026-12-22-browser-account-stop.md)
+applies to both calls. A locked verification produces a non-retrying
+canary failure before search. A refusal between calls blocks search at
+the static service. Neither the next schedule tick nor login resets the stop.
 
 In browser mode, the workflow calls `RunTwitterMaintenance` with stable defaults:
 

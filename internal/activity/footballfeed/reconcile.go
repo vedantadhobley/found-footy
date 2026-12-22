@@ -55,6 +55,7 @@ type ReconcileActivities struct {
 	Spawner      monitor.DownstreamSpawner
 	Options      pg.NativeReconcileOptions
 	FleetEnabled bool
+	OwnedBrowser bool
 }
 
 // ReconcileFootballFeedInput identifies the durable authority and intended
@@ -80,9 +81,12 @@ type ReconcileFootballFeedOutput struct {
 	PublicChanged    bool
 	RetryNotBefore   *time.Time
 	AccessRefused    bool
-	FleetEnabled     bool
-	Publication      *feedcontract.Publication
-	Health           *pg.NativeHealthDecision
+	// The recorded result selects exactly one protocol. Older histories use
+	// FleetEnabled; older workers must not warm a legacy browser for new work.
+	FleetEnabled bool
+	OwnedBrowser bool `json:"owned_browser,omitempty"`
+	Publication  *feedcontract.Publication
+	Health       *pg.NativeHealthDecision
 }
 
 // ReconcileFootballFeed checks authority/processing state even during source
@@ -90,7 +94,10 @@ type ReconcileFootballFeedOutput struct {
 // race returns current controls; only a missing authority or inactive fixture
 // stops the owner. SQL/infra failures remain retryable activity errors.
 func (a *ReconcileActivities) ReconcileFootballFeed(ctx context.Context, in ReconcileFootballFeedInput) (ReconcileFootballFeedOutput, error) {
-	out := ReconcileFootballFeedOutput{FleetEnabled: a.FleetEnabled}
+	out := ReconcileFootballFeedOutput{
+		FleetEnabled: a.FleetEnabled && !a.OwnedBrowser,
+		OwnedBrowser: a.FleetEnabled && a.OwnedBrowser,
+	}
 	if !in.Authority.ValidBinding() || in.Authority.Match.Source != football.SourceESPN || in.Authority.Epoch < 1 || in.SessionID == uuid.Nil {
 		return out, football.ErrSourceConflict
 	}

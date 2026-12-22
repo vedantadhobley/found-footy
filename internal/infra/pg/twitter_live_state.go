@@ -39,6 +39,12 @@ func (p *Pool) ResolveTwitterLivePolicy(ctx context.Context, eventID uuid.UUID, 
 	if !metadata.pending {
 		return nil, ErrTwitterAPIStateConflict
 	}
+	// Old-history recovery must not infer a browser/API choice from the null
+	// policy of an explicitly disabled or Firefox-bound operation.
+	route, _, err := twitterPinnedRoute(metadata.root)
+	if err != nil || route.Mode != "" {
+		return nil, ErrTwitterRouteConflict
+	}
 	pinned, present, err := twitterLivePinnedPolicy(metadata.root)
 	if err != nil {
 		return nil, err
@@ -146,6 +152,10 @@ func (p *Pool) StartTwitterLiveSearch(ctx context.Context, eventID uuid.UUID, wo
 	}
 	if !metadata.pending || metadata.state != nil {
 		return zero, ErrTwitterAPIStateConflict
+	}
+	route, _, err := twitterPinnedRoute(metadata.root)
+	if err != nil || (route.Mode != "" && (route.Mode != discoverycontract.TwitterAPI || route.Provider != initial.Policy.Provider.Effective())) {
+		return zero, ErrTwitterRouteConflict
 	}
 	if err := validateTwitterLivePinnedPolicy(metadata); err != nil {
 		return zero, err

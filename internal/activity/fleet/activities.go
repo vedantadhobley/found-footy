@@ -4,11 +4,8 @@
 // monitor (provision at debounce count=1, release on pre-trigger decay)
 // and the EventWorkflow (release on finish) + #172 VAR cancel-cleanup.
 //
-// A nil Fleet means the per-event-instance path is disabled
-// (FIREFOXFLEET_ENABLED=false): every activity becomes a safe no-op that
-// returns an empty address, so callers transparently fall back to the
-// single shared twitter service. This lets the fleet ship dark and flip
-// on once verified.
+// Legacy activities tolerate a disabled fleet. Operation-scoped acquisition
+// requires a dedicated target and never authorizes shared browser dispatch.
 package fleet
 
 import (
@@ -18,6 +15,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/vedantadhobley/found-footy/internal/contract/discovery"
 	"github.com/vedantadhobley/found-footy/internal/infra/firefoxfleet"
 )
 
@@ -25,14 +23,16 @@ import (
 // instance — the reaper's "keep" set. Satisfied by *pg.EventRepo.
 type liveEventsLister interface {
 	ListLiveFleetEventIDs(ctx context.Context) ([]uuid.UUID, error)
+	BrowserDemand(context.Context, discovery.BrowserOwner) (bool, error)
 }
 
 // Activities bundles the fleet dependency. Constructed at worker startup;
 // Fleet is nil when the fleet is disabled. LiveEvents backs the reaper (nil
 // when the fleet is off → ReapOrphanedFirefox no-ops).
 type Activities struct {
-	Fleet      *firefoxfleet.Fleet
-	LiveEvents liveEventsLister
+	Fleet       *firefoxfleet.Fleet
+	LiveEvents  liveEventsLister
+	SearchEnded func(context.Context, discovery.BrowserOwner) (bool, error)
 }
 
 // InstanceAddr re-exports firefoxfleet.InstanceAddr — the deterministic,
@@ -45,7 +45,9 @@ func InstanceAddr(eventID uuid.UUID) string {
 
 // ProvisionFirefoxInput identifies the event whose instance to warm.
 type ProvisionFirefoxInput struct {
-	EventID uuid.UUID
+	EventID    uuid.UUID
+	WorkflowID string `json:"workflow_id,omitempty"`
+	Warmup     bool   `json:"warmup,omitempty"`
 }
 
 // ProvisionFirefoxOutput carries the instance address. Empty when the
@@ -53,7 +55,8 @@ type ProvisionFirefoxInput struct {
 // firefoxfleet.InstanceAddr, so an empty return just means "use the
 // shared service."
 type ProvisionFirefoxOutput struct {
-	Address string
+	Address     string
+	ContainerID string `json:"container_id,omitempty"`
 }
 
 // ProvisionFirefox ensures a running instance for the event and returns its
@@ -61,6 +64,32 @@ type ProvisionFirefoxOutput struct {
 // (safe under Temporal retry): a live instance returns the same address, while
 // a stopped instance must restart successfully.
 func (a *Activities) ProvisionFirefox(ctx context.Context, in ProvisionFirefoxInput) (ProvisionFirefoxOutput, error) {
+	if in.WorkflowID != "" || in.Warmup {
+		if a.Fleet == nil || a.LiveEvents == nil {
+			return ProvisionFirefoxOutput{}, fmt.Errorf("fleet.ProvisionFirefox: missing owned browser dependencies")
+		}
+		owner := discovery.BrowserOwner{EventID: in.EventID, WorkflowID: in.WorkflowID}
+		if err := owner.Validate(); err != nil {
+			return ProvisionFirefoxOutput{}, err
+		}
+		if in.Warmup {
+			if owner != discovery.NaturalBrowserOwner(in.EventID) {
+				return ProvisionFirefoxOutput{}, fmt.Errorf("fleet.ProvisionFirefox: invalid warmup owner")
+			}
+		} else {
+			if a.SearchEnded == nil {
+				return ProvisionFirefoxOutput{}, fmt.Errorf("fleet.ProvisionFirefox: missing search guard")
+			}
+			ended, err := a.SearchEnded(ctx, owner)
+			if err != nil {
+				return ProvisionFirefoxOutput{}, err
+			}
+			if ended {
+				return ProvisionFirefoxOutput{}, fmt.Errorf("fleet.ProvisionFirefox: search already ended")
+			}
+		}
+		return provisionOwned(ctx, a.Fleet, owner, a.LiveEvents.BrowserDemand)
+	}
 	if a.Fleet == nil {
 		return ProvisionFirefoxOutput{}, nil
 	}
@@ -73,13 +102,29 @@ func (a *Activities) ProvisionFirefox(ctx context.Context, in ProvisionFirefoxIn
 
 // ReleaseFirefoxInput identifies the event whose instance to tear down.
 type ReleaseFirefoxInput struct {
-	EventID uuid.UUID
+	EventID     uuid.UUID
+	WorkflowID  string `json:"workflow_id,omitempty"`
+	ContainerID string `json:"container_id,omitempty"`
 }
 
 // ReleaseFirefox stops + removes the event's instance. Idempotent — a
 // missing instance is success, so the happy-path release, the decay
 // release, and the VAR cancel-cleanup can all call it without racing.
 func (a *Activities) ReleaseFirefox(ctx context.Context, in ReleaseFirefoxInput) error {
+	if in.WorkflowID != "" || in.ContainerID != "" {
+		if a.Fleet == nil || a.LiveEvents == nil {
+			return fmt.Errorf("fleet.ReleaseFirefox: missing owned browser dependencies")
+		}
+		owner := discovery.BrowserOwner{EventID: in.EventID, WorkflowID: in.WorkflowID}
+		if err := owner.Validate(); err != nil {
+			return err
+		}
+		live, err := a.LiveEvents.BrowserDemand(ctx, owner)
+		if err != nil || live {
+			return err
+		}
+		return a.Fleet.ReleaseOwned(ctx, owner, in.ContainerID)
+	}
 	if a.Fleet == nil {
 		return nil
 	}
@@ -120,7 +165,7 @@ func (a *Activities) ReapOrphanedFirefox(ctx context.Context, in ReapOrphanedFir
 	for _, id := range ids {
 		live[id] = true
 	}
-	reaped, err := a.Fleet.ReapOrphans(ctx, live, time.Duration(in.MinAgeSecs)*time.Second)
+	reaped, err := a.Fleet.ReapOwned(ctx, live, time.Duration(in.MinAgeSecs)*time.Second, a.LiveEvents.BrowserDemand)
 	if err != nil {
 		return ReapOrphanedFirefoxOutput{}, fmt.Errorf("fleet.ReapOrphanedFirefox: %w", err)
 	}

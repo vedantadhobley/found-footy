@@ -8,7 +8,42 @@
 // See internal/activity/discovery/activities.go for the accessor.
 package config
 
-import "time"
+import (
+	"time"
+
+	"github.com/vedantadhobley/found-footy/internal/contract/discovery"
+)
+
+// TwitterDiscoveryConfig separates new acquisition from browser cleanup and
+// retained provider clients. The pointer distinguishes an omitted legacy switch
+// from a supplied assertion; operator commands need no provider credentials.
+type TwitterDiscoveryConfig struct {
+	Mode             discovery.TwitterMode `env:"TWITTER_DISCOVERY_SOURCE"`
+	LegacyAPIEnabled *bool                 `env:"TWITTERAPI_IO_ENABLED"`
+}
+
+// TwitterDiscoveryMode resolves legacy selection without making unset mean
+// disabled. Unknown explicit modes remain unknown so callers can fail closed.
+func (c *Config) TwitterDiscoveryMode() discovery.TwitterMode {
+	if c.TwitterDiscovery.Mode != "" {
+		return c.TwitterDiscovery.Mode
+	}
+	if c.TwitterAPI.Enabled || (c.TwitterDiscovery.LegacyAPIEnabled != nil && *c.TwitterDiscovery.LegacyAPIEnabled) {
+		return discovery.TwitterAPI
+	}
+	return discovery.TwitterFirefox
+}
+
+// TwitterAPIEnabled selects new API acquisition, not retained-client lifetime.
+func (c *Config) TwitterAPIEnabled() bool {
+	return c.TwitterDiscoveryMode() == discovery.TwitterAPI
+}
+
+// BrowserDiscoveryEnabled controls new browser work independently of the Docker
+// capability, which may remain enabled to release and reap old containers.
+func (c *Config) BrowserDiscoveryEnabled() bool {
+	return c.TwitterDiscoveryMode() == discovery.TwitterFirefox
+}
 
 // DiscoveryConfig — env-driven settings for EventWorkflow's
 // per-event candidate collection cycle. Every field has an envDefault

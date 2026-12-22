@@ -204,72 +204,39 @@ func EventWorkflow(ctx workflow.Context, in EventWorkflowInput) (EventWorkflowOu
 		workflow.DefaultVersion, workflow.Version(1)) != workflow.DefaultVersion
 	replaySearchSourcePinned := workflow.GetVersion(ctx, replaySearchSourceChangeID,
 		workflow.DefaultVersion, workflow.Version(1)) != workflow.DefaultVersion
-	if twitterAPIPageSearch && (cfgOut.TwitterAPIEnabled || in.ReplaySearchSource == discoverycontract.ReplaySearchSourceTwitterAPI) {
-		cfgOut.FleetEnabled = false
+	explicitRoute := cfgOut.TwitterRoute != nil
+	if explicitRoute {
+		if workflow.GetVersion(ctx, twitterRouteChangeID, workflow.DefaultVersion, 1) == workflow.DefaultVersion ||
+			!twitterAPIPageSearch || !replaySearchSourcePinned {
+			return out, fmt.Errorf("explicit Twitter route requires versioned recovery")
+		}
+		if err := cfgOut.TwitterRoute.Validate(); err != nil {
+			return out, err
+		}
 	}
-
-	// #160: when the Firefox fleet is enabled, the monitor provisioned a
-	// dedicated per-event instance at debounce count=1 (warm by now).
-	// Derive its deterministic address (no registry) and target searches
-	// at it. Empty (fleet off) → SearchTweets uses the shared service.
-	instanceAddr := ""
-	if cfgOut.FleetEnabled {
-		instanceAddr = fleetactivity.InstanceAddr(in.EventID)
-	}
+	useTwitterAPI := twitterAPIPageSearch && (cfgOut.TwitterAPIEnabled || in.ReplaySearchSource == discoverycontract.ReplaySearchSourceTwitterAPI)
+	useFleet := !explicitRoute && cfgOut.FleetEnabled && !useTwitterAPI
 
 	// D4b guard — Monitor's debounce should hold events until player
 	// is known. If it fires empty, log + mark complete with a distinct
 	// outcome_class so we can grep Loki for pipeline bugs.
-	if in.PlayerName == "" {
+	if in.PlayerName == "" && !explicitRoute {
 		out.OutcomeClass = "unknown_player"
-		return finalizeEvent(ctx, in, out, log, cfgOut.FleetEnabled, eventUpdateContract, startedAt)
+		return finalizeEvent(ctx, in, out, log, useFleet, eventUpdateContract, startedAt)
 	}
 
-	// Step 1: fetch team aliases from pg.
-	fetchCtx := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{
-		StartToCloseTimeout: discoveryPGShortActivityTTL,
-		RetryPolicy: &temporal.RetryPolicy{
-			InitialInterval:    time.Second,
-			BackoffCoefficient: 2,
-			MaximumAttempts:    discoveryPGRetryAttempts,
-		},
-	})
-	var aliasesOut discoveryactivity.FetchTeamAliasesOutput
-	if err := workflow.ExecuteActivity(fetchCtx,
-		(*discoveryactivity.Activities).FetchTeamAliases,
-		discoveryactivity.FetchTeamAliasesInput{TeamID: in.TeamID},
-	).Get(fetchCtx, &aliasesOut); err != nil {
-		if temporal.IsCanceledError(err) {
+	// Old histories resolved aliases before reading the checklist. New work
+	// must first establish whether it has a search producer at all.
+	var canonicalName, query string
+	var err error
+	if !explicitRoute {
+		canonicalName, query, err = eventTwitterQuery(ctx, in)
+		if err != nil {
 			return out, err
 		}
-		log.Warn("FetchTeamAliases failed — falling back to TeamName only",
-			"team_id", in.TeamID, "err", err)
-	}
-
-	// Step 2: build the query. Canonical name falls back to
-	// in.TeamName (api-football team.name) if team_aliases row is
-	// unresolved — the builder always emits the quoted canonical + a
-	// derived abbreviation, so we always have something to search on.
-	canonicalName := aliasesOut.CanonicalName
-	if canonicalName == "" {
-		canonicalName = in.TeamName
-	}
-	// Resolved aliases are DISCONNECTED (nil). The Wikipedia→Wikidata alias set
-	// is contaminated (generic/junk/wrong-entity tokens: FC Cincinnati →
-	// holdings/llc/knifey, Toronto FC → York-United york9) and measured
-	// net-negative on a live match day — the junk OR terms crowd official clips
-	// out of the live-search scroll budget (0 official WITH aliases → 6 WITHOUT
-	// for Cincinnati). Canonical name + derived abbrev carry the team. The
-	// resolver + team_aliases.aliases column stay in place but unused, pending a
-	// Phase-2 teardown. See decisions.md 2026-08-16.
-	query, err := ddiscovery.Build(in.PlayerName, canonicalName, nil)
-	if err != nil {
-		log.Warn("query builder rejected input", "err", err,
-			"player", in.PlayerName, "canonical", canonicalName,
-			"alias_count", len(aliasesOut.Aliases))
-		if !cfgOut.ESPNEnabled {
+		if query == "" && !cfgOut.ESPNEnabled {
 			out.OutcomeClass = "empty_query"
-			return finalizeEvent(ctx, in, out, log, cfgOut.FleetEnabled, eventUpdateContract, startedAt)
+			return finalizeEvent(ctx, in, out, log, useFleet, eventUpdateContract, startedAt)
 		}
 	}
 
@@ -403,6 +370,9 @@ func EventWorkflow(ctx workflow.Context, in EventWorkflowInput) (EventWorkflowOu
 	// commands even after new-natural-operation enablement changes.
 	twitterLiveSearch := workflow.GetVersion(ctx, twitterLiveSearchChangeID,
 		workflow.DefaultVersion, workflow.Version(1)) != workflow.DefaultVersion
+	if explicitRoute && (!fixedSearchWindow || !twitterLiveSearch) {
+		return out, fmt.Errorf("explicit Twitter route requires full recovery")
+	}
 	if recoveryEnabled {
 		var assetsOut videoactivity.LoadEventAssetsOutput
 		if err := workflow.ExecuteActivity(p.persistCtx,
@@ -428,7 +398,13 @@ func EventWorkflow(ctx workflow.Context, in EventWorkflowInput) (EventWorkflowOu
 		}
 		if twitterLiveSearch && twitterAPIPageSearch {
 			recoveryInput.LoadTwitterLiveState = true
-			if cfgOut.TwitterAPIEnabled {
+			if explicitRoute {
+				recoveryInput.TwitterRoute = cfgOut.TwitterRoute
+				recoveryInput.ExpectedReplaySearchSource = in.ReplaySearchSource
+				if cfgOut.TwitterRoute.Mode == discoverycontract.TwitterAPI {
+					recoveryInput.TwitterLivePolicy = cfgOut.TwitterLivePolicy
+				}
+			} else if cfgOut.TwitterAPIEnabled {
 				recoveryInput.TwitterLivePolicy = cfgOut.TwitterLivePolicy
 			}
 		}
@@ -472,8 +448,36 @@ func EventWorkflow(ctx workflow.Context, in EventWorkflowInput) (EventWorkflowOu
 		(!replaySearchSourcePinned || !twitterAPIPageSearch || !recoveryEnabled || recoveryOut.SuppressDiscovery) {
 		return out, fmt.Errorf("replay search override requires prepared search recovery and API history support")
 	}
+	needsWindow := fixedSearchWindow
+	var ownedBrowser bool
+	var browserEnded bool
+	if explicitRoute {
+		if err := validateRecoveredRoute(recoveryOut); err != nil {
+			return out, err
+		}
+		mode := recoveryOut.TwitterRoute.Mode
+		useTwitterAPI = mode == discoverycontract.TwitterAPI
+		needsWindow = mode != discoverycontract.TwitterDisabled
+		useFleet = mode == discoverycontract.TwitterFirefox
+		ownedBrowser = useFleet && workflow.GetVersion(ctx, browserOwnershipChangeID, workflow.DefaultVersion, 1) != workflow.DefaultVersion
+		if ownedBrowser {
+			if recoveryOut.BrowserSearchEnded == nil {
+				return out, fmt.Errorf("missing browser demand on recovery")
+			}
+			browserEnded = *recoveryOut.BrowserSearchEnded
+			needsWindow = !browserEnded
+		}
+		if needsWindow && in.PlayerName != "" && (!ownedBrowser || browserWorkRemaining(cfgOut, recoveryOut)) {
+			canonicalName, query, err = eventTwitterQuery(ctx, in)
+			if err != nil {
+				return out, err
+			}
+		}
+	} else if twitterAPIPageSearch && (recoveryOut.TwitterAPI != nil || recoveryOut.TwitterLive != nil) {
+		useTwitterAPI, useFleet = true, false
+	}
 	var searchWindow *twittercontract.SearchWindow
-	if fixedSearchWindow {
+	if needsWindow {
 		if recoveryOut.Window == nil {
 			return out, fmt.Errorf("fixed search window missing from recovery")
 		}
@@ -484,11 +488,11 @@ func EventWorkflow(ctx workflow.Context, in EventWorkflowInput) (EventWorkflowOu
 		window.AllowSeenStop = false // Failed-run recovery never trusts partial-scan exclusions.
 		searchWindow = &window
 	}
-	useTwitterAPI := twitterAPIPageSearch && (cfgOut.TwitterAPIEnabled || recoveryOut.TwitterAPI != nil || recoveryOut.TwitterLive != nil ||
-		in.ReplaySearchSource == discoverycontract.ReplaySearchSourceTwitterAPI)
+	instanceAddr := ""
+	if useFleet {
+		instanceAddr = fleetactivity.InstanceAddr(in.EventID)
+	}
 	if useTwitterAPI {
-		cfgOut.FleetEnabled = false
-		instanceAddr = ""
 		// Old histories retain their exact query commands. New executions may
 		// narrow fresh API searches, but replacement runs must keep the query
 		// already bound to a paid cursor and cumulative acquisition state.
@@ -549,6 +553,12 @@ func EventWorkflow(ctx workflow.Context, in EventWorkflowInput) (EventWorkflowOu
 	out.AttemptsRun = recoveryOut.AttemptsCompleted
 	out.UnavailableAttempts = recoveryOut.UnavailableAttempts
 	out.LastSearchState = recoveryOut.LastSearchState
+	if browserEnded {
+		// The end receipt skips the scan loop. Restore its terminal outcome
+		// from the last probe, not a replacement worker's attempt limits.
+		out.SearchOutageExhausted = browserRefusal(out.LastSearchState, recoveryOut.LastSearchEvidence) ||
+			(out.UnavailableAttempts > 0 && !out.LastSearchState.Usable())
+	}
 
 	// The recorded config and version marker leave older histories on exactly
 	// their original X-only command sequence. Each producer owns a separate
@@ -584,7 +594,7 @@ func EventWorkflow(ctx workflow.Context, in EventWorkflowInput) (EventWorkflowOu
 		defer func() {
 			finishProducer(producerErr)
 		}()
-		if query == "" || recoveryOut.SuppressDiscovery {
+		if recoveryOut.SuppressDiscovery || browserEnded || (query == "" && !ownedBrowser) {
 			return
 		}
 		if useTwitterAPI {
@@ -596,306 +606,25 @@ func EventWorkflow(ctx workflow.Context, in EventWorkflowInput) (EventWorkflowOu
 			return
 		}
 
-		searchRetry := &temporal.RetryPolicy{
-			InitialInterval:    2 * time.Second,
-			BackoffCoefficient: 2,
-			MaximumAttempts:    3,
-		}
-		if restartSpanningSearchRetries {
-			searchRetry.InitialInterval = twitterSearchRetryInitial
-			searchRetry.MaximumInterval = twitterSearchRetryMaximum
-			searchRetry.MaximumAttempts = twitterSearchRetryAttempts
-		}
-		if availabilityAwareSearch {
-			// FF-061 owns retry cadence at the workflow level. One physical
-			// browser probe produces one classified observation; nested activity
-			// retries would multiply X traffic and hide the outage state.
-			searchRetry.MaximumAttempts = 1
-		}
-		searchOptions := workflow.WithActivityOptions(gctx, workflow.ActivityOptions{
-			StartToCloseTimeout: cfgOut.QueryTimeout,
-			HeartbeatTimeout:    30 * time.Second,
-			RetryPolicy:         searchRetry,
-		})
-		storeOptions := workflow.WithActivityOptions(gctx, workflow.ActivityOptions{
-			StartToCloseTimeout: discoveryPGShortActivityTTL,
-			RetryPolicy:         &temporal.RetryPolicy{InitialInterval: time.Second, BackoffCoefficient: 2, MaximumAttempts: discoveryPGRetryAttempts},
-		})
-		recordProgress := func(
-			completedAttempts int,
-			unavailableAttempts int,
-			state twittercontract.ResultState,
-			evidence *twittercontract.SearchEvidence,
-		) error {
-			return workflow.ExecuteActivity(storeOptions,
-				(*discoveryactivity.Activities).RecordDiscoveryProgress,
-				discoveryactivity.RecordDiscoveryProgressInput{
-					EventID: in.EventID, WorkflowType: "discovery", WorkflowID: workflowID,
-					Attempt: completedAttempts, UnavailableAttempts: unavailableAttempts,
-					LastSearchState: state, LastSearchEvidence: evidence,
-					Window: searchWindow,
-				},
-			).Get(storeOptions, nil)
-		}
-
-		// Candidate durability is independent of scan availability. Keep this
-		// path shared so partial and complete observations use the same launch,
-		// persistence and retry rules without changing legacy command order.
-		processCandidates := func(searchOut discoveryactivity.SearchTweetsOutput, attempt int) error {
-			var observed []discoverycontract.CandidateEvidence
-			for _, v := range searchOut.Videos {
-				if v.TweetURL == "" {
-					continue
-				}
-				if _, dup := seenTweetIDs[v.TweetURL]; dup {
-					continue
-				}
-				seenTweetIDs[v.TweetURL] = struct{}{}
-				excludeURLs = append(excludeURLs, v.TweetURL)
-
-				evidence := discoverycontract.CandidateEvidence{
-					EventID: in.EventID, FixtureID: in.FixtureID, SearchAttempt: attempt,
-					Query: query, TweetURL: v.TweetURL, TweetText: v.TweetText,
-					VideoPageURL: v.VideoPageURL, DurationSeconds: v.DurationSeconds,
-					Username: v.Username, AgeMinutesAtDiscovery: v.AgeMinutes,
-				}
-				if durableCandidates {
-					observed = append(observed, evidence)
-					out.CandidatesFound++
-					continue
-				}
-
-				var storeOut discoveryactivity.StoreCandidateOutput
-				if err := workflow.ExecuteActivity(storeOptions,
-					(*discoveryactivity.Activities).StoreCandidate,
-					evidence).Get(storeOptions, &storeOut); err != nil {
-					if temporal.IsCanceledError(err) {
-						return err
-					}
-					log.Warn("StoreCandidate failed", "tweet_url", v.TweetURL, "err", err)
-				} else if storeOut.Inserted {
-					out.CandidatesFound++
-				}
-				p.spawnCandidate(gctx, evidence, false)
-			}
-
-			if durableCandidates && len(observed) > 0 {
-				// Start every clip before awaiting observation persistence. The
-				// consumer's terminal UPSERT carries the complete evidence too.
-				for _, evidence := range observed {
-					p.spawnCandidate(gctx, evidence, false)
-				}
-				storeFutures := make([]workflow.Future, 0, len(observed))
-				storeStartedAt := make([]time.Time, 0, len(observed))
-				for _, evidence := range observed {
-					storeStartedAt = append(storeStartedAt, workflow.Now(gctx))
-					storeFutures = append(storeFutures, workflow.ExecuteActivity(storeOptions,
-						(*discoveryactivity.Activities).StoreCandidate, evidence))
-				}
-				var observationErr error
-				for i, future := range storeFutures {
-					var storeOut discoveryactivity.StoreCandidateOutput
-					if err := future.Get(storeOptions, &storeOut); err != nil {
-						p.logCandidatePhase(observed[i].TweetURL, "observation_persist", "failed", storeStartedAt[i])
-						if temporal.IsCanceledError(err) {
-							return err
-						}
-						log.Warn("StoreCandidate failed", "tweet_url", observed[i].TweetURL, "err", err)
-						if observationErr == nil {
-							observationErr = fmt.Errorf("persist observed candidate %s: %w", observed[i].TweetURL, err)
-						}
-					} else {
-						p.logCandidatePhase(observed[i].TweetURL, "observation_persist", "passed", storeStartedAt[i],
-							"inserted", storeOut.Inserted)
-					}
-				}
-				// A replacement run must repeat the uncheckpointed search while
-				// already-launched work drains to durable terminal outcomes.
-				if observationErr != nil {
-					return observationErr
-				}
-			}
-			return nil
-		}
-
-		maxUnavailableAttempts := cfgOut.MaxUnavailableAttempts
-		if maxUnavailableAttempts <= 0 {
-			maxUnavailableAttempts = cfgOut.MaxAttempts
-		}
-		attempt := recoveryOut.AttemptsCompleted + 1
-		unavailableAttempts := recoveryOut.UnavailableAttempts
-		if availabilityAwareSearch && unavailableAttempts >= maxUnavailableAttempts {
-			out.SearchOutageExhausted = true
-		}
-		for attempt <= cfgOut.MaxAttempts &&
-			(!availabilityAwareSearch || unavailableAttempts < maxUnavailableAttempts) {
-			var searchOut discoveryactivity.SearchTweetsOutput
-			searchStartedAt := workflow.Now(gctx)
-			searchInput := discoveryactivity.SearchTweetsInput{
-				EventID: in.EventID, FixtureID: in.FixtureID, Query: query,
-				ExcludeURLs: excludeURLs, MaxAgeMinutes: cfgOut.MaxAgeMinutes,
-				InstanceAddr: instanceAddr,
-			}
-			if searchWindow != nil {
-				applied := *searchWindow
-				searchInput.Window = &applied
-				searchInput.MaxAgeMinutes = 0
-			}
-			searchErr := workflow.ExecuteActivity(searchOptions,
-				(*discoveryactivity.Activities).SearchTweets,
-				searchInput).Get(searchOptions, &searchOut)
-			if availabilityAwareSearch && searchErr != nil {
-				if classified, ok := classifiedSearchFailure(searchErr); ok {
-					searchOut = classified
-				}
-			}
-			searchOutcome := "passed"
-			resultState := searchOut.ResultState
-			usableObservation := searchErr == nil
-			if availabilityAwareSearch {
-				switch {
-				case searchErr != nil:
-					if !resultState.Known() {
-						resultState = twittercontract.ResultUnknownTimeout
-						searchOut.Evidence.TimelineFailure = "activity_error"
-					}
-					usableObservation = false
-				case resultState == "":
-					// Rolling deploy compatibility: an older browser service has
-					// no result_state. Its historical feed_timeout is unavailable;
-					// every other successful shape remains a usable observation.
-					if searchOut.StopReason == "feed_timeout" {
-						resultState = twittercontract.ResultUnknownTimeout
-						usableObservation = false
-					} else {
-						resultState = twittercontract.ResultRendered
-						usableObservation = true
-					}
-				default:
-					usableObservation = resultState.Usable()
-				}
-				if !usableObservation {
-					searchOutcome = "unavailable"
-				}
-				out.LastSearchState = resultState
-			}
-			if searchErr != nil {
-				if !availabilityAwareSearch {
-					searchOutcome = "failed"
-				}
-				if temporal.IsCanceledError(searchErr) {
-					searchOutcome = "canceled"
-				}
-			}
-			searchFinishedAt := workflow.Now(gctx)
-			if searchWindow != nil {
-				nextState := resultState
-				if searchErr != nil || !usableObservation {
-					nextState = twittercontract.ResultUnknownTimeout
-				}
-				next := searchWindow.After(nextState, searchOut.StopReason)
-				searchWindow = &next
-			}
-			emitWorkflowMeasurement(log, vocabulary.ActionEventSearchMeasured,
-				"event search attempt measured",
-				"event_id", in.EventID,
-				"fixture_id", in.FixtureID,
-				"attempt", attempt,
-				"unavailable_attempts", unavailableAttempts,
-				"outcome", searchOutcome,
-				"result_state", resultState,
-				"duration_ms", elapsedMilliseconds(searchStartedAt, searchFinishedAt),
-				"event_elapsed_ms", elapsedMilliseconds(startedAt, searchFinishedAt),
-				"max_age_minutes", searchInput.MaxAgeMinutes,
-				"search_window", searchInput.Window,
-				"next_allow_seen_stop", searchWindow != nil && searchWindow.AllowSeenStop,
-				"videos_returned", searchOut.Count,
-				"stop_reason", searchOut.StopReason,
-				"scrolls", searchOut.Scrolls,
-				"initial_articles", searchOut.InitialArticles,
-				"tweets_parsed", searchOut.TweetsParsed,
-				"video_tweets", searchOut.VideoTweets,
-				"timeline", searchOut.Evidence.Timeline)
-			if searchErr != nil && temporal.IsCanceledError(searchErr) {
-				producerErr = searchErr
-				return
-			}
-			if preservePartialCandidates && !usableObservation {
-				// A classified failure can still carry candidates extracted
-				// before pagination failed. Persist them before checkpointing
-				// the unavailable probe or exhausting its budget.
-				if err := processCandidates(searchOut, attempt); err != nil {
-					producerErr = err
-					return
-				}
-			}
-			if availabilityAwareSearch && !usableObservation {
-				unavailableAttempts++
-				out.UnavailableAttempts = unavailableAttempts
-				log.Warn("Twitter search unavailable; logical attempt preserved",
-					"attempt", attempt,
-					"unavailable_attempts", unavailableAttempts,
-					"max_unavailable_attempts", maxUnavailableAttempts,
-					"result_state", resultState,
-					"stop_reason", searchOut.StopReason,
-					"err", searchErr)
-				if recoveryEnabled {
-					if err := recordProgress(
-						attempt-1, unavailableAttempts, resultState, &searchOut.Evidence,
-					); err != nil {
-						producerErr = err
-						return
-					}
-				}
-				if unavailableAttempts >= maxUnavailableAttempts {
-					out.SearchOutageExhausted = true
-					break
-				}
-				if err := workflow.Sleep(gctx, cfgOut.AttemptSpacing); err != nil {
-					producerErr = err
-					return
-				}
-				continue
-			}
-			if searchErr != nil {
-				log.Warn("SearchTweets attempt failed", "attempt", attempt, "err", searchErr)
-			} else {
-				if err := processCandidates(searchOut, attempt); err != nil {
-					producerErr = err
-					return
-				}
-				log.Info("attempt complete", "attempt", attempt, "videos_returned", searchOut.Count,
-					"cumulative_candidates", out.CandidatesFound, "stop_reason", searchOut.StopReason)
-			}
-			if recoveryEnabled {
-				var state twittercontract.ResultState
-				var evidence *twittercontract.SearchEvidence
-				var unavailable int
-				if availabilityAwareSearch {
-					state = resultState
-					evidence = &searchOut.Evidence
-					unavailable = unavailableAttempts
-				}
-				if err := recordProgress(attempt, unavailable, state, evidence); err != nil {
-					producerErr = err
-					return
-				}
-			}
-			out.AttemptsRun = attempt
-			attempt++
-			if attempt <= cfgOut.MaxAttempts {
-				if err := workflow.Sleep(gctx, cfgOut.AttemptSpacing); err != nil {
-					producerErr = err
-					return
-				}
-			}
-		}
+		producerErr = p.discoverBrowser(gctx, cfgOut, recoveryOut, browserScan{
+			query: query, window: searchWindow, exclude: excludeURLs, seen: seenTweetIDs,
+			address: instanceAddr, dedicated: explicitRoute, owned: ownedBrowser,
+			restartRetries: restartSpanningSearchRetries, availability: availabilityAwareSearch,
+			partial: preservePartialCandidates, recovery: recoveryEnabled,
+		}, &out)
 	})
 
 	// The consumer propagates cancellation instead of repeatedly awaiting an
 	// already-canceled context. That tight loop caused FF-015's Temporal
 	// deadlock detector failures.
 	if err := p.run(); err != nil {
+		if ownedBrowser && !browserEnded && temporal.IsCanceledError(err) {
+			// Cancellation may have interrupted the producer at any yield. The
+			// activity only withdraws an operation whose DB demand is gone.
+			cleanup, cancel := workflow.NewDisconnectedContext(ctx)
+			releaseBrowser(cleanup, discoverycontract.BrowserOwner{EventID: in.EventID, WorkflowID: workflowID}, "")
+			cancel()
+		}
 		if observationHistory && p.observationPolicy != nil && temporal.IsCanceledError(err) {
 			if cleanupErr := p.cancelObservationCandidates(); cleanupErr != nil {
 				return out, cleanupErr
@@ -924,7 +653,7 @@ func EventWorkflow(ctx workflow.Context, in EventWorkflowInput) (EventWorkflowOu
 		"assets_kept", out.AssetsKept, "rejected", p.rejectedClips, "failed", p.failed,
 		"unavailable_attempts", out.UnavailableAttempts,
 		"search_outage_exhausted", out.SearchOutageExhausted)
-	return finalizeEvent(ctx, in, out, log, cfgOut.FleetEnabled, eventUpdateContract, startedAt)
+	return finalizeEvent(ctx, in, out, log, useFleet && !ownedBrowser, eventUpdateContract, startedAt)
 }
 
 // classifiedSearchFailure extracts the bounded FF-061 observation carried by

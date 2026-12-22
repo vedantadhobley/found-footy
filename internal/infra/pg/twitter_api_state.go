@@ -70,6 +70,10 @@ func (p *Pool) StartTwitterAPISearch(ctx context.Context, eventID uuid.UUID, wor
 	if !metadata.pending {
 		return discoverycontract.TwitterAPISearchState{}, ErrTwitterAPIStateConflict
 	}
+	route, _, err := twitterPinnedRoute(metadata.root)
+	if err != nil || (route.Mode != "" && (route.Mode != discoverycontract.TwitterAPI || route.Provider != discoverycontract.TwitterProviderIO)) {
+		return discoverycontract.TwitterAPISearchState{}, ErrTwitterRouteConflict
+	}
 	if metadata.live != nil {
 		return discoverycontract.TwitterAPISearchState{}, ErrTwitterAPIStateConflict
 	}
@@ -239,6 +243,12 @@ func loadTwitterAPIStateMetadata(ctx context.Context, db twitterAPIStateReader, 
 		}
 		return metadata, fmt.Errorf("read Twitter API search checkpoint: %w", err)
 	}
+	return decodeTwitterAPIStateMetadata(raw, eventID, metadata.pending)
+}
+
+// decodeTwitterAPIStateMetadata also validates evidence from a single-snapshot browser ownership query.
+func decodeTwitterAPIStateMetadata(raw []byte, eventID uuid.UUID, pending bool) (twitterAPIStateMetadata, error) {
+	metadata := twitterAPIStateMetadata{pending: pending}
 	metadata.root = make(map[string]json.RawMessage)
 	if len(raw) != 0 && !bytes.Equal(raw, []byte("null")) {
 		if err := json.Unmarshal(raw, &metadata.root); err != nil {

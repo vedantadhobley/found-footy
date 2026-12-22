@@ -47,10 +47,14 @@ import (
 // cmd/worker startup — see GetDiscoveryConfig below for the
 // workflow-side accessor.
 type Activities struct {
-	Pool           *pg.Pool
-	Twitter        twitterClient
-	TwitterSources map[discoverycontract.TwitterProvider]TwitterPageSource
-	Downstream     event.DownstreamCompletionRepo
+	Pool    *pg.Pool
+	Twitter twitterClient
+	// BrowserTarget resolves recorded fleet work only; an empty address
+	// still identifies the original static-service activity.
+	BrowserTarget      func(context.Context, uuid.UUID, string) (string, error)
+	OwnedBrowserTarget func(context.Context, discoverycontract.BrowserOwner, string) (string, error)
+	TwitterSources     map[discoverycontract.TwitterProvider]TwitterPageSource
+	Downstream         event.DownstreamCompletionRepo
 
 	// EventWorkflow tuning knobs, mirrored from
 	// config.DiscoveryConfig at worker init. Zero values are
@@ -73,10 +77,8 @@ type Activities struct {
 	LongMinRunFrames int
 	LongMaxGapFrames int
 
-	// FleetEnabled mirrors config.FirefoxFleetConfig.Enabled (#160). Set
-	// at worker init; surfaced to EventWorkflow via GetDiscoveryConfig so
-	// the workflow decides deterministically whether to use a per-event
-	// instance address.
+	// FleetEnabled keeps legacy workflows on their selected browser path.
+	// Explicit workflows use the recovered route, not this capability flag.
 	FleetEnabled              bool
 	ESPNEnabled               bool
 	TwitterAPIEnabled         bool
@@ -86,6 +88,8 @@ type Activities struct {
 	TwitterAPIInterval        time.Duration
 	// Nil keeps new natural operations on their existing search policy.
 	TwitterLivePolicy *discoverycontract.TwitterLivePolicy
+	// Nil retains legacy workflow ordering and source selection.
+	TwitterRoute *discoverycontract.TwitterRoute
 	// Nil leaves new histories on the existing nonshared validation path.
 	ObservationPolicy *dvision.ObservationPolicy
 }
@@ -114,10 +118,8 @@ type GetDiscoveryConfigOutput struct {
 	LongMinRunFrames int
 	LongMaxGapFrames int
 
-	// FleetEnabled mirrors FirefoxFleetConfig.Enabled (#160). When true,
-	// the EventWorkflow derives its per-event instance address and passes
-	// it to SearchTweets; when false it leaves InstanceAddr empty and
-	// SearchTweets uses the shared twitter service.
+	// FleetEnabled is the legacy dedicated-browser decision. Explicit
+	// browser routes always require a dedicated address.
 	FleetEnabled              bool
 	ESPNEnabled               bool                                 `json:"ESPNEnabled,omitempty"`
 	TwitterAPIEnabled         bool                                 `json:"TwitterAPIEnabled,omitempty"`
@@ -126,6 +128,7 @@ type GetDiscoveryConfigOutput struct {
 	TwitterAPIRequestTimeout  time.Duration                        `json:"TwitterAPIRequestTimeout,omitempty"`
 	TwitterAPIInterval        time.Duration                        `json:"TwitterAPIInterval,omitempty"`
 	TwitterLivePolicy         *discoverycontract.TwitterLivePolicy `json:"TwitterLivePolicy,omitempty"`
+	TwitterRoute              *discoverycontract.TwitterRoute      `json:"twitter_route,omitempty"`
 	ObservationPolicy         *dvision.ObservationPolicy           `json:"ObservationPolicy,omitempty"`
 }
 
@@ -174,6 +177,7 @@ func (a *Activities) GetDiscoveryConfig(
 		TwitterAPIRequestTimeout:  a.TwitterAPIRequestTimeout,
 		TwitterAPIInterval:        a.TwitterAPIInterval,
 		TwitterLivePolicy:         a.TwitterLivePolicy,
+		TwitterRoute:              a.TwitterRoute,
 		ObservationPolicy:         a.ObservationPolicy,
 	}
 	if out.MaxAttempts == 0 {
@@ -288,7 +292,10 @@ type SearchTweetsInput struct {
 	// http://ff-firefox-ev-<id>:8888. Empty → the shared twitter service
 	// (fleet disabled, or pre-#160). The EventWorkflow derives it from
 	// the event ID when the fleet is enabled.
-	InstanceAddr string
+	InstanceAddr       string
+	RequireEventTarget bool   `json:"require_event_target,omitempty"`
+	WorkflowID         string `json:"workflow_id,omitempty"`
+	ContainerID        string `json:"container_id,omitempty"`
 }
 
 // SearchTweetsOutput reports what came back. Videos contains tweet/video-page
@@ -332,15 +339,46 @@ func (a *Activities) SearchTweets(ctx context.Context, in SearchTweetsInput) (Se
 		maxAge = fallbackMaxAgeMinutes
 	}
 	req := twitter.SearchRequest{
-		Query:         in.Query,
-		ExcludeURLs:   in.ExcludeURLs,
-		MaxAgeMinutes: maxAge,
-		Window:        in.Window,
+		RequireEventTarget: in.RequireEventTarget,
+		Query:              in.Query,
+		ExcludeURLs:        in.ExcludeURLs,
+		MaxAgeMinutes:      maxAge,
+		Window:             in.Window,
 	}
 	if err := req.ValidateWindow(); err != nil {
 		return SearchTweetsOutput{}, fmt.Errorf("discovery.SearchTweets: %w", err)
 	}
-	resp, err := a.Twitter.Search(ctx, in.InstanceAddr, req)
+	var target string
+	if in.RequireEventTarget && in.InstanceAddr == "" {
+		return SearchTweetsOutput{}, fmt.Errorf("discovery.SearchTweets: missing dedicated event target")
+	}
+	if in.WorkflowID != "" || in.ContainerID != "" {
+		owner := discoverycontract.BrowserOwner{EventID: in.EventID, WorkflowID: in.WorkflowID}
+		if !in.RequireEventTarget || owner.Validate() != nil || in.ContainerID == "" || a.OwnedBrowserTarget == nil {
+			return SearchTweetsOutput{}, fmt.Errorf("discovery.SearchTweets: invalid operation target")
+		}
+		addr, err := a.OwnedBrowserTarget(ctx, owner, in.ContainerID)
+		if err != nil {
+			return SearchTweetsOutput{}, fmt.Errorf("discovery.SearchTweets: %w", err)
+		}
+		if addr == "" {
+			return SearchTweetsOutput{}, fmt.Errorf("discovery.SearchTweets: empty owned target")
+		}
+		target = addr
+	} else if in.InstanceAddr != "" {
+		if a.BrowserTarget == nil {
+			return SearchTweetsOutput{}, fmt.Errorf("discovery.SearchTweets: event browser verifier unavailable")
+		}
+		addr, err := a.BrowserTarget(ctx, in.EventID, in.InstanceAddr)
+		if err != nil {
+			return SearchTweetsOutput{}, fmt.Errorf("discovery.SearchTweets: %w", err)
+		}
+		if addr == "" {
+			return SearchTweetsOutput{}, fmt.Errorf("discovery.SearchTweets: empty event browser target")
+		}
+		target = addr
+	}
+	resp, err := a.Twitter.Search(ctx, target, req)
 	if err != nil {
 		var searchErr *twitter.SearchError
 		if errors.As(err, &searchErr) && searchErr.ResultState.Known() {

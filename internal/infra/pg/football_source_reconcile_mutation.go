@@ -34,7 +34,7 @@ func confirmNativeSourceEventTx(ctx context.Context, tx pgx.Tx, current *event.E
 		return err
 	}
 	_, err = tx.Exec(ctx, `INSERT INTO event_downstream_workflows(event_id,workflow_type,workflow_id,metadata)
-		VALUES($1,'discovery',$2,jsonb_build_object('discovery_purpose',$3::text)) ON CONFLICT DO NOTHING`,
+		VALUES($1,'discovery',$2,jsonb_build_object('discovery_purpose',$3::text,'twitter_route',jsonb_build_object('version',1))) ON CONFLICT DO NOTHING`,
 		current.ID, nativeEventWorkflowID(current.ID), string(event.DiscoveryPurposeNaturalLive))
 	return err
 }

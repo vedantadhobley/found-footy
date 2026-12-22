@@ -54,7 +54,10 @@ func (c *Config) ValidateFor(binary Binary) error {
 		v.check(c.ProviderIntegrity.Mode == "shadow" || c.ProviderIntegrity.Mode == "enforce", "PROVIDER_INTEGRITY_MODE must be shadow or enforce")
 		validateSyndication(v, c.Syndication)
 		validateTwitterClient(v, c.Twitter)
-		validateTwitterAPI(v, c.TwitterAPI)
+		validateTwitterDiscovery(v, c.TwitterDiscovery, c.FirefoxFleet)
+		apiCfg := c.TwitterAPI
+		apiCfg.Enabled = c.TwitterAPIEnabled()
+		validateTwitterAPI(v, apiCfg, c.TwitterDiscovery.Mode == "" || apiCfg.Enabled)
 		validateFirefoxFleet(v, c.FirefoxFleet)
 		validateFFmpeg(v, c.FFmpeg)
 		validateWorkflows(v, c.Workflows)
@@ -88,6 +91,7 @@ func (c *Config) ValidateFor(binary Binary) error {
 		validatePostgres(v, c.Postgres)
 		validateTemporal(v, c.Temporal)
 		validateFirefoxFleet(v, c.FirefoxFleet)
+		validateTwitterDiscovery(v, c.TwitterDiscovery, c.FirefoxFleet)
 	case BinaryOpsDB:
 		validatePostgres(v, c.Postgres)
 	default:
@@ -215,23 +219,25 @@ func validateTwitterClient(v *validator, cfg TwitterConfig) {
 
 // validateTwitterAPI keeps disabled defaults inert while requiring bounded
 // execution settings for retained API histories as well as new discoveries.
-func validateTwitterAPI(v *validator, cfg TwitterAPIConfig) {
+func validateTwitterAPI(v *validator, cfg TwitterAPIConfig, newSelection bool) {
 	v.check(cfg.Provider.Valid(), "TWITTER_SEARCH_PROVIDER must be twitterapi_io or socialdata")
 	social := cfg.Provider == discoverycontract.TwitterProviderSocialData
-	v.check(!social || (cfg.Enabled && cfg.LiveWindowsEnabled), "socialdata requires API discovery and live windows enabled")
-	if social {
+	if newSelection {
+		v.check(!social || (cfg.Enabled && cfg.LiveWindowsEnabled), "socialdata requires API discovery and live windows enabled")
+		v.check(!cfg.LiveWindowsEnabled || cfg.Enabled, "TWITTERAPI_IO_LIVE_WINDOWS_ENABLED requires API discovery (TWITTERAPI_IO_ENABLED in legacy mode)")
+	}
+	if social && cfg.Enabled {
 		required(v, "SOCIALDATA_API_KEY", cfg.SocialDataKey)
-		positiveDuration(v, "SOCIALDATA_MIN_REQUEST_INTERVAL", cfg.SocialDataInterval)
 	}
 	if cfg.SocialDataKey != "" {
+		positiveDuration(v, "SOCIALDATA_MIN_REQUEST_INTERVAL", cfg.SocialDataInterval)
 		v.check(len(cfg.SocialDataKey) <= 4096 && strings.IndexFunc(cfg.SocialDataKey, unicode.IsSpace) < 0 &&
 			strings.IndexFunc(cfg.SocialDataKey, unicode.IsControl) < 0, "SOCIALDATA_API_KEY must be a valid header credential")
 	}
-	v.check(!cfg.LiveWindowsEnabled || cfg.Enabled, "TWITTERAPI_IO_LIVE_WINDOWS_ENABLED requires TWITTERAPI_IO_ENABLED")
 	if len(cfg.LiveSearchMinutes) > 0 {
 		if err := discoverycontract.ValidateTwitterLiveSchedule(cfg.LiveSearchMinutes); err != nil {
 			v.errs = append(v.errs, fmt.Errorf("TWITTERAPI_IO_LIVE_SEARCH_MINUTES: %w", err))
-		} else if cfg.LiveWindowsEnabled {
+		} else if cfg.LiveWindowsEnabled && newSelection {
 			if _, err := discoverycontract.ScheduledTwitterLivePolicy(cfg.LiveSearchMinutes, cfg.LiveInterval(), cfg.RequestTimeout); err != nil {
 				v.errs = append(v.errs, fmt.Errorf("TWITTERAPI_IO_LIVE_SEARCH_MINUTES policy: %w", err))
 			}
@@ -251,6 +257,21 @@ func validateTwitterAPI(v *validator, cfg TwitterAPIConfig) {
 	positiveDuration(v, "TWITTERAPI_IO_MIN_REQUEST_INTERVAL", cfg.MinRequestInterval)
 	v.check(cfg.MaxPages >= 1 && cfg.MaxPages <= 10, "TWITTERAPI_IO_MAX_PAGES must be between 1 and 10")
 	v.check(cfg.MaxPageAttempts >= 1 && cfg.MaxPageAttempts <= 3, "TWITTERAPI_IO_MAX_PAGE_ATTEMPTS must be between 1 and 3")
+}
+
+// validateTwitterDiscovery prevents independent flags from becoming competing
+// source selectors. Fleet capability may stay enabled in disabled/API mode.
+func validateTwitterDiscovery(v *validator, cfg TwitterDiscoveryConfig, fleet FirefoxFleetConfig) {
+	if cfg.Mode == "" {
+		return
+	}
+	v.check(cfg.Mode.Valid(), "TWITTER_DISCOVERY_SOURCE must be disabled, api, or firefox")
+	if cfg.LegacyAPIEnabled != nil {
+		v.check(*cfg.LegacyAPIEnabled == (cfg.Mode == discoverycontract.TwitterAPI),
+			"TWITTERAPI_IO_ENABLED contradicts TWITTER_DISCOVERY_SOURCE")
+	}
+	v.check(cfg.Mode != discoverycontract.TwitterFirefox || fleet.Enabled,
+		"TWITTER_DISCOVERY_SOURCE=firefox requires FIREFOXFLEET_ENABLED")
 }
 
 func validateFirefoxFleet(v *validator, cfg FirefoxFleetConfig) {

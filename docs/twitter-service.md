@@ -18,7 +18,7 @@ A standalone HTTP service wrapping a **Playwright-Go + Firefox** browser. It
 does **search only** — given a query, it navigates X's live-search results,
 scrolls, and returns the video-bearing tweets within an age window. It never
 downloads video bytes; the worker uses the off-browser cookieless syndication
-path. Headless event browsers only consume and refresh an existing session.
+path. In the local FF-109 implementation, headless event browsers are session readers.
 The opt-in VNC image runs raw Firefox ESR and a separate cookie-capture service;
 it contains no Playwright or search endpoint.
 
@@ -28,6 +28,40 @@ In source, the browser can retain [explicit public MP4s](./decisions/2026-12-19-
 on a single root video. It does not fetch the video. The worker's separate
 metadata lookup still applies to other results and can return
 `metadata_forbidden` even when a tweet is visible. Live coverage is unknown.
+
+## Browser readiness review
+
+December 21, source review only. Manual noVNC login showed fresh posts.
+The disposable login image did not decode a synthetic H.264 MP4. The separate
+Playwright event image decoded that same file and a WebM control offline.
+All 11 synthetic extraction cases passed without media loads. Browser playback,
+thumbnails and duration are not required to identify a post. None of these
+checks establishes how often a real post exposes a usable MP4 or whether the
+anonymous worker can download it. Keep the account session out of downloads.
+
+The [explicit source selector](./decisions/2026-12-22-discovery-route.md)
+is implemented locally. `disabled` prevents new X acquisition, warm-up and
+maintenance without disabling cleanup or ESPN. `firefox` requires the fleet
+and preserves the broad video query, local first-seen cutoff and conditional
+seen-stop. No paid API ranges, cursor or scheduled offsets enter the browser.
+
+Production selected the API, not Firefox. In legacy configuration, the fleet flag alone does not choose
+the source. Disabling only the API while live windows remain enabled fails
+validation; disabling both routes new work to the legacy browser, not ESPN
+alone. It also changes maintenance behavior. Do not use this as an off switch.
+Existing histories retain their recorded route.
+
+The deployed browser path has separate per-event budgets for usable and
+unavailable searches (15 each by default), not an account-wide halt.
+The local [account stop](./decisions/2026-12-22-browser-account-stop.md)
+checks a credential-free shared permit at admission and pagination. Startup
+does not request verification. A login redirect or search timeline 401,
+403 or 429 removes permission across browsers sharing the volume. Neither
+a timeout nor a 5xx alone revokes it. No automatic reset. Access remains
+off pending rollout and authorization. [X's automation rules](https://help.x.com/en/rules-and-policies/x-automation)
+prohibit scripting its website. Keep automated access off absent authorization.
+Track the remaining isolation and stop controls in
+[FF-109](./todo.md#ff-109--restore-broad-video-discovery-after-x-search-suspension).
 
 ## Deployment shape
 
@@ -61,13 +95,25 @@ surfaces joined failures for bounded Temporal retry. Completed discovery no long
 retains a failed-release browser just because the fixture is active. See the
 [ownership decision](./decisions/2026-09-09-firefox-cleanup-follows-discovery-ownership.md).
 
-The active search path uses the per-event instance model
+The local [FF-109 ownership change](./decisions/2026-12-22-browser-search-ownership.md)
+scopes explicit Firefox instances to the event and discovery workflow.
+The feed can warm a natural search, but the producer verifies or acquires
+the instance itself. Dispatch and removal check the operation, network,
+session mount and Docker identity. An ended search no longer retains a
+browser for pending videos. This is not a production source switch.
+
+The legacy fleet search path uses the per-event instance model
 ([twitter-scaling.md](./design/proposals/twitter-scaling.md), #160): one
 short-lived Firefox per searchable event, zero warm. The worker creates each
 instance through the Docker API. Compose selects the instance image and network;
 the network becomes the opaque ownership scope for names, labels, capacity, and
-cleanup (FF-001). The event-only network alias remains deterministic, so
-workflows need no registry.
+cleanup (FF-001). Workflows still record the deterministic short alias.
+Before each fleet search, the activity [checks live ownership](./decisions/2026-12-19-verify-browser-dispatch.md)
+and uses the full container name. A missing, stopped or mismounted instance
+cannot receive a search through the old alias or trigger a static fallback.
+Only legacy requests can retry a transport error once on the shared service.
+Explicit Firefox requests never cross sessions: an interrupted response
+does not prove the first request never executed. HTTP errors never trigger fallback.
 
 The worker always constructs and injects the HTTP client from static
 configuration; construction does not probe the shared browser. Twitter and the
@@ -76,7 +122,7 @@ readiness, and Temporal retries transient startup or connectivity failures
 (FF-016).
 
 Fleet provisioning returns after Docker create+start, without waiting for
-browser health; Firefox warms behind the event debounce. Temporal retries are
+browser health; Firefox warms behind the event debounce. Legacy retries are
 idempotent by scoped event name. A missing or different session mount blocks
 reuse but not owner cleanup. A matching running container is reused, while
 a stopped container must restart successfully—Docker start failure is returned
@@ -103,20 +149,28 @@ Registered in `service.go RegisterHandlers`:
 
 | Endpoint | Method | Behavior |
 |---|---|---|
-| `/health` | GET | Browser/auth readiness: 200 only in `healthy`; otherwise 503 with state and reason. |
+| `/health` | GET | Browser/auth readiness: 200 only in `healthy` with admission open; otherwise 503. |
 | `/status` | GET | State, reason, busy flag, fingerprint and load time, nested cookie backup/reload attempt-success-error evidence, startup time, and build identity. Read-only; the release command verifies `build`. |
 | `/search` | POST | `SearchRequest{query, exclude_urls, window?}` or legacy `max_age_minutes` → `SearchResponse` (below); absolute and relative bounds are mutually exclusive. |
 | `/authenticate` | GET | Read-only auth status plus the raw-Firefox VNC URL and environment-explicit Compose command. Does **not** force re-auth. |
 | `/auth/verify` | POST | Force a live session check, bypassing the 60-second warm path, and require the verified cookie snapshot to persist. Used by maintenance and eventual operator recovery. |
+
+In local FF-109, `/status` reports `account_stopped` separately from the last
+browser state, plus `session_read_only`. An account stop returns HTTP 423
+on search, authentication status and forced verification. Interrupted
+scans can retain partial candidates with `evidence.account_stopped=true`
+and the first actual network failure. Do not interpret 423 as a provider
+HTTP status, a usable empty result or a request for an automatic re-login.
 
 **`SearchResponse`:** `{status, result_state, evidence,
 videos:[VideoRef], count, query, stop_reason, scrolls, initial_articles,
 tweets_parsed, video_tweets, elapsed, window?}`, where
 `VideoRef = {tweet_url, tweet_text, video_page_url, duration_seconds, username,
 age_minutes}`. The three feed counters distinguish no rendered feed from a
-rendered feed with no hydrated video evidence. Note `video_page_url` is the
-tweet page — the worker resolves it to media bytes off-browser via the
-syndication adapter; the service returns no CDN URL. The Go client
+rendered feed with no hydrated video evidence. The original `tweet_url`
+is the identity. The `video_page_url` holds the canonical tweet page or
+an allowlisted direct MP4. A later viewport in the same scan may supply a
+missing rendition and its duration without yielding a duplicate. The Go client
 (`internal/infra/twitter/client.go`) exposes `Search` and the static-service
 `Verify` operation.
 
@@ -207,12 +261,11 @@ state machine with the other binaries' lifecycle contract.
 Cookies are **shared within one environment via a directory mount**; the filesystem
 is the coordination channel (no NATS / pg NOTIFY — decisions.md 2026-07-21):
 
-- **mtime = "cookies changed" signal.** `EnsureAuthenticated` (`auth.go`) runs a
-  3-step sequence: **(1) mtime check** — if the backup file is newer than what
-  this instance last loaded, reload it into the browser context; **(2) warm path**
-  — skip the verify if the last successful `VerifySession` was recent; **(3) full
-  verify** — navigate `x.com/home`, look for the logged-in indicator. On success,
-  sync the browser's cookies back to the backup file.
+- **Local FF-109:** on an admitted request compare the snapshot's complete
+  fingerprint even if mtime did not advance. Missing or malformed files
+  do not authorize a cached profile. A changed snapshot triggers reload.
+  Forced verification bypasses the warm path. The deployed implementation
+  still relies on mtime.
 - **Atomic writes** via temp + rename, so concurrent readers never see a torn
   file. Snapshots remain private mode `0600`.
 - **Fingerprint dedupe** (`cookies_backup.go`): `Fingerprint` is a sha256 over
@@ -228,11 +281,11 @@ is the coordination channel (no NATS / pg NOTIFY — decisions.md 2026-07-21):
   the verify request fails, because a new fleet instance would still load stale
   state.
 
-Net effect: when any authenticated instance refreshes and writes its session,
-every other instance picks it up on its next `EnsureAuthenticated` mtime check.
-The raw-Firefox capture service publishes new credentials through the same file
-contract. Search combines verification inline with search navigation (T/c) to
-save ~3–4s per warm call.
+Event browsers mount the session directory read-only. Only the static
+headless writer can refresh; it locks the parent directory and compares the
+on-disk fingerprint to its loaded snapshot before publishing. Operator
+capture uses the same lock and takes precedence. A stale refresh fails
+instead of rolling back the login. Search still verifies inline.
 
 **November 21 ownership fix:** raw login and headless search share numeric
 UID/GID `1001`. The corrected production login terminal is deployed; the
@@ -250,7 +303,7 @@ See the scoped rollout and acceptance evidence in the
 The opt-in VNC container uses the persistent `/data/firefox-profile` volume and
 opens X's login flow in raw Firefox ESR. Firefox holds an exclusive lock on
 `cookies.sqlite`, so the operator closes Firefox after login. `cmd/twitter-auth`
-polls every two seconds, treats the open-browser lock as an expected
+in the release image polls every two seconds, treats the open-browser lock as an expected
 `waiting_for_login` state, and captures through SQLite's read-only path as soon
 as the graceful close releases it. It requires a non-expired `auth_token`,
 drops expired rows, preserves cookie flags, and calls the same strict-domain
@@ -263,17 +316,24 @@ count, fingerprint, last error, and build identity; it never contains values.
 After capture, an operator posts to the static search service's `/auth/verify`
 to prove that Playwright loaded and can use the snapshot. The login terminal is
 profile-gated and uses `restart: no`. Configuration validation precedes profile
-creation and display startup. Only a normal Firefox exit leaves capture running;
-a browser crash or capture failure ends the unit. Raw VNC listens on loopback
-inside the container. This does not restrict access to the noVNC web proxy.
+creation and display startup. A browser crash or capture process exit ends the
+unit; recoverable capture errors report degraded status and keep polling.
+The release image binds raw VNC to loopback but not the web proxy.
+
+The [private dev image](./deployment.md#private-dev-login) also binds the web
+proxy to container loopback. It stops the display and starts capture only after
+a clean Firefox close. A premature bridge exit fails the login. The tunnel
+checks the dev container name, entrypoint and session mount and pins the
+container ID. No password, session file or application env file travels through
+the tunnel setup.
 
 ### Fixture-independent maintenance
 
 The local default-off [Twitter API mode](./twitter-api.md) does not create this
 browser-maintenance schedule. An existing scheduled activity returns an explicit
 skipped result before authentication/search when that mode is enabled. Browser
-activities, cleanup and service containers remain for recorded legacy work;
-this implementation is not deployed and does not stop any container.
+activities and cleanup remain for recorded legacy work. Selecting the API
+does not itself stop any existing container.
 
 `TwitterMaintenanceWorkflow` runs on the independent
 `twitter-maintenance-scheduled` Temporal schedule at minute 17 every six hours
@@ -373,10 +433,8 @@ semantic state.
   the deliberately logged-out dev login → capture → static verify → fresh
   headless reload exercise remains the acceptance gate. See
   [`todo.md`](./todo.md#ff-059--vnc-recovery-uses-the-login-path-x-already-rejected).
-- **Concurrent writers are semantic last-writer-wins.** Unique temp files and
-  atomic rename prevent corruption, but an older valid browser snapshot could
-  supersede a newer one. `AUD-TWITTER-COOKIE-WRITER` holds this for measured
-  rotation evidence before adding coordination complexity.
+- **Session writer rollout.** The local writer contract requires compatible
+  static, event and capture images. Legacy writers do not honor the lock.
 - **Shared admission is not coordinated.** FF-061 preserves page/network
   evidence and prevents unavailable results from consuming logical attempts.
   Natural traffic has now established a 50-request, roughly 15-minute timeline

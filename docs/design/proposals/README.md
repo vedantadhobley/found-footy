@@ -7,6 +7,9 @@ work.
 
 ## Active proposals
 
+- [Discovery source selection and Firefox ownership](./discovery-route-and-browser-ownership.md)
+  — FF-109's two slices implemented locally, not deployed; preserve separate search semantics,
+  pin routes across recovery and end browser ownership before video processing drains.
 - [Configurable Twitter cadence](./twitter-live-cadence.md) — FF-114's
   comma-separated elapsed-minute schedule, frozen ranges, policy pinning,
   old-v2 compatibility and scoped activation; support deployed as `e2ff7779`,

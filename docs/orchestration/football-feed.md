@@ -157,9 +157,13 @@ Name-only native actors are searchable; legacy actors retain their prior
 eligibility rule. Missing or incompatible explicit native clock targets use the
 existing zero/unverified boundary without changing canonical nullable clocks.
 
-Pre-search browser ownership now includes a named current native generation at
-counter zero. In-progress discovery retains the existing checklist-based lease.
-No fabricated presence vote is needed to prevent the reaper killing warm-up.
+Pre-search browser ownership includes a named current native generation at
+counter zero. The local [FF-109 handoff](../decisions/2026-12-22-browser-search-ownership.md)
+uses `ff-109-feed-browser-owner-v1` to warm only the natural operation for
+explicit Firefox. Loss of eligibility withdraws provisional demand without
+removing the event. Once confirmed, the bound operation owns its browser
+until search ends, independent of pending videos. Legacy browsers retain
+the event-level checklist lease.
 
 Removed UUIDs remain cleanup work during source outages, inactive fixture state
 and authority transfer. Their historical authority binding remains sufficient

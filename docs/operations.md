@@ -428,8 +428,8 @@ writes a successful cookie refresh.
 In browser mode, `twitter-maintenance-scheduled` runs against the static service
 at minute 17 every six hours by default. It forces verification and cookie
 writeback, then requires live-search article, video, and status-link evidence.
-With `TWITTERAPI_IO_ENABLED=true`, startup installs no new maintenance schedule;
-a retained run returns `Skipped=true`, `StopReason=twitterapi_enabled` before
+With API or disabled discovery, startup installs no new maintenance schedule;
+a retained run returns `Skipped=true` before
 browser work. A successful skip is not session-health evidence. Inspect a real
 browser-mode execution when diagnosing browser auth or DOM trouble. The
 [maintenance workflow](./orchestration/twitter-maintenance.md) cannot create
@@ -586,6 +586,16 @@ provider key nor provisions Firefox for an explicitly prepared API replay.
 This extension and FF-111 are deployed in `942f2a21`; new-event API discovery
 was separately enabled on November 24. See the
 [release and trial record](./operations/twitterapi-release-preparation-2026-11-23.md).
+
+With the [local route change](./decisions/2026-12-22-discovery-route.md),
+the CLI also checks replay mode, configured source and any saved route
+before provisioning. Only legacy replay can provision from the CLI.
+For [operation-owned Firefox](./decisions/2026-12-22-browser-search-ownership.md)
+the worker acquires after recovery, and only for remaining searches.
+`retry-transient` never warms Firefox. Use matching
+operator and worker configuration. A prepared API override remains a
+separate explicit authorization even when the default is disabled. Changing
+that default does not cancel an existing operation or change its source.
 
 The command fails closed unless the fixture is active or completed, the named
 event is not removed, original discovery is complete, there are no pending

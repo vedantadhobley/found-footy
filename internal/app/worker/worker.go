@@ -253,6 +253,17 @@ func Run(ctx context.Context, deps *bootstrap.Deps) error {
 		if err != nil {
 			return fmt.Errorf("firefox fleet: %w", err)
 		}
+		discoveryActs.BrowserTarget = firefoxFleet.SearchTarget
+		discoveryActs.OwnedBrowserTarget = func(ctx context.Context, owner discoverycontract.BrowserOwner, id string) (string, error) {
+			ended, err := pool.BrowserSearchEnded(ctx, owner)
+			if err != nil {
+				return "", err
+			}
+			if ended {
+				return "", fmt.Errorf("browser search already ended")
+			}
+			return firefoxFleet.SearchOwnedTarget(ctx, owner, id)
+		}
 		deps.RegisterCloser("firefox-fleet", func(_ context.Context) error {
 			return firefoxFleet.Close()
 		})
@@ -261,7 +272,7 @@ func Run(ctx context.Context, deps *bootstrap.Deps) error {
 	// diffs the labeled containers against this live-event set. eventRepo is
 	// non-nil regardless of FleetEnabled; the activity's own nil-Fleet guard
 	// keeps the reaper dark when the fleet is off.
-	fleetActs := &fleetactivity.Activities{Fleet: firefoxFleet, LiveEvents: eventRepo}
+	fleetActs := &fleetactivity.Activities{Fleet: firefoxFleet, LiveEvents: eventRepo, SearchEnded: pool.BrowserSearchEnded}
 
 	// N3 — live-feed NATS producer + its publish-activity boundary. Same
 	// nc as the live-feed transport; source stamps dev/prod onto the envelope.
@@ -271,7 +282,8 @@ func Run(ctx context.Context, deps *bootstrap.Deps) error {
 	}
 	livefeedActs := &livefeedactivity.Activities{Pub: natsPub}
 	twitterMaintenanceActs := &twittermaintenanceactivity.Activities{
-		Twitter: twitterClient, TwitterAPIEnabled: deps.Cfg.TwitterAPI.Enabled,
+		Twitter: twitterClient, TwitterMode: deps.Cfg.TwitterDiscovery.Mode,
+		TwitterAPIEnabled: deps.Cfg.TwitterAPIEnabled(),
 	}
 
 	registerLegacyFootball(w, deps.Cfg, pool, afClient, spawner)
@@ -347,7 +359,7 @@ func ensureTwitterMaintenanceSchedule(
 	tempClient *temporal.Client,
 	deps *bootstrap.Deps,
 ) error {
-	if deps.Cfg.TwitterAPI.Enabled {
+	if !deps.Cfg.BrowserDiscoveryEnabled() {
 		return nil
 	}
 	const scheduleID = "twitter-maintenance-scheduled"

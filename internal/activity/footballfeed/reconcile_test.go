@@ -112,6 +112,26 @@ func TestReconcileFootballFeedReturnsCompactCurrentWork(t *testing.T) {
 	require.False(t, sources.options.DestructiveAllowed, "native enforcement is not silently enabled")
 }
 
+// TestReconcileBrowserOwnershipProtocol keeps explicit browser work out of
+// legacy dispatch even when the reader is unavailable during removal.
+func TestReconcileBrowserOwnershipProtocol(t *testing.T) {
+	a, sources, authority, session := nativeActivityFixture()
+	a.FleetEnabled, a.OwnedBrowser = true, true
+	in := ReconcileFootballFeedInput{Authority: authority, SessionID: session}
+	for _, state := range []football.AcquisitionState{football.AcquisitionReady, football.AcquisitionUnavailable} {
+		sources.state.State = state
+		out, err := a.ReconcileFootballFeed(t.Context(), in)
+		require.NoError(t, err)
+		require.True(t, out.OwnedBrowser)
+		require.False(t, out.FleetEnabled)
+	}
+	a.FleetEnabled = false
+	out, err := a.ReconcileFootballFeed(t.Context(), in)
+	require.NoError(t, err)
+	require.False(t, out.OwnedBrowser)
+	require.False(t, out.FleetEnabled)
+}
+
 // TestReconcileFootballFeedWaitsForQueuedOrRecoveringReader never stops an owner
 // merely because its next reader has not claimed yet or is in a recovery hold.
 func TestReconcileFootballFeedWaitsForQueuedOrRecoveringReader(t *testing.T) {

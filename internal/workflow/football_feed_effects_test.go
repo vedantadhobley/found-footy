@@ -47,6 +47,34 @@ func footballFeedEffectsScenario(ctx sdkworkflow.Context, in footballFeedEffects
 	defer effects.Close()
 	var out footballFeedEffectsTestOutput
 	switch in.Mode {
+	case "handoff", "withdraw", "withdraw pending", "removed", "retry warm":
+		warm := feedactivity.ReconcileFootballFeedOutput{Ready: true, OwnedBrowser: true, WarmEventIDs: []uuid.UUID{in.First}}
+		effects.Accept(warm, in.SessionID)
+		if in.Mode == "withdraw pending" {
+			if err := sdkworkflow.Sleep(ctx, time.Second); err != nil {
+				return out, err
+			}
+		} else {
+			for !effects.Settled() {
+				selectFootballFeedEffects(ctx, effects)
+			}
+			effects.Accept(warm, in.SessionID)
+			for !effects.Settled() {
+				selectFootballFeedEffects(ctx, effects)
+			}
+		}
+		next := feedactivity.ReconcileFootballFeedOutput{Ready: true, OwnedBrowser: true}
+		switch in.Mode {
+		case "handoff", "retry warm":
+			next.DiscoverEventIDs = []uuid.UUID{in.First}
+		case "removed":
+			next.CleanupEventIDs = []uuid.UUID{in.First}
+		}
+		effects.Accept(next, in.SessionID)
+		for !effects.Settled() {
+			selectFootballFeedEffects(ctx, effects)
+		}
+		effects.Accept(feedactivity.ReconcileFootballFeedOutput{Stop: true, OwnedBrowser: true}, in.SessionID)
 	case "warm":
 		effects.Accept(feedactivity.ReconcileFootballFeedOutput{Ready: true, FleetEnabled: true, WarmEventIDs: []uuid.UUID{in.First}}, in.SessionID)
 		if err := sdkworkflow.Sleep(ctx, time.Minute); err != nil {
@@ -117,7 +145,7 @@ func footballFeedEffectsScenario(ctx sdkworkflow.Context, in footballFeedEffects
 // mixing effect readiness into source reconciliation flags.
 func selectFootballFeedEffects(ctx sdkworkflow.Context, effects *footballFeedEffects) {
 	effects.Poll()
-	if len(effects.warming) == 0 && len(effects.discovering) == 0 && len(effects.cleaning) == 0 && effects.publication == nil {
+	if len(effects.warming) == 0 && len(effects.withdrawing) == 0 && len(effects.discovering) == 0 && len(effects.cleaning) == 0 && effects.publication == nil {
 		return
 	}
 	selector := sdkworkflow.NewSelector(ctx)
@@ -139,6 +167,61 @@ func newFootballFeedEffectsEnvironment(t *testing.T) (*testsuite.TestWorkflowEnv
 	env.RegisterActivity(&livefeedactivity.Activities{})
 	in := footballFeedEffectsTestInput{Authority: football.SourceAuthority{FixtureBinding: football.FixtureBinding{FixtureID: 1, Match: football.MatchRef{Source: football.SourceESPN, ID: "match"}}, Epoch: 1}, SessionID: uuid.New(), First: uuid.New(), Second: uuid.New()}
 	return env, in
+}
+
+// TestFootballFeedEffectsOwnedWarmup verifies one successful provisional
+// acquisition, independent discovery handoff and scoped withdrawal.
+func TestFootballFeedEffectsOwnedWarmup(t *testing.T) {
+	for _, mode := range []string{"handoff", "withdraw", "withdraw pending", "removed", "retry warm"} {
+		t.Run(mode, func(t *testing.T) {
+			env, in := newFootballFeedEffectsEnvironment(t)
+			in.Mode = mode
+			owner := "event-" + in.First.String()
+			provision := fleetactivity.ProvisionFirefoxInput{EventID: in.First, WorkflowID: owner, Warmup: true}
+			release := fleetactivity.ReleaseFirefoxInput{EventID: in.First, WorkflowID: owner, ContainerID: "warm-id"}
+			env.OnActivity("PublishFixtureBatch", mock.Anything, mock.Anything).Return(nil)
+			if mode == "retry warm" {
+				env.OnActivity("ProvisionFirefox", mock.Anything, provision).Return(fleetactivity.ProvisionFirefoxOutput{}, errors.New("local failure")).Once()
+			}
+			warm := env.OnActivity("ProvisionFirefox", mock.Anything, provision).Return(fleetactivity.ProvisionFirefoxOutput{ContainerID: "warm-id"}, nil).Once()
+			if mode == "withdraw pending" {
+				warm.After(time.Minute)
+				release.ContainerID = ""
+			}
+			if mode == "removed" {
+				env.OnRequestCancelExternalWorkflow(mock.Anything, owner, "").Return(nil).Once()
+				env.OnActivity("DestroyEvent", mock.Anything, videoactivity.DestroyEventInput{EventID: in.First}).Return(nil).Once()
+			}
+			if mode == "handoff" || mode == "retry warm" {
+				env.OnActivity("EnsureFootballEventDiscovery", mock.Anything, mock.Anything).Return(feedactivity.EnsureFootballEventDiscoveryOutput{Started: true}, nil).Once()
+			} else {
+				env.OnActivity("ReleaseFirefox", mock.Anything, release).Return(nil).Once()
+			}
+			env.ExecuteWorkflow(footballFeedEffectsScenario, in)
+			require.NoError(t, env.GetWorkflowError())
+			if mode == "handoff" || mode == "retry warm" {
+				env.AssertNumberOfCalls(t, "ReleaseFirefox", 0)
+			}
+			if mode != "removed" {
+				env.AssertNumberOfCalls(t, "DestroyEvent", 0)
+			}
+			env.AssertExpectations(t)
+		})
+	}
+}
+
+// TestFootballFeedEffectsOlderWorkerIgnoresNewWarmup preserves commands when
+// a previous workflow worker consumed the new activity result during rollout.
+func TestFootballFeedEffectsOlderWorkerIgnoresNewWarmup(t *testing.T) {
+	env, in := newFootballFeedEffectsEnvironment(t)
+	in.Mode = "withdraw"
+	env.OnGetVersion(footballFeedBrowserChangeID, sdkworkflow.DefaultVersion, sdkworkflow.Version(1)).Return(sdkworkflow.DefaultVersion)
+	env.OnActivity("PublishFixtureBatch", mock.Anything, mock.Anything).Return(nil)
+	env.ExecuteWorkflow(footballFeedEffectsScenario, in)
+	require.NoError(t, env.GetWorkflowError())
+	env.AssertNumberOfCalls(t, "ProvisionFirefox", 0)
+	env.AssertNumberOfCalls(t, "ReleaseFirefox", 0)
+	env.AssertExpectations(t)
 }
 
 // TestFootballFeedEffectsSlowWarmDoesNotDelayDiscovery confirms that a second

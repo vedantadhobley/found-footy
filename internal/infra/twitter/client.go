@@ -138,6 +138,9 @@ func NewClient(cfg config.TwitterConfig, ins *Instruments) (*Client, error) {
 // addr uses the shared service (c.baseURL) — the pre-#160 path and the
 // fallback when the fleet is disabled. Bounded by cfg.SearchTimeout.
 func (c *Client) Search(ctx context.Context, addr string, req SearchRequest) (*SearchResponse, error) {
+	if req.RequireEventTarget && (addr == "" || addr == c.baseURL) {
+		return nil, fmt.Errorf("twitter.Search: dedicated event target required")
+	}
 	if err := req.ValidateWindow(); err != nil {
 		return nil, fmt.Errorf("twitter.Search: %w", err)
 	}
@@ -161,12 +164,12 @@ func (c *Client) Search(ctx context.Context, addr string, req SearchRequest) (*S
 
 	start := time.Now()
 	resp, err := c.http.Do(httpReq)
-	// Per-event instance unreachable (down / DNS / conn refused) — fall back to
+	// Legacy requests only: if the per-event instance is unreachable, fall back to
 	// the shared service ONCE so a wedged instance does not cost the goal its
 	// clips. Only on a transport error (a non-2xx means the instance responded;
 	// let the caller's 15-attempt loop handle that), and only when we were
 	// dialing an instance (base != baseURL). audit P0-5.
-	if err != nil && base != c.baseURL {
+	if err != nil && base != c.baseURL && !req.RequireEventTarget {
 		c.ins.emitEvent(ctx, logging.LevelWarn, vocabulary.ActionTwitterSearchFailed,
 			"per-event instance unreachable; falling back to shared service",
 			logging.String("addr", base),

@@ -22,7 +22,8 @@ func (r *EventRepo) RegisterDownstreamWorkflow(ctx context.Context, eventID uuid
 	_, err := r.pool.Exec(ctx, `
 		INSERT INTO event_downstream_workflows (event_id, workflow_type, workflow_id, metadata)
 		VALUES ($1, $2, $3, CASE WHEN $4::text='' THEN '{}'::jsonb
-			ELSE jsonb_build_object('discovery_purpose',$4::text) END)
+			ELSE jsonb_build_object('discovery_purpose',$4::text) END
+			|| CASE WHEN $2::text='discovery' THEN '{"twitter_route":{"version":1}}'::jsonb ELSE '{}'::jsonb END)
 		ON CONFLICT (event_id, workflow_type, workflow_id) DO NOTHING
 	`, eventID, workflowType, workflowID, string(purpose))
 	if err != nil {

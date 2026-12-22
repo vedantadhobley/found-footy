@@ -13,6 +13,21 @@ updates this doc if it introduces a new test tier or pattern.
 
 ## Test tiers
 
+The [explicit route tests](./decisions/2026-12-22-discovery-route.md) use
+synthetic workflow inputs, local HTTP servers and disposable PostgreSQL.
+Check first-binding races, failed-run recovery, disabled X with independent
+ESPN and candidate processing, replay suppression and dedicated-target
+transport failure. The SDK history prefixes below cover legacy ordering,
+not a full live-account acceptance test.
+
+[Browser ownership tests](./decisions/2026-12-22-browser-search-ownership.md)
+exercise provisional handoff, cancellation during acquisition, refusal,
+release while ESPN and downloads continue, and recovery after search ends.
+Recovery preserves the distinction between a refused or exhausted search
+and a successful search that found no candidates.
+Disposable PostgreSQL tests fence stale writes. A simulated Docker API
+checks operation identity and replacement safety without starting Firefox.
+
 [Account-stop tests](./decisions/2026-12-22-browser-account-stop.md)
 use one temporary permit and isolated synthetic snapshots. They cover
 late refusals after 5xx, main-frame login redirects, foreign-domain
@@ -508,6 +523,14 @@ admission errors and memory drift. Run with `-short -race`. The separate
 independent sessions on disposable PostgreSQL to verify network isolation,
 contention and lock release on cancellation, callback error or panic.
 Neither test suite needs a live account.
+
+**December 22 follow-up:** all three modules passed the non-live integration
+suite. Docker had no spare automatic subnet for the Testcontainers reaper.
+This run used the existing bridge with the helper disabled only for the
+test process, after checking each suite's explicit teardown. No test
+containers remained. The three retained SDK replay prefixes and focused
+recovery, admission, refusal and terminal-reader cases also passed under
+the race detector. This does not test a production image rollout.
 
 The [release gates](./design/proposals/discovery-route-and-browser-ownership.md#acceptance-and-rollout)
 remain in force. No real deployment network, live search or account access
@@ -1188,6 +1211,8 @@ bridge loss and both child failures with inert subprocesses. An offline dev
 image check used a blank Firefox profile, obtained HTTP 101 and an RFB greeting
 through a private socket, then verified clean browser exit leaves capture
 without display listeners or a credential file. No external login was tested.
+Fleet and activity tests reject session changes at search time, fail closed
+without a verifier and distinguish events sharing a short alias.
 Fleet tests reject stale session mounts on
 running and stopped browsers; the Docker storage test also checks named-volume
 reuse and release using only temporary resources. Browser-service tests require

@@ -69,10 +69,12 @@ type VideoRef struct {
 
 // SearchRequest is the JSON body of POST /search.
 type SearchRequest struct {
-	Query         string        `json:"query"`
-	ExcludeURLs   []string      `json:"exclude_urls,omitempty"`
-	MaxAgeMinutes int           `json:"max_age_minutes,omitempty"`
-	Window        *SearchWindow `json:"window,omitempty"`
+	// RequireEventTarget is a local transport constraint, not part of the browser wire protocol.
+	RequireEventTarget bool          `json:"-"`
+	Query              string        `json:"query"`
+	ExcludeURLs        []string      `json:"exclude_urls,omitempty"`
+	MaxAgeMinutes      int           `json:"max_age_minutes,omitempty"`
+	Window             *SearchWindow `json:"window,omitempty"`
 }
 
 // SearchResponse is returned for every browser page result, including an

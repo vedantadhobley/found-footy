@@ -13,6 +13,7 @@ import (
 	monitoractivity "github.com/vedantadhobley/found-footy/internal/activity/monitor"
 	videoactivity "github.com/vedantadhobley/found-footy/internal/activity/video"
 	"github.com/vedantadhobley/found-footy/internal/bootstrap"
+	discoverycontract "github.com/vedantadhobley/found-footy/internal/contract/discovery"
 	feedcontract "github.com/vedantadhobley/found-footy/internal/contract/footballfeed"
 	"github.com/vedantadhobley/found-footy/internal/domain/providerintegrity"
 	"github.com/vedantadhobley/found-footy/internal/infra/espn"
@@ -78,6 +79,7 @@ func newFootballFeedWorker(deps *bootstrap.Deps, client *temporal.Client, instru
 	general.RegisterActivity(&feedactivity.ReconcileActivities{
 		Sources: sources, Health: sources, Management: sources, Fixtures: fixtures, Events: pg.NewEventRepo(pool), Spawner: spawner,
 		FleetEnabled: browserDiscoveryFleetEnabled(deps.Cfg),
+		OwnedBrowser: deps.Cfg.TwitterDiscovery.Mode == discoverycontract.TwitterFirefox,
 		// Config permission is default-off and enforcement-only. SQL also requires
 		// stored permission, trusted current health and qualified source evidence.
 		Options: pg.NativeReconcileOptions{DestructiveAllowed: allowMutations, LifecycleEnabled: true,

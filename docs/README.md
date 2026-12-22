@@ -52,7 +52,10 @@ decision supersedes an older target design).
   The [configurable-cadence plan](./design/proposals/twitter-live-cadence.md)
   records comma-separated elapsed-minute offsets and old-policy recovery;
   support is deployed and production uses `0,1,2,4,6,9,12,16,20` for new natural
-  operations; the code default remains empty.
+  API operations; the code default remains empty. The
+  [discovery route and Firefox ownership plan](./design/proposals/discovery-route-and-browser-ownership.md)
+  records local source selection, operation-scoped cleanup, shared refusal
+  handling and remaining activation gates.
 - **Retired Python source and docs — Git history.** The old `archive/` tree
   is preserved at revision `bfcbc42`; use the retrieval guide above. The frozen
   behavioral specification remains under `docs/design/`. Neither is a supported

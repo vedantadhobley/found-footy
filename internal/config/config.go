@@ -35,14 +35,14 @@ const (
 var binarySections = map[Binary][]string{
 	BinaryWorker: {
 		"Observability", "Postgres", "NATS", "S3", "Temporal", "LLM",
-		"Football", "APIFootball", "ESPN", "ProviderIntegrity", "Syndication", "Twitter", "TwitterAPI", "FirefoxFleet", "FFmpeg",
+		"Football", "APIFootball", "ESPN", "ProviderIntegrity", "Syndication", "Twitter", "TwitterDiscovery", "TwitterAPI", "FirefoxFleet", "FFmpeg",
 		"Workflows", "History", "Discovery", "MediaDiscovery", "Dedup", "Video", "Vision", "VisionReuse", "Event",
 	},
 	BinaryAPI:         {"Observability", "Postgres", "S3", "API", "History"},
 	BinaryTwitter:     {"TwitterService"},
 	BinaryTwitterAuth: {"TwitterAuth"},
 	BinaryMigrate:     {"Observability", "Postgres"},
-	BinaryOps:         {"Postgres", "Temporal", "FirefoxFleet"},
+	BinaryOps:         {"Postgres", "Temporal", "FirefoxFleet", "TwitterDiscovery"},
 	BinaryOpsDB:       {"Postgres"},
 }
 
@@ -64,6 +64,7 @@ type Config struct {
 	ProviderIntegrity ProviderIntegrityConfig
 	Syndication       SyndicationConfig
 	Twitter           TwitterConfig
+	TwitterDiscovery  TwitterDiscoveryConfig
 	TwitterAPI        TwitterAPIConfig
 	FirefoxFleet      FirefoxFleetConfig
 	FFmpeg            FFmpegConfig
@@ -132,6 +133,9 @@ func LoadFor(binary Binary) (*Config, error) {
 		if value, ok := os.LookupEnv(name); ok {
 			environment[name] = value
 		}
+	}
+	if mode, supplied := environment["TWITTER_DISCOVERY_SOURCE"]; supplied && mode == "" {
+		return nil, fmt.Errorf("config: TWITTER_DISCOVERY_SOURCE must not be empty; omit it for legacy configuration")
 	}
 
 	var cfg Config

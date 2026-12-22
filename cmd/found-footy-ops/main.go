@@ -111,9 +111,12 @@ func parseEventReplayOptions(args []string) (eventReplayOptions, error) {
 	return options, nil
 }
 
-// replayNeedsFirefox preserves the historical browser choice only when no replay override is prepared.
-func replayNeedsFirefox(fleetEnabled bool, source discoverycontract.ReplaySearchSource) bool {
-	return fleetEnabled && source == discoverycontract.ReplaySearchSourceConfigured
+// replayNeedsFirefox preserves only the legacy command's preflight. Explicit
+// workflows acquire their own browser after checking durable search demand.
+func replayNeedsFirefox(fleetEnabled bool, selection discoverycontract.TwitterMode, plan pginfra.EventReplayPlan) bool {
+	return fleetEnabled && selection == "" && plan.Mode.Searches() &&
+		plan.Input.ReplaySearchSource == discoverycontract.ReplaySearchSourceConfigured &&
+		(plan.TwitterRoute == nil || plan.TwitterRoute.Mode == "")
 }
 
 // replayEvent plans or applies one idempotent completed-event recovery.
@@ -172,7 +175,11 @@ func replayEvent(args []string) error {
 		return verifyReplayResult(result)
 	}
 
-	if replayNeedsFirefox(cfg.FirefoxFleet.Enabled, prepared.Input.ReplaySearchSource) {
+	selection := cfg.TwitterDiscovery.Mode
+	if cfg.TwitterAPIEnabled() {
+		selection = discoverycontract.TwitterAPI
+	}
+	if replayNeedsFirefox(cfg.FirefoxFleet.Enabled, selection, prepared) {
 		fleet, err := firefoxfleet.New(cfg.FirefoxFleet, pginfra.FirefoxAdmission(conn))
 		if err != nil {
 			return err

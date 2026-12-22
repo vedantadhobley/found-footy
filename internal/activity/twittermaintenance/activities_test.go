@@ -9,6 +9,7 @@ import (
 
 	"go.temporal.io/sdk/temporal"
 
+	discoverycontract "github.com/vedantadhobley/found-footy/internal/contract/discovery"
 	twittercontract "github.com/vedantadhobley/found-footy/internal/contract/twittersearch"
 	twitterinfra "github.com/vedantadhobley/found-footy/internal/infra/twitter"
 )
@@ -47,6 +48,38 @@ func TestRunTwitterMaintenanceSkipsAPIMode(t *testing.T) {
 		if fake.verifyCalls != 0 || fake.searchCalls != 0 {
 			t.Fatalf("browser calls = verify:%d search:%d, want none", fake.verifyCalls, fake.searchCalls)
 		}
+	}
+}
+
+// TestRunTwitterMaintenanceSkipsExplicitNonBrowserModes stops already-scheduled
+// jobs before authentication, cookie sync, search, or even client lookup.
+func TestRunTwitterMaintenanceSkipsExplicitNonBrowserModes(t *testing.T) {
+	for _, mode := range []discoverycontract.TwitterMode{discoverycontract.TwitterDisabled, discoverycontract.TwitterAPI, "unknown"} {
+		for _, wired := range []bool{false, true} {
+			fake := &fakeTwitter{verifyErr: errors.New("must not verify")}
+			acts := &Activities{TwitterMode: mode}
+			if wired {
+				acts.Twitter = fake
+			}
+			out, err := acts.RunTwitterMaintenance(context.Background(), RunTwitterMaintenanceInput{})
+			if err != nil || !out.Skipped || out.StopReason != "twitter_discovery_"+string(mode) {
+				t.Fatalf("RunTwitterMaintenance = %+v, %v; want %s skip", out, err, mode)
+			}
+			if fake.verifyCalls != 0 || fake.searchCalls != 0 {
+				t.Fatalf("browser calls = verify:%d search:%d, want none", fake.verifyCalls, fake.searchCalls)
+			}
+		}
+	}
+}
+
+// TestMaintenanceStopsBeforeCanary prevents a local refusal becoming another probe.
+func TestMaintenanceStopsBeforeCanary(t *testing.T) {
+	fake := &fakeTwitter{verifyErr: twitterinfra.ErrAccountStopped}
+	acts := &Activities{Twitter: fake, TwitterMode: discoverycontract.TwitterFirefox}
+	out, err := acts.RunTwitterMaintenance(context.Background(), RunTwitterMaintenanceInput{})
+	var appErr *temporal.ApplicationError
+	if !errors.As(err, &appErr) || !appErr.NonRetryable() || !out.Evidence.AccountStopped || fake.searchCalls != 0 {
+		t.Fatalf("blocked maintenance = %+v, %v, searches=%d", out, err, fake.searchCalls)
 	}
 }
 

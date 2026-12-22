@@ -7,10 +7,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 
 	"go.temporal.io/sdk/temporal"
 
+	discoverycontract "github.com/vedantadhobley/found-footy/internal/contract/discovery"
 	twittercontract "github.com/vedantadhobley/found-footy/internal/contract/twittersearch"
 	"github.com/vedantadhobley/found-footy/internal/infra/twitter"
 )
@@ -20,15 +22,84 @@ type fakeSearchClient struct {
 	err error
 }
 
+// TestSearchTweetsRequiresExactOwnedTarget keeps a failed operation lookup
+// from dropping down to the existing event-only or shared target.
+func TestSearchTweetsRequiresExactOwnedTarget(t *testing.T) {
+	client := &capturedWindowClient{}
+	owner := discoverycontract.NaturalBrowserOwner(uuid.New())
+	in := SearchTweetsInput{EventID: owner.EventID, WorkflowID: owner.WorkflowID, Query: "goal",
+		InstanceAddr: "legacy", RequireEventTarget: true, ContainerID: "original"}
+	a := Activities{Twitter: client, OwnedBrowserTarget: func(_ context.Context, got discoverycontract.BrowserOwner, id string) (string, error) {
+		require.Equal(t, owner, got)
+		if id != "original" {
+			return "", errors.New("stale target")
+		}
+		return "http://owned:8888", nil
+	}}
+	_, err := a.SearchTweets(t.Context(), in)
+	require.NoError(t, err)
+	require.Equal(t, "http://owned:8888", client.target)
+	require.True(t, client.request.RequireEventTarget)
+	for _, id := range []string{"", "replacement"} {
+		*client = capturedWindowClient{}
+		in.ContainerID = id
+		_, err = a.SearchTweets(t.Context(), in)
+		require.Error(t, err)
+		require.Empty(t, client.request.Query)
+	}
+}
+
 // capturedWindowClient checks the activity's shared request, not a second wire DTO.
 type capturedWindowClient struct {
 	request twitter.SearchRequest
+	target  string
 }
 
 // Search records the request without touching a browser or shared X quota.
-func (f *capturedWindowClient) Search(_ context.Context, _ string, req twitter.SearchRequest) (*twitter.SearchResponse, error) {
+func (f *capturedWindowClient) Search(_ context.Context, target string, req twitter.SearchRequest) (*twitter.SearchResponse, error) {
 	f.request = req
+	f.target = target
 	return &twitter.SearchResponse{ResultState: twittercontract.ResultRendered, Window: req.Window}, nil
+}
+
+// TestSearchTweetsVerifiesEachFleetAttempt rejects stale targets even after
+// one successful search. An unavailable verifier must never route to static.
+func TestSearchTweetsVerifiesEachFleetAttempt(t *testing.T) {
+	client := &capturedWindowClient{}
+	a := &Activities{Twitter: client}
+	in := SearchTweetsInput{EventID: uuid.New(), InstanceAddr: "recorded", Query: "goal", RequireEventTarget: true}
+	_, err := a.SearchTweets(t.Context(), in)
+	require.Error(t, err)
+	require.Empty(t, client.request.Query)
+	var target string
+	var inspectErr error
+	a.BrowserTarget = func(_ context.Context, id uuid.UUID, recorded string) (string, error) {
+		require.Equal(t, in.EventID, id)
+		require.Equal(t, in.InstanceAddr, recorded)
+		return target, inspectErr
+	}
+	_, err = a.SearchTweets(t.Context(), in)
+	require.Error(t, err)
+	require.Empty(t, client.request.Query)
+	target = "http://verified:8888"
+	_, err = a.SearchTweets(t.Context(), in)
+	require.NoError(t, err)
+	require.Equal(t, target, client.target)
+	require.True(t, client.request.RequireEventTarget)
+	*client = capturedWindowClient{}
+	inspectErr = errors.New("different session")
+	_, err = a.SearchTweets(t.Context(), in)
+	require.ErrorIs(t, err, inspectErr)
+	require.Empty(t, client.request.Query)
+	in.InstanceAddr = ""
+	_, err = a.SearchTweets(t.Context(), in)
+	require.Error(t, err)
+	require.Empty(t, client.request.Query)
+	in.RequireEventTarget = false
+	_, err = a.SearchTweets(t.Context(), in)
+	require.NoError(t, err)
+	require.Empty(t, client.target)
+	require.Equal(t, in.Query, client.request.Query)
 }
 
 // TestSearchTweetsBoundsBrowserMedia guards the last boundary before Temporal
