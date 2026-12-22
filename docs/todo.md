@@ -507,6 +507,17 @@ the current branch.
 
 ### AUD-PROVIDER-ESPN — migrate the primary football provider
 
+**December 21 — [terminal revalidation](./decisions/2026-12-21-espn-terminal-revalidation.md)
+implemented, not deployed.** Source trust recovered (generation 2), and
+ordinary finals retired both with and without clips. The production snapshot
+still had 82 active finals older than two hours (78 protocol, four catch-up
+timeouts). None had pending downstream work; 57 had active shares. Two public
+summary/Core comparisons matched all nine stored goals, including players,
+assists, clocks, order and score progression. This is not a count of eligible
+fixtures. After a separately approved worker release, verify natural expiry
+of retry holds, completion without event/media churn, and the remaining
+disagreements. Nonterminal stalls remain separate.
+
 **December 17 — production incident, deployed in `4f0b97ff`.** Source
 `positive_only` since December 16 19:33 UTC; 79 terminal fixtures remained
 active and one stayed at 90+5. [Recovery and reader parking](./decisions/2026-12-17-espn-recovery-uses-live-evidence.md)
@@ -514,8 +525,7 @@ break the whole-coverage dependency without bypassing fixture permissions.
 Both workers passed health and queue checks. All 66 unavailable readers
 (62 protocol, four catch-up timeouts) acquired durable one-hour retry holds;
 14 ready readers recorded document times. Parking did not retire fixtures.
-Source remained `positive_only` at generation 1. Verify three independent
-live rounds, source generation change and resumed ordinary retirement.
+Source remained `positive_only` at generation 1 at that inspection.
 Separately reconcile expired finals against authoritative match history;
 do not mass-complete by age, force trust or replay media on a stale event.
 Review Reus–Real Sociedad (1650296, stuck clock), Atalanta–Mjällby

@@ -15,6 +15,9 @@ var (
 	ErrSourceFence = errors.New("football: source ownership fence rejected")
 	// ErrSourceNotFound distinguishes an unmapped source match from unavailable transport.
 	ErrSourceNotFound = errors.New("football: source binding not found")
+	// ErrTerminalRevalidation keeps changed or unsettled historical finals parked;
+	// a fresh HTTP document is not permission to repair their canonical history.
+	ErrTerminalRevalidation = errors.New("football: terminal revalidation requires settled matching facts")
 )
 
 // FixtureBinding maps one reviewed external match to an existing canonical fixture.
@@ -74,9 +77,11 @@ const (
 // update, including heartbeats/failures; wire MID alone cannot order them.
 // Observation is optional on control traffic, never shorthand for empty inventory.
 type SourceDelivery struct {
-	Ordinal        int64
-	Continuity     int64
-	State          AcquisitionState
+	Ordinal    int64
+	Continuity int64
+	State      AcquisitionState
+	// MID fields remain zero for guarded terminal HTTP revalidation; a fresh
+	// fetch is ordered by Ordinal, not a fabricated Fastcast message identity.
 	WireMID        int64
 	CheckpointMID  int64
 	Baseline       bool

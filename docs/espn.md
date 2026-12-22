@@ -235,6 +235,17 @@ schema, schedule or byline fallback and does not broaden acquisition horizons.
 
 ## Delivery and readiness
 
+The [terminal-only exception](./decisions/2026-12-21-espn-terminal-revalidation.md)
+is separate from stream delivery. A post-grace reader can revalidate an expired
+topic using the site summary for its pinned match and league. When the only
+decoder issues are missing participant roles, fetch at most 12 individual Core
+plays sequentially within the same 45-second budget. Construct fixed-origin
+HTTPS paths from validated IDs; never follow response references. Require a
+valid play, identical type, period, displayed clock, team and set of athlete
+IDs. Use explicit participant roles, affiliations and score-after values,
+then run the ordinary decoder again. Never infer the scorer from the first
+participant. Unresolved data is not an empty inventory.
+
 The common numeric decoder accepts only exact nonnegative integer values,
 including decimal/exponent JSON spellings. Fractional/overflow inputs fail;
 quoted numeric strings remain strict integers. Offline retained-shape tests cover
@@ -361,7 +372,8 @@ Metrics use bounded dimensions only:
   cancellation; cancellation is distinguishable from an upstream fault.
 - `found_footy_espn_http_requests_total{stage,outcome}` and
   `found_footy_espn_http_request_duration_seconds{stage,outcome}`: reader discovery,
-  ordinary/CDN checkpoint GETs, and schedule membership/scoreboard/summary GETs;
+  ordinary/CDN checkpoint GETs, schedule membership/scoreboard/summary GETs,
+  and terminal revalidation (`terminal_summary`, `terminal_roles`);
   not socket football-update latency. Schedule stages are fixed labels.
 - Optional country GETs add fixed stage `competition` (deployed in `c1794f5f`).
   `found_footy_espn_competition_metadata_total{outcome}` counts fresh lookups,

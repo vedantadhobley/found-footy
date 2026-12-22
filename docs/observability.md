@@ -118,8 +118,9 @@ The [native ESPN reader](./espn.md#instrumentation) adds `infra_espn`,
 versions and bounded failure/HTTP/protocol status fields are separate from
 canonical health/confirmation. Reader state gauges drain on Run exit; updates,
 failures and HTTP attempts/durations use bounded dimensions without source IDs,
-URLs or tokens as labels. These instruments are implemented and tested but not
-registered by the production worker yet.
+URLs or tokens as labels. The native worker registers these instruments.
+The terminal HTTP revalidation path adds fixed stages `terminal_summary`
+and `terminal_roles`; HTTP success alone does not prove fixture completion.
 
 LLM success/request-failure logs include `phase=request`, `admission_wait_ms`,
 and `request_ms`; the existing `elapsed_ms` remains request time. An interrupted

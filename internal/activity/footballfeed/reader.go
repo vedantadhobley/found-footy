@@ -236,6 +236,36 @@ func (s *readerSession) persist(update espn.ReaderUpdate) error {
 				f.TerminalObservedAt != nil && !s.now().Before(f.TerminalObservedAt.Add(grace)) {
 				delay = max(delay, time.Hour)
 				park = true
+				var completed bool
+				var revalidateErr error
+				if (reason == football.SourceFailureProtocol && update.Failure.ProtocolRC == 404) || reason == football.SourceFailureCatchUp {
+					completed, revalidateErr = s.revalidateTerminal()
+				}
+				var sourceFailure *espn.ReaderError
+				if errors.As(revalidateErr, &sourceFailure) {
+					reason = football.SourceFailureReason(sourceFailure.Reason)
+					delay = max(delay, sourceFailure.RetryAfter)
+					revalidateErr = nil
+				}
+				if revalidateErr != nil {
+					return revalidateErr
+				}
+				if completed {
+					s.stop = true
+					return errReaderYield
+				}
+				// Fetching and the bounded owner wait do not spend a storage
+				// timeout. The failure receipt still gets its own full bound.
+				cancel()
+				dbCtx, cancel = context.WithTimeout(base, readerStoreTimeout)
+				defer cancel()
+				// HTTP uses a fresh continuity and no Fastcast message IDs.
+				// Failure after an unresolved refresh must revoke that exact
+				// latest delivery, not restore the old stream's cursor.
+				delivery.Ordinal = s.state.Ordinal + 1
+				delivery.Continuity = s.state.Continuity
+				delivery.WireMID, delivery.CheckpointMID = s.state.WireMID, s.state.CheckpointMID
+				delivery.WireReceivedAt = s.state.WireReceivedAt
 			}
 		}
 		if reason == football.SourceFailureCanceled || reason == football.SourceFailureAccess {

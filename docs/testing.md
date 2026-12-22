@@ -201,6 +201,14 @@ Reader instrumentation verifies secret-free logs and drained gauges without
 high-cardinality metric labels. These are not live-source or canonical-write
 acceptance; see the [reader ledger](./espn.md).
 
+Terminal revalidation tests use an isolated HTTP transport with reordered
+actors, cross-match/host/team conflicts, invalid clocks, refusal, rate-limit
+and request-budget controls. Activity tests check the two grace clocks and
+parking. Disposable Postgres exercises the real lease, trust, receipt and
+completion path, including missing or changed scores, missing optional final
+clock, changed or unsettled events and pending downstream work. Success must
+preserve the final timestamp and produce no discovery or cleanup requests.
+
 Optional competition enrichment tests use the verified core league shape behind
 the same strict localhost transport. They cover exact route/ID binding, actual
 absence versus malformed/failed data, redirect/body/time bounds, cancellation,

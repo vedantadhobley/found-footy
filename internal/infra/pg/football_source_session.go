@@ -94,6 +94,13 @@ func (r *FootballSourceRepo) ClaimSourceSession(ctx context.Context, authority f
 // PersistSourceDelivery validates the fence before duplicate handling. Replays
 // of a committed ordinal cannot renew a lease or increment normalized revision.
 func (r *FootballSourceRepo) PersistSourceDelivery(ctx context.Context, fence football.SourceFence, delivery football.SourceDelivery, lease time.Duration) (football.SourceState, error) {
+	return r.persistSourceDelivery(ctx, fence, delivery, lease, 0)
+}
+
+// persistSourceDelivery shares receipts, health and the final lease fence with
+// terminal HTTP revalidation. Only that guarded entry point accepts a document
+// without a Fastcast MID; ordinary stream sequencing remains unchanged.
+func (r *FootballSourceRepo) persistSourceDelivery(ctx context.Context, fence football.SourceFence, delivery football.SourceDelivery, lease, terminalGrace time.Duration) (football.SourceState, error) {
 	var out football.SourceState
 	if !validSourceLease(lease) || !validSourceDelivery(delivery) {
 		return out, football.ErrSourceFence
@@ -152,8 +159,13 @@ func (r *FootballSourceRepo) PersistSourceDelivery(ctx context.Context, fence fo
 			return out, football.ErrSourceFence
 		}
 		current.Observation = nil
-	} else if delivery.WireMID < current.WireMID || (delivery.Observation != nil && delivery.WireMID <= current.WireMID) {
+	} else if delivery.WireMID < current.WireMID || (delivery.Observation != nil && delivery.WireMID <= current.WireMID && terminalGrace == 0) {
 		return out, football.ErrSourceFence
+	}
+	if terminalGrace > 0 {
+		if err := validateTerminalRevalidationTx(ctx, tx, current, delivery, terminalGrace); err != nil {
+			return out, err
+		}
 	}
 	var snapshot []byte
 	revision := current.Revision
@@ -186,6 +198,9 @@ func (r *FootballSourceRepo) PersistSourceDelivery(ctx context.Context, fence fo
 		return out, err
 	}
 	if health != nil {
+		if terminalGrace > 0 && health.AppliedPolicy != providerintegrity.PolicyTrusted {
+			return out, football.ErrTerminalRevalidation
+		}
 		delivery.DestructiveAllowed = delivery.DestructiveAllowed && health.AppliedPolicy == providerintegrity.PolicyTrusted
 	}
 	if err := advanceNativeEvidenceTx(ctx, tx, fence, current, delivery, current.Observation, evidenceAt); err != nil {

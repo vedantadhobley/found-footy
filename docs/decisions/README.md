@@ -14,6 +14,8 @@ its historical heading anchors valid.
 
 New decisions after the frozen archive:
 
+- [Revalidate expired ESPN finals](./2026-12-21-espn-terminal-revalidation.md)
+  — let a fresh, matching terminal inventory restore eligibility for normal completion.
 - [Isolate dev browser sessions](./2026-12-19-isolate-dev-browser-sessions.md)
   — separate the dev snapshot and login profile; refuse stale fleet mounts.
 - [Pin the X search vendor per live operation](./2026-12-19-pin-twitter-search-vendor.md)
