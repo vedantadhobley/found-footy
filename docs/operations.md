@@ -444,9 +444,13 @@ not proof. A `degraded` search state means verification was inconclusive, not
 that credentials are proven expired. A `failed` search browser is a separate
 lifecycle incident.
 
-Dev recovery uses `make twitter-vnc-up`, login through
-`http://found-footy-dev-twitter-vnc.luv`, capture-status inspection, a forced
-POST to the static service's `/auth/verify`, then `make twitter-vnc-down`.
+Dev recovery uses the [private operator tunnel](./deployment.md#private-dev-login).
+The dev capture endpoint is absent while the browser is open. After a clean
+close, require ready status and an unexpired snapshot. Check the static
+service's reload evidence against the intended dev snapshot before accepting
+a forced `/auth/verify` result. A ready capture can reflect an existing profile;
+a successful verify alone can reflect a previously loaded browser session.
+Neither proves a new account login or permission to search.
 
 Production recovery remains several separately authorized mutations:
 

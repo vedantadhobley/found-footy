@@ -13,6 +13,7 @@ import (
 	"text/template"
 	"time"
 
+	"github.com/vedantadhobley/found-footy/internal/config"
 	"github.com/vedantadhobley/found-footy/internal/twitter"
 	"github.com/vedantadhobley/found-footy/internal/twitterauth"
 	"gopkg.in/yaml.v3"
@@ -161,6 +162,32 @@ func TestImageContextExcludesAuditScratch(t *testing.T) {
 	}
 }
 
+// TestPrivateLoginSurface prevents a second network or host-port route
+// around the operator-only dev display.
+func TestPrivateLoginSurface(t *testing.T) {
+	root := repositoryRoot(t)
+	var compose struct {
+		Services map[string]struct {
+			Build      struct{ Target string } `yaml:"build"`
+			Networks   []string
+			Ports      []string
+			Entrypoint any
+		} `yaml:"services"`
+	}
+	if err := yaml.Unmarshal([]byte(readToolingFile(t, root, "docker-compose.dev.yml")), &compose); err != nil {
+		t.Fatal(err)
+	}
+	login := compose.Services["twitter-vnc"]
+	if login.Build.Target != "operator" || login.Entrypoint != nil || len(login.Ports) != 0 ||
+		len(login.Networks) != 1 || login.Networks[0] != "found-footy-dev" {
+		t.Fatal("dev login must use the private image without proxy or host ports")
+	}
+	image := readToolingFile(t, root, "docker/twitter-auth/Dockerfile")
+	if !strings.Contains(image, `"/usr/local/bin/twitter-auth-entrypoint", "--private-display"]`) {
+		t.Fatal("private listener must be part of the dev entrypoint")
+	}
+}
+
 // TestTwitterComposeStorageOwnership reads both environment contracts without
 // loading secrets or invoking Compose against either live environment.
 func TestTwitterComposeStorageOwnership(t *testing.T) {
@@ -168,7 +195,8 @@ func TestTwitterComposeStorageOwnership(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			var compose struct {
 				Volumes map[string]struct {
-					Name string `yaml:"name"`
+					Name     string `yaml:"name"`
+					External bool   `yaml:"external"`
 				} `yaml:"volumes"`
 				Services map[string]struct {
 					Volumes []string `yaml:"volumes"`
@@ -186,6 +214,14 @@ func TestTwitterComposeStorageOwnership(t *testing.T) {
 				}
 			}
 			search := compose.Services["twitter"].Volumes
+			if name == "docker-compose.dev.yml" {
+				guard := compose.Volumes["twitter-account-guard"]
+				if guard.Name != config.TwitterAccountGuardVolume || !guard.External ||
+					len(search) != 2 || search[1] != "twitter-account-guard:/account" {
+					t.Fatal("dev static browser must mount the external account stop separately")
+				}
+				search = search[:1]
+			}
 			if len(search) != 1 || search[0] != session {
 				t.Fatalf("headless storage = %v, want only %s", search, session)
 			}

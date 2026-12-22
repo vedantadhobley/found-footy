@@ -9,6 +9,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/stretchr/testify/require"
 )
 
 // Baseline cookie set with auth_token — used across most tests.
@@ -190,6 +192,90 @@ func TestReadBackup_RejectsMissingAuthToken(t *testing.T) {
 	_, _, err := ReadBackup(path)
 	if err == nil {
 		t.Fatal("expected ReadBackup to reject file without auth_token")
+	}
+}
+
+// TestWriteBackupIfCurrent rejects stale refreshes even when only expiry
+// changed and the two snapshots carry the same export timestamp.
+func TestWriteBackupIfCurrent(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "cookies.json")
+	at := time.Now()
+	base := validCookies()
+	expected := Fingerprint(base)
+	var missing CookieFingerprint
+	require.ErrorIs(t, WriteBackupIfCurrent(path, base, at, expected), ErrBackupChanged)
+	require.NoFileExists(t, path)
+	require.NoError(t, WriteBackupIfCurrent(path, base, at, missing))
+
+	refresh := validCookies()
+	refresh[0].Expires = 1_900_000_000
+	require.NoError(t, WriteBackupIfCurrent(path, refresh, at, expected))
+	require.ErrorIs(t, WriteBackupIfCurrent(path, base, at, missing), ErrBackupChanged)
+	require.ErrorIs(t, WriteBackupIfCurrent(path, base, at, expected), ErrBackupChanged)
+
+	got, _, err := ReadBackup(path)
+	require.NoError(t, err)
+	require.Equal(t, refresh, got)
+	info, err := os.Stat(path)
+	require.NoError(t, err)
+	require.Equal(t, os.FileMode(0o600), info.Mode().Perm())
+}
+
+// TestWriteBackupIfCurrentCorrupt leaves an untrusted file for raw login to repair.
+func TestWriteBackupIfCurrentCorrupt(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "cookies.json")
+	corrupt := []byte("{")
+	require.NoError(t, os.WriteFile(path, corrupt, 0o600))
+	err := WriteBackupIfCurrent(path, validCookies(), time.Now(), Fingerprint(validCookies()))
+	require.Error(t, err)
+	require.NotErrorIs(t, err, ErrBackupChanged)
+	got, err := os.ReadFile(path)
+	require.NoError(t, err)
+	require.Equal(t, corrupt, got)
+	require.NoError(t, WriteBackup(path, validCookies(), time.Now()))
+}
+
+// TestWriteBackupIfCurrentConcurrent allows one refresh per base snapshot.
+// A concurrent operator login must win regardless of publication order.
+func TestWriteBackupIfCurrentConcurrent(t *testing.T) {
+	for _, login := range []bool{false, true} {
+		path := filepath.Join(t.TempDir(), "cookies.json")
+		base := validCookies()
+		require.NoError(t, WriteBackup(path, base, time.Now()))
+		expected := Fingerprint(base)
+		const writers = 12
+		start := make(chan struct{})
+		results := make(chan error, writers)
+		for i := range writers {
+			go func() {
+				refresh := validCookies()
+				refresh[0].Expires = float64(1_900_000_000 + i)
+				<-start
+				results <- WriteBackupIfCurrent(path, refresh, time.Now(), expected)
+			}()
+		}
+		fresh := validCookies()
+		fresh[0].Value = "operator-login"
+		close(start)
+		if login {
+			require.NoError(t, WriteBackup(path, fresh, time.Now()))
+		}
+		wins := 0
+		for range writers {
+			if err := <-results; err != nil {
+				require.ErrorIs(t, err, ErrBackupChanged)
+			} else {
+				wins++
+			}
+		}
+		if !login {
+			require.Equal(t, 1, wins)
+			continue
+		}
+		require.LessOrEqual(t, wins, 1)
+		got, _, err := ReadBackup(path)
+		require.NoError(t, err)
+		require.Equal(t, fresh, got)
 	}
 }
 

@@ -13,6 +13,12 @@ updates this doc if it introduces a new test tier or pattern.
 
 ## Test tiers
 
+[Account-stop tests](./decisions/2026-12-22-browser-account-stop.md)
+use one temporary permit and isolated synthetic snapshots. They cover
+late refusals after 5xx, main-frame login redirects, foreign-domain
+snapshots, guarded reload health, preserved candidates, restart, maintenance,
+recovery, read-only event mounts and concurrent operator/static writers.
+
 The default-off incremental Twitter collector extends the same pure contract,
 activity, workflow, configuration and disposable-PostgreSQL tiers. Regressions
 cover exact Unix bounds, head priority, missed ticks, shared finite budgets,
@@ -443,7 +449,7 @@ Staging workflow tests cover bounded retries, vendor failure isolation, and old
 version branches. See the [cleanup decision](./decisions/2026-09-09-firefox-cleanup-follows-discovery-ownership.md).
 
 FF-090 storage regressions cover release, orphan reaping, failed-start recovery,
-retryable removal failures, and the shared-cookie-only bind contract. An
+retryable removal failures, and session mount ownership. An
 isolated real-Docker test proves `Fleet.Release` removes an old anonymous
 profile volume without deleting explicit named storage. All created resources
 use a unique test scope and cleanup; no application container is modified.
@@ -468,6 +474,46 @@ Synthetic cookie and profile sentinels prove that restart retains the private
 profile, recreation clears it, and cookie binds plus named login storage
 survive. The isolated, capped test containers have no network or real browser;
 this is storage validation, not an authenticated search smoke test.
+
+### FF-109 offline runtime check
+
+December 22, local working tree only. The stock offline Docker build stopped
+at `go mod download`. The disposable test image used the current Go binary
+compiled from cached modules, the Dockerfile runtime stage and the matching
+cached Playwright 1.61.1 driver. This does not certify a release build.
+
+- The dev Compose model, isolated storage smoke and real Docker anonymous
+  volume removal test passed. Two isolated containers used no network, one
+  temporary session volume and one temporary guard volume. Both ran as UID
+  1001, with 1 GiB shared memory each, no OOM or restarts. Docker enforced
+  8 GiB static and 2 GiB event memory limits. Startup probe peaks were about
+  402 and 406 MiB respectively, not measurements under search load.
+- Only the static browser could write the session. Both could access the
+  guard. Without a permit, status reported stopped, health returned 503,
+  and verification and search returned 423. No credentials or permit used.
+- **FF-038 failed:** a temporary Go test overlay exercised `ProvisionOwned`
+  against the existing fake Docker daemon, using two fleet clients in one
+  scope with `MaxInstances=1`. Stop A, start B, then reacquire A: two
+  running. Separately, hold both distinct owners' empty list results at
+  a barrier, then release both: two running again. A name reservation
+  isolates one operation, not the last slot. A running owner's reuse
+  should still succeed at capacity. Also check memory and shared-memory
+  limits on adoption; the original inspection checked neither.
+
+**FF-038 follow-up:** permanent synthetic Docker tests in
+`internal/infra/firefoxfleet` reproduce the one-slot contention and
+stopped-owner cases, including cancellation during start, same-owner reuse,
+admission errors and memory drift. Run with `-short -race`. The separate
+`TestFirefoxAdmission` integration tests in `internal/infra/pg` use
+independent sessions on disposable PostgreSQL to verify network isolation,
+contention and lock release on cancellation, callback error or panic.
+Neither test suite needs a live account.
+
+The [release gates](./design/proposals/discovery-route-and-browser-ownership.md#acceptance-and-rollout)
+remain in force. No real deployment network, live search or account access
+was tested.
+
+### Package-level coverage
 
 Every domain package + activity package + config + observability substrate
 keeps tests in the package they verify. Small packages use one `*_test.go`;
@@ -1137,8 +1183,12 @@ publication, and the secret-free ready status without a network or host mount.
 A real raw-Firefox X login remains FF-059's dev acceptance probe; neither unit
 tests nor the synthetic smoke claim that external proof.
 
-`test/twitter_supervisor_test.go` exercises normal closure and both child
-failures with inert subprocesses. Fleet tests reject stale session mounts on
+`test/twitter_supervisor_test.go` exercises listener selection, normal closure,
+bridge loss and both child failures with inert subprocesses. An offline dev
+image check used a blank Firefox profile, obtained HTTP 101 and an RFB greeting
+through a private socket, then verified clean browser exit leaves capture
+without display listeners or a credential file. No external login was tested.
+Fleet tests reject stale session mounts on
 running and stopped browsers; the Docker storage test also checks named-volume
 reuse and release using only temporary resources. Browser-service tests require
 both process loss and terminal replacement errors to notify the supervisor.

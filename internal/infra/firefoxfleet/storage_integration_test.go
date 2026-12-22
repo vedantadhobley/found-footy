@@ -111,17 +111,25 @@ func TestFleet_RemovesOnlyAnonymousStorage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Verify Docker's actual inspect representation before testing cleanup.
-	if _, err := f.Provision(ctx, eventID); err != nil {
-		t.Fatalf("matching named session rejected: %v", err)
+	// Verify Docker's old writable session representation without provisioning
+	// any real fleet resources or attaching the shared account guard.
+	inst, found, err := f.find(ctx, eventID)
+	if err != nil || !found {
+		t.Fatalf("inspect old browser: found=%t, err=%v", found, err)
+	}
+	if err := f.checkSession(inst); err != nil {
+		t.Fatalf("matching named session rejected for cleanup: %v", err)
+	}
+	if _, err := f.SearchTarget(ctx, eventID, InstanceAddr(eventID)); err == nil {
+		t.Fatal("old writable session accepted for search")
 	}
 	cfg.CookieVolume = manual.Name + "-different"
 	other, err := newWithClient(cfg, d)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := other.Provision(ctx, eventID); err == nil {
-		t.Fatal("browser from another session was reused")
+	if err := other.checkSession(inst); err == nil {
+		t.Fatal("foreign named session accepted as owned")
 	}
 	if err := f.Release(ctx, eventID); err != nil {
 		t.Fatal(err)

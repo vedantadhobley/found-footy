@@ -233,6 +233,11 @@ come from `cmd/twitter` rather than the application emitter and therefore are
 not vocabulary constants or call metrics. `/status` retains the corresponding
 last attempt, success, and error evidence in memory.
 
+The local [account stop](./decisions/2026-12-22-browser-account-stop.md)
+adds a standalone `twitter.account_stopped` audit with a bounded reason and
+`persisted` flag. A false flag cannot confirm a shared stop. Browser status
+also distinguishes last authentication state from current admission.
+
 The November 21 local follow-up adds `twitter.search_unavailable` and
 `twitter.search_recovered` through that same standalone sink. It deduplicates
 classified search-health transitions per process and emits bounded result state,

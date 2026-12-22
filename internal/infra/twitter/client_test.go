@@ -249,6 +249,20 @@ func TestVerifyPostsToForcedAuthEndpoint(t *testing.T) {
 	}
 }
 
+// TestVerifyAccountStop distinguishes local denial from transient upstream failure.
+func TestVerifyAccountStop(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusLocked) }))
+	defer srv.Close()
+	ins, _ := newFixture()
+	c, err := twitter.NewClient(config.TwitterConfig{BaseURL: srv.URL, SearchTimeout: time.Second}, ins)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Verify(context.Background()); !errors.Is(err, twitter.ErrAccountStopped) {
+		t.Fatalf("Verify = %v", err)
+	}
+}
+
 func TestVerifyReturnsNon2xx(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		http.Error(w, "expired", http.StatusServiceUnavailable)

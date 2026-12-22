@@ -16,6 +16,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/url"
 	"os"
 	"strings"
 	"sync"
@@ -409,21 +410,29 @@ func (b *Browser) VerifySession(ctx context.Context, timeout time.Duration) erro
 	}
 	defer func() { _ = page.Close() }()
 	if isLoginURL(page.URL()) {
-		return fmt.Errorf("%w: redirected to %s", ErrUnauthenticated, page.URL())
+		return ErrUnauthenticated
 	}
 
 	// Give the SPA a moment to render logged-in-vs-logged-out state.
-	if err := page.Locator(`[data-testid='SideNav_AccountSwitcher_Button']`).WaitFor(
+	err = page.Locator(`[data-testid='SideNav_AccountSwitcher_Button']`).WaitFor(
 		playwright.LocatorWaitForOptions{Timeout: playwright.Float(float64(timeout / time.Millisecond))},
-	); err != nil {
-		if isLoginURL(page.URL()) {
-			return fmt.Errorf("%w: redirected to %s", ErrUnauthenticated, page.URL())
-		}
+	)
+	// A redirect can race a successful selector wait on the previous page.
+	if isLoginURL(page.URL()) {
+		return ErrUnauthenticated
+	}
+	if err != nil {
 		return fmt.Errorf("twitter.Browser.VerifySession: logged-in indicator missing without login redirect: %w", err)
 	}
 	return nil
 }
 
+// isLoginURL recognizes provider login routes, never search text or fragments.
 func isLoginURL(raw string) bool {
-	return strings.Contains(raw, "/login") || strings.Contains(raw, "/flow/")
+	u, err := url.Parse(raw)
+	if err != nil || !isTwitterDomain(u.Hostname()) {
+		return false
+	}
+	return u.Path == "/login" || strings.HasPrefix(u.Path, "/login/") ||
+		strings.HasPrefix(u.Path, "/i/flow/") || strings.HasPrefix(u.Path, "/flow/")
 }

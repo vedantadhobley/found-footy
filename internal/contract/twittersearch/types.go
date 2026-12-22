@@ -34,6 +34,8 @@ func (s ResultState) Known() bool {
 // retained for one search. It deliberately excludes response bodies, request
 // headers, cookies, and authorization data.
 type SearchEvidence struct {
+	// AccountStopped also covers a sibling's refusal without fabricating an HTTP status.
+	AccountStopped  bool   `json:"account_stopped,omitempty"`
 	FinalURL        string `json:"final_url,omitempty"`
 	PageTitle       string `json:"page_title,omitempty"`
 	AppShell        bool   `json:"app_shell"`
@@ -48,6 +50,11 @@ type SearchEvidence struct {
 	// Timeline is passive per-request evidence. Nil means an older producer,
 	// not proof that the scan sent zero timeline requests.
 	Timeline *TimelineAccounting `json:"timeline,omitempty"`
+}
+
+// RefusesAccount separates provider restrictions from ordinary outages.
+func RefusesAccount(status int) bool {
+	return status == 401 || status == 403 || status == 429
 }
 
 // VideoRef is one tweet carrying a video that passed browser extraction.

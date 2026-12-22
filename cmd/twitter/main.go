@@ -5,7 +5,6 @@
 package main
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -141,9 +140,11 @@ func main() {
 	defer func() { _ = browser.Close() }()
 
 	svc := twitter.NewService(browser, twitter.ServiceOptions{
-		CookieFile:    twitterCfg.CookieFile,
-		ReauthURL:     twitterCfg.VNCURL,
-		ReauthCommand: twitterCfg.VNCStartCommand,
+		AccountPermit:   "/account/browser.permit",
+		SessionReadOnly: twitterCfg.SessionReadOnly,
+		CookieFile:      twitterCfg.CookieFile,
+		ReauthURL:       twitterCfg.VNCURL,
+		ReauthCommand:   twitterCfg.VNCStartCommand,
 		Build: twitter.BuildInfo{
 			GitSHA:   gitSHA,
 			BuiltAt:  builtAt,
@@ -154,20 +155,8 @@ func main() {
 		AuditEmit: emitAudit,
 	})
 
-	// Kick off first auth check. EnsureAuthenticated handles the full
-	// sequence: mtime check → reload from shared file if newer →
-	// verify. Best-effort in the background — /health reports the
-	// outcome so the orchestrator sees it. Missing cookie file means
-	// StateUnauthenticated; FF-059 owns the raw-Firefox recovery path.
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
-		defer cancel()
-		if err := svc.EnsureAuthenticated(ctx); err != nil {
-			// Expired credentials can recover in place. The supervisor
-			// handles terminal browser failures separately.
-			printJSON("initial_auth_failed", map[string]string{"err": err.Error()})
-		}
-	}()
+	// Starting a service or warming a container is not a request to access X.
+	// Only explicit verification and search may navigate after admission.
 
 	mux := http.NewServeMux()
 	svc.RegisterHandlers(mux)

@@ -62,10 +62,10 @@ COPY --from=builder /root/.cache/ms-playwright-go /home/pwuser/.cache/ms-playwri
 RUN chown -R pwuser:pwuser /home/pwuser/.cache
 
 # The private profile stays in the writable layer; Compose/the fleet binds
-# only /config for shared cookies. Pre-create both paths for the non-root user.
+# /config for isolated cookies and /account for the credential-free stop.
 # Do not declare VOLUME: an unmounted target would create an anonymous volume
 # that outlives its container. Operator login uses a separate image and mount.
-RUN mkdir -p /data /config && chown -R pwuser:pwuser /data /config
+RUN mkdir -p /data /config /account && chown -R pwuser:pwuser /data /config /account
 
 USER pwuser
 WORKDIR /home/pwuser

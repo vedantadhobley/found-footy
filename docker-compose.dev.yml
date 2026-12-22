@@ -8,7 +8,7 @@
 #   found-footy-dev-api.luv           → api:8081  (Chi read surface; :8080 is internal metrics)
 #   found-footy-dev-temporal-ui.luv   → temporal-ui:8080
 #   found-footy-dev-garage-web.luv    → garage-web:3902 (if enabled)
-#   found-footy-dev-twitter-vnc.luv   → twitter-vnc:6080  (opt-in via `vnc` profile)
+# Dev noVNC is available only through the operator tunnel, not Caddy.
 #
 # Only host port published: temporal gRPC 7233 for host-side dev clients.
 
@@ -32,6 +32,11 @@ volumes:
   twitter-login-profile:
   twitter-session:
     name: &twitter-session found-footy-dev-twitter-session
+  # A deliberate external dependency: never create a fresh permission on
+  # startup or delete a shared account stop with a project volume teardown.
+  twitter-account-guard:
+    external: true
+    name: found-footy-twitter-account-guard
   # NOTE: headless twitter's Firefox profile lives in the container's
   # writable layer, NOT a shared volume — matches Python-shape ephemeral
   # profiles. Firefox refuses to run two processes against the same
@@ -299,14 +304,16 @@ services:
     shm_size: 1gb
     environment:
       TWITTER_HEADLESS: "true"
+      TWITTER_SESSION_READ_ONLY: "false"
       # /authenticate response points operators at the (opt-in) VNC
       # container. Baked into the reauth message so operators see the
       # exact command + URL to click.
-      TWITTER_VNC_URL: http://found-footy-dev-twitter-vnc.luv
-      TWITTER_VNC_START_CMD: "docker compose -f docker-compose.dev.yml --profile vnc up -d twitter-vnc"
+      TWITTER_VNC_URL: http://127.0.0.1:6080
+      TWITTER_VNC_START_CMD: "make twitter-vnc-up"
     volumes:
       # Share only the dev snapshot directory, never a browser profile.
       - twitter-session:/config
+      - twitter-account-guard:/account
     networks:
       - found-footy-dev
     restart: unless-stopped
@@ -316,12 +323,13 @@ services:
   #   docker compose -f docker-compose.dev.yml --profile vnc up -d twitter-vnc
   # or via `make twitter-vnc-up`. The image runs raw Firefox ESR with no
   # Playwright or WebDriver plus a read-only cookies.sqlite capture service.
-  # Operator opens noVNC via found-footy-dev-twitter-vnc.luv, logs in, then
+  # Operator opens noVNC through the private tunnel, logs in, then
   # closes Firefox so the browser-neutral snapshot can land in the shared file.
   twitter-vnc:
     build:
       context: .
       dockerfile: docker/twitter-auth/Dockerfile
+      target: operator
     image: found-footy-dev-twitter-vnc:latest
     container_name: found-footy-dev-twitter-vnc
     profiles: [vnc]
@@ -336,7 +344,6 @@ services:
       - twitter-session:/config
     networks:
       - found-footy-dev
-      - proxy       # Caddy fronts noVNC:6080 as twitter-vnc.luv
     restart: "no"   # opt-in service; operator controls its lifecycle
 
   # Scaler is NOT included in dev. Auto-scaling only makes sense

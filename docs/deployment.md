@@ -275,7 +275,7 @@ candidate image. It uses isolated synthetic sentinels, not real authentication.
 The metadata guard treats omitted/null/empty image-volume maps as zero; declared
 volumes and image-inspection failures still fail before any test resources start.
 After an approved rollout, verify static and newly provisioned search containers
-have only the cookie bind and no `/data` mount. Already detached anonymous
+have only the expected session and account-control mounts and no `/data` mount. Already detached anonymous
 volumes require a separate ownership audit and deletion approval; rollout is
 not authorization for a volume prune. See the
 [storage decision](./decisions/2026-09-09-search-profiles-follow-container-removal.md).
@@ -296,20 +296,49 @@ Playwright driver or search endpoint. The
 supersedes the 2026-07-22 one-image implementation because X rejected login in
 the instrumented browser.
 
-**Twitter VNC one-command flow:**
+### Private dev login
+
+Use only for an authorized session. Recreate the dev services from the
+isolated configuration before use. Verify that static Twitter uses the
+dev session volume and that the worker uses the same volume name; starting
+the login target alone does not rebuild either one. Do not import old cookies.
 
 ```bash
-make twitter-vnc-up     # brings up twitter-vnc via `docker compose --profile vnc up`
-# operator logs in at http://found-footy-dev-twitter-vnc.luv (dev)
-# operator closes Firefox normally so the capture service can read the profile
-# require /status state=ready, then POST /auth/verify on static twitter
-make twitter-vnc-down   # stops + removes the container when done
+make twitter-vnc-up
+make twitter-vnc-tunnel
 ```
+
+Run both on the Docker host. The tunnel requires the host `socat` CLI.
+Run the printed SSH forward from the trusted workstation (adjust the SSH
+host alias if needed), then open the printed loopback URL. No shared Caddy
+route serves the dev display. Do not expose the forward on a LAN address.
+Close Firefox normally and stop both forwards with Ctrl-C. Capture starts
+only after the browser closes. Check [session evidence](./operations.md#twitter-authentication-and-cookie-re-auth)
+before removing the terminal with `make twitter-vnc-down`. A new container
+requires a new tunnel.
 
 The production `/authenticate` response advertises the explicit repository
 command `docker compose -f docker-compose.prod.yml --profile vnc up -d
 twitter-vnc`. A bare `docker compose` command is invalid here because the
 repository deliberately has no default Compose file (FF-018).
+
+### Browser account stop
+
+**Local FF-109 code only.** The [shared stop](./decisions/2026-12-22-browser-account-stop.md)
+uses external volume `found-footy-twitter-account-guard` at `/account` on
+the same Docker daemon. Dev Compose requires the volume to exist. An empty
+volume denies all headless access. The binary checks `/account/browser.permit`
+and cannot grant permission. Raw login does not mount it. No volume or permit
+has been provisioned by this change.
+
+Do not enable browsers with mixed versions. The production static service
+still lacks the mount and explicit writer configuration; those require a
+separately approved Compose change. Before any authorized rollout verify all
+headless images, workers and capture writers together. Verify the static
+browser is the only headless writer (`TWITTER_SESSION_READ_ONLY=false`),
+event sessions mount `/config:ro`, and dev and prod do not share sessions.
+Old writable event browsers must drain; they cannot be reused. A missing
+permit or HTTP 423 is a stop, not a reason to replace the account or browser.
 
 **Cookie storage.** Dev uses the named volume `found-footy-dev-twitter-session`
 at `/config` and a fresh project-local `twitter-login-profile` for raw Firefox.

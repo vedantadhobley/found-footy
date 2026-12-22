@@ -20,6 +20,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -103,12 +104,16 @@ func TestValidateScope(t *testing.T) {
 type fakeContainer struct {
 	id            string
 	name          string
+	image         string
+	env           []string
 	labels        map[string]string
 	networks      map[string]*network.EndpointSettings
 	created       int64
 	running       bool
 	restartPolicy container.RestartPolicy
 	binds         []string
+	memory        int64
+	shmSize       int64
 }
 
 // fakeDocker implements the fleet's narrow Docker API without a socket.
@@ -157,9 +162,13 @@ func (d *fakeDocker) ContainerCreate(_ context.Context, cfg *container.Config, h
 	id := fmt.Sprintf("fake-%d", d.nextID)
 	d.containers[name] = &fakeContainer{
 		id: id, name: name, labels: labels, networks: networks,
+		image:         cfg.Image,
+		env:           append([]string(nil), cfg.Env...),
 		created:       time.Now().Add(-time.Minute).Unix(),
 		restartPolicy: hostCfg.RestartPolicy,
 		binds:         append([]string(nil), hostCfg.Binds...),
+		memory:        hostCfg.Memory,
+		shmSize:       hostCfg.ShmSize,
 	}
 	return container.CreateResponse{ID: id}, nil
 }
@@ -178,10 +187,14 @@ func (d *fakeDocker) ContainerInspect(_ context.Context, ref string) (types.Cont
 	return types.ContainerJSON{
 		ContainerJSONBase: &types.ContainerJSONBase{
 			ID: c.id, Name: "/" + c.name,
-			State:      &types.ContainerState{Running: c.running},
-			HostConfig: &container.HostConfig{Binds: c.binds},
+			State: &types.ContainerState{Running: c.running},
+			HostConfig: &container.HostConfig{
+				Binds:     c.binds,
+				Resources: container.Resources{Memory: c.memory},
+				ShmSize:   c.shmSize,
+			},
 		},
-		Config:          &container.Config{Labels: labels},
+		Config:          &container.Config{Labels: labels, Image: c.image, Env: c.env},
 		NetworkSettings: &types.NetworkSettings{Networks: c.networks},
 	}, nil
 }
@@ -278,7 +291,9 @@ func fleetConfig(scope string) config.FirefoxFleetConfig {
 func TestFleet_IsolatesComposeNetworks(t *testing.T) {
 	ctx := context.Background()
 	daemon := newFakeDocker()
-	dev, err := newWithClient(fleetConfig(devScope), daemon)
+	devConfig := fleetConfig(devScope)
+	devConfig.CookieVolume = "isolated-dev-session"
+	dev, err := newWithClient(devConfig, daemon)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -301,6 +316,9 @@ func TestFleet_IsolatesComposeNetworks(t *testing.T) {
 	if InstanceName(devScope, evA) == InstanceName(prodScope, evA) {
 		t.Fatal("daemon-global names collide across scopes")
 	}
+	// Both scopes must see the same stop signal, but never the same snapshot.
+	requireReader(t, daemon.containers[InstanceName(devScope, evA)], devConfig.CookieVolume)
+	requireReader(t, daemon.containers[InstanceName(prodScope, evA)], filepath.Dir(prod.cfg.CookieHostPath))
 
 	for scope, f := range map[string]*Fleet{devScope: dev, prodScope: prod} {
 		n, countErr := f.count(ctx)
@@ -393,7 +411,10 @@ func testFleet(t *testing.T) *Fleet {
 	if testing.Short() {
 		t.Skip("skipping socket-backed fleet test in -short mode")
 	}
-	f, err := New(fleetConfig(devScope))
+	f, err := New(fleetConfig(devScope), func(context.Context, string, func() error) (bool, error) {
+		t.Fatal("read-only daemon tests must not provision")
+		return false, nil
+	})
 	if err != nil {
 		t.Skipf("no docker daemon available: %v", err)
 	}

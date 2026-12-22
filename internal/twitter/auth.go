@@ -1,25 +1,6 @@
-// auth.go — auth flow methods on *Service. EnsureAuthenticated is
-// the single entry point that every search / status-consumer calls
-// before trusting the browser session. BackupCookies persists fresh
-// cookies to the shared file after successful work.
-//
-// Flow (EnsureAuthenticated):
-//
-//  1. mtime check — if the shared cookie file's mtime is newer than
-//     what this instance last loaded, another instance (or the raw-login
-//     capture service) wrote fresh cookies; reload them
-//     into the browser context before verifying.
-//  2. warm path — if the last successful VerifySession was within
-//     warmPathTTL AND no reload happened, skip the ~3-4s round-trip
-//     to x.com/home and return healthy immediately. Kills 95%+ of
-//     the per-search verify cost when the service is hot.
-//  3. full verify — navigate x.com/home, look for the account
-//     switcher button. Success → StateHealthy; failure →
-//     StateUnauthenticated (operator alerted, raw Firefox re-auth required).
-//
-// Concurrency: serialized by authMu. Concurrent callers block; the
-// second call typically hits the warm path (first call just refreshed
-// lastAuthCheck) and returns immediately.
+// Auth flow for the browser service. The account stop precedes every session
+// operation. Search verifies inline; explicit maintenance verifies even when
+// warm. The static writer may publish only against its loaded snapshot.
 package twitter
 
 import (
@@ -69,6 +50,9 @@ func (s *Service) ensureAuthenticated(ctx context.Context, forceVerify bool) err
 		s.setBusy(false)
 		s.authMu.Unlock()
 	}()
+	if s.accountStopped() {
+		return errAccountStopped
+	}
 
 	// Snapshot the state we need under the read lock. Everything past
 	// this point can read these local copies without re-locking; the
@@ -86,12 +70,15 @@ func (s *Service) ensureAuthenticated(ctx context.Context, forceVerify bool) err
 	if err != nil {
 		// Cookie file is present but broken (bad JSON, no auth_token,
 		// browser refused to add cookies). Session state is unknown —
-		// don't lie about it. Return error; state stays wherever it was.
+		// guarded callers cannot use the previously healthy session.
 		return fmt.Errorf("twitter.EnsureAuthenticated: reload cookies: %w", err)
 	}
 
 	// Step 2: warm path. If we didn't just reload and the last verify
 	// was recent + successful, trust it — skip the round-trip.
+	if s.accountStopped() {
+		return errAccountStopped
+	}
 	if !forceVerify && !reloaded && state == StateHealthy && time.Since(lastAuthCheck) < s.warmPathTTL {
 		return nil
 	}
@@ -104,11 +91,15 @@ func (s *Service) ensureAuthenticated(ctx context.Context, forceVerify bool) err
 	if err := s.browser.VerifySession(verifyCtx, s.verifyTimeout); err != nil {
 		reason := "verify failed: " + err.Error()
 		if errors.Is(err, ErrUnauthenticated) {
+			s.stopAccount("login")
 			s.SetState(StateUnauthenticated, reason)
 			return fmt.Errorf("twitter.EnsureAuthenticated: %w: %v", ErrUnauthenticated, err)
 		}
 		s.SetState(StateDegraded, reason)
 		return fmt.Errorf("twitter.EnsureAuthenticated: verification inconclusive: %w", err)
+	}
+	if s.accountStopped() {
+		return errAccountStopped
 	}
 	s.SetState(StateHealthy, "verified")
 
@@ -122,51 +113,34 @@ func (s *Service) ensureAuthenticated(ctx context.Context, forceVerify bool) err
 	return nil
 }
 
-// maybeReloadCookies checks the backup file's mtime. If it's newer
-// than lastLoadedMtime, reads the file and pushes the cookies into
-// the browser context, updating lastLoadedMtime + lastFingerprint.
-//
-// Returns (reloaded, err):
-//   - (false, nil) — file missing, mtime unchanged, or file is present
-//     but unreadable/corrupt. Caller proceeds with existing browser
-//     state; verify will decide the auth outcome. Unreadable file is
-//     specifically NOT an error return because the healthy caller path
-//     (verify against current browser cookies) is still valid — a bad
-//     file on disk shouldn't block auth if the browser session works
-//     from prior state, and should transition to unauth via verify if
-//     it doesn't.
-//   - (true, nil) — fresh cookies successfully loaded into browser.
-//   - (_, err) — stat failed with a non-not-exist error, or ReplaceCookies
-//     failed (browser in an unrecoverable state). Caller propagates.
+// maybeReloadCookies compares the full session for guarded services. A bad
+// snapshot must not authorize navigation with an old profile. Unguarded
+// compatibility callers retain the original mtime-based reload behavior.
 func (s *Service) maybeReloadCookies(ctx context.Context, lastLoadedMtime time.Time) (bool, error) {
 	mtime, err := BackupFileMtime(s.cookieFile)
 	if err != nil {
 		// Missing file is normal on first boot before raw login has captured
 		// a session. Not an error — just nothing to reload.
-		if os.IsNotExist(err) {
+		if os.IsNotExist(err) && s.accountPermit == "" {
 			return false, nil
 		}
 		err = fmt.Errorf("stat %s: %w", s.cookieFile, err)
 		s.recordCookieReload(ctx, err)
 		return false, err
 	}
-	if !mtime.After(lastLoadedMtime) {
+	// In the guarded service the file is authoritative, even when an operator
+	// replacement has the same or an older mtime. Never use a stale profile.
+	if s.accountPermit == "" && !mtime.After(lastLoadedMtime) {
 		return false, nil
 	}
 
-	// Attempt the read BEFORE transitioning to Loading. If ReadBackup
-	// errors (corrupt/empty file, missing auth_token guard fires, file
-	// is actually a directory because bind-mount source went missing),
-	// we drop into the "nothing to reload" path and let verify decide
-	// auth outcome. Skipping the SetState(Loading) here means /status
-	// doesn't misleadingly report we're actively loading.
-	//
-	// Bump lastLoadedMtime to the current mtime so we don't retry the
-	// same broken file every EnsureAuthenticated call — next time the
-	// file changes (raw login captures, another instance rewrites)
-	// mtime advances again and we re-attempt.
+	// Never transition to loading until a valid snapshot has been read.
 	cookies, _, err := ReadBackup(s.cookieFile)
 	if err != nil {
+		if s.accountPermit != "" {
+			s.recordCookieReload(ctx, err)
+			return false, err
+		}
 		s.mu.Lock()
 		s.lastLoadedMtime = mtime
 		s.mu.Unlock()
@@ -174,6 +148,14 @@ func (s *Service) maybeReloadCookies(ctx context.Context, lastLoadedMtime time.T
 		return false, nil
 	}
 
+	fp := Fingerprint(cookies)
+	s.mu.RLock()
+	same := fp == s.lastFingerprint
+	s.mu.RUnlock()
+	if same && s.accountPermit != "" {
+		s.recordCookieReload(ctx, nil)
+		return false, nil
+	}
 	s.SetState(StateLoading, "reloading cookies from shared backup file")
 
 	if err := s.browser.ReplaceCookies(cookies); err != nil {
@@ -185,7 +167,6 @@ func (s *Service) maybeReloadCookies(ctx context.Context, lastLoadedMtime time.T
 		return false, err
 	}
 
-	fp := Fingerprint(cookies)
 	s.mu.Lock()
 	s.lastLoadedMtime = mtime
 	s.lastFingerprint = fp
@@ -194,26 +175,15 @@ func (s *Service) maybeReloadCookies(ctx context.Context, lastLoadedMtime time.T
 	return true, nil
 }
 
-// BackupCookies grabs the current browser cookies, computes their
-// fingerprint, and — if it's changed since the last write — persists
-// them to the shared backup file. Callers invoke this after every
-// successful search so Twitter's rotated csrf tokens end up on disk
-// for other instances to pick up.
-//
-// Fingerprint dedupe means quiet windows (Twitter didn't rotate
-// anything) skip the write entirely — no mtime change, other
-// instances don't get spuriously woken up to reload identical
-// cookies.
-//
-// No-ops (return nil, no write) when the browser has no Twitter
-// cookies yet — legitimate during a startup race before Playwright
-// fully populates the context. Not an error case; the next invocation
-// picks up whatever's there.
-//
-// Refuses to write if the browser's current cookies don't include
-// auth_token (WriteBackup's guard fires). Callers can log this as
-// "browser lost auth mid-search" and trigger a re-auth path.
+// BackupCookies conditionally publishes a static browser refresh. Event
+// instances never export cookies. A concurrent login wins over this writer.
 func (s *Service) BackupCookies(ctx context.Context) (err error) {
+	if s.sessionReadOnly {
+		return nil
+	}
+	if s.accountStopped() {
+		return errAccountStopped
+	}
 	defer func() { s.recordCookieBackup(ctx, err) }()
 	cookies, err := s.browser.GetCookies()
 	if err != nil {
@@ -230,19 +200,18 @@ func (s *Service) BackupCookies(ctx context.Context) (err error) {
 	fp := Fingerprint(filtered)
 
 	s.mu.RLock()
-	unchanged := fp == s.lastFingerprint
+	expected := s.lastFingerprint
 	s.mu.RUnlock()
-	if unchanged {
+	if fp == expected {
 		return nil
 	}
 
-	if err := WriteBackup(s.cookieFile, cookies, time.Now().UTC()); err != nil {
+	if err := WriteBackupIfCurrent(s.cookieFile, cookies, time.Now().UTC(), expected); err != nil {
 		return fmt.Errorf("twitter.BackupCookies: %w", err)
 	}
 
-	// Record the fingerprint + the mtime we just produced. Reading the
-	// mtime back from stat is more accurate than time.Now() (filesystems
-	// may round) and matches what other instances will see.
+	// Mtime is diagnostic only for the guarded service. The next request
+	// compares contents in case another writer has already won a later race.
 	mtime, statErr := BackupFileMtime(s.cookieFile)
 	s.mu.Lock()
 	s.lastFingerprint = fp
@@ -290,6 +259,9 @@ func (s *Service) recordCookieBackup(_ context.Context, err error) {
 }
 
 func (s *Service) recordCookieReload(_ context.Context, err error) {
+	if err != nil && s.accountPermit != "" {
+		s.SetState(StateDegraded, "session snapshot unavailable")
+	}
 	now := time.Now().UTC()
 	s.mu.Lock()
 	previousError := s.lastCookieReloadError
@@ -327,6 +299,10 @@ func (s *Service) recordCookieReload(_ context.Context, err error) {
 func (s *Service) handleAuthenticate(w http.ResponseWriter, r *http.Request) {
 	state, reason := s.State()
 	w.Header().Set("Content-Type", "application/json")
+	if s.accountStopped() {
+		writeAccountStop(w)
+		return
+	}
 
 	if state == StateHealthy {
 		w.WriteHeader(http.StatusOK)
@@ -388,6 +364,10 @@ func (s *Service) handleAuthVerify(w http.ResponseWriter, r *http.Request) {
 	err := s.VerifyAuthenticated(r.Context())
 	state, reason := s.State()
 	w.Header().Set("Content-Type", "application/json")
+	if errors.Is(err, errAccountStopped) || s.accountStopped() {
+		writeAccountStop(w)
+		return
+	}
 
 	if err == nil && state == StateHealthy {
 		w.WriteHeader(http.StatusOK)

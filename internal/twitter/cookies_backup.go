@@ -1,15 +1,16 @@
 // cookies_backup.go — cookie backup file management for T/b.
 //
 // The shared cookie backup file at /config/twitter_cookies.json is
-// the fleet's coordination medium. All headless instances read from
-// it, all can write to it. Filesystem mtime doubles as the "cookies
-// changed since you last saw them" signal — no pub/sub needed.
+// the fleet's coordination medium. Only raw login and the static browser
+// publish snapshots. Guarded readers compare contents, not mtime.
 //
-// Design guards (settled in decisions.md 2026-07-21):
+// Design guards:
 //   - auth_token presence check on BOTH read and write — never persist
 //     or trust a session that's missing the load-bearing cookie.
 //   - Atomic writes via temp + rename — concurrent readers see either
 //     the full old file or the full new one, never a torn partial JSON.
+//   - Serialize publishers across containers. A headless refresh must
+//     still own the snapshot it started from when it publishes.
 //   - Fingerprint dedupe — sha256 of the complete sorted cookie shape; skip
 //     the write entirely when the cookie set hasn't changed since the
 //     last-in-memory fingerprint. Kills the 60-80% of Python's
@@ -23,11 +24,13 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
+	"syscall"
 	"time"
 )
 
@@ -121,21 +124,25 @@ func isTwitterDomain(domain string) bool {
 		domain == "twitter.com" || strings.HasSuffix(domain, ".twitter.com")
 }
 
-// WriteBackup writes a cookie set to the backup file at path.
-//
-// Guards (any failure returns error, file NOT written):
-//   - cookies is nil/empty → refuse (nothing to persist)
-//   - auth_token missing or empty → refuse (broken session; would
-//     poison other instances that restore from this file)
-//
-// Write is atomic — data goes to path.tmp then os.Rename to path,
-// which is atomic on the same filesystem (POSIX guarantee). Readers
-// either see the full old file or the full new one, never torn.
-// Concurrent writers race safely — last-rename-wins, no corruption.
-//
-// exportedAt is embedded in the envelope; passed in so tests can
-// pin it deterministically. Prod callers pass time.Now().UTC().
+// ErrBackupChanged means the browser's base snapshot is no longer current.
+// Reload the shared session before attempting another refresh.
+var ErrBackupChanged = errors.New("twitter: shared cookie backup changed")
+
+// WriteBackup publishes an authoritative raw login, even if the old backup
+// is unreadable. Headless refreshes must use WriteBackupIfCurrent.
 func WriteBackup(path string, cookies []Cookie, exportedAt time.Time) error {
+	return writeBackup(path, cookies, exportedAt, nil)
+}
+
+// WriteBackupIfCurrent publishes a headless refresh only if the current
+// cookie set matches expected. A zero fingerprint requires a missing file.
+func WriteBackupIfCurrent(path string, cookies []Cookie, exportedAt time.Time, expected CookieFingerprint) error {
+	return writeBackup(path, cookies, exportedAt, &expected)
+}
+
+// writeBackup validates the session before serializing publication. Both
+// writer roles use the same private file format and atomic replacement.
+func writeBackup(path string, cookies []Cookie, exportedAt time.Time, expected *CookieFingerprint) error {
 	filtered := filterToTwitterDomain(cookies)
 	if len(filtered) == 0 {
 		return fmt.Errorf("twitter.WriteBackup: no x.com/twitter.com cookies to persist")
@@ -153,16 +160,27 @@ func WriteBackup(path string, cookies []Cookie, exportedAt time.Time) error {
 		return fmt.Errorf("twitter.WriteBackup: marshal: %w", err)
 	}
 
-	// Atomic write via unique temp file + rename. Using os.CreateTemp
-	// for a per-writer-unique tmp filename — a shared "path.tmp" name
-	// would let concurrent writers clobber each other's tmp file
-	// mid-write, and a rename would then move a partial file into
-	// place. Unique names + rename gives correct concurrent-writer
-	// semantics: last rename wins, no partial files ever land at path.
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+	// Lock the mounted directory, not the file: rename replaces the file's
+	// inode. Linux releases this lock on close, including on process exit.
+	parent := filepath.Dir(path)
+	if err := os.MkdirAll(parent, 0o755); err != nil {
 		return fmt.Errorf("twitter.WriteBackup: mkdir parent: %w", err)
 	}
-	tmpFile, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".tmp.*")
+	dir, err := os.Open(parent)
+	if err != nil {
+		return fmt.Errorf("twitter.WriteBackup: open parent: %w", err)
+	}
+	defer func() { _ = dir.Close() }()
+	if err := syscall.Flock(int(dir.Fd()), syscall.LOCK_EX); err != nil {
+		return fmt.Errorf("twitter.WriteBackup: lock parent: %w", err)
+	}
+	if expected != nil {
+		if err := checkBackup(path, *expected); err != nil {
+			return err
+		}
+	}
+
+	tmpFile, err := os.CreateTemp(parent, filepath.Base(path)+".tmp.*")
 	if err != nil {
 		return fmt.Errorf("twitter.WriteBackup: create temp: %w", err)
 	}
@@ -194,6 +212,32 @@ func WriteBackup(path string, cookies []Cookie, exportedAt time.Time) error {
 	return nil
 }
 
+// checkBackup runs under the publication lock. A failed read must never
+// authorize a refresh over an untrusted or inaccessible snapshot.
+func checkBackup(path string, expected CookieFingerprint) error {
+	if expected == (CookieFingerprint{}) {
+		_, err := os.Lstat(path)
+		if errors.Is(err, os.ErrNotExist) {
+			return nil
+		}
+		if err != nil {
+			return fmt.Errorf("twitter.WriteBackup: stat backup: %w", err)
+		}
+		return ErrBackupChanged
+	}
+	current, _, err := ReadBackup(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return ErrBackupChanged
+	}
+	if err != nil {
+		return err
+	}
+	if Fingerprint(current) != expected {
+		return ErrBackupChanged
+	}
+	return nil
+}
+
 // ReadBackup reads and parses the backup file at path. Returns the
 // cookies + the envelope's exported_at timestamp. Errors on missing
 // file, malformed JSON, or a cookie set that fails the auth_token
@@ -215,6 +259,13 @@ func ReadBackup(path string) ([]Cookie, string, error) {
 	}
 	if len(envelope.Cookies) == 0 {
 		return nil, envelope.ExportedAt, fmt.Errorf("twitter.ReadBackup: %s: empty cookie set", path)
+	}
+	// Reject the entire snapshot before replacing any browser cookies. A
+	// foreign auth_token is not evidence of an X session.
+	for _, cookie := range envelope.Cookies {
+		if !isTwitterDomain(cookie.Domain) {
+			return nil, envelope.ExportedAt, fmt.Errorf("twitter.ReadBackup: %s: unexpected cookie domain", path)
+		}
 	}
 	if !hasAuthToken(envelope.Cookies) {
 		return nil, envelope.ExportedAt, fmt.Errorf("twitter.ReadBackup: %s: cookie set missing auth_token (untrusted)", path)

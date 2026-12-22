@@ -15,10 +15,11 @@
 // it drives the Docker API directly, exactly as the worker would once the
 // flag is on.
 //
-// Run — the throwaway container needs BOTH the docker socket (to provision)
-// AND the dev network (to reach the instance by container-name DNS):
+// Run with the dev worker's PG_DSN for shared capacity admission, the Docker
+// socket to provision, and the dev network for container-name DNS:
 //
 //	docker run --rm \
+//	  -e PG_DSN \
 //	  -v /home/vedanta/workspace/dev/found-footy:/src \
 //	  -v /var/run/docker.sock:/var/run/docker.sock \
 //	  --network=found-footy-dev_found-footy-dev \
@@ -41,9 +42,11 @@ import (
 
 	"github.com/caarlos0/env/v11"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 
 	"github.com/vedantadhobley/found-footy/internal/config"
 	"github.com/vedantadhobley/found-footy/internal/infra/firefoxfleet"
+	"github.com/vedantadhobley/found-footy/internal/infra/pg"
 )
 
 func main() {
@@ -68,7 +71,16 @@ func run() error {
 	fmt.Printf("config:\n  image=%s\n  network=%s\n  cookie=%s\n  cap=%d mem=%dMiB\n",
 		cfg.Image, cfg.Network, cfg.CookieHostPath, cfg.MaxInstances, cfg.InstanceMemLimit>>20)
 
-	fleet, err := firefoxfleet.New(cfg)
+	dsn := os.Getenv("PG_DSN")
+	if dsn == "" {
+		return fmt.Errorf("set PG_DSN to the dev worker database for fleet admission")
+	}
+	conn, err := pgx.Connect(ctx, dsn)
+	if err != nil {
+		return fmt.Errorf("could not connect to dev fleet admission database")
+	}
+	defer func() { _ = conn.Close(context.Background()) }()
+	fleet, err := firefoxfleet.New(cfg, pg.FirefoxAdmission(conn))
 	if err != nil {
 		return fmt.Errorf("fleet.New (is /var/run/docker.sock mounted?): %w", err)
 	}

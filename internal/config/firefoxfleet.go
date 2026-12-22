@@ -12,12 +12,15 @@ import (
 	"strings"
 )
 
+// TwitterAccountGuardVolume is shared across environments on one daemon.
+// It must never contain a session or be mounted as a cookie source.
+const TwitterAccountGuardVolume = "found-footy-twitter-account-guard"
+
 // FirefoxFleetConfig configures internal/infra/firefoxfleet.
 type FirefoxFleetConfig struct {
-	// Enabled gates the whole per-event-instance path. When false the
-	// worker falls back to the single shared twitter service at
-	// TwitterConfig.BaseURL (pre-#160 behavior) — so the fleet can ship
-	// dark and flip on once verified.
+	// Enabled grants Docker fleet capability, including retained cleanup. It
+	// does not select new browser acquisition. Explicit Firefox mode requires
+	// it; only unset legacy source configuration permits the static fallback.
 	Enabled bool `env:"FIREFOXFLEET_ENABLED" envDefault:"false"`
 
 	// Image is the twitter/Firefox image provisioned per event. Must be
@@ -40,15 +43,11 @@ type FirefoxFleetConfig struct {
 	CookieVolume string `env:"FIREFOXFLEET_COOKIE_VOLUME" envDefault:""`
 
 	// CookieHostPath is the legacy HOST path to the shared cookie file. fleet.go
-	// bind-mounts its PARENT DIR read-write at /config in each instance (so
+	// bind-mounts its PARENT DIR read-only at /config in each instance (so
 	// the file lands at /config/twitter_cookies.json) — the dir, not the file,
 	// because the backup's atomic temp+rename would EBUSY on a single-file
 	// mountpoint. It is a host path (not a worker-container path) because the
-	// Docker daemon resolves binds against the host filesystem. All instances
-	// share it; atomic writes + fingerprint dedupe + filesystem-mtime
-	// coordination (internal/twitter/cookies_backup.go, decisions.md
-	// 2026-07-21) make concurrent writers safe, so per-event instances
-	// keep the fleet's cookies fresh during active periods.
+	// Docker daemon resolves binds against the host filesystem.
 	CookieHostPath string `env:"FIREFOXFLEET_COOKIE_HOST_PATH" envDefault:"/home/vedanta/.config/found-footy/twitter_cookies.json"`
 
 	// InstanceMemLimit caps each instance's memory (bytes). Firefox stays
@@ -72,6 +71,9 @@ var volumeName = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_.-]+$`)
 // different snapshot. Never fall back to a bind when a volume is malformed.
 func (c FirefoxFleetConfig) CookieSource() (string, error) {
 	if c.CookieVolume != "" {
+		if c.CookieVolume == TwitterAccountGuardVolume {
+			return "", fmt.Errorf("FIREFOXFLEET_COOKIE_VOLUME cannot be the shared account guard")
+		}
 		if !volumeName.MatchString(c.CookieVolume) {
 			return "", fmt.Errorf("FIREFOXFLEET_COOKIE_VOLUME must be a Docker volume name")
 		}

@@ -14,6 +14,10 @@ its historical heading anchors valid.
 
 New decisions after the frozen archive:
 
+- [Serialize Firefox capacity checks through Docker start](./2026-12-22-firefox-capacity.md)
+  — coordinate fresh starts and restarts across workers using the same database.
+- [Share one headless account stop, isolate session writers](./2026-12-22-browser-account-stop.md)
+  — stop searches and maintenance on refusal; prevent stale session publication.
 - [Revalidate expired ESPN finals](./2026-12-21-espn-terminal-revalidation.md)
   — let a fresh, matching terminal inventory restore eligibility for normal completion.
 - [Retain eligible public MP4s in browser results](./2026-12-19-browser-public-renditions.md)

@@ -36,6 +36,8 @@ func (b *interruptedBrowser) Navigate(_ context.Context, url string, _ time.Dura
 type interruptedPage struct {
 	windowHTTPPage
 	observers        accountingPage
+	navigated        func(playwright.Frame)
+	redirect         playwright.Frame
 	statuses         []int
 	transportFailure bool
 	scrollError      bool
@@ -68,6 +70,9 @@ func (l *interruptedTextLocator) InnerText(...playwright.LocatorInnerTextOptions
 // OnRequest captures only passive browser notifications.
 func (p *interruptedPage) OnRequest(fn func(playwright.Request)) { p.observers.request = fn }
 
+// OnFrameNavigated lets a test redirect the page after initial verification.
+func (p *interruptedPage) OnFrameNavigated(fn func(playwright.Frame)) { p.navigated = fn }
+
 // OnResponse captures observed status and bounded quota evidence.
 func (p *interruptedPage) OnResponse(fn func(playwright.Response)) { p.observers.response = fn }
 
@@ -96,6 +101,9 @@ func (p *interruptedPage) Evaluate(expression string, args ...any) (any, error) 
 		return p.windowPage.Evaluate(expression, args...)
 	}
 	p.Scrolls++
+	if p.redirect != nil {
+		p.navigated(p.redirect)
+	}
 	if p.transportFailure {
 		request := &accountingRequest{url: accountingTimelineURL}
 		p.observers.request(request)

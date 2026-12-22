@@ -110,6 +110,7 @@ func TestComposePreservesEnvironmentAndCookieOwnership(t *testing.T) {
 
 	requireEnvironmentValue(t, dev, "worker", "FIREFOXFLEET_NETWORK", "found-footy-dev")
 	requireEnvironmentValue(t, dev, "worker", "FIREFOXFLEET_COOKIE_VOLUME", "found-footy-dev-twitter-session")
+	requireEnvironmentValue(t, dev, "twitter", "TWITTER_SESSION_READ_ONLY", "false")
 	requireEnvironmentValue(t, dev, "worker", "TWITTER_SERVICE_URL", "http://twitter:8888")
 	requireEnvironmentValue(t, prod, "worker", "FIREFOXFLEET_NETWORK", "found-footy-prod")
 	requireEnvironmentValue(t, prod, "worker", "EVENT_ENV", "prod")

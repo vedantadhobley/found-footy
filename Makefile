@@ -65,7 +65,7 @@ endef
         secrets-check secrets-check-staged secrets-check-push \
         lint fmt fmt-check vet tidy tidy-check clean cache-init \
         dev-up dev-down dev-logs dev-restart dev-shell dev-ps \
-        twitter-vnc-up twitter-vnc-down twitter-vnc-logs migrate-prod deploy-prod
+        twitter-vnc-up twitter-vnc-tunnel twitter-vnc-down twitter-vnc-logs migrate-prod deploy-prod
 
 help: ## Show this help
 	@awk 'BEGIN {FS = ":.*?## "} /^[a-zA-Z_-]+:.*?## / {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -171,8 +171,7 @@ dev-ps: ## List running dev containers
 #
 # These targets bring up the twitter-vnc container ONLY when an
 # operator needs to log in (cookies expired). The container runs
-# raw Firefox ESR on an Xvfb display and exposes noVNC over
-# http://found-footy-<env>-twitter-vnc.luv — open in a browser,
+# raw Firefox ESR on an Xvfb display. Use the dev operator tunnel to
 # log in, then close Firefox so the capture service can publish the
 # shared file. Verify /status and the static service before running
 # `make twitter-vnc-down` to reclaim resources.
@@ -191,10 +190,13 @@ migrate-prod: ## Build and run the exact clean commit's migration command in pro
 twitter-vnc-up: ## Bring up the DEV twitter-vnc container for manual cookie re-auth
 	docker compose -f $(DEV_COMPOSE) --profile vnc up -d --build twitter-vnc
 	@echo ""
-	@echo "  ✓ twitter-vnc running. Log in at http://found-footy-dev-twitter-vnc.luv"
+	@echo "  Run make twitter-vnc-tunnel on the Docker host for private access."
 	@echo "  Close Firefox after login, then require twitter-vnc /status state=ready."
 	@echo "  When done: make twitter-vnc-down"
 	@echo ""
+
+twitter-vnc-tunnel: ## Serve dev noVNC on a private Unix socket until Ctrl-C
+	bash scripts/twitter_vnc_tunnel.sh
 
 twitter-vnc-down: ## Stop and remove the DEV twitter-vnc container
 	docker compose -f $(DEV_COMPOSE) --profile vnc stop twitter-vnc

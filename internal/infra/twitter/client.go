@@ -9,6 +9,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -31,6 +32,9 @@ type Client struct {
 }
 
 const maxSearchErrorBodyBytes = 64 << 10
+
+// ErrAccountStopped is a local interlock. Maintenance must not retry it.
+var ErrAccountStopped = errors.New("twitter: account stopped")
 
 // SearchRequest is the JSON body of a POST /search call.
 type SearchRequest = twittercontract.SearchRequest
@@ -64,13 +68,14 @@ func (c *Client) Verify(ctx context.Context) error {
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		respBody, _ := io.ReadAll(io.LimitReader(resp.Body, 2048))
 		c.ins.calls.WithLabelValues("verify", "failure").Inc()
 		c.ins.emitEvent(ctx, logging.LevelWarn, vocabulary.ActionTwitterVerifyFailed,
 			"twitter authentication verification failed",
 			logging.Int("status", resp.StatusCode),
-			logging.String("body_preview", string(respBody)),
 		)
+		if resp.StatusCode == http.StatusLocked {
+			return ErrAccountStopped
+		}
 		return fmt.Errorf("twitter.Verify: %d %s", resp.StatusCode, http.StatusText(resp.StatusCode))
 	}
 	c.ins.calls.WithLabelValues("verify", "success").Inc()

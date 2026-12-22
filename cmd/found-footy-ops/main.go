@@ -173,7 +173,7 @@ func replayEvent(args []string) error {
 	}
 
 	if replayNeedsFirefox(cfg.FirefoxFleet.Enabled, prepared.Input.ReplaySearchSource) {
-		fleet, err := firefoxfleet.New(cfg.FirefoxFleet)
+		fleet, err := firefoxfleet.New(cfg.FirefoxFleet, pginfra.FirefoxAdmission(conn))
 		if err != nil {
 			return err
 		}

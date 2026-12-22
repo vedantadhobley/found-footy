@@ -15,7 +15,7 @@ RUN CGO_ENABLED=0 GOOS=linux go build \
     -o /out/twitter-auth \
     ./cmd/twitter-auth
 
-FROM debian:bookworm-slim
+FROM debian:bookworm-slim AS login
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
         ca-certificates \
@@ -56,3 +56,14 @@ ENV TWITTER_AUTH_ADDR=:8888 \
     TWITTER_AUTH_POLL_INTERVAL=2s
 
 ENTRYPOINT ["/usr/bin/tini", "-g", "--", "/usr/local/bin/twitter-auth-entrypoint"]
+
+# Dev operators reach the loopback listener through docker exec, not Caddy.
+FROM login AS operator
+USER root
+RUN apt-get update && apt-get install -y --no-install-recommends socat \
+    && rm -rf /var/lib/apt/lists/*
+USER auth
+ENTRYPOINT ["/usr/bin/tini", "-g", "--", "/usr/local/bin/twitter-auth-entrypoint", "--private-display"]
+
+# Preserve the existing default release image and its access contract.
+FROM login AS release

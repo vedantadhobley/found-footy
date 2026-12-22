@@ -119,22 +119,23 @@ func (s *Service) handleSearch(w http.ResponseWriter, r *http.Request) {
 	}
 
 	excludeIDs := normalizeExcludeIDs(req.ExcludeURLs)
+	s.authMu.Lock()
+	defer s.authMu.Unlock()
+	if s.accountStopped() {
+		writeAccountStop(w)
+		return
+	}
 
 	// Mark busy for /status visibility. Held for the whole search (nav +
 	// scroll + backup). /status reflects this via `busy: true`.
 	s.setBusy(true)
 	defer s.setBusy(false)
 
-	// mtime check — reload cookies if the shared file has been updated
-	// since we last loaded (raw re-auth captured, another instance
-	// wrote fresh cookies). No verify hop — we're about to navigate to
-	// the search URL anyway and check the switcher button there.
+	// Reload the current session under the same lock as explicit verification.
 	s.mu.RLock()
 	lastLoadedMtime := s.lastLoadedMtime
 	s.mu.RUnlock()
-	// A malformed backup is absorbed inside maybeReloadCookies and the current
-	// browser session remains usable. A browser-level replacement failure is
-	// terminal for this process and must not be laundered into an empty search.
+	// A guarded browser cannot fall back to its cached profile.
 	if _, err := s.maybeReloadCookies(r.Context(), lastLoadedMtime); err != nil {
 		writeSearchError(w, http.StatusInternalServerError, errClassInternal, "reload cookies: "+err.Error())
 		return
@@ -144,6 +145,9 @@ func (s *Service) handleSearch(w http.ResponseWriter, r *http.Request) {
 	searchURL := buildSearchURL(req.Query)
 
 	evidenceCollector := &searchEvidenceCollector{accounting: newTimelineAccounting()}
+	if s.accountPermit != "" {
+		evidenceCollector.stopped, evidenceCollector.stop = s.accountStopped, s.stopAccount
+	}
 	var page playwright.Page
 	defer func() {
 		if page != nil {
@@ -153,6 +157,10 @@ func (s *Service) handleSearch(w http.ResponseWriter, r *http.Request) {
 	// LIFO snapshots before cleanup, without waiting for unfinished requests.
 	// Separate defers preserve page cleanup even if a diagnostic sink panics.
 	defer s.emitTimelineAccounting(evidenceCollector.accounting)
+	if s.accountStopped() {
+		writeAccountStop(w)
+		return
+	}
 	page, err := s.browser.Navigate(r.Context(), searchURL, s.pageLoadTimeout, evidenceCollector.observe)
 	if err != nil {
 		s.SetState(StateDegraded, "search navigation failed")
@@ -170,6 +178,7 @@ func (s *Service) handleSearch(w http.ResponseWriter, r *http.Request) {
 	// quickly if the session is valid; a longer wait means we're either
 	// dealing with a slow page or an auth redirect.
 	if !verifyOnSearchPage(page) {
+		s.stopAccount("login")
 		s.SetState(StateUnauthenticated, "search navigation redirected to login/flow")
 		evidence := evidenceCollector.snapshot(page)
 		s.RecordSearchObservation(twittercontract.ResultLogin, evidence.TimelineStatus)
@@ -253,7 +262,7 @@ func (s *Service) handleSearch(w http.ResponseWriter, r *http.Request) {
 	status := "success"
 	// Missing-feed body heuristics can also match ordinary tweet text. Only
 	// observed timeline failures interrupt an otherwise rendered search.
-	if evidence.TimelineFailure != "" || timelineStatusFailed(evidence.TimelineStatus) {
+	if evidence.AccountStopped || evidence.TimelineFailure != "" || timelineStatusFailed(evidence.TimelineStatus) {
 		resultState = twittercontract.ResultUpstreamError
 		status = "unavailable"
 		stopReason = stopUpstreamError
@@ -310,25 +319,20 @@ func buildSearchURL(query string) string {
 func verifyOnSearchPage(page playwright.Page) bool {
 	// Authoritative negative: a login/flow redirect (may already have
 	// happened during Navigate).
-	if u := page.URL(); strings.Contains(u, "/login") || strings.Contains(u, "/flow/") {
+	if isLoginURL(page.URL()) {
 		return false
 	}
 	// Positive: any logged-in app-shell element. Short timeout — the shell
 	// paints quickly when the session is valid.
-	if err := page.Locator(
+	_ = page.Locator(
 		`[data-testid='primaryColumn'], [data-testid='SideNav_AccountSwitcher_Button']`,
-	).First().WaitFor(playwright.LocatorWaitForOptions{Timeout: playwright.Float(5000)}); err == nil {
-		return true
-	}
-	// Re-check the URL — the redirect may have landed during the wait.
-	if u := page.URL(); strings.Contains(u, "/login") || strings.Contains(u, "/flow/") {
-		return false
-	}
+	).First().WaitFor(playwright.LocatorWaitForOptions{Timeout: playwright.Float(5000)})
+	// Re-check even after a successful wait: the shell can precede a redirect.
 	// No shell element AND no login redirect: logged-out users always get
 	// redirected, so the session is valid — proceed. A broken page falls
 	// through to the feed classifier and becomes unknown_timeout rather than
 	// either an authentication failure or a usable empty observation.
-	return true
+	return !isLoginURL(page.URL())
 }
 
 // scrollAndExtract implements the scroll loop with four stop conditions

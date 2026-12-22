@@ -249,7 +249,7 @@ func Run(ctx context.Context, deps *bootstrap.Deps) error {
 	// FleetEnabled=false and cannot provision a new browser.
 	var firefoxFleet *firefoxfleet.Fleet
 	if deps.Cfg.FirefoxFleet.Enabled {
-		firefoxFleet, err = firefoxfleet.New(deps.Cfg.FirefoxFleet)
+		firefoxFleet, err = firefoxfleet.New(deps.Cfg.FirefoxFleet, pg.FirefoxAdmission(pool))
 		if err != nil {
 			return fmt.Errorf("firefox fleet: %w", err)
 		}

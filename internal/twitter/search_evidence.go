@@ -17,15 +17,26 @@ const (
 	maxEvidenceFailureLength = 160
 )
 
-// searchEvidenceCollector observes only the X search timeline request. It
-// retains status and rate headers, never bodies or request/auth headers.
+// searchEvidenceCollector observes login redirects and X search timeline
+// requests. It retains status and rate headers, never bodies or auth headers.
 type searchEvidenceCollector struct {
 	mu         sync.Mutex
 	evidence   twittercontract.SearchEvidence
 	accounting *timelineAccountingCollector
+	stopped    func() bool
+	stop       func(string)
 }
 
 func (c *searchEvidenceCollector) observe(page playwright.Page) {
+	if c.stop != nil {
+		// The app shell can render before a login redirect. Keep observing
+		// through feed waits and pagination, ignoring embedded frames.
+		page.OnFrameNavigated(func(frame playwright.Frame) {
+			if frame.ParentFrame() == nil && isLoginURL(frame.URL()) {
+				c.stop("login")
+			}
+		})
+	}
 	page.OnRequest(func(request playwright.Request) {
 		if isSearchTimelineURL(request.URL()) && c.accounting != nil {
 			c.accounting.request(request)
@@ -34,6 +45,11 @@ func (c *searchEvidenceCollector) observe(page playwright.Page) {
 	page.OnResponse(func(response playwright.Response) {
 		if !isSearchTimelineURL(response.URL()) {
 			return
+		}
+		// Observe every refusal before first-error aggregation. An earlier 5xx
+		// must not hide a later 429, even if the HTTP caller has gone away.
+		if c.stop != nil && twittercontract.RefusesAccount(response.Status()) {
+			c.stop("timeline_refusal")
 		}
 		if c.accounting != nil {
 			c.accounting.response(response)
@@ -82,6 +98,9 @@ func (c *searchEvidenceCollector) observe(page playwright.Page) {
 
 // upstreamFailed stops pagination without another DOM read or driver request.
 func (c *searchEvidenceCollector) upstreamFailed() bool {
+	if c.stopped != nil && c.stopped() {
+		return true
+	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return c.evidence.TimelineFailure != "" || timelineStatusFailed(c.evidence.TimelineStatus)
@@ -124,6 +143,7 @@ func (c *searchEvidenceCollector) networkSnapshot() twittercontract.SearchEviden
 	c.mu.Lock()
 	evidence := c.evidence
 	c.mu.Unlock()
+	evidence.AccountStopped = c.stopped != nil && c.stopped()
 	if c.accounting != nil {
 		evidence.Timeline = c.accounting.snapshot()
 	}
@@ -137,7 +157,7 @@ func locatorPresent(page playwright.Page, selector string) bool {
 
 func classifyMissingFeed(evidence twittercontract.SearchEvidence) twittercontract.ResultState {
 	switch {
-	case evidence.ErrorState,
+	case evidence.AccountStopped, evidence.ErrorState,
 		evidence.TimelineFailure != "",
 		timelineStatusFailed(evidence.TimelineStatus):
 		return twittercontract.ResultUpstreamError

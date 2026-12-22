@@ -168,6 +168,7 @@ found-footy/
 │   │   ├── browser_iface.go             ✓ T/b: sessionBrowser interface — auth flow testable without Playwright
 │   │   ├── stealth.go                   ✓ T/a: navigator.webdriver / plugins / permissions patches
 │   │   ├── service.go                   ✓ T/a + T/b + FF-017 + FF-058: state machine, degraded evidence, browser-loss watcher/audit, cookie-operation status, /health, /status
+│   │   ├── account.go                   ✓ FF-109 local: credential-free shared headless account stop
 │   │   ├── auth.go                      ✓ T/b + FF-058: warm/forced verification, cookie reload/writeback evidence, /authenticate, /auth/verify
 │   │   ├── cookies_backup.go            ✓ T/b + FF-058: full-shape Fingerprint, strict-domain atomic backup, mtime, auth_token guard
 │   │   ├── search.go / search_evidence.go ✓ T/c + FF-051 + FF-061: POST /search, bounded DOM/timeline classification, local age cutoff, cancellable scroll/extraction
@@ -745,6 +746,13 @@ writable-layer data; fleet removal also deletes anonymous volumes left attached
 by older images. Cookie binds and named operator-login storage remain persistent.
 See the [storage contract](./decisions/2026-09-09-search-profiles-follow-container-removal.md)
 and [release status](./todo.md#ff-090--firefox-container-removal-leaves-anonymous-profile-volumes).
+
+FF-038 [fleet capacity](./decisions/2026-12-22-firefox-capacity.md) uses
+`pg.FirefoxAdmission` in workers, replay tooling and the dev smoke test.
+One network-scoped transaction lock covers owner inspection, Docker count
+and start, including stopped-owner restarts. A verified running owner
+needs no new slot. Reuse and dispatch check memory and shared memory;
+waiting for capacity and readiness holds no database connection.
 
 FF-073 separates removal into `firefoxfleet/cleanup.go`: immutable container-ID
 targeting, ownership rechecks, concurrent-not-found success, and joined sweep

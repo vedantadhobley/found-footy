@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -48,10 +49,11 @@ type ServiceOptions struct {
 	// sets every field; zero values remain useful for local unit tests.
 	Build BuildInfo
 
-	// CookieFile is the shared backup file path. Both this instance
-	// and every other instance (headless + VNC) read from and write
-	// to it. Default: /config/twitter_cookies.json.
-	CookieFile string
+	// AccountPermit is separate from the environment-specific CookieFile.
+	// Event browsers must never publish a replacement snapshot.
+	AccountPermit   string
+	SessionReadOnly bool
+	CookieFile      string
 
 	// ReauthURL and ReauthCommand are optional operator instructions returned
 	// by /authenticate when the shared session expires.
@@ -136,6 +138,9 @@ type Service struct {
 
 	// Config (immutable post-construction — no lock needed).
 	cookieFile          string
+	accountPermit       string
+	sessionReadOnly     bool
+	stopFailed          atomic.Bool
 	reauthURL           string
 	reauthCommand       string
 	warmPathTTL         time.Duration
@@ -149,9 +154,8 @@ type Service struct {
 	auditEmit           func(string, map[string]any)
 	build               BuildInfo
 
-	// authMu serializes EnsureAuthenticated calls so we don't fire
-	// multiple concurrent VerifySession round-trips on the same browser.
-	// Held only during auth-flow work; /status reads never block on it.
+	// authMu serializes browser use so verification cannot replace a session
+	// during a search. /status reads never block on it.
 	authMu sync.Mutex
 
 	mu              sync.RWMutex
@@ -208,6 +212,8 @@ func NewService(b sessionBrowser, opts ServiceOptions) *Service {
 		failed:              make(chan struct{}),
 		browser:             b,
 		cookieFile:          opts.CookieFile,
+		accountPermit:       opts.AccountPermit,
+		sessionReadOnly:     opts.SessionReadOnly,
 		reauthURL:           opts.ReauthURL,
 		reauthCommand:       opts.ReauthCommand,
 		warmPathTTL:         opts.WarmPathTTL,
@@ -321,6 +327,9 @@ func (s *Service) RegisterHandlers(mux *http.ServeMux) {
 
 func (s *Service) handleHealth(w http.ResponseWriter, r *http.Request) {
 	state, reason := s.State()
+	if state != StateFailed && s.accountStopped() {
+		state, reason = StateDegraded, errAccountStopped.Error()
+	}
 	if state == StateHealthy {
 		w.WriteHeader(http.StatusOK)
 		_ = json.NewEncoder(w).Encode(map[string]string{
@@ -336,12 +345,15 @@ func (s *Service) handleHealth(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Service) handleStatus(w http.ResponseWriter, r *http.Request) {
+	stopped := s.accountStopped()
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
 	_ = json.NewEncoder(w).Encode(map[string]any{
 		"state":              string(s.state),
+		"account_stopped":    stopped,
+		"session_read_only":  s.sessionReadOnly,
 		"reason":             s.stateReason,
 		"started_at":         s.startedAt,
 		"last_auth_check":    s.lastAuthCheck,
