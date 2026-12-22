@@ -31,6 +31,26 @@ func (f *capturedWindowClient) Search(_ context.Context, _ string, req twitter.S
 	return &twitter.SearchResponse{ResultState: twittercontract.ResultRendered, Window: req.Window}, nil
 }
 
+// TestSearchTweetsBoundsBrowserMedia guards the last boundary before Temporal
+// records the result, including candidates from a partially failed search.
+func TestSearchTweetsBoundsBrowserMedia(t *testing.T) {
+	const tweet = "https://x.com/example/status/1790000000000000001"
+	const page = "https://x.com/i/status/1790000000000000001"
+	const file = "https://video.twimg.com/amplify_video/123/vid/avc1/1280x720/clip.mp4"
+	for _, tc := range []struct{ input, want string }{
+		{file, file}, {page, page}, {file + "?signature=private", page}, {"https://other.invalid/file.mp4", page},
+	} {
+		a := &Activities{Twitter: fakeSearchClient{out: &twitter.SearchResponse{
+			ResultState: twittercontract.ResultUpstreamError, Count: 1,
+			Videos: []twitter.VideoRef{{TweetURL: tweet, VideoPageURL: tc.input}},
+		}}}
+		got, err := a.SearchTweets(t.Context(), SearchTweetsInput{Query: "goal"})
+		require.NoError(t, err)
+		require.Equal(t, twittercontract.ResultUpstreamError, got.ResultState)
+		require.Equal(t, []twitter.VideoRef{{TweetURL: tweet, VideoPageURL: tc.want}}, got.Videos)
+	}
+}
+
 // TestSearchTweetsFixedWindowDoesNotAddRelativeDefault pins the activity/client boundary.
 func TestSearchTweetsFixedWindowDoesNotAddRelativeDefault(t *testing.T) {
 	client := &capturedWindowClient{}

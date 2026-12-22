@@ -159,6 +159,43 @@ func TestResolveVideo_FallbackVideoField(t *testing.T) {
 	}
 }
 
+// TestMediaRequestsStayAnonymous checks both HTTP clients across repeated
+// calls. Sharing a test origin lets a cookie leak across either boundary.
+func TestMediaRequestsStayAnonymous(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		for _, header := range []string{"Cookie", "Authorization"} {
+			if r.Header.Get(header) != "" {
+				t.Errorf("%s unexpectedly sent %s", r.URL.Path, header)
+			}
+		}
+		http.SetCookie(w, &http.Cookie{Name: "session", Value: "synthetic", Path: "/"})
+		switch r.URL.Path {
+		case "/tweet-result":
+			_, _ = fmt.Fprintf(w, `{"video":{"variants":[{"content_type":"video/mp4","url":"http://%s/video.mp4"}]}}`, r.Host)
+		case "/video.mp4":
+			_, _ = w.Write([]byte("video"))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+
+	client := newClient(t, srv.URL)
+	for range 2 {
+		video, err := client.ResolveVideo(t.Context(), goodTweet)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var buf bytes.Buffer
+		if _, err := client.Download(t.Context(), video.VariantURL, &buf); err != nil {
+			t.Fatal(err)
+		}
+		if buf.String() != "video" {
+			t.Fatal("expected the synthetic clip")
+		}
+	}
+}
+
 // TestDownload_RejectRedirect prevents an allowlisted URL turning into a
 // request to an arbitrary target, including one on the same origin.
 func TestDownload_RejectRedirect(t *testing.T) {

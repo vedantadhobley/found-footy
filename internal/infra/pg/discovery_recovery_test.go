@@ -43,17 +43,14 @@ func TestDiscoveryActivities_RecoveryStateRoundTrip(t *testing.T) {
 	}
 
 	activities := &discoveryactivity.Activities{Pool: pool}
-	urls := []string{"https://x.com/i/status/1790000000000000001", "https://x.com/u/status/2"}
+	urls := []string{"https://x.com/i/status/1790000000000000001", "https://x.com/u/status/1790000000000000002"}
 	evidence := make([]discoverycontract.CandidateEvidence, 0, len(urls))
 	for _, url := range urls {
 		candidate := discoverycontract.CandidateEvidence{
 			EventID: eventID, FixtureID: fixture.ID, SearchAttempt: 1,
 			Query: "query", TweetURL: url, TweetText: "goal clip",
-			VideoPageURL: "video", Username: "reporter",
-		}
-		if url == urls[0] {
-			candidate.VideoPageURL = "https://video.twimg.com/amplify_video/123/vid/avc1/1280x720/test.mp4?tag=12"
-			candidate.DurationSeconds = 12.5
+			VideoPageURL: "https://video.twimg.com/amplify_video/123/vid/avc1/1280x720/test.mp4?tag=12",
+			Username:     "reporter", DurationSeconds: 12.5,
 		}
 		evidence = append(evidence, candidate)
 		out, err := activities.StoreCandidate(ctx, candidate)

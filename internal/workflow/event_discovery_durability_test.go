@@ -138,6 +138,40 @@ func TestEventWorkflow_DedupSameTweetAcrossAttempts(t *testing.T) {
 	}
 }
 
+// TestEventWorkflow_BrowserRenditionRecovery re-drives pending MP4 evidence
+// without a new search, a second identity or re-opening a terminal result.
+func TestEventWorkflow_BrowserRenditionRecovery(t *testing.T) {
+	var suite testsuite.WorkflowTestSuite
+	in := stdDiscoveryInput()
+	evidence := discoverycontract.CandidateEvidence{
+		EventID: in.EventID, FixtureID: in.FixtureID, SearchAttempt: 1, Query: "goal",
+		TweetURL: "https://x.com/example/status/1790000000000000001", DurationSeconds: 12.5,
+		VideoPageURL: "https://video.twimg.com/amplify_video/123/vid/avc1/1280x720/clip.mp4",
+	}
+	terminal := evidence
+	terminal.TweetURL = "https://x.com/example/status/1790000000000000002"
+	env := baseEventEnvWithOptions(&suite, discoveryactivity.LoadEventRecoveryStateOutput{
+		SuppressDiscovery: true,
+		Candidates: []discoveryactivity.RecoveryCandidate{
+			{Evidence: evidence, State: ddiscovery.CandidateObserved, Pending: true},
+			{Evidence: terminal, State: ddiscovery.CandidateTerminal},
+		},
+	}, videoactivity.LoadEventAssetsOutput{}, true, true, false, false, false, false)
+	env.OnActivity("DownloadAndStage", mock.Anything, mock.MatchedBy(func(req videoactivity.DownloadAndStageInput) bool {
+		return req.TweetURL == evidence.TweetURL && req.Reference == nil && req.TwitterMP4 != nil &&
+			req.TwitterMP4.URL == evidence.VideoPageURL && req.TwitterMP4.DurationSeconds == evidence.DurationSeconds
+	})).Return(videoactivity.DownloadAndStageOutput{Outcome: videoactivity.OutcomeRejected, RejectReason: "test"}, nil).Once()
+	env.OnActivity("UpsertCandidateOutcome", mock.Anything, mock.MatchedBy(func(req discoveryactivity.UpsertCandidateOutcomeInput) bool {
+		return req.Evidence == evidence && req.Outcome == discoveryactivity.OutcomeRejected
+	})).Return(nil).Once()
+	env.ExecuteWorkflow(workflow.EventWorkflow, in)
+	requireDone(t, env)
+	env.AssertNumberOfCalls(t, "SearchTweets", 0)
+	env.AssertNumberOfCalls(t, "StoreCandidate", 0)
+	env.AssertNumberOfCalls(t, "DownloadAndStage", 1)
+	env.AssertNumberOfCalls(t, "UpsertCandidateOutcome", 1)
+}
+
 // TestEventWorkflow_FailedRunRestoresDurableProgress covers FF-007's
 // replacement-execution boundary. Nine completed searches resume at ten; a
 // pending candidate is re-driven, a terminal candidate is excluded, and the

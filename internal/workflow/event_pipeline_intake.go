@@ -43,7 +43,7 @@ func (p *pipeline) spawnCandidate(gctx workflow.Context, evidence discoverycontr
 	p.spawned++
 	if p.preHashMD5Claim {
 		var mp4 *videoactivity.TwitterRendition
-		if evidence.VideoPageURL != tweetURL && evidence.ValidTwitterAPIItem() {
+		if _, _, _, ok := discoverycontract.TwitterRendition(tweetURL, evidence.VideoPageURL); ok && evidence.Reference == nil {
 			mp4 = &videoactivity.TwitterRendition{URL: evidence.VideoPageURL, DurationSeconds: evidence.DurationSeconds}
 		}
 		fut := workflow.ExecuteActivity(p.downloadCtx,

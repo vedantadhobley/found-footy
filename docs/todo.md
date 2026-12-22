@@ -1540,9 +1540,13 @@ video pipeline. No fixture state or reader was manually changed.
   HTTP 403. All three retained public MP4s matched the original raw MD5
   (1,919,946; 789,568; 88,105,524 bytes). Only the last direct transfer
   needed a rerun after the initial 64 MiB test cap. No discovery or login ran.
-  The retained Firefox path supplies tweet links only, so successful search
-  alone cannot restore this path. This does not establish availability for
-  other clips or the cause of the metadata denials.
+  The deployed browser image supplies only tweet links. This does not
+  establish availability for other clips or the cause of metadata denials.
+- **Browser direct evidence (source only):** The [public rendition change](./decisions/2026-12-19-browser-public-renditions.md)
+  passed the offline Firefox DOM cases, PostgreSQL round trip and workflow
+  retry/recovery tests. No live browser trial or rollout. Measure eligible
+  files and actual downloads separately before enabling. Metadata-only
+  candidates and generic CDN refusals remain unresolved.
 - **December 18 metadata incident (workers fixed in `69ea627e`):** 555 candidates
   across 25 events recorded the old `geo_restricted` label. Of these, 408
   candidates (322 distinct tweets) belonged to 22 surviving events without

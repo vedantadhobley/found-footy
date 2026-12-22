@@ -116,17 +116,22 @@ func TestEventWorkflow_PreHashDownloadFailurePersistsBoundedDetail(t *testing.T)
 	var s testsuite.WorkflowTestSuite
 	env := preHashEventEnv(&s)
 	const tweetURL = "https://x.com/u/status/1111111111111111111"
+	const mp4 = "https://video.twimg.com/amplify_video/123/vid/avc1/1280x720/clip.mp4"
 	env.OnActivity("SearchTweets", mock.Anything, mock.Anything).
 		Return(discoveryactivity.SearchTweetsOutput{
-			Videos: []twitter.VideoRef{{TweetURL: tweetURL, VideoPageURL: "vp", DurationSeconds: 7}}, Count: 1,
+			Videos: []twitter.VideoRef{{TweetURL: tweetURL, VideoPageURL: mp4, DurationSeconds: 7}}, Count: 1,
 		}, nil)
-	env.OnActivity("StoreCandidate", mock.Anything, mock.Anything).
+	env.OnActivity("StoreCandidate", mock.Anything, mock.MatchedBy(func(in discoveryactivity.StoreCandidateInput) bool {
+		return in.TweetURL == tweetURL && in.VideoPageURL == mp4 && in.DurationSeconds == 7
+	})).
 		Return(discoveryactivity.StoreCandidateOutput{Inserted: true}, nil).Once()
 	failure := videoactivity.DownloadFailureDetail{
 		Stage: videoactivity.DownloadFailureCDNDownload,
 		Class: videoactivity.DownloadFailureForbidden,
 	}
-	env.OnActivity("DownloadAndStage", mock.Anything, downloadTweetIs(tweetURL)).
+	env.OnActivity("DownloadAndStage", mock.Anything, mock.MatchedBy(func(in videoactivity.DownloadAndStageInput) bool {
+		return in.TweetURL == tweetURL && in.TwitterMP4 != nil && in.TwitterMP4.URL == mp4 && in.TwitterMP4.DurationSeconds == 7
+	})).
 		Return(videoactivity.DownloadAndStageOutput{}, temporal.NewApplicationErrorWithOptions(
 			"video download stage failed",
 			videoactivity.DownloadFailureErrorType,
@@ -134,7 +139,7 @@ func TestEventWorkflow_PreHashDownloadFailurePersistsBoundedDetail(t *testing.T)
 		))
 	env.OnActivity("UpsertCandidateOutcome", mock.Anything,
 		mock.MatchedBy(func(in discoveryactivity.UpsertCandidateOutcomeInput) bool {
-			if in.Evidence.TweetURL != tweetURL ||
+			if in.Evidence.TweetURL != tweetURL || in.Evidence.VideoPageURL != mp4 ||
 				in.Outcome != discoveryactivity.OutcomeFailed ||
 				in.RejectReason != string(workflow.VideoFailureDownload) {
 				return false

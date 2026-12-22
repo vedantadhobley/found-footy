@@ -174,6 +174,7 @@ func TestDownloadAndStage_DirectMP4(t *testing.T) {
 		download, denied  bool
 	}{
 		{"ok", mp4, "", true, false},
+		{"browser author permalink", mp4, "", true, false},
 		{"malformed", mp4 + "&sig=secret", "invalid_media_reference", false, false},
 		{"portrait", strings.Replace(mp4, "1920x1080", "720x1280", 1), "aspect_too_narrow", false, false},
 		{"denied", mp4, "", true, true},
@@ -182,6 +183,9 @@ func TestDownloadAndStage_DirectMP4(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			in := input()
 			in.TweetURL = "https://x.com/i/status/1790000000000000001"
+			if tc.name == "browser author permalink" {
+				in.TweetURL = "https://x.com/example/status/1790000000000000001"
+			}
 			in.TwitterMP4 = &TwitterRendition{URL: tc.url, DurationSeconds: 11.5}
 			s := &fakeSynd{rvErr: syndication.ErrMetadataForbidden, dlBytes: []byte("test-video")}
 			if tc.denied {

@@ -359,6 +359,11 @@ func (a *Activities) SearchTweets(ctx context.Context, in SearchTweetsInput) (Se
 		}
 		return SearchTweetsOutput{}, fmt.Errorf("discovery.SearchTweets: %w", err)
 	}
+	// Recheck the browser's untrusted locator before it enters Temporal.
+	for i := range resp.Videos {
+		v := &resp.Videos[i]
+		v.VideoPageURL = discoverycontract.BrowserVideoPage(v.TweetURL, v.VideoPageURL)
+	}
 	return SearchTweetsOutput{
 		Videos:          resp.Videos,
 		Count:           resp.Count,

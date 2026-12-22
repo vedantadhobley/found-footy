@@ -9,6 +9,7 @@ import (
 
 	"github.com/mxschmitt/playwright-go"
 
+	"github.com/vedantadhobley/found-footy/internal/contract/discovery"
 	twittercontract "github.com/vedantadhobley/found-footy/internal/contract/twittersearch"
 )
 
@@ -27,6 +28,9 @@ func (s *Service) scrollAndExtract(
 	upstreamFailed func() bool,
 ) (videos []VideoRef, stopReason string, scrolls int, stats searchStats, err error) {
 	processed := make(map[string]struct{}) // tweet IDs seen in this scroll session
+	// A player can hydrate after the first viewport. Upgrade only the same
+	// pending result, never a previously emitted candidate or its identity.
+	waiting := make(map[string]int)
 	consecutiveSeen := 0
 
 	for scrollCount := 0; scrollCount < s.maxScrolls; scrollCount++ {
@@ -54,6 +58,13 @@ func (s *Service) scrollAndExtract(
 				continue
 			}
 			if _, dup := processed[tid]; dup {
+				if idx, ok := waiting[tid]; ok && !t.IsPromoted && videos[idx].TweetURL == t.TweetURL {
+					if _, _, _, valid := discovery.TwitterRendition(t.TweetURL, t.VideoSrc); valid {
+						videos[idx].VideoPageURL = t.VideoSrc
+						videos[idx].DurationSeconds = t.DurationSeconds
+						delete(waiting, tid)
+					}
+				}
 				continue
 			}
 			processed[tid] = struct{}{}
@@ -94,10 +105,14 @@ func (s *Service) scrollAndExtract(
 			}
 			consecutiveSeen = 0 // any surviving tweet resets
 
+			videoPage := discovery.BrowserVideoPage(t.TweetURL, t.VideoSrc)
+			if videoPage != t.VideoSrc || t.VideoSrc == "" {
+				waiting[tid] = len(videos)
+			}
 			videos = append(videos, VideoRef{
 				TweetURL:        t.TweetURL,
 				TweetText:       truncate(t.Text, 200),
-				VideoPageURL:    fmt.Sprintf("https://x.com/i/status/%s", tid),
+				VideoPageURL:    videoPage,
 				DurationSeconds: t.DurationSeconds,
 				Username:        extractUsernameFromURL(t.TweetURL),
 				AgeMinutes:      t.AgeMinutes,
@@ -179,6 +194,26 @@ func waitForScroll(ctx context.Context, delay time.Duration) error {
 // — age calculation stays in Go where time.Parse is less footgun-y
 // than new Date() timezone math.
 const extractTweetsJS = `() => {
+	// Trust only one explicit root attachment. Never infer a file from a
+	// poster, a nested post, an opaque player handle or another request.
+	function rootSource(article, status, time) {
+		const videos = article.querySelectorAll("video");
+		if (videos.length !== 1 || article.parentElement?.closest("article") ||
+			article.querySelector("article, [data-testid='quoteTweet'], [data-testid='card.wrapper'], [data-testid='socialContext']") ||
+			article.querySelectorAll("time[datetime]").length !== 1 ||
+			time?.closest("a")?.href !== status.href) return "";
+		const video = videos[0];
+		if (video.closest("[role='link']") || video.closest("a:not([href*='/status/'])")) return "";
+		for (const link of article.querySelectorAll("a[href*='/status/']")) {
+			if (link.href !== status.href && !link.href.startsWith(status.href + "/")) return "";
+		}
+		const children = video.querySelectorAll("source[src]");
+		const src = video.getAttribute("src");
+		if ((src && children.length) || children.length > 1) return "";
+		const raw = src || children[0]?.getAttribute("src") || "";
+		if (video.currentSrc && video.currentSrc !== raw) return "";
+		return raw.length <= 256 && raw.startsWith("https://video.twimg.com/") ? raw : "";
+	}
 	const out = [];
 	const nodes = document.querySelectorAll("article[data-testid='tweet']");
 	for (const n of nodes) {
@@ -210,7 +245,7 @@ const extractTweetsJS = `() => {
 
 			// Try duration attribute first (Playwright's video element).
 			const attrDur = el.duration || parseFloat(el.getAttribute("duration") || "0");
-			if (attrDur && !isNaN(attrDur)) {
+			if (Number.isFinite(attrDur) && attrDur > 0) {
 				durationSeconds = attrDur;
 				break;
 			}
@@ -238,6 +273,7 @@ const extractTweetsJS = `() => {
 			datetime: datetime,
 			is_promoted: isPromoted,
 			has_video: hasVideo,
+			video_src: hasVideo ? rootSource(n, statusLink, timeEl) : "",
 			duration_seconds: durationSeconds,
 		});
 	}

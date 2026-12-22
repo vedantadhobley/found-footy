@@ -165,6 +165,9 @@ FF-051 extends each search line with the configured local `max_age_minutes`,
 counter. The Twitter HTTP client emits the same result fields plus bounded,
 secret-free evidence: final route/title, app-shell/empty/error bits,
 SearchTimeline status/failure, and rate-limit headers when present.
+On browser responses, `direct_mp4s` counts validated public renditions in
+`videos_found`, including partial results. It measures eligibility, not
+successful downloads or unique assets. The count exposes no media URL.
 
 FF-038's passive-accounting slice (deployed as `62af131`) adds a bounded `timeline` object to
 the existing HTTP-client and workflow search measurements. The browser emits

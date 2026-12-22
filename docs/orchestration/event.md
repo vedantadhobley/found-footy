@@ -115,7 +115,8 @@ Old histories retain the wall-clock `max_age_minutes` filter; new FF-091
 histories use the fixed search-window contract below.
 
 `DownloadAndStage` uses the [approved public MP4](../decisions/2026-12-19-twitter-native-renditions.md)
-from new API search evidence when present. Otherwise it resolves the tweet
+from API search evidence or a [validated browser result](../decisions/2026-12-19-browser-public-renditions.md)
+when present. Otherwise it resolves the tweet
 inside the same retryable activity. A 403 from the metadata endpoint is terminal
 `metadata_forbidden` (historically `geo_restricted`). A complete, bounded plain-text `Geo Forbidden` CDN response
 is terminal `cdn_geo_restricted`: the existing rejected-outcome path persists

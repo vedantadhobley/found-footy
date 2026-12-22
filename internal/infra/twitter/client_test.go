@@ -68,8 +68,8 @@ func TestSearch_HappyPath(t *testing.T) {
 		TweetsParsed:    7,
 		VideoTweets:     5,
 		Videos: []twitter.VideoRef{
-			{TweetURL: "https://x.com/a/status/1", VideoPageURL: "http://v1", DurationSeconds: 15.5},
-			{TweetURL: "https://x.com/b/status/2", VideoPageURL: "http://v2", DurationSeconds: 22.0},
+			{TweetURL: "https://x.com/a/status/1790000000000000001", VideoPageURL: "https://video.twimg.com/amplify_video/123/vid/avc1/1280x720/clip.mp4", DurationSeconds: 15.5},
+			{TweetURL: "https://x.com/b/status/1790000000000000002", VideoPageURL: "https://x.com/i/status/1790000000000000002", DurationSeconds: 22.0},
 		},
 	})
 	defer srv.Close()
@@ -100,13 +100,20 @@ func TestSearch_HappyPath(t *testing.T) {
 		t.Fatalf("timeline accounting was not preserved: %+v", res.Evidence)
 	}
 	foundAccounting := false
+	foundDirect := false
 	for _, entry := range log.Snapshot() {
 		for _, field := range entry.Fields {
+			if field.Key == "direct_mp4s" && field.Value == 1 {
+				foundDirect = true
+			}
 			if field.Key == "timeline" {
 				accounting, ok := field.Value.(*twittercontract.TimelineAccounting)
 				foundAccounting = ok && accounting.ScanID == "fixture-scan" && accounting.Requests == 2
 			}
 		}
+	}
+	if !foundDirect {
+		t.Fatal("missing validated direct-file count")
 	}
 	if !foundAccounting {
 		t.Fatal("timeline accounting missing from the existing search log")

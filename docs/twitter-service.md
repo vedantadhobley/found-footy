@@ -24,9 +24,10 @@ it contains no Playwright or search endpoint.
 
 This is a retained browser path, not the selected production source.
 Manual search success does not prove automated search or media delivery.
-The browser returns tweet links, not the direct MP4 renditions supported by
-[API discovery](./twitter-api.md). The worker's separate metadata lookup can
-fail with `metadata_forbidden` even when a tweet is visible.
+In source, the browser can retain [explicit public MP4s](./decisions/2026-12-19-browser-public-renditions.md)
+on a single root video. It does not fetch the video. The worker's separate
+metadata lookup still applies to other results and can return
+`metadata_forbidden` even when a tweet is visible. Live coverage is unknown.
 
 ## Deployment shape
 

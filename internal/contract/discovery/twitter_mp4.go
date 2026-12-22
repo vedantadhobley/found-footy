@@ -10,6 +10,33 @@ import (
 // signature, arbitrary query, encoded path, userinfo or off-origin target.
 var twitterMP4Pattern = regexp.MustCompile(`^https://video[.]twimg[.]com/(?:amplify_video/[1-9][0-9]{0,21}/vid|ext_tw_video/[1-9][0-9]{0,21}/pu/vid)/avc1/([1-9][0-9]{0,4})x([1-9][0-9]{0,4})/[A-Za-z0-9_-]{1,128}[.]mp4(?:[?]tag=[0-9]{1,8})?$`)
 
+// A direct candidate may retain a browser's original author permalink or
+// the API's /i/ spelling. Paid page receipts still require /i/ specifically.
+var twitterPermalink = regexp.MustCompile(`^https://x[.]com/[A-Za-z0-9_]{1,15}/status/([1-9][0-9]{17,21})$`)
+
+// TwitterRendition validates both durable URLs without rewriting the candidate
+// identity. It does not infer ownership from the unrelated CDN asset ID.
+func TwitterRendition(tweet, media string) (id string, width, height int, ok bool) {
+	width, height, ok = TwitterMP4Dimensions(media)
+	if !ok {
+		return "", 0, 0, false
+	}
+	match := twitterPermalink.FindStringSubmatch(tweet)
+	if match == nil {
+		return "", 0, 0, false
+	}
+	return match[1], width, height, true
+}
+
+// BrowserVideoPage never forwards a browser-local or signed player URL.
+// Unsupported players retain the historical tweet-page metadata path.
+func BrowserVideoPage(tweet, media string) string {
+	if _, _, _, ok := TwitterRendition(tweet, media); ok {
+		return media
+	}
+	return TwitterTweetURL(TwitterTweetID(tweet))
+}
+
 // TwitterMP4Dimensions validates public MP4s and reads rendition hints only.
 // The downloaded file must still pass the ordinary probe and content gates.
 func TwitterMP4Dimensions(raw string) (width, height int, ok bool) {

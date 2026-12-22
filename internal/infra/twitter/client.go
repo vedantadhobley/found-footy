@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/vedantadhobley/found-footy/internal/config"
+	"github.com/vedantadhobley/found-footy/internal/contract/discovery"
 	twittercontract "github.com/vedantadhobley/found-footy/internal/contract/twittersearch"
 	"github.com/vedantadhobley/found-footy/internal/observability/logging"
 	"github.com/vedantadhobley/found-footy/internal/observability/vocabulary"
@@ -235,10 +236,18 @@ func (c *Client) Search(ctx context.Context, addr string, req SearchRequest) (*S
 		return nil, fmt.Errorf("twitter.Search: browser did not apply the requested search window")
 	}
 	c.ins.calls.WithLabelValues("search", resultMetricOutcome(out.ResultState, "success")).Inc()
+	// Count accepted, not merely advertised, files. Do not log locators.
+	direct := 0
+	for _, v := range out.Videos {
+		if _, _, _, ok := discovery.TwitterRendition(v.TweetURL, v.VideoPageURL); ok {
+			direct++
+		}
+	}
 	fields := []logging.Field{
 		logging.String("query", req.Query),
 		logging.String("result_state", string(out.ResultState)),
 		logging.Int("videos_found", out.Count),
+		logging.Int("direct_mp4s", direct),
 		logging.String("stop_reason", out.StopReason),
 		logging.Int("scrolls", out.Scrolls),
 		logging.Int("initial_articles", out.InitialArticles),

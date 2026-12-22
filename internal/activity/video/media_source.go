@@ -30,13 +30,12 @@ type resolvedCandidate struct {
 	download      func(context.Context, io.Writer) (int64, error)
 }
 
-// resolveCandidate accepts a direct rendition only for canonical Twitter API
-// evidence. Missing renditions retain the legacy metadata resolution path.
+// resolveCandidate rechecks the public rendition independently of discovery.
+// Missing renditions retain the legacy metadata resolution path.
 func (a *Activities) resolveCandidate(ctx context.Context, in DownloadAndStageInput) (resolvedCandidate, error) {
 	if mp4 := in.TwitterMP4; mp4 != nil {
-		id := discoverycontract.TwitterTweetID(in.TweetURL)
-		width, height, ok := discoverycontract.TwitterMP4Dimensions(mp4.URL)
-		if !ok || in.Reference != nil || id == "" || in.TweetURL != discoverycontract.TwitterTweetURL(id) {
+		id, width, height, ok := discoverycontract.TwitterRendition(in.TweetURL, mp4.URL)
+		if !ok || in.Reference != nil {
 			return resolvedCandidate{}, errInvalidMediaReference
 		}
 		if a.Syndication == nil {

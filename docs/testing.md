@@ -1067,7 +1067,16 @@ DDL are the same source.
 
 ## Tier 1.7 — Twitter service unit tests (`internal/twitter`)
 
-The Twitter service tests run without Playwright, Firefox, or a browser.
+By default the Twitter service tests run without Playwright or Firefox.
+The opt-in `TestFirefoxPublicRenditionDOM` needs a disposable headless
+image, no network or session mounts and `FF089_DISPOSABLE_BROWSER=1`.
+It runs the actual DOM script against synthetic pages with media loads
+disabled. It checks direct and child source elements, ambiguous ownership,
+signed/opaque sources and posters. Separate tests cover same-scan hydration,
+candidate persistence, retry identity and pending recovery. None establishes
+live availability. `TestMediaRequestsStayAnonymous` checks that repeated
+metadata and file requests do not send credentials or replay cookies.
+
 Pattern: a `sessionBrowser` interface (`browser_iface.go`) abstracts
 the browser operations Service depends on (VerifySession,
 ReplaceCookies, GetCookies, Navigate). Tests inject `fakeBrowser`
@@ -1243,6 +1252,10 @@ FF-060 extends those layers: adapter tests type invalid responses and stream
 failures, activity tests decode bounded resolve/download/probe/staging detail,
 and EventWorkflow tests require the terminal candidate JSON while a version
 test preserves the pre-FF-060 payload.
+
+FF-089's offline `TestMediaRequestsStayAnonymous` sets a synthetic cookie on
+both metadata and media responses. Repeated requests to the same test origin
+must send neither cookies nor an Authorization header.
 
 FF-089's opt-in `TestLive_PairedMedia` in
 [`video_live_test.go`](../internal/infra/syndication/video_live_test.go)
