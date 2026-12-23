@@ -349,7 +349,7 @@ the current branch.
 ### FF-109 — restore broad video discovery after X search suspension
 
 - **December 23 — [X-off transition](./deployment.md#ff-109-stop-new-x-requests-without-starting-firefox)
-  tested locally, not deployed.** From December 19 06:00 UTC to the December 23
+  compatible workers deployed at `200cbadc`, selector unset.** From December 19 06:00 UTC to the December 23
   09:26 UTC check, all 209 natural operations recorded X source failure and
   zero returned items. Both workers logged HTTP 410. ESPN supplied 86
   candidates and 31 promotions in that interval. Inter–Lazio's three
@@ -360,12 +360,12 @@ the current branch.
   or updated; never auto-enroll ambiguous historical rows.
 
 - **December 23 — [session-only maintenance](./decisions/2026-12-23-session-only-maintenance.md)
-  implemented locally, not deployed.** Scheduled verification no longer
+  deployed in `200cbadc`, inactive in API mode.** Scheduled verification no longer
   tests the search feed. Dev operator capture reached ready on persistent
   storage. This does not prove search access. The live sample remains gated.
 
 - **December 22 — [fleet capacity](./decisions/2026-12-22-firefox-capacity.md)
-  fixed locally; not deployed.** Shared admission and memory checks now
+  deployed on workers only; no browser rollout.** Shared admission and memory checks now
   cover both cases below. Verify all provisioning callers use the same
   database, network and limits before activation.
 
@@ -377,7 +377,7 @@ the current branch.
   No real session, source enablement or production deployment.
 
 - **December 22 — [route selection](./decisions/2026-12-22-discovery-route.md)
-  implemented locally, not deployed.** Explicit X-off keeps ESPN and candidate
+  worker support deployed December 23, not enabled.** Explicit X-off keeps ESPN and candidate
   recovery. Firefox retains the local FF-091 floor and guarded seen-stop;
   neither API query ranges nor its cadence transfer. [Browser lifecycle](./decisions/2026-12-22-browser-search-ownership.md)
   is operation-scoped in source. [Shared refusal handling and session ownership](./decisions/2026-12-22-browser-account-stop.md)
@@ -398,7 +398,7 @@ the current branch.
   search, lookup and account endpoints. The first 80 affected natural
   operations returned no X candidates. ESPN remained independent. The
   [vendor binding and SocialData adapter](./twitter-api.md#vendor-selection)
-  passed offline decoder and provider isolation checks; not deployed.
+  passed offline decoder and provider isolation checks; shipped December 23 but not selected.
   December 19's six-call live trial failed: one empty page, five HTTP 500s.
   If revisited: compare plain Latest against the video filter and Unix bounds, then
   verify paging, terminal cursor, media and charges before any switch.
@@ -556,13 +556,13 @@ the current branch.
 ### AUD-PROVIDER-ESPN — migrate the primary football provider
 
 **December 21 — [terminal revalidation](./decisions/2026-12-21-espn-terminal-revalidation.md)
-implemented, not deployed.** Source trust recovered (generation 2), and
+deployed December 23 in `200cbadc`, validating.** Source trust recovered (generation 2), and
 ordinary finals retired both with and without clips. The production snapshot
 still had 82 active finals older than two hours (78 protocol, four catch-up
 timeouts). None had pending downstream work; 57 had active shares. Two public
 summary/Core comparisons matched all nine stored goals, including players,
 assists, clocks, order and score progression. This is not a count of eligible
-fixtures. After a separately approved worker release, verify natural expiry
+fixtures. After the worker release, verify natural expiry
 of retry holds, completion without event/media churn, and the remaining
 disagreements. Nonterminal stalls remain separate.
 
@@ -1590,7 +1590,7 @@ video pipeline. No fixture state or reader was manually changed.
   needed a rerun after the initial 64 MiB test cap. No discovery or login ran.
   The deployed browser image supplies only tweet links. This does not
   establish availability for other clips or the cause of metadata denials.
-- **Download sharing (source only):** [In-flight sharing](./decisions/2026-12-23-share-in-flight-public-mp4.md)
+- **Download sharing (workers `200cbadc`):** [In-flight sharing](./decisions/2026-12-23-share-in-flight-public-mp4.md)
   avoids repeating identical concurrent public-file work. It does not
   resolve a 403. Measure joins net of independent fallback after rollout.
 - **Browser direct evidence (source only):** The [public rendition change](./decisions/2026-12-19-browser-public-renditions.md)

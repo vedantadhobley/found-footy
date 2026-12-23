@@ -2,15 +2,15 @@
 
 ## Vendor selection
 
-The [route selector](./decisions/2026-12-22-discovery-route.md) is local,
-not deployed. `TWITTER_DISCOVERY_SOURCE=api` selects API acquisition, not
+The [route selector](./decisions/2026-12-22-discovery-route.md) shipped in
+`200cbadc` on both workers but remains unset. `TWITTER_DISCOVERY_SOURCE=api` selects API acquisition, not
 a vendor. A supplied legacy enable flag must agree. With the selector unset,
 the older switches below still select the route. Keep credentials for
 in-flight API work even if new searches are disabled.
 
 **December 19:** production is still configured for TwitterAPI.io, which
 returned HTTP 410 and announced discontinuation. The replacement below is
-implemented locally, not deployed. Older rollout and pricing evidence below
+present in the December 23 workers but not enabled. Older rollout and pricing evidence below
 describes the original vendor, not current availability.
 
 The [vendor binding](./decisions/2026-12-19-pin-twitter-search-vendor.md)

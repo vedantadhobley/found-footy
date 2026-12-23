@@ -5,7 +5,7 @@ TwitterAPI.io discovery is enabled, it performs no authentication, cookie or
 DOM work. In browser mode, the static service verifies the session every
 six hours without keeping event browsers warm. The
 [session-only default](../decisions/2026-12-23-session-only-maintenance.md)
-is implemented in source, not deployed.
+shipped on both workers in `200cbadc`. API mode still skips verification.
 
 ## Trigger and ownership
 

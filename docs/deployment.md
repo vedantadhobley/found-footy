@@ -14,6 +14,17 @@ commit.
 
 ## Compose files
 
+On December 23 at 09:43 UTC both workers moved from `69ea627e` to
+`200cbadc3247fb2efe18802b730eab00f3f60f34`. The pre-commit gate, targeted
+race and disposable PostgreSQL tests, worker build and non-root smoke passed.
+Temporal had zero running event discoveries and Docker had no event browsers.
+Both workers returned HTTP 200 and matching release metrics, started the
+general, ESPN reader and vision queues and had zero restarts. Other production
+containers retained their IDs and start times. No migration or source switch.
+The scoped Compose override retained the prior `942f2a21` fleet image.
+ESPN media remains enabled; TwitterAPI.io is still selected despite HTTP 410.
+Browser images were not deployed or started.
+
 On December 5 both production workers moved from `d35e5bdb` to `28fae773`.
 This worker-only release includes the [ESPN fixture eligibility rule](./decisions/2026-12-05-espn-placeholder-eligibility.md)
 and the [new Twitter search policy](./twitter-api.md#native-video-query-selection).
@@ -194,8 +205,9 @@ initial enablement; none grants standing authorization for another action.
 
 ### FF-109: stop new X requests without starting Firefox
 
-The [explicit selector](./decisions/2026-12-22-discovery-route.md) is not
-understood by the December 19 production workers. Do not simply disable
+Both workers now understand the [explicit selector](./decisions/2026-12-22-discovery-route.md).
+Step 2 below shipped on December 23; step 3 remains pending. Recheck step 1
+before any transition. Do not simply disable
 the old API flag: legacy workers can reject the remaining live-window
 settings or fall back to browser discovery.
 
