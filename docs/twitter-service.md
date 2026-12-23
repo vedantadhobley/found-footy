@@ -340,12 +340,13 @@ does not itself stop any existing container.
 by default (`WORKFLOWS_TWITTER_MAINTENANCE_CRON`). It uses the always-running
 static fallback; it does not provision an event browser.
 
-One run forces `/auth/verify`, which also writes any rotated cookie state, then
-runs `football goal filter:videos` with a local 24-hour age window. It requires
+New scheduled runs force `/auth/verify`, which writes changed cookie state.
+Only an explicit query or a pre-change workflow also tests the search feed.
+That check defaults to a local 24-hour age window and requires
 a rendered feed, at least three parsed tweets, at least three video-bearing
 results, and structurally valid status URLs. The activity has one attempt, so a
 real failure stays visible in Temporal instead of generating an immediate X
-traffic burst. This closes the quiet-week maintenance and DOM-canary gap.
+traffic burst. See the [maintenance contract](./orchestration/twitter-maintenance.md).
 Maintenance preserves and diagnoses a session; raw-Firefox VNC owns new login.
 
 ## Search result and age classification

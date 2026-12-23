@@ -169,6 +169,12 @@ On browser responses, `direct_mp4s` counts validated public renditions in
 `videos_found`, including partial results. It measures eligibility, not
 successful downloads or unique assets. The count exposes no media URL.
 
+Candidate measurements with `phase=download`, `outcome=joined` mean a
+tweet joined an in-flight direct transfer, not that it downloaded bytes.
+For completed runs, exclude joins that later emit their own download
+result (independent fallback). The remainder measures avoided activity
+calls, not bytes or CDN requests: an activity may prefilter or retry.
+
 FF-038's passive-accounting slice (deployed as `62af131`) adds a bounded `timeline` object to
 the existing HTTP-client and workflow search measurements. The browser emits
 `twitter_timeline_measured` once per scan through its existing diagnostic sink,

@@ -191,10 +191,44 @@ changed only the private enable flag/comment and recreated both workers at the
 same image. API, static Twitter, VNC and stateful services remained untouched.
 Later replay, purchase and worker-only release receipts are separate from that
 initial enablement; none grants standing authorization for another action.
+
+### FF-109: stop new X requests without starting Firefox
+
+The [explicit selector](./decisions/2026-12-22-discovery-route.md) is not
+understood by the December 19 production workers. Do not simply disable
+the old API flag: legacy workers can reject the remaining live-window
+settings or fall back to browser discovery.
+
+1. Confirm no running EventWorkflow or event browser. Recheck just before
+   recreation. Resolve current unfinished operations separately from legacy
+   audit rows. Record the current worker image and non-secret source flags.
+2. First release compatible workers with the selector **unset** and existing
+   mode unchanged. Use a scoped worker-only build, permission smoke,
+   Compose recreation without dependencies and identity checks on both
+   replicas. The full release script starts static Twitter even when stopped.
+   Do not use it for this transition. Keep the API and both browser services
+   unchanged. Use the matching operations binary.
+3. Once both workers understand pins, separately change
+   `TWITTER_DISCOVERY_SOURCE=disabled` and `TWITTERAPI_IO_ENABLED=false`
+   together. Keep `MEDIA_ESPN_ENABLED=true` and the reviewed territory.
+   Keep retained clients and cleanup capability for previously bound work.
+   Reload both workers and verify their effective flags. Each production
+   change requires its own approval.
+4. Check the next natural operation for a disabled route, advancing
+   `metadata.sources.espn.polls_completed`, no new X requests and terminal
+   candidate outcomes. Look at ESPN poll states, not just `no_candidates`:
+   unavailable reads also consume polls. Confirm placement and an event
+   update if an eligible clip appears. Never roll back to a binary that
+   ignores outstanding operation pins.
+
+Disabling the failed source does not restore video coverage. Enabling
+Firefox requires the [separate browser safeguards](#browser-account-stop).
+
+### November API rollout and service dependencies
+
 The bounded [Latest/cursor and media acceptance](./operations/twitterapi-acceptance-2026-11-22.md)
-passed basic access. The [first natural API-goal trace](./operations/first-natural-api-goal-2026-11-24.md)
-now verifies ordinary publication/accounting; sustained reliability and browser
-receipt remain separate acceptance boundaries.
+passed at the time. The [first natural API-goal trace](./operations/first-natural-api-goal-2026-11-24.md)
+verified ordinary publication and accounting, not ongoing availability.
 Keep the private key configured until recorded API histories drain, even after
 disabling new producers. API mode suppresses new browser provisioning and
 maintenance traffic, not legacy activities or container cleanup dependencies.
@@ -205,7 +239,7 @@ set credential-shared request admission to 100 ms. The subsequent
 left both workers at `44a17fde`. The later
 [FF-113 rollout](./operations/fixture-freshness-rollout-2026-11-24.md) puts both
 workers on `eaa142bd`, including metadata fills and shared schedule freshness.
-API remains at `942f2a21` and the future fleet image retains its `942f2a21` tag.
+The API and future fleet image retained their `942f2a21` tags at that rollout.
 Verify each live process rather than inferring one deployed SHA from HEAD or
 Compose defaults. Historical repair remains separate; see the
 [issue closure](./operations/fixture-freshness-rollout-2026-11-24.md#ff-113-closure).
@@ -613,7 +647,8 @@ All production schedule changes require separate explicit approval.
 With legacy API selection or [explicit disabled/API selection](./decisions/2026-12-22-discovery-route.md),
 startup creates no new maintenance schedule; existing runs skip before any
 authentication or DOM work. In browser mode only, it verifies and refreshes
-cookies through static `TWITTER_SERVICE_URL`, then checks live-search evidence.
+cookies through static `TWITTER_SERVICE_URL`. New scheduled checks omit search;
+upgrade all workers before relying on that behavior.
 See the [maintenance ledger](./orchestration/twitter-maintenance.md).
 
 **Legacy source compatibility.** API-Football mode retains `IngestWorkflow`

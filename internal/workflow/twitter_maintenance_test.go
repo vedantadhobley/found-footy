@@ -2,40 +2,55 @@
 package workflow
 
 import (
-	"context"
 	"testing"
 
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 	"go.temporal.io/sdk/testsuite"
+	sdkworkflow "go.temporal.io/sdk/workflow"
 
 	twittermaintenance "github.com/vedantadhobley/found-footy/internal/activity/twittermaintenance"
 	twittercontract "github.com/vedantadhobley/found-footy/internal/contract/twittersearch"
 )
 
-func TestTwitterMaintenanceWorkflowUsesSafeDefaults(t *testing.T) {
-	var suite testsuite.WorkflowTestSuite
-	env := suite.NewTestWorkflowEnvironment()
-	env.RegisterWorkflow(TwitterMaintenanceWorkflow)
-	env.RegisterActivity(&twittermaintenance.Activities{})
-	env.OnActivity("RunTwitterMaintenance", mock.Anything, mock.MatchedBy(func(in twittermaintenance.RunTwitterMaintenanceInput) bool {
-		return in.Query == defaultTwitterCanaryQuery &&
-			in.MaxAgeMinutes == defaultTwitterCanaryMaxAge &&
-			in.MinTweets == defaultTwitterCanaryMinTweets &&
-			in.MinVideos == defaultTwitterCanaryMinVideos
-	})).Return(func(context.Context, twittermaintenance.RunTwitterMaintenanceInput) (twittermaintenance.RunTwitterMaintenanceOutput, error) {
-		return twittermaintenance.RunTwitterMaintenanceOutput{
-			ResultState: twittercontract.ResultRendered,
-			Evidence: twittercontract.SearchEvidence{
-				TimelineSeen: true, TimelineStatus: 200,
-			},
-			StopReason: "age", TweetsParsed: 4,
-		}, nil
-	})
-
-	env.ExecuteWorkflow(TwitterMaintenanceWorkflow, TwitterMaintenanceWorkflowInput{})
-	require.True(t, env.IsWorkflowCompleted())
-	require.NoError(t, env.GetWorkflowError())
+// TestTwitterMaintenanceWorkflowScope pins the empty schedule input and the pre-change command.
+func TestTwitterMaintenanceWorkflowScope(t *testing.T) {
+	for _, tc := range []struct {
+		name             string
+		version          sdkworkflow.Version
+		query, wantQuery string
+	}{
+		{"scheduled", 1, "", ""},
+		{"explicit search", 1, "football", "football"},
+		{"retained history", sdkworkflow.DefaultVersion, "", defaultTwitterCanaryQuery},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var suite testsuite.WorkflowTestSuite
+			env := suite.NewTestWorkflowEnvironment()
+			env.RegisterWorkflow(TwitterMaintenanceWorkflow)
+			env.RegisterActivity(&twittermaintenance.Activities{})
+			env.OnGetVersion(sessionOnlyMaintenanceChangeID, sdkworkflow.DefaultVersion, sdkworkflow.Version(1)).Return(tc.version).Once()
+			want := twittermaintenance.RunTwitterMaintenanceInput{}
+			result := twittermaintenance.RunTwitterMaintenanceOutput{StopReason: "session_verified"}
+			if tc.wantQuery != "" {
+				want = twittermaintenance.RunTwitterMaintenanceInput{
+					Query: tc.wantQuery, MaxAgeMinutes: defaultTwitterCanaryMaxAge,
+					MinTweets: defaultTwitterCanaryMinTweets, MinVideos: defaultTwitterCanaryMinVideos,
+				}
+				result = twittermaintenance.RunTwitterMaintenanceOutput{
+					ResultState: twittercontract.ResultRendered, StopReason: "age", TweetsParsed: 4,
+					Evidence: twittercontract.SearchEvidence{TimelineSeen: true, TimelineStatus: 200},
+				}
+			}
+			env.OnActivity("RunTwitterMaintenance", mock.Anything, want).Return(result, nil).Once()
+			env.ExecuteWorkflow(TwitterMaintenanceWorkflow, TwitterMaintenanceWorkflowInput{Query: tc.query})
+			require.NoError(t, env.GetWorkflowError())
+			var out twittermaintenance.RunTwitterMaintenanceOutput
+			require.NoError(t, env.GetWorkflowResult(&out))
+			require.Equal(t, result, out)
+			env.AssertExpectations(t)
+		})
+	}
 }
 
 // TestTwitterMaintenanceWorkflowPreservesAPISkip keeps a scheduled no-op

@@ -112,6 +112,7 @@ type pipeline struct {
 	persistCtx  workflow.Context
 
 	// state — mutated only in callbacks / spawnCandidate (single-threaded)
+	downloads     map[videoactivity.TwitterRendition][]string // in-flight only; followers in discovery order
 	assets        []clip
 	exactRoots    map[string]uuid.UUID
 	mediaObserved map[string]uuid.UUID // fingerprint -> retained representative, including retired variants

@@ -129,7 +129,7 @@ found-footy/
 │   │   ├── ingest.go                    ✓ O1c: legacy IngestWorkflow; not registered in selected ESPN mode
 │   │   ├── active_poll.go               ✓ O2: legacy ActivePollWorkflow (30s IntervalSpec); not registered in ESPN mode
 │   │   ├── staging_poll.go              ✓ O2: legacy StagingPollWorkflow (*/15 cron); not registered in ESPN mode
-│   │   ├── twitter_maintenance.go       ✓ FF-058: six-hour static-session persistence + search-DOM canary
+│   │   ├── twitter_maintenance.go       ✓ FF-058/109: six-hour session verification; opt-in search check
 │   │   ├── football_feed*.go            ✓ deployed fixture owner: precise deadlines, durable acquisition recovery and independent existing effects
 │   │   ├── football_ingest*.go          ✓ deployed ingestion + fast/slow tracking controllers; native schedules enabled
 │   │   ├── event.go                     ✓ #164c + FF-022 + FF-034 + FF-061: per-goal producer, classified usable/outage budgets, immediate candidate launch, durable recovery
@@ -158,7 +158,7 @@ found-footy/
 │   │   ├── vision/                      ✓ staged-clip frame extraction + model-backed validation
 │   │   ├── fleet/                        ✓ #160: ProvisionFirefox / ReleaseFirefox / ReapOrphanedFirefox / InstanceAddr — thin Temporal-activity wrapper over infra/firefoxfleet; nil-Fleet no-op when fleet disabled (FIREFOXFLEET_ENABLED=false)
 │   │   ├── livefeed/                     ✓ publish-activity boundary for all NATS live-feed emits
-│   │   ├── twittermaintenance/           ✓ FF-058: forced auth/cookie sync plus minimum-evidence live-search probe
+│   │   ├── twittermaintenance/           ✓ FF-058/109: forced auth/cookie sync, optional search probe
 │   │   └── heartbeat/                    shared time-based activity heartbeat loop
 │   ├── api/                             ✓ Chi bounded/batched read API over Postgres + S3 with case/accent-insensitive public search; no NATS/Temporal dependency; SSE is vedanta-systems'
 │   ├── app/worker/                      ✓ composition + source-exclusive clients/workflows, read-only DB/Temporal gates, initially paused native schedules and default-off enforcement-only mutation permission; production enabled explicitly
@@ -801,8 +801,8 @@ chain. Unclassified transport or decode failures remain ordinary activity
 errors.
 
 `twitter.Client.Verify(ctx)` targets only the configured static service and
-forces `/auth/verify`; `TwitterMaintenanceWorkflow` uses it before its canary
-search so quiet periods still verify and persist the shared session (FF-058).
+forces `/auth/verify`. Scheduled maintenance verifies and persists the shared
+session independently of the optional search check (FF-058/109).
 
 ## Package dependency direction (audit-verified)
 

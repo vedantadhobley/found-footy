@@ -120,6 +120,7 @@ const (
 	twitterAPIPageSearchChangeID      = "ff-109-twitterapi-page-search"
 	replaySearchSourceChangeID        = "ff-109-replay-search-source-v1"
 	sharedVisionObservationChangeID   = "ff-114-shared-vision-observations-v1"
+	sharedRenditionChangeID           = "ff-089-share-in-flight-rendition-v1"
 	twitterLiveSearchChangeID         = "ff-114-twitter-live-windows-v1"
 	twitterNativeVideoQueryChangeID   = "ff-114-twitter-native-video-query-v1"
 
@@ -343,6 +344,13 @@ func EventWorkflow(ctx workflow.Context, in EventWorkflowInput) (EventWorkflowOu
 		isolatedVision:             isolatedVision,
 		startedAt:                  startedAt,
 	}, log)
+
+	// Old histories scheduled one download per tweet. Only atomic placement
+	// can credit every joined candidate with its own durable evidence.
+	if p.preHashMD5Claim && p.durableCandidates && p.deferExactFollowerOutcomes && p.atomicPlacement &&
+		workflow.GetVersion(ctx, sharedRenditionChangeID, workflow.DefaultVersion, 1) != workflow.DefaultVersion {
+		p.downloads = make(map[videoactivity.TwitterRendition][]string)
+	}
 
 	// FF-007 recovery: a new execution after failed-only Workflow ID reuse
 	// starts with empty workflow memory. Restore the live asset pool before any

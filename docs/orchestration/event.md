@@ -140,6 +140,13 @@ retrying the same public rendition or refreshing metadata for legacy inputs
 The [explicit-denial decision](../decisions/2026-10-15-explicit-cdn-geographic-denials.md)
 defines the byte/time bounds and explains why historical 403s remain unchanged.
 
+New histories [share in-flight downloads](../decisions/2026-12-23-share-in-flight-public-mp4.md)
+for the same event, approved public MP4 URL and duration hint. Each tweet
+retains independent evidence and credit. One staging owner carries the
+group through hashing and placement. After a download or hash activity
+error, joined tweets get independent attempts. A later sighting after
+download completion starts a fresh transfer.
+
 **Search availability contract (FF-061).** The browser result is one of
 `rendered`, `explicit_empty`, `login`, `upstream_error`, or
 `unknown_timeout`. Only the first two advance `attempts_completed`. New
@@ -209,7 +216,7 @@ durable. Ordinary Temporal replay reconstructs the same run from its history.
 
 The `ff-091-fixed-search-window` marker preserves old activity payloads and
 relative semantics. No new activity registration or schema migration is needed;
-maintenance retains its 24-hour relative canary. Search counts, spacing, caps,
+explicit maintenance searches retain a 24-hour relative window. Search counts, spacing, caps,
 deadlines, query strings, and downstream video work are unchanged. See the
 [decision](../decisions/2026-09-10-search-window-follows-first-observation.md)
 for remaining chronology/indexing and live request-cost limits.

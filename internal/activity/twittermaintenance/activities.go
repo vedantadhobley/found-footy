@@ -30,7 +30,7 @@ type Activities struct {
 	TwitterAPIEnabled bool
 }
 
-// RunTwitterMaintenanceInput configures one authentication and DOM probe.
+// RunTwitterMaintenanceInput opts into a DOM probe only with an explicit query.
 type RunTwitterMaintenanceInput struct {
 	Query         string
 	MaxAgeMinutes int
@@ -54,10 +54,8 @@ type RunTwitterMaintenanceOutput struct {
 // retain the classified search output in Temporal history.
 const CanaryErrorType = "twitter_maintenance_canary_failed"
 
-// RunTwitterMaintenance forces a live auth verification and cookie sync, then
-// searches the static fallback browser with a broad evergreen query. It fails
-// on absent feed evidence or malformed result URLs so the Temporal schedule is
-// an actionable canary rather than a green HTTP-only probe.
+// RunTwitterMaintenance verifies the static browser and persists changes.
+// A successful session check alone is never evidence that search works.
 func (a *Activities) RunTwitterMaintenance(
 	ctx context.Context,
 	in RunTwitterMaintenanceInput,
@@ -80,6 +78,9 @@ func (a *Activities) RunTwitterMaintenance(
 			return out, canaryFailure(out, "twitter maintenance: account stopped", err)
 		}
 		return RunTwitterMaintenanceOutput{}, fmt.Errorf("twitter maintenance: verify: %w", err)
+	}
+	if strings.TrimSpace(in.Query) == "" {
+		return RunTwitterMaintenanceOutput{StopReason: "session_verified"}, nil
 	}
 	resp, err := a.Twitter.Search(ctx, "", twitterinfra.SearchRequest{
 		Query:         in.Query,

@@ -382,8 +382,8 @@ Load-bearing details:
 | `twitter-maintenance-scheduled` | cron `WORKFLOWS_TWITTER_MAINTENANCE_CRON` (`17 */6 * * *`) | TwitterMaintenanceWorkflow |
 
 TwitterMaintenanceWorkflow targets the static Twitter service. It forces a
-live auth verification and cookie sync, then runs the minimum-evidence search
-DOM canary with one activity attempt. It does not provision an event browser.
+live auth verification and cookie sync with one activity attempt. New runs
+only test search for an explicit query. It does not provision an event browser.
 
 EventWorkflow is **spawned** by client `StartWorkflow`, not scheduled. New
 executions run candidate download and hashing as direct activities around an

@@ -9,6 +9,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
+	"go.temporal.io/sdk/activity"
+	"go.temporal.io/sdk/converter"
 	"go.temporal.io/sdk/testsuite"
 
 	discoveryactivity "github.com/vedantadhobley/found-footy/internal/activity/discovery"
@@ -24,12 +26,34 @@ import (
 // dHash or vision. The activity boundary already proves native identity before
 // bytes; these tests exercise the existing workflow after that resolver succeeds.
 func TestEventESPNRetainsNormalPipeline(t *testing.T) {
-	for _, verdict := range []string{"verified", "rejected"} {
-		t.Run(verdict, func(t *testing.T) {
+	for _, tc := range []struct {
+		verdict  string
+		disabled bool
+	}{
+		{"verified", false}, {"rejected", false},
+		{"verified", true}, {"rejected", true},
+	} {
+		verdict := tc.verdict
+		route := "legacy-outage"
+		if tc.disabled {
+			route = "espn-only"
+		}
+		t.Run(route+"/"+verdict, func(t *testing.T) {
 			var suite testsuite.WorkflowTestSuite
 			cfg := discoveryactivity.GetDiscoveryConfigOutput{ESPNEnabled: true, MaxAttempts: 1, MaxUnavailableAttempts: 1, AttemptSpacing: time.Minute, QueryTimeout: time.Minute, MaxAgeMinutes: 3}
-			env := baseEventEnvWithOptions(&suite, discoveryactivity.LoadEventRecoveryStateOutput{}, videoactivity.LoadEventAssetsOutput{}, true, true, true, true, true, true, cfg)
+			var recovery discoveryactivity.LoadEventRecoveryStateOutput
+			if tc.disabled {
+				// Keep cleanup capability enabled as it is on existing workers.
+				cfg.FleetEnabled = true
+				cfg.TwitterRoute = twitterRouteForTest(discoverycontract.TwitterDisabled)
+				recovery.TwitterRoute = cfg.TwitterRoute
+			}
+			env := baseEventEnvWithOptions(&suite, recovery, videoactivity.LoadEventAssetsOutput{}, true, true, true, true, true, true, cfg)
 			env.RegisterActivity(&discoveryactivity.ESPNActivities{})
+			var order []string
+			env.SetOnActivityStartedListener(func(info *activity.Info, _ context.Context, _ converter.EncodedValues) {
+				order = append(order, info.ActivityType.Name)
+			})
 			in := stdDiscoveryInput()
 			evidence := discoverycontract.CandidateEvidence{
 				EventID: in.EventID, FixtureID: in.FixtureID, SearchAttempt: 1,
@@ -39,8 +63,10 @@ func TestEventESPNRetainsNormalPipeline(t *testing.T) {
 			}
 			env.OnActivity("SearchESPN", mock.Anything, discoveryactivity.SearchESPNInput{EventID: in.EventID, FixtureID: in.FixtureID, Attempt: 1}).
 				Return(discoveryactivity.SearchESPNOutput{Candidates: []discoverycontract.CandidateEvidence{evidence}}, nil).Once()
-			env.OnActivity("SearchTweets", mock.Anything, mock.Anything).
-				Return(discoveryactivity.SearchTweetsOutput{ResultState: twittercontract.ResultUpstreamError}, nil).Once()
+			if !tc.disabled {
+				env.OnActivity("SearchTweets", mock.Anything, mock.Anything).
+					Return(discoveryactivity.SearchTweetsOutput{ResultState: twittercontract.ResultUpstreamError}, nil).Once()
+			}
 			env.OnActivity("RecordESPNProgress", mock.Anything, mock.Anything).Return(nil).Once()
 			env.OnActivity("StoreCandidate", mock.Anything, evidence).Return(discoveryactivity.StoreCandidateOutput{Inserted: true}, nil).Once()
 			const staging = "staging/fixture/event/espn-50550290.mp4"
@@ -96,12 +122,22 @@ func TestEventESPNRetainsNormalPipeline(t *testing.T) {
 			env.AssertNumberOfCalls(t, "ValidateClip", 1)
 			env.AssertNumberOfCalls(t, "PromoteAndPersist", 0)
 			env.AssertNumberOfCalls(t, "PublishEventVideo", 0)
+			if tc.disabled {
+				assertNoTwitterRouteAcquisition(t, env)
+				env.AssertNumberOfCalls(t, "FetchTeamAliases", 0)
+			}
+			complete := indexOfRouteActivity(t, order, "MarkDownstreamComplete")
+			require.Less(t, indexOfRouteActivity(t, order, "RecordESPNProgress"), complete)
 			if verdict == "verified" {
+				firstUpdate := indexOfRouteActivity(t, order, "PublishEventUpdate")
+				require.Less(t, indexOfRouteActivity(t, order, "CommitClipPlacement"), firstUpdate)
+				require.Less(t, firstUpdate, complete)
 				require.Equal(t, []string{"download", "hash", "vision", "placement"}, stages)
 				require.Equal(t, 1, out.AssetsKept)
 				env.AssertNumberOfCalls(t, "CommitClipPlacement", 1)
 				env.AssertNumberOfCalls(t, "PublishEventUpdate", 2)
 			} else {
+				require.Less(t, indexOfRouteActivity(t, order, "UpsertCandidateOutcome"), complete)
 				require.Equal(t, []string{"download", "hash", "vision"}, stages)
 				require.Zero(t, out.AssetsKept)
 				env.AssertNumberOfCalls(t, "CommitClipPlacement", 0)

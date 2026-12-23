@@ -42,20 +42,7 @@ func (p *pipeline) spawnCandidate(gctx workflow.Context, evidence discoverycontr
 	}
 	p.spawned++
 	if p.preHashMD5Claim {
-		var mp4 *videoactivity.TwitterRendition
-		if _, _, _, ok := discoverycontract.TwitterRendition(tweetURL, evidence.VideoPageURL); ok && evidence.Reference == nil {
-			mp4 = &videoactivity.TwitterRendition{URL: evidence.VideoPageURL, DurationSeconds: evidence.DurationSeconds}
-		}
-		fut := workflow.ExecuteActivity(p.downloadCtx,
-			(*videoactivity.Activities).DownloadAndStage,
-			videoactivity.DownloadAndStageInput{
-				EventID: p.in.EventID, FixtureID: p.in.FixtureID, TweetURL: tweetURL,
-				Reference:               evidence.Reference,
-				TwitterMP4:              mp4,
-				ComputeMediaFingerprint: p.mediaIdentity,
-			})
-		p.inFlight++
-		p.selector.AddFuture(fut, p.onDownloadDone(tweetURL))
+		p.startDownload(evidence, p.downloads != nil)
 		return
 	}
 	p.childSeq++
@@ -70,6 +57,39 @@ func (p *pipeline) spawnCandidate(gctx workflow.Context, evidence discoverycontr
 	})
 	p.inFlight++
 	p.selector.AddFuture(fut, p.onVideoDone(tweetURL))
+}
+
+// startDownload shares only identical public file requests. The duration hint
+// participates in prefiltering; different hints must get independent verdicts.
+func (p *pipeline) startDownload(evidence discoverycontract.CandidateEvidence, share bool) {
+	in := videoactivity.DownloadAndStageInput{
+		EventID: p.in.EventID, FixtureID: p.in.FixtureID, TweetURL: evidence.TweetURL,
+		Reference: evidence.Reference, ComputeMediaFingerprint: p.mediaIdentity,
+	}
+	var key *videoactivity.TwitterRendition
+	if _, _, _, ok := discoverycontract.TwitterRendition(in.TweetURL, evidence.VideoPageURL); ok && evidence.Reference == nil {
+		in.TwitterMP4 = &videoactivity.TwitterRendition{URL: evidence.VideoPageURL, DurationSeconds: evidence.DurationSeconds}
+		if share {
+			key = in.TwitterMP4
+			if followers, active := p.downloads[*key]; active {
+				p.downloads[*key] = append(followers, in.TweetURL)
+				p.logCandidatePhase(in.TweetURL, "download", "joined", p.timings[in.TweetURL].observedAt)
+				return
+			}
+			p.downloads[*key] = nil
+		}
+	}
+	fut := workflow.ExecuteActivity(p.downloadCtx, (*videoactivity.Activities).DownloadAndStage, in)
+	p.inFlight++
+	p.selector.AddFuture(fut, p.onDownloadDone(in.TweetURL, key))
+}
+
+// retryUnstaged gives each waiting tweet its original independent attempt
+// after a transport or staging failure, without registering ownership twice.
+func (p *pipeline) retryUnstaged(followers []string) {
+	for _, url := range followers {
+		p.startDownload(p.candidates[url].evidence, false)
+	}
 }
 
 // logCandidatePhase emits one correlated stage measurement. Duration is the
@@ -96,9 +116,14 @@ func (p *pipeline) logCandidatePhase(tweetURL, phase, outcome string, startedAt 
 // onDownloadDone claims an exact MD5 before scheduling dense extraction. A
 // duplicate of a kept/pending clip collapses immediately; a duplicate of an
 // active hash waits behind its claimant without consuming an ffmpeg slot.
-func (p *pipeline) onDownloadDone(tweetURL string) func(workflow.Future) {
+func (p *pipeline) onDownloadDone(tweetURL string, key *videoactivity.TwitterRendition) func(workflow.Future) {
 	return func(f workflow.Future) {
 		p.inFlight--
+		var followers []string
+		if key != nil {
+			followers = p.downloads[*key]
+			delete(p.downloads, *key)
+		}
 		if p.canceled() {
 			return
 		}
@@ -118,6 +143,7 @@ func (p *pipeline) onDownloadDone(tweetURL string) func(workflow.Future) {
 				p.logCandidatePhase(tweetURL, "download", "failed", p.timings[tweetURL].observedAt)
 				p.log.Warn("candidate download failed after retries", "tweet_url", tweetURL, "err", err)
 			}
+			p.retryUnstaged(followers)
 			p.failed++
 			p.recordOutcome(tweetURL, discoveryactivity.OutcomeFailed, string(VideoFailureDownload), detail)
 			return
@@ -125,12 +151,12 @@ func (p *pipeline) onDownloadDone(tweetURL string) func(workflow.Future) {
 		if out.Outcome == videoactivity.OutcomeRejected {
 			p.logCandidatePhase(tweetURL, "download", "rejected", p.timings[tweetURL].observedAt,
 				"reason", out.RejectReason)
-			p.rejectedClips++
-			p.recordOutcome(tweetURL, discoveryactivity.OutcomeRejected, out.RejectReason, nil)
+			p.rejectExactCluster(clip{tweetURL: tweetURL, exactFollowers: followers}, out.RejectReason, nil)
 			return
 		}
 		if out.Outcome != videoactivity.OutcomePassed || out.MD5 == "" || out.StagingKey == "" {
 			p.logCandidatePhase(tweetURL, "download", "invalid", p.timings[tweetURL].observedAt)
+			p.retryUnstaged(followers)
 			p.failed++
 			p.recordOutcome(tweetURL, discoveryactivity.OutcomeFailed,
 				string(VideoFailureInvalidChildOutput),
@@ -142,9 +168,13 @@ func (p *pipeline) onDownloadDone(tweetURL string) func(workflow.Future) {
 			"size_bytes", out.SizeBytes, "duration_media_ms", out.DurationMS)
 
 		c := clipFromDownload(tweetURL, out)
-		if ownership, exists := p.candidates[tweetURL]; exists {
-			ownership.rawMD5 = c.md5
-			p.candidates[tweetURL] = ownership
+		c.exactFollowers = followers
+		c.popularity += len(followers)
+		for _, url := range c.candidateURLs() {
+			if ownership, exists := p.candidates[url]; exists {
+				ownership.rawMD5 = c.md5
+				p.candidates[url] = ownership
+			}
 		}
 		if idx, isAsset, matched := p.matchExact(c); matched {
 			p.collapseExact(c, idx, isAsset)
@@ -230,6 +260,7 @@ func (p *pipeline) onHashDone(identity string) func(workflow.Future) {
 		if err := f.Get(p.ctx, &out); err != nil {
 			failed := claim.primary
 			p.logCandidatePhase(failed.tweetURL, "hash", "failed", claim.startedAt)
+			p.retryUnstaged(failed.exactFollowers)
 			p.failed++
 			p.log.Warn("candidate hash failed after retries",
 				"tweet_url", failed.tweetURL, "staging_key", failed.stagingKey, "err", err)
@@ -269,7 +300,7 @@ func (p *pipeline) onHashDone(identity string) func(workflow.Future) {
 		for _, duplicate := range claim.waiting {
 			winner.popularity += duplicate.popularity
 			if p.deferExactFollowerOutcomes {
-				winner.exactFollowers = append(winner.exactFollowers, duplicate.tweetURL)
+				winner.exactFollowers = append(winner.exactFollowers, duplicate.candidateURLs()...)
 			} else {
 				p.duplicates++
 				p.recordOutcome(duplicate.tweetURL, discoveryactivity.OutcomeDuplicate, "", nil)
@@ -290,8 +321,7 @@ func (p *pipeline) rejectHashClaim(identity, reason string, claim *hashClaim) {
 	for _, c := range clips {
 		p.logCandidatePhase(c.tweetURL, "hash", "rejected", claim.startedAt,
 			"reason", reason)
-		p.rejectedClips++
-		p.recordOutcome(c.tweetURL, discoveryactivity.OutcomeRejected, reason, nil)
+		p.rejectExactCluster(c, reason, nil)
 		p.deleteStaging(c.stagingKey)
 	}
 	delete(p.hashing, identity)
@@ -305,8 +335,7 @@ func (p *pipeline) failHashClaim(identity, reason string, claim *hashClaim) {
 	for _, c := range clips {
 		p.logCandidatePhase(c.tweetURL, "hash", "failed", claim.startedAt,
 			"reason", reason)
-		p.failed++
-		p.recordOutcome(c.tweetURL, discoveryactivity.OutcomeFailed, reason, nil)
+		p.failExactCluster(c, reason, nil)
 		p.deleteStaging(c.stagingKey)
 	}
 	delete(p.hashing, identity)

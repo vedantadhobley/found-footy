@@ -350,10 +350,8 @@ func ensureSelectedFootballSchedules(ctx context.Context, tempClient *temporal.C
 	return ensureStagingPollSchedule(ctx, tempClient, deps)
 }
 
-// ensureTwitterMaintenanceSchedule registers the fixture-independent auth and
-// live-search DOM canary. The static fallback browser owns this traffic; the
-// per-event fleet remains zero-warm. API mode installs no new canary schedule;
-// the retained activity also skips any already-installed schedule's browser work.
+// ensureTwitterMaintenanceSchedule registers session verification only. The
+// static browser owns this traffic; non-browser routes skip retained schedules.
 func ensureTwitterMaintenanceSchedule(
 	ctx context.Context,
 	tempClient *temporal.Client,

@@ -426,8 +426,9 @@ nested cookie backup/reload attempt-success-error evidence.
 writes a successful cookie refresh.
 
 In browser mode, `twitter-maintenance-scheduled` runs against the static service
-at minute 17 every six hours by default. It forces verification and cookie
-writeback, then requires live-search article, video, and status-link evidence.
+at minute 17 every six hours by default. It forces verification and persists
+changed cookies. New session-only runs do not test search. Only explicit
+queries and older histories also check articles, videos and status links.
 With API or disabled discovery, startup installs no new maintenance schedule;
 a retained run returns `Skipped=true` before
 browser work. A successful skip is not session-health evidence. Inspect a real

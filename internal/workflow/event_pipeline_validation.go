@@ -215,7 +215,7 @@ func (p *pipeline) collapseExact(loser clip, idx int, isAsset bool) {
 	} else {
 		p.pending[idx].popularity += loser.popularity
 		if p.deferExactFollowerOutcomes {
-			p.pending[idx].exactFollowers = append(p.pending[idx].exactFollowers, loser.tweetURL)
+			p.pending[idx].exactFollowers = append(p.pending[idx].exactFollowers, loser.candidateURLs()...)
 		} else {
 			p.duplicates++
 			p.recordOutcome(loser.tweetURL, discoveryactivity.OutcomeDuplicate, "", nil)

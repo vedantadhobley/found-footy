@@ -1,5 +1,4 @@
-// twitter_maintenance.go defines the fixture-independent Twitter authentication
-// and search-DOM canary workflow.
+// Twitter maintenance checks the session without requiring a search on quiet days.
 package workflow
 
 import (
@@ -13,15 +12,15 @@ import (
 )
 
 const (
-	defaultTwitterCanaryQuery     = "football goal filter:videos"
-	defaultTwitterCanaryMaxAge    = 1440
-	defaultTwitterCanaryMinTweets = 3
-	defaultTwitterCanaryMinVideos = 3
+	sessionOnlyMaintenanceChangeID = "ff-109-session-only-maintenance-v1"
+	defaultTwitterCanaryQuery      = "football goal filter:videos"
+	defaultTwitterCanaryMaxAge     = 1440
+	defaultTwitterCanaryMinTweets  = 3
+	defaultTwitterCanaryMinVideos  = 3
 )
 
-// TwitterMaintenanceWorkflowInput carries optional canary overrides. Scheduled
-// production runs use the defaults; explicit values make local probes and
-// workflow tests deterministic.
+// TwitterMaintenanceWorkflowInput leaves Query empty for scheduled verification.
+// Only a caller supplying a query also requests the search health check.
 type TwitterMaintenanceWorkflowInput struct {
 	Query         string
 	MaxAgeMinutes int
@@ -36,17 +35,21 @@ func TwitterMaintenanceWorkflow(
 	ctx workflow.Context,
 	in TwitterMaintenanceWorkflowInput,
 ) (twittermaintenance.RunTwitterMaintenanceOutput, error) {
-	if in.Query == "" {
+	// Older scheduled runs recorded the default search in their activity input.
+	version := workflow.GetVersion(ctx, sessionOnlyMaintenanceChangeID, workflow.DefaultVersion, 1)
+	if version == workflow.DefaultVersion && in.Query == "" {
 		in.Query = defaultTwitterCanaryQuery
 	}
-	if in.MaxAgeMinutes == 0 {
-		in.MaxAgeMinutes = defaultTwitterCanaryMaxAge
-	}
-	if in.MinTweets == 0 {
-		in.MinTweets = defaultTwitterCanaryMinTweets
-	}
-	if in.MinVideos == 0 {
-		in.MinVideos = defaultTwitterCanaryMinVideos
+	if in.Query != "" {
+		if in.MaxAgeMinutes == 0 {
+			in.MaxAgeMinutes = defaultTwitterCanaryMaxAge
+		}
+		if in.MinTweets == 0 {
+			in.MinTweets = defaultTwitterCanaryMinTweets
+		}
+		if in.MinVideos == 0 {
+			in.MinVideos = defaultTwitterCanaryMinVideos
+		}
 	}
 
 	ctx = workflow.WithActivityOptions(ctx, workflow.ActivityOptions{
@@ -66,6 +69,8 @@ func TwitterMaintenanceWorkflow(
 	message := "Twitter maintenance passed"
 	if out.Skipped {
 		message = "Twitter maintenance skipped"
+	} else if out.StopReason == "session_verified" {
+		message = "Twitter session verified; search not tested"
 	}
 	workflow.GetLogger(ctx).Info(message,
 		"skipped", out.Skipped,

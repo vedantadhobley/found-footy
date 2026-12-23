@@ -14,6 +14,10 @@ its historical heading anchors valid.
 
 New decisions after the frozen archive:
 
+- [Separate Firefox session verification from search health](./2026-12-23-session-only-maintenance.md)
+  — keep periodic cookie sync without a synthetic search on each run.
+- [Share in-flight public MP4 downloads within an event](./2026-12-23-share-in-flight-public-mp4.md)
+  — keep one staging owner and one independent outcome per tweet.
 - [Serialize Firefox capacity checks through Docker start](./2026-12-22-firefox-capacity.md)
   — coordinate fresh starts and restarts across workers using the same database.
 - [Share one headless account stop, isolate session writers](./2026-12-22-browser-account-stop.md)

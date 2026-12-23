@@ -21,7 +21,7 @@ the same commit. Per the [2026-07-07 working rule](../decisions.md).
 - [`event.md`](./event.md) — per-event search, candidate processing, validation,
   deduplication, persistence, and completion.
 - [`twitter-maintenance.md`](./twitter-maintenance.md) — fixture-independent
-  authentication persistence and live-search DOM canary.
+  session verification and optional search health check.
 - [Native fixture ownership](./football-feed.md) — deployed ESPN reader,
   durable source recovery and asynchronous existing pipeline dispatch.
 - [Native ingestion and tracking](./football-ingest.md) — default-off membership,
@@ -102,7 +102,7 @@ flowchart TD
     Ingest -->|"upsert fixtures → staging"| PG[("Postgres")]
     Staging -->|"staging → active"| PG
     Active -->|"poll live · 3-vote debounce"| PG
-    TwitterMaintenance -->|"force auth sync + live-search DOM canary"| Twitter["Static Twitter service"]
+    TwitterMaintenance -->|"verify session and persist changes"| Twitter["Static Twitter service"]
 
     Active -->|"goal confirmed →<br/>client StartWorkflow + tracking row"| Disc["EventWorkflow ✓<br/>(per goal · #164c)<br/>producer: inline search"]
     Disc ==>|"DownloadAndStage<br/>per candidate"| Claim["EventWorkflow MD5 claims<br/>one owner per exact byte cluster"]

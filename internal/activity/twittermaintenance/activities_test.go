@@ -33,6 +33,19 @@ func (f *fakeTwitter) Search(
 	return f.searchOut, f.searchErr
 }
 
+// TestSessionMaintenanceNeverSearches distinguishes a verified login from a healthy feed.
+func TestSessionMaintenanceNeverSearches(t *testing.T) {
+	for _, query := range []string{"", "  "} {
+		fake := &fakeTwitter{searchErr: errors.New("unexpected search")}
+		acts := &Activities{Twitter: fake, TwitterMode: discoverycontract.TwitterFirefox}
+		out, err := acts.RunTwitterMaintenance(context.Background(), RunTwitterMaintenanceInput{Query: query})
+		if err != nil || fake.verifyCalls != 1 || fake.searchCalls != 0 ||
+			out.Skipped || out.StopReason != "session_verified" || out.ResultState != "" || out.Evidence.TimelineSeen {
+			t.Fatalf("maintenance = %+v, %v; verify=%d search=%d", out, err, fake.verifyCalls, fake.searchCalls)
+		}
+	}
+}
+
 // TestRunTwitterMaintenanceSkipsAPIMode keeps retained schedules browser-free.
 func TestRunTwitterMaintenanceSkipsAPIMode(t *testing.T) {
 	for _, wired := range []bool{false, true} {
@@ -76,7 +89,7 @@ func TestRunTwitterMaintenanceSkipsExplicitNonBrowserModes(t *testing.T) {
 func TestMaintenanceStopsBeforeCanary(t *testing.T) {
 	fake := &fakeTwitter{verifyErr: twitterinfra.ErrAccountStopped}
 	acts := &Activities{Twitter: fake, TwitterMode: discoverycontract.TwitterFirefox}
-	out, err := acts.RunTwitterMaintenance(context.Background(), RunTwitterMaintenanceInput{})
+	out, err := acts.RunTwitterMaintenance(context.Background(), RunTwitterMaintenanceInput{Query: "football"})
 	var appErr *temporal.ApplicationError
 	if !errors.As(err, &appErr) || !appErr.NonRetryable() || !out.Evidence.AccountStopped || fake.searchCalls != 0 {
 		t.Fatalf("blocked maintenance = %+v, %v, searches=%d", out, err, fake.searchCalls)
@@ -113,7 +126,7 @@ func TestRunTwitterMaintenancePassesWithAuthAndDOMEvidence(t *testing.T) {
 func TestRunTwitterMaintenanceFailsBeforeSearchWhenVerifyFails(t *testing.T) {
 	fake := &fakeTwitter{verifyErr: errors.New("expired")}
 	_, err := (&Activities{Twitter: fake}).RunTwitterMaintenance(context.Background(), RunTwitterMaintenanceInput{})
-	if err == nil || !strings.Contains(err.Error(), "verify") {
+	if err == nil || !strings.Contains(err.Error(), "verify") || fake.verifyCalls != 1 || fake.searchCalls != 0 {
 		t.Fatalf("error = %v, want verify failure", err)
 	}
 }
@@ -123,7 +136,7 @@ func TestRunTwitterMaintenanceRejectsMissingFeedEvidence(t *testing.T) {
 		ResultState: twittercontract.ResultUnknownTimeout,
 		StopReason:  "feed_timeout",
 	}}
-	_, err := (&Activities{Twitter: fake}).RunTwitterMaintenance(context.Background(), RunTwitterMaintenanceInput{MinTweets: 3})
+	_, err := (&Activities{Twitter: fake}).RunTwitterMaintenance(context.Background(), RunTwitterMaintenanceInput{Query: "football", MinTweets: 3})
 	if err == nil || !strings.Contains(err.Error(), "unknown_timeout") {
 		t.Fatalf("error = %v, want classified missing-feed failure", err)
 	}
@@ -142,7 +155,7 @@ func TestRunTwitterMaintenanceRejectsMissingFeedEvidence(t *testing.T) {
 func TestRunTwitterMaintenanceRejectsNilSearchResponse(t *testing.T) {
 	_, err := (&Activities{Twitter: &fakeTwitter{}}).RunTwitterMaintenance(
 		context.Background(),
-		RunTwitterMaintenanceInput{},
+		RunTwitterMaintenanceInput{Query: "football"},
 	)
 	if err == nil || !strings.Contains(err.Error(), "no response") {
 		t.Fatalf("error = %v, want missing-response failure", err)
@@ -155,7 +168,7 @@ func TestRunTwitterMaintenanceRejectsMalformedStatusURL(t *testing.T) {
 		Count:       1, StopReason: "age", InitialArticles: 3, TweetsParsed: 3, VideoTweets: 1,
 		Videos: []twitterinfra.VideoRef{{TweetURL: "https://notx.com/user/status/123"}},
 	}}
-	_, err := (&Activities{Twitter: fake}).RunTwitterMaintenance(context.Background(), RunTwitterMaintenanceInput{MinTweets: 3, MinVideos: 1})
+	_, err := (&Activities{Twitter: fake}).RunTwitterMaintenance(context.Background(), RunTwitterMaintenanceInput{Query: "football", MinTweets: 3, MinVideos: 1})
 	if err == nil {
 		t.Fatal("expected malformed URL failure")
 	}

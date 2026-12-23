@@ -225,10 +225,16 @@ func (p *pipeline) persistedFrameRate(c clip) *float64 {
 	return c.frameRate
 }
 
-func (p *pipeline) placementCandidates(c clip, newWinner bool, winnerID uuid.UUID) ([]videoactivity.PlacementCandidateInput, bool) {
+// candidateURLs preserves all contributing tweets when two groups merge.
+func (c clip) candidateURLs() []string {
 	urls := make([]string, 0, 1+len(c.exactFollowers))
 	urls = append(urls, c.tweetURL)
-	urls = append(urls, c.exactFollowers...)
+	return append(urls, c.exactFollowers...)
+}
+
+// placementCandidates records each tweet's own evidence against one winner.
+func (p *pipeline) placementCandidates(c clip, newWinner bool, winnerID uuid.UUID) ([]videoactivity.PlacementCandidateInput, bool) {
+	urls := c.candidateURLs()
 	if c.popularity != len(urls) {
 		p.setTerminalError(fmt.Errorf("candidate cluster popularity %d does not match %d owned URLs", c.popularity, len(urls)))
 		return nil, false

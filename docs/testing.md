@@ -20,6 +20,13 @@ ESPN and candidate processing, replay suppression and dedicated-target
 transport failure. The SDK history prefixes below cover legacy ordering,
 not a full live-account acceptance test.
 
+[Native pipeline regression](../internal/workflow/event_espn_pipeline_test.go)
+checks both an unavailable legacy X search and an explicit disabled route
+with fleet cleanup enabled. The latter must run no X or alias activity.
+The Temporal test uses mocked activities: accepted clips reach placement
+and publication before completion, and rejections persist before completion.
+It does not exercise the live CDN, model, NATS or frontend.
+
 [Browser ownership tests](./decisions/2026-12-22-browser-search-ownership.md)
 exercise provisional handoff, cancellation during acquisition, refusal,
 release while ESPN and downloads continue, and recovery after search ends.
@@ -1189,11 +1196,10 @@ The files divide by responsibility:
   browser policy and actual HTTP handler with synthetic Page/Locator seams,
   including fixed-floor acknowledgement and guarded known-video early stops.
 
-`internal/activity/twittermaintenance` tests the forced-verify/search order,
-minimum feed/video evidence, and strict status-URL contract. The Temporal
-workflow test proves default inputs, single-attempt activity policy, retained
-output, and failure propagation without a retry burst. These tests use fakes;
-the first deployed run and one natural scheduled run remain the live X proof.
+`internal/activity/twittermaintenance` tests verification without search,
+blocked accounts, route skips and explicit feed, video and status-URL checks.
+Temporal tests pin scheduled, explicit and pre-change activity inputs and
+results. These offline tests do not establish live account or search health.
 
 `internal/twitterauth` tests Firefox SQLite JSON conversion, expiry filtering,
 the non-expired `auth_token` publication gate, compatible atomic backup output,
@@ -1327,6 +1333,12 @@ FF-060 extends those layers: adapter tests type invalid responses and stream
 failures, activity tests decode bounded resolve/download/probe/staging detail,
 and EventWorkflow tests require the terminal candidate JSON while a version
 test preserves the pre-FF-060 payload.
+
+FF-089's [shared rendition tests](../internal/workflow/event_rendition_test.go)
+cover groups merging during hash and vision, raw MD5 attribution, independent
+fallback on download/hash errors, deterministic rejections, staging cleanup,
+later scans, different tags and duration hints, metadata-only candidates
+and the old Temporal version. All media and discovery activities are mocked.
 
 FF-089's offline `TestMediaRequestsStayAnonymous` sets a synthetic cookie on
 both metadata and media responses. Repeated requests to the same test origin

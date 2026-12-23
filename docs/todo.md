@@ -348,6 +348,22 @@ the current branch.
 
 ### FF-109 — restore broad video discovery after X search suspension
 
+- **December 23 — [X-off transition](./deployment.md#ff-109-stop-new-x-requests-without-starting-firefox)
+  tested locally, not deployed.** From December 19 06:00 UTC to the December 23
+  09:26 UTC check, all 209 natural operations recorded X source failure and
+  zero returned items. Both workers logged HTTP 410. ESPN supplied 86
+  candidates and 31 promotions in that interval. Inter–Lazio's three
+  operations each recorded 15 ESPN polls with an available, bound final
+  response and no clips. No providers switched. Do not use the old dev
+  `trigger_discovery` smoke script to check explicit routing: it inserts
+  a checklist without enrollment. Use the route tests until it is retired
+  or updated; never auto-enroll ambiguous historical rows.
+
+- **December 23 — [session-only maintenance](./decisions/2026-12-23-session-only-maintenance.md)
+  implemented locally, not deployed.** Scheduled verification no longer
+  tests the search feed. Dev operator capture reached ready on persistent
+  storage. This does not prove search access. The live sample remains gated.
+
 - **December 22 — [fleet capacity](./decisions/2026-12-22-firefox-capacity.md)
   fixed locally; not deployed.** Shared admission and memory checks now
   cover both cases below. Verify all provisioning callers use the same
@@ -1574,10 +1590,17 @@ video pipeline. No fixture state or reader was manually changed.
   needed a rerun after the initial 64 MiB test cap. No discovery or login ran.
   The deployed browser image supplies only tweet links. This does not
   establish availability for other clips or the cause of metadata denials.
+- **Download sharing (source only):** [In-flight sharing](./decisions/2026-12-23-share-in-flight-public-mp4.md)
+  avoids repeating identical concurrent public-file work. It does not
+  resolve a 403. Measure joins net of independent fallback after rollout.
 - **Browser direct evidence (source only):** The [public rendition change](./decisions/2026-12-19-browser-public-renditions.md)
   passed the offline Firefox DOM cases, PostgreSQL round trip and workflow
   retry/recovery tests. No live browser trial or rollout. Measure eligible
-  files and actual downloads separately before enabling. Metadata-only
+  files and actual downloads separately before enabling. Use 50–100
+  authorized video candidates, unique by event and tweet ID, including
+  partial results. Report direct versus metadata-only candidates, distinct
+  event/file pairs, prefilters and confirmed transfers. Old permalink-only
+  captures cannot establish the direct-file rate. Metadata-only
   candidates and generic CDN refusals remain unresolved.
 - **December 18 metadata incident (workers fixed in `69ea627e`):** 555 candidates
   across 25 events recorded the old `geo_restricted` label. Of these, 408
