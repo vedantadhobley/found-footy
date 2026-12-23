@@ -557,13 +557,17 @@ the current branch.
 ### AUD-PROVIDER-ESPN — migrate the primary football provider
 
 **December 23 — [archive recovery](./decisions/2026-12-23-archive-final-recovery.md)
-implemented and tested locally, not deployed.** A read-only comparison with
+deployed in `7b3c8af5`, validating.** A read-only comparison with
 fresh ESPN site/Core responses matched all nine stored incidents across
 Augsburg and Reus, including the own goal and dismissal. The three Reus
 plays retained relative order despite archive positions 2/13/15 vs live
 2/11/13. Disposable PostgreSQL tests covered the grace and retirement gates.
-Next: release API before workers, check the two fixtures after their retry
-gates, and inspect residual holds separately. No historical writes or replays.
+After the [API-first rollout](./deployment.md#compose-files), Reus advanced
+to FT 1–2 on its first natural retry at 10:14 UTC. The three event IDs,
+three workflows, seven shares and December 16 public activity time were
+unchanged. No active nonterminal fixtures remained. Check Augsburg after
+10:49 UTC and Reus after its new grace period at 11:14 UTC for retirement;
+inspect remaining holds separately. No manual edits or replays.
 
 **December 21 — [terminal revalidation](./decisions/2026-12-21-espn-terminal-revalidation.md)
 deployed December 23 in `200cbadc`, validating.** Source trust recovered (generation 2), and
@@ -591,8 +595,8 @@ replay media to repair either case.
 - **Reus–Real Sociedad** (`401938082`, December 16): still 2H 90+5,
   neither terminal timestamp set. The expired topic returns protocol 404
   about once a minute. [ESPN's summary](https://site.api.espn.com/apis/site/v2/sports/soccer/esp.copa_del_rey/summary?event=401938082)
-  reports FT 1–2 and the same three goal IDs. The current terminal-only
-  fallback in production cannot establish a first final.
+  reports FT 1–2 and the same three goal IDs. The prior terminal-only
+  fallback could not establish a first final.
 
 **December 17 — production incident, deployed in `4f0b97ff`.** Source
 `positive_only` since December 16 19:33 UTC; 79 terminal fixtures remained

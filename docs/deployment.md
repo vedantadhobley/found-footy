@@ -14,6 +14,16 @@ commit.
 
 ## Compose files
 
+On December 23 at 10:13 UTC the API moved from `d35e5bdb` to
+`7b3c8af5e666b4af5b6dca7b83472436b7479e10` before both workers moved from
+`200cbadc` to the same release. This order lets the API honor historical
+activity times before [archive recovery](./decisions/2026-12-23-archive-final-recovery.md)
+can write them. All three processes matched the rendered configuration and
+release metrics, returned HTTP 200 and had zero restarts. Both workers
+started all three queues. Reus and Augsburg retained the same nine event
+IDs and fixture activity times. No other container changed, no migration
+ran and no operator edited fixtures. ESPN media remains enabled; X is off.
+
 On December 23 at 09:49 UTC both workers reloaded on the same `200cbadc`
 image with only the [two X-off flags](#ff-109-stop-new-x-requests-without-starting-firefox)
 changed. No event discoveries or event browsers were running. Both replicas

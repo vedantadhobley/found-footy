@@ -1,6 +1,6 @@
 # Recover a missed regulation whistle without rewriting match history
 
-**December 23, 2026 · accepted in source, not deployed.** Extends
+**December 23, 2026 · deployed in `7b3c8af5`.** Extends
 [expired-topic revalidation](./2026-12-21-espn-terminal-revalidation.md)
 for [two observed failure modes](../todo.md#aud-provider-espn--migrate-the-primary-football-provider).
 

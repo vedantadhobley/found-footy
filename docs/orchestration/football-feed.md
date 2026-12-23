@@ -74,7 +74,7 @@ completion. Otherwise the reader yields to the retry gate; provider refusal
 remains sticky and a longer Retry-After wins. This does not start a second
 poller, remove an event, or require a clip.
 
-**Local follow-up:** [missed-whistle recovery](../decisions/2026-12-23-archive-final-recovery.md)
+**Deployed December 23 in `7b3c8af5`:** [missed-whistle recovery](../decisions/2026-12-23-archive-final-recovery.md)
 can also request a summary for a stale second-half boundary after a prior
 protocol failure and a fresh RC 404. First projection releases the reader
 slot and parks through grace. It does not retire the fixture.
