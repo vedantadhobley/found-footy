@@ -46,10 +46,15 @@ func (c *searchEvidenceCollector) observe(page playwright.Page) {
 		if !isSearchTimelineURL(response.URL()) {
 			return
 		}
-		// Observe every refusal before first-error aggregation. An earlier 5xx
-		// must not hide a later 429, even if the HTTP caller has gone away.
-		if c.stop != nil && twittercontract.RefusesAccount(response.Status()) {
-			c.stop("timeline_refusal")
+		status, headers := response.Status(), response.Headers()
+		// Stop before aggregation: even a late successful response can prove
+		// the last request was spent. A 5xx alone is not a quota signal.
+		if c.stop != nil {
+			if twittercontract.RefusesAccount(status) {
+				c.stop("timeline_refusal")
+			} else if timelineExhausted(status, headers["x-rate-limit-remaining"]) {
+				c.stop("timeline_quota_exhausted")
+			}
 		}
 		if c.accounting != nil {
 			c.accounting.response(response)
@@ -57,14 +62,16 @@ func (c *searchEvidenceCollector) observe(page playwright.Page) {
 		c.mu.Lock()
 		defer c.mu.Unlock()
 		c.evidence.TimelineSeen = true
-		// Keep the first failed response and its quota headers. Pagination can
-		// finish out of order; a later 200 must not make a partial scan usable.
-		if timelineStatusFailed(c.evidence.TimelineStatus) ||
-			(c.evidence.TimelineFailure != "" && !timelineStatusFailed(response.Status())) {
+		// Keep the first failure. Otherwise retain exhaustion over a stale
+		// success arriving out of order; never synthesize a 429.
+		if timelineStatusFailed(c.evidence.TimelineStatus) {
 			return
 		}
-		c.evidence.TimelineStatus = response.Status()
-		headers := response.Headers()
+		if !timelineStatusFailed(status) && (c.evidence.TimelineFailure != "" ||
+			timelineExhausted(c.evidence.TimelineStatus, c.evidence.RateLimitRemain)) {
+			return
+		}
+		c.evidence.TimelineStatus = status
 		c.evidence.RateLimitLimit = boundedEvidence(headers["x-rate-limit-limit"], maxEvidenceFailureLength)
 		c.evidence.RateLimitRemain = boundedEvidence(headers["x-rate-limit-remaining"], maxEvidenceFailureLength)
 		c.evidence.RateLimitReset = boundedEvidence(headers["x-rate-limit-reset"], maxEvidenceFailureLength)
@@ -94,6 +101,11 @@ func (c *searchEvidenceCollector) observe(page playwright.Page) {
 			c.evidence.TimelineFailure = boundedEvidence(failure, maxEvidenceFailureLength)
 		}
 	})
+}
+
+// timelineExhausted requires an explicit zero, not a missing or invalid header.
+func timelineExhausted(status int, remaining string) bool {
+	return status >= 200 && status < 300 && strings.TrimSpace(remaining) == "0"
 }
 
 // upstreamFailed stops pagination without another DOM read or driver request.

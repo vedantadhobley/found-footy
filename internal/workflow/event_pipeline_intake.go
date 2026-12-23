@@ -139,6 +139,14 @@ func (p *pipeline) onDownloadDone(tweetURL string, key *videoactivity.TwitterRen
 				p.log.Warn("candidate download failed after retries",
 					"tweet_url", tweetURL, "failure_stage", failure.Stage,
 					"failure_class", failure.Class, "err", err)
+				// A joined tweet would hit exactly the same rate-limited file.
+				// Older histories scheduled independent downloads at this point.
+				if len(followers) > 0 && failure.Stage == videoactivity.DownloadFailureCDNDownload &&
+					failure.Class == videoactivity.DownloadFailureRateLimited &&
+					workflow.GetVersion(p.ctx, sharedCDNRateLimitChangeID, workflow.DefaultVersion, 1) != workflow.DefaultVersion {
+					p.failExactCluster(clip{tweetURL: tweetURL, exactFollowers: followers}, string(VideoFailureDownload), detail)
+					return
+				}
 			} else {
 				p.logCandidatePhase(tweetURL, "download", "failed", p.timings[tweetURL].observedAt)
 				p.log.Warn("candidate download failed after retries", "tweet_url", tweetURL, "err", err)

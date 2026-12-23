@@ -109,7 +109,7 @@ func guardedService(t *testing.T, permit string, b sessionBrowser, readOnly bool
 	file := t.TempDir() + "/cookies.json"
 	require.NoError(t, WriteBackup(file, validCookies(), time.Now()))
 	return NewService(b, ServiceOptions{AccountPermit: permit, CookieFile: file, SessionReadOnly: readOnly,
-		MaxScrolls: 5, ScrollJitterMin: time.Nanosecond, ScrollJitterMax: time.Nanosecond})
+		MaxScrolls: 5, ScrollWait: time.Nanosecond})
 }
 
 // guardedPOST exercises actual HTTP handlers without a live browser.
@@ -167,6 +167,50 @@ func TestSharedAccountStop(t *testing.T) {
 			require.Zero(t, refusal.Evidence.TimelineStatus)
 		})
 	}
+}
+
+// TestLastRequestStopsPeers keeps extracted candidates but never spends a
+// second request, even if another in-flight response reports older capacity.
+func TestLastRequestStopsPeers(t *testing.T) {
+	permit := syntheticPermit(t)
+	peer := guardedService(t, permit, &fakeBrowser{}, false)
+	page := &interruptedPage{exhaustOnScroll: true, statuses: []int{http.StatusOK}, windowHTTPPage: windowHTTPPage{
+		windowPage: windowPage{Batches: []windowBatch{
+			{At: windowAnchor(), Tweets: []extractedTweet{windowTweet(1, 0)}},
+			{At: windowAnchor()},
+		}},
+	}}
+	event := guardedService(t, permit, &interruptedBrowser{page: page}, true)
+	w := guardedPOST(event, "/search")
+	require.Equal(t, http.StatusOK, w.Code)
+	var result SearchResponse
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &result))
+	require.True(t, result.Evidence.AccountStopped)
+	require.Equal(t, http.StatusOK, result.Evidence.TimelineStatus)
+	require.Equal(t, "0", result.Evidence.RateLimitRemain)
+	require.False(t, result.ResultState.Usable())
+	require.Len(t, result.Videos, 1)
+	require.Equal(t, 1, page.Scrolls)
+	require.Equal(t, 1, page.Extractions)
+	require.Equal(t, http.StatusLocked, guardedPOST(peer, "/auth/verify").Code)
+	require.Equal(t, http.StatusLocked, guardedPOST(peer, "/search").Code)
+}
+
+// TestQuotaStopRequiresEvidence checks each response before error aggregation.
+func TestQuotaStopRequiresEvidence(t *testing.T) {
+	s := guardedService(t, syntheticPermit(t), &fakeBrowser{}, true)
+	p := &interruptedPage{}
+	c := &searchEvidenceCollector{stop: s.stopAccount, stopped: s.accountStopped}
+	c.observe(p)
+	for _, raw := range []string{"", "1", "unknown", "-1", "0.0", "999999999999999999999"} {
+		p.respondWithRemaining(http.StatusOK, raw)
+		require.False(t, s.accountStopped(), raw)
+	}
+	p.respondWithRemaining(http.StatusServiceUnavailable, "0")
+	require.False(t, s.accountStopped())
+	p.respondWithRemaining(http.StatusOK, " 0 ")
+	require.True(t, s.accountStopped())
+	require.Equal(t, http.StatusServiceUnavailable, c.networkSnapshot().TimelineStatus)
 }
 
 // TestGuardAdmissionFailsClosed distinguishes local session errors from an actual login refusal.

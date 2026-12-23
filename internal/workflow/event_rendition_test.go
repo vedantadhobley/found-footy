@@ -145,6 +145,47 @@ func TestSharedRenditionScope(t *testing.T) {
 	}
 }
 
+// TestSharedRenditionRateLimit protects the shared retry budget, independent
+// failure evidence, and the old one-budget-per-tweet command sequence.
+func TestSharedRenditionRateLimit(t *testing.T) {
+	for _, legacy := range []bool{false, true} {
+		t.Run(fmt.Sprintf("legacy=%t", legacy), func(t *testing.T) {
+			refs := renditionRefs(testRendition, testRendition, testRendition)
+			env := renditionEnv(refs)
+			if legacy {
+				env.OnGetVersion("ff-089-share-cdn-rate-limit-v1", sdkworkflow.DefaultVersion, sdkworkflow.Version(1)).
+					Return(sdkworkflow.DefaultVersion).Once()
+			}
+			capture := captureCandidateOutcomes(env)
+			failure := videoactivity.DownloadFailureDetail{
+				Stage: videoactivity.DownloadFailureCDNDownload, Class: videoactivity.DownloadFailureRateLimited,
+			}
+			env.OnActivity("DownloadAndStage", mock.Anything, mock.Anything).
+				Return(videoactivity.DownloadAndStageOutput{}, temporal.NewApplicationErrorWithOptions(
+					"rate limited", videoactivity.DownloadFailureErrorType,
+					temporal.ApplicationErrorOptions{Details: []any{failure}}))
+			env.ExecuteWorkflow(workflow.EventWorkflow, stdDiscoveryInput())
+			requireDone(t, env)
+			attempts := videoDownloadAttemptsForTest
+			if legacy {
+				attempts *= len(refs)
+			}
+			env.AssertNumberOfCalls(t, "DownloadAndStage", attempts)
+			env.AssertNumberOfCalls(t, "UpsertCandidateOutcome", len(refs))
+			env.AssertNumberOfCalls(t, "HashVideo", 0)
+			env.AssertNumberOfCalls(t, "ValidateClip", 0)
+			rows := capture.snapshot()
+			for _, ref := range refs {
+				row := rows[ref.TweetURL]
+				require.Equal(t, discoveryactivity.OutcomeFailed, row.outcome)
+				require.Equal(t, string(workflow.VideoFailureDownload), row.reason)
+				require.JSONEq(t, `{"failure":{"stage":"cdn_download","class":"rate_limited"}}`, string(row.detail))
+			}
+			env.AssertExpectations(t)
+		})
+	}
+}
+
 // TestSharedRenditionFallback gives the second tweet a fresh staging attempt on infrastructure failure.
 func TestSharedRenditionFallback(t *testing.T) {
 	for _, stage := range []string{"download", "hash"} {

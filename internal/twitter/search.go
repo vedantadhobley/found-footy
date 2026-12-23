@@ -32,10 +32,6 @@
 //     tokens to the shared file. Fingerprint dedupe skips no-op writes.
 //  8. Return SearchResponse with a bounded result state, secret-free evidence,
 //     videos, and feed/extraction diagnostics.
-//
-// Stealth: random 250–500ms jitter between scroll actions (baseline #4
-// per twitter-port.md T/c). User-Agent + Accept-Language rotation is
-// deferred to T/b.5 hardening.
 package twitter
 
 import (

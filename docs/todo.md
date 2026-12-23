@@ -348,6 +348,12 @@ the current branch.
 
 ### FF-109 — restore broad video discovery after X search suspension
 
+- **December 23 — [quota safeguards](./decisions/2026-12-23-respect-search-and-media-limits.md)
+  tested offline, not deployed.** An explicit zero on a successful timeline
+  response stops peers. FF-089 joined transfers share the final CDN 429
+  outcome. The browser no longer alters automation identity or randomizes
+  scroll timing. None of these changes enables a source.
+
 - **December 23 — [X-off transition](./deployment.md#ff-109-stop-new-x-requests-without-starting-firefox)
   active on both workers at `200cbadc`.** Verify the next natural discovery
   uses ESPN without X requests. From December 19 06:00 UTC to the December 23

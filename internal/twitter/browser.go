@@ -1,5 +1,5 @@
 // Playwright-Go + Firefox wrapper. Owns the browser lifecycle:
-// launch persistent context, apply stealth patches, load cookies
+// launch persistent context, load cookies
 // from disk, verify session via a probe navigation. Higher-level
 // concerns (search, scroll, extraction) live in T/c's search.go.
 //
@@ -68,10 +68,8 @@ type NewBrowserOptions struct {
 	FirefoxUserPrefs map[string]any
 }
 
-// NewBrowser launches Playwright + Firefox in a persistent context
-// with the stealth init script applied to every page. Returns a
-// Browser handle usable for navigation. Caller is responsible for
-// Close.
+// NewBrowser launches an unmodified Playwright Firefox context. The caller
+// owns Close. Do not inject page scripts to change browser identity.
 func NewBrowser(opts NewBrowserOptions) (*Browser, error) {
 	if opts.ProfileDir == "" {
 		opts.ProfileDir = "/data/firefox-profile"
@@ -95,13 +93,6 @@ func NewBrowser(opts NewBrowserOptions) (*Browser, error) {
 	if err != nil {
 		_ = pw.Stop()
 		return nil, fmt.Errorf("twitter.NewBrowser: launch persistent context: %w", err)
-	}
-
-	// Apply stealth patches so every subsequent page load has them.
-	if err := pctx.AddInitScript(playwright.Script{Content: playwright.String(StealthInitScript)}); err != nil {
-		_ = pctx.Close()
-		_ = pw.Stop()
-		return nil, fmt.Errorf("twitter.NewBrowser: add stealth init script: %w", err)
 	}
 
 	b := &Browser{

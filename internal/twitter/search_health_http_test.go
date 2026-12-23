@@ -55,7 +55,7 @@ func TestSearchHandlerAuditsFinalAvailability(t *testing.T) {
 			var audits []string
 			svc := NewService(&healthHTTPBrowser{page: test.page}, ServiceOptions{
 				CookieFile: t.TempDir() + "/cookies.json", MaxScrolls: 1,
-				ScrollJitterMin: time.Nanosecond, ScrollJitterMax: time.Nanosecond,
+				ScrollWait: time.Nanosecond,
 				AuditEmit: func(action string, _ map[string]any) {
 					if action == "twitter.search_unavailable" || action == "twitter.search_recovered" {
 						audits = append(audits, action)
@@ -87,7 +87,7 @@ func TestInterruptedScanNeverAuditsRecovery(t *testing.T) {
 	var audits []string
 	svc := NewService(&rawQueryInterruptedBrowser{page: page}, ServiceOptions{
 		CookieFile: t.TempDir() + "/cookies.json", MaxScrolls: 5,
-		ScrollJitterMin: time.Nanosecond, ScrollJitterMax: time.Nanosecond,
+		ScrollWait: time.Nanosecond,
 		AuditEmit: func(action string, _ map[string]any) {
 			if action == "twitter.search_unavailable" || action == "twitter.search_recovered" {
 				audits = append(audits, action)

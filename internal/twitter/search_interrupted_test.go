@@ -39,6 +39,7 @@ type interruptedPage struct {
 	navigated        func(playwright.Frame)
 	redirect         playwright.Frame
 	statuses         []int
+	exhaustOnScroll  bool
 	transportFailure bool
 	scrollError      bool
 	closed           bool
@@ -84,12 +85,17 @@ func (p *interruptedPage) OnRequestFailed(fn func(playwright.Request)) { p.obser
 
 // respond supplies distinct request identity and status/header/finish notifications.
 func (p *interruptedPage) respond(status int) {
-	request := &accountingRequest{url: accountingTimelineURL}
-	p.observers.request(request)
 	remaining := "49"
 	if status >= 400 {
 		remaining = "0"
 	}
+	p.respondWithRemaining(status, remaining)
+}
+
+// respondWithRemaining separates quota evidence from HTTP status.
+func (p *interruptedPage) respondWithRemaining(status int, remaining string) {
+	request := &accountingRequest{url: accountingTimelineURL}
+	p.observers.request(request)
 	p.observers.response(&accountingResponse{request: request, status: status,
 		headers: map[string]string{"x-rate-limit-remaining": remaining}})
 	p.observers.finished(request)
@@ -101,6 +107,9 @@ func (p *interruptedPage) Evaluate(expression string, args ...any) (any, error) 
 		return p.windowPage.Evaluate(expression, args...)
 	}
 	p.Scrolls++
+	if p.exhaustOnScroll {
+		p.respondWithRemaining(http.StatusOK, "0")
+	}
 	if p.redirect != nil {
 		p.navigated(p.redirect)
 	}
@@ -143,7 +152,7 @@ func TestSearchInterruptedPaginationPreservesCandidates(t *testing.T) {
 				}}
 			browser := &interruptedBrowser{page: page}
 			service := NewService(browser, ServiceOptions{CookieFile: t.TempDir() + "/cookies.json", MaxScrolls: 5,
-				ScrollJitterMin: time.Second, ScrollJitterMax: time.Second})
+				ScrollWait: time.Second})
 			window := &twittercontract.SearchWindow{EarliestTweetAt: time.Now().UTC().Add(-3 * time.Minute)}
 			request := SearchRequest{Query: "player filter:videos", Window: window}
 			body, err := json.Marshal(request)
@@ -217,7 +226,7 @@ func TestRenderedTweetErrorWordsRemainUsable(t *testing.T) {
 		}}
 	service := NewService(&interruptedBrowser{page: page}, ServiceOptions{
 		CookieFile: t.TempDir() + "/cookies.json", MaxScrolls: 1,
-		ScrollJitterMin: time.Nanosecond, ScrollJitterMax: time.Nanosecond,
+		ScrollWait: time.Nanosecond,
 	})
 	recorder := httptest.NewRecorder()
 	service.handleSearch(recorder, httptest.NewRequest(http.MethodPost, "/search",

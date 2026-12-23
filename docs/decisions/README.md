@@ -14,6 +14,8 @@ its historical heading anchors valid.
 
 New decisions after the frozen archive:
 
+- [Respect search and media limits](./2026-12-23-respect-search-and-media-limits.md)
+  — stop on explicit search exhaustion and avoid multiplying a shared CDN retry budget.
 - [Recover a missed regulation whistle](./2026-12-23-archive-final-recovery.md)
   — corroborate archive roles and incident order, preserve recency and start real grace.
 - [Separate Firefox session verification from search health](./2026-12-23-session-only-maintenance.md)

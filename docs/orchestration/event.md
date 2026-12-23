@@ -144,8 +144,10 @@ New histories [share in-flight downloads](../decisions/2026-12-23-share-in-fligh
 for the same event, approved public MP4 URL and duration hint. Each tweet
 retains independent evidence and credit. One staging owner carries the
 group through hashing and placement. After a download or hash activity
-error, joined tweets get independent attempts. A later sighting after
-download completion starts a fresh transfer.
+error, joined tweets get independent attempts, except when the shared
+transfer exhausts its [CDN rate-limit budget](../decisions/2026-12-23-respect-search-and-media-limits.md).
+Then each waiting tweet gets its own failed outcome with the same bounded
+detail. A later sighting after download completion starts a fresh transfer.
 
 **Search availability contract (FF-061).** The browser result is one of
 `rendered`, `explicit_empty`, `login`, `upstream_error`, or
@@ -630,8 +632,9 @@ applies to explicit Firefox histories with `ff-109-browser-ownership-v1`.
 After recovery the producer acquires its event/workflow target only if
 there is more search work. Every dispatch checks the pinned Docker ID.
 The producer retains Firefox's local time filter and seen-post stop;
-it does not send API time ranges. Login or a recorded timeline 401, 403
-or 429 ends that operation's search, not the independent ESPN producer.
+it does not send API time ranges. Login, a recorded timeline 401, 403
+or 429, or a shared stop (including successful search exhaustion) ends
+that operation's search, not the independent ESPN producer.
 
 `EndBrowserSearch` checks the last persisted scan counters and records
 `browser_search_ended` in the pending checklist metadata. Release follows

@@ -87,9 +87,9 @@ func (p *pipeline) rejectExactCluster(c clip, reason string, detail json.RawMess
 	}
 }
 
-// failExactCluster gives every byte-identical candidate the representative's
-// exhausted infrastructure result without multiplying hash, vision, or
-// promotion retry budgets for interchangeable copies.
+// failExactCluster shares an exhausted failure across identical media or
+// requests for the same rate-limited file. Each tweet keeps its own outcome;
+// a shared failure proves neither a content match nor a winning duplicate.
 func (p *pipeline) failExactCluster(c clip, reason string, detail json.RawMessage) {
 	p.failed += 1 + len(c.exactFollowers)
 	p.recordOutcome(c.tweetURL, discoveryactivity.OutcomeFailed, reason, detail)

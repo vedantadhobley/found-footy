@@ -169,7 +169,7 @@ func TestRenderedPaginationFailure(t *testing.T) {
 			page := &partialPage{status: status, newestTime: time.Now().UTC().Format(time.RFC3339)}
 			svc := twitter.NewService(&partialBrowser{page: page}, twitter.ServiceOptions{
 				CookieFile: t.TempDir() + "/cookies.json", MaxScrolls: 3,
-				ScrollJitterMin: time.Nanosecond, ScrollJitterMax: time.Nanosecond,
+				ScrollWait: time.Nanosecond,
 			})
 			mux := http.NewServeMux()
 			svc.RegisterHandlers(mux)

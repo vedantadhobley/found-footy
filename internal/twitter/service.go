@@ -91,16 +91,9 @@ type ServiceOptions struct {
 	// evidence; legacy relative callers retain unconditional use. Default: 3.
 	ConsecutiveSeenStop int
 
-	// ScrollJitterMin / ScrollJitterMax bound the random sleep between
-	// scroll actions — non-uniform cadence to blunt bot-velocity detection
-	// (baseline stealth #4 per twitter-port.md T/c). Default tightened to
-	// 250ms / 500ms (2026-08-05): the anti-detection value is the variance,
-	// not the pause length, so a tight range keeps the signal-blunting while
-	// cutting per-scroll latency ~2.5×. Watch auth-health if scraping ramps.
-	// Jitter interval is [min, max) — set both equal to disable for
-	// deterministic tests.
-	ScrollJitterMin time.Duration
-	ScrollJitterMax time.Duration
+	// ScrollWait gives the next viewport time to render. Synthetic feeds
+	// can use a short wait without changing the production default.
+	ScrollWait time.Duration
 
 	// AuditEmit is called on structured state transitions that need
 	// external observability (Grafana/Loki alerting). It fires on
@@ -149,8 +142,7 @@ type Service struct {
 	tweetFeedTimeout    time.Duration
 	maxScrolls          int
 	consecutiveSeenStop int
-	scrollJitterMin     time.Duration
-	scrollJitterMax     time.Duration
+	scrollWait          time.Duration
 	auditEmit           func(string, map[string]any)
 	build               BuildInfo
 
@@ -202,11 +194,8 @@ func NewService(b sessionBrowser, opts ServiceOptions) *Service {
 	if opts.ConsecutiveSeenStop == 0 {
 		opts.ConsecutiveSeenStop = 3
 	}
-	if opts.ScrollJitterMin == 0 {
-		opts.ScrollJitterMin = 250 * time.Millisecond
-	}
-	if opts.ScrollJitterMax == 0 {
-		opts.ScrollJitterMax = 500 * time.Millisecond
+	if opts.ScrollWait <= 0 {
+		opts.ScrollWait = 500 * time.Millisecond
 	}
 	svc := &Service{
 		failed:              make(chan struct{}),
@@ -222,8 +211,7 @@ func NewService(b sessionBrowser, opts ServiceOptions) *Service {
 		tweetFeedTimeout:    opts.TweetFeedTimeout,
 		maxScrolls:          opts.MaxScrolls,
 		consecutiveSeenStop: opts.ConsecutiveSeenStop,
-		scrollJitterMin:     opts.ScrollJitterMin,
-		scrollJitterMax:     opts.ScrollJitterMax,
+		scrollWait:          opts.ScrollWait,
 		auditEmit:           opts.AuditEmit,
 		build:               opts.Build,
 		state:               StateStarting,

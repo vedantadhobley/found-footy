@@ -168,7 +168,7 @@ func TestRawQueryInterruptedPaginationPreservesCandidates(t *testing.T) {
 			}}
 			service := NewService(&rawQueryInterruptedBrowser{page: page}, ServiceOptions{
 				CookieFile: t.TempDir() + "/cookies.json", MaxScrolls: 5,
-				ScrollJitterMin: time.Nanosecond, ScrollJitterMax: time.Nanosecond,
+				ScrollWait: time.Nanosecond,
 			})
 			body, err := json.Marshal(SearchRequest{Query: "player filter:videos",
 				Window: &twittercontract.SearchWindow{EarliestTweetAt: time.Now().UTC().Add(-3 * time.Minute)}})

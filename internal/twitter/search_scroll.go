@@ -4,7 +4,6 @@ package twitter
 import (
 	"context"
 	"fmt"
-	"math/rand/v2"
 	"time"
 
 	"github.com/mxschmitt/playwright-go"
@@ -140,10 +139,7 @@ func (s *Service) scrollAndExtract(
 			return videos, stopUpstreamError, scrollCount + 1, stats, nil
 		}
 
-		// Timing jitter — random 250-500ms sleep between scrolls by default.
-		// Baseline stealth #4 per twitter-port.md T/c.
-		// This jitter varies UI cadence; it does not generate a secret or token.
-		if err := waitForScroll(ctx, nextScrollJitter(s.scrollJitterMin, s.scrollJitterMax)); err != nil {
+		if err := waitForScroll(ctx, s.scrollWait); err != nil {
 			return videos, stopReason, scrollCount, stats, err
 		}
 	}
@@ -168,14 +164,7 @@ func shouldStopAtAge(tweet extractedTweet, maxAgeMinutes int) bool {
 		tweet.AgeMinutes > float64(maxAgeMinutes)
 }
 
-func nextScrollJitter(minimum, maximum time.Duration) time.Duration {
-	delta := maximum - minimum
-	if delta <= 0 {
-		return minimum
-	}
-	return minimum + time.Duration(rand.Int64N(int64(delta))) //nolint:gosec
-}
-
+// waitForScroll stops waiting for the feed when its request is canceled.
 func waitForScroll(ctx context.Context, delay time.Duration) error {
 	timer := time.NewTimer(delay)
 	defer timer.Stop()

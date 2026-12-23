@@ -121,6 +121,7 @@ const (
 	replaySearchSourceChangeID        = "ff-109-replay-search-source-v1"
 	sharedVisionObservationChangeID   = "ff-114-shared-vision-observations-v1"
 	sharedRenditionChangeID           = "ff-089-share-in-flight-rendition-v1"
+	sharedCDNRateLimitChangeID        = "ff-089-share-cdn-rate-limit-v1"
 	twitterLiveSearchChangeID         = "ff-114-twitter-live-windows-v1"
 	twitterNativeVideoQueryChangeID   = "ff-114-twitter-native-video-query-v1"
 

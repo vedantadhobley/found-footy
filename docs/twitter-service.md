@@ -45,7 +45,7 @@ maintenance without disabling cleanup or ESPN. `firefox` requires the fleet
 and preserves the broad video query, local first-seen cutoff and conditional
 seen-stop. No paid API ranges, cursor or scheduled offsets enter the browser.
 
-Production selected the API, not Firefox. In legacy configuration, the fleet flag alone does not choose
+In legacy configuration, the fleet flag alone does not choose
 the source. Disabling only the API while live windows remain enabled fails
 validation; disabling both routes new work to the legacy browser, not ESPN
 alone. It also changes maintenance behavior. Do not use this as an off switch.
@@ -56,7 +56,10 @@ unavailable searches (15 each by default), not an account-wide halt.
 The local [account stop](./decisions/2026-12-22-browser-account-stop.md)
 checks a credential-free shared permit at admission and pagination. Startup
 does not request verification. A login redirect or search timeline 401,
-403 or 429 removes permission across browsers sharing the volume. Neither
+403 or 429 removes permission across browsers sharing the volume. A
+[successful timeline response with zero remaining](./decisions/2026-12-23-respect-search-and-media-limits.md)
+also stops the account. It keeps its HTTP status and any candidates already
+extracted. An in-flight success cannot restore the allowance. Neither
 a timeout nor a 5xx alone revokes it. No automatic reset. Access remains
 off pending rollout and authorization. [X's automation rules](https://help.x.com/en/rules-and-policies/x-automation)
 prohibit scripting its website. Keep automated access off absent authorization.
@@ -387,8 +390,9 @@ SearchTimeline request failures/4xx/5xx return `upstream_error`. Locator contrac
 closed pages, and browser loss remain activity errors; EventWorkflow maps an
 exhausted activity call to an unavailable probe.
 
-Scroll jitter is 250–500ms (tightened from 0.5–3s on 2026-08-05), accepts equal
-bounds without panic, and is cancellable through the request context.
+The [local Firefox release](./decisions/2026-12-23-respect-search-and-media-limits.md)
+leaves the browser's automation identity intact. Each viewport gets a
+fixed, cancellable 500 ms render wait. This delay is not quota admission.
 
 FF-091 is deployed as `e344cf6` (2026-09-10). Discovery begins with the shortcut
 disabled and enables it after a rendered scan reaches the fixed cutoff. An

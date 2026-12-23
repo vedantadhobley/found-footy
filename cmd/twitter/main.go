@@ -1,6 +1,6 @@
 // Command twitter is the Firefox+Playwright-Go browser-automation
 // service that scrapes Twitter for goal video links. It owns browser launch,
-// stealth patches, authentication/cookie lifecycle, status endpoints, and the
+// authentication/cookie lifecycle, status endpoints, and the
 // scrolling search surface. See docs/twitter-service.md.
 package main
 

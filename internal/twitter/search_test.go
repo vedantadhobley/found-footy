@@ -283,9 +283,11 @@ func TestShouldStopAtAgeIgnoresPromotedEntries(t *testing.T) {
 	}
 }
 
-func TestNextScrollJitterAllowsEqualBounds(t *testing.T) {
-	if got := nextScrollJitter(250*time.Millisecond, 250*time.Millisecond); got != 250*time.Millisecond {
-		t.Fatalf("jitter = %s, want 250ms", got)
+// TestScrollWaitDefault keeps the render delay fixed and bounded.
+func TestScrollWaitDefault(t *testing.T) {
+	s := NewService(&fakeBrowser{}, ServiceOptions{})
+	if got := s.scrollWait; got != 500*time.Millisecond {
+		t.Fatalf("scroll wait = %s, want 500ms", got)
 	}
 }
 
@@ -297,7 +299,7 @@ func TestWaitForScrollHonorsCancellation(t *testing.T) {
 		t.Fatal("waitForScroll = nil, want cancellation")
 	}
 	if time.Since(start) > 100*time.Millisecond {
-		t.Fatal("canceled jitter wait did not return promptly")
+		t.Fatal("canceled scroll wait did not return promptly")
 	}
 }
 
