@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"strconv"
 	"strings"
+
+	"github.com/vedantadhobley/found-footy/internal/domain/football"
 )
 
 const maxTerminalRoleLookups = 12
@@ -51,7 +53,7 @@ func (r *Reader) decodeTerminalSummary(ctx context.Context, topic ReaderTopic, r
 		if err != nil {
 			return Result{}, err
 		}
-		if !joinTerminalRoles(play, rows, detail, endpoint, season) {
+		if !joinTerminalRoles(play, rows, detail, endpoint, season, m) {
 			return result, nil
 		}
 		delete(missing, id)
@@ -102,7 +104,7 @@ func coreIdentity(raw json.RawMessage) string {
 
 // joinTerminalRoles requires the exact same play, team, type and athlete set.
 // Core may fill absent role, affiliation and score-after evidence only.
-func joinTerminalRoles(play object, rows map[string]object, raw []byte, endpoint, season string) bool {
+func joinTerminalRoles(play object, rows map[string]object, raw []byte, endpoint, season string, match football.Match) bool {
 	core, _ := asObject(raw)
 	id, _ := text(play["id"])
 	coreID, _ := text(core["id"])
@@ -131,10 +133,29 @@ func joinTerminalRoles(play object, rows map[string]object, raw []byte, endpoint
 		key := coreIdentity(athlete["$ref"])
 		row := rows[key]
 		role, _ := text(p["type"])
-		if row == nil || role == "" || p["role"] != nil || !joinParticipantTeam(row, p, season) {
+		if row == nil || role == "" || p["role"] != nil {
 			return false
 		}
-		row["type"] = p["type"]
+		participantTeam := joinParticipantTeam(row, p, season)
+		if participantTeam == "" {
+			return false
+		}
+		// Core uses broader labels than Fastcast. Only the verified play
+		// type and the participant's side together establish these roles.
+		switch {
+		case typ.id == "97" && role == "scorer":
+			if participantTeam == teamID || (participantTeam != string(match.Home.ID) && participantTeam != string(match.Away.ID)) {
+				return false
+			}
+			row["type"] = json.RawMessage(`"own-goal"`)
+		case typ.id == "93" && role == "carded":
+			if participantTeam != teamID {
+				return false
+			}
+			row["type"] = json.RawMessage(`"red-carded"`)
+		default:
+			row["type"] = p["type"]
+		}
 		labeled = append(labeled, row)
 		delete(rows, key)
 	}
@@ -161,27 +182,33 @@ func sameTerminalPlay(play, core object) bool {
 	return a != nil && b != nil && *a == *b && display != "" && display == other
 }
 
-// joinParticipantTeam uses the participant's own club, not the credited side:
-// an own goal can put those teams on opposite sides of the scoreboard.
-func joinParticipantTeam(row, participant object, season string) bool {
+// joinParticipantTeam returns the athlete's verified club, or an empty ID
+// if Core has no scoped affiliation or the site contradicts it.
+func joinParticipantTeam(row, participant object, season string) string {
 	team, _ := asObject(participant["team"])
 	id, scoped := strings.CutPrefix(coreIdentity(team["$ref"]), season+"/teams/")
 	if !scoped || !readerMatchPattern.MatchString(id) {
-		return false
+		return ""
 	}
 	athlete, err := asObject(row["athlete"])
 	if err != nil {
-		return false
+		return ""
 	}
 	if !absent(athlete["team"]) {
 		supplied, _ := asObject(athlete["team"])
 		existing, _ := text(supplied["id"])
-		return existing == id
+		if existing != id {
+			return ""
+		}
+		return id
 	}
 	athlete["team"], err = json.Marshal(map[string]string{"id": id})
 	if err != nil {
-		return false
+		return ""
 	}
 	row["athlete"], err = json.Marshal(athlete)
-	return err == nil
+	if err != nil {
+		return ""
+	}
+	return id
 }

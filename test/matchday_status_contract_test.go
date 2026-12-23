@@ -52,6 +52,13 @@ func TestMatchdayStatusSQLIsReadOnly(t *testing.T) {
 		t.Fatal("status SQL must open an explicit read-only transaction")
 	}
 	for _, required := range []string{
+		`d.metadata->>'discovery_purpose' = 'natural_live'`,
+		`d.metadata#>>'{twitter_route,mode}'`,
+		`d.metadata#>>'{sources,twitterapi,requests_made}'`,
+		`d.metadata#>>'{sources,espn,polls_completed}'`,
+		`d.metadata#>>'{sources,espn,state}'`,
+		`d.metadata#>>'{sources,espn,diagnostics,context_bound}'`,
+		`source_ref->>'source' = 'espn'`,
 		`outcome_detail#>>'{failure,stage}'`,
 		`outcome_detail#>>'{failure,class}'`,
 		`c.reject_reason = 'download_error'`,
@@ -59,7 +66,7 @@ func TestMatchdayStatusSQLIsReadOnly(t *testing.T) {
 		`AND open_d.completed_at IS NULL`,
 	} {
 		if !strings.Contains(sql, required) {
-			t.Errorf("status SQL missing FF-060 evidence %q", required)
+			t.Errorf("status SQL missing report evidence %q", required)
 		}
 	}
 	mutation := regexp.MustCompile(`(?im)^\s*(insert|update|delete|alter|drop|truncate|create|grant|revoke)\b`)

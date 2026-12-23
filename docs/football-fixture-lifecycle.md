@@ -91,6 +91,10 @@ The [December 17 reader release](./decisions/2026-12-17-espn-recovery-uses-live-
 parks failed post-grace topics without moving them to completed. A reader
 stopping does not prove retirement or authorize correction of historical data.
 
+[Archive recovery](./decisions/2026-12-23-archive-final-recovery.md) can
+establish a first regulation final for a corroborated, stalled 90+ match.
+It starts the same grace clock without adding a display-recency bump.
+
 ## Existing public notifications
 
 The owner compares current canonical structural inputs and status with its last

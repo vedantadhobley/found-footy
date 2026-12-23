@@ -236,6 +236,10 @@ parking. Disposable Postgres exercises the real lease, trust, receipt and
 completion path, including missing or changed scores, missing optional final
 clock, changed or unsettled events and pending downstream work. Success must
 preserve the final timestamp and produce no discovery or cleanup requests.
+The [archive-recovery cases](./decisions/2026-12-23-archive-final-recovery.md)
+cover opposite-side own goals, dismissal attribution, stable identity and
+relative order, stale admission, first projection, early retry rejection,
+post-grace completion and read-time recency.
 
 Optional competition enrichment tests use the verified core league shape behind
 the same strict localhost transport. They cover exact route/ID binding, actual
@@ -1037,9 +1041,9 @@ non-negative deterministic duration arithmetic. The existing EventWorkflow
 suite exercises the instrumented search and candidate branches, so any added
 workflow command or reordered behavior remains visible through its activity
 and version assertions. `test/matchday_status_contract_test.go` syntax-checks
-the operator script, requires environment and Firefox scope derivation, and
-rejects mutation statements or a status query without an explicit read-only
-transaction.
+the operator script, checks environment and Firefox scope derivation,
+requires natural-operation route and ESPN progress fields, and rejects
+mutation statements or a status query without an explicit read-only transaction.
 
 `PersistActivities` keeps promotion-tail tests for pre-FF-066 replay. They
 prove that a compatibility rank failure after share insertion is repaired on

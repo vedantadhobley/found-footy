@@ -1,4 +1,4 @@
-// A single post-grace HTTP revalidation can restore a real ready claim without repairing archival incidents.
+// A single HTTP final can restore a real ready claim without repairing archival incidents.
 package footballfeed
 
 import (
@@ -29,7 +29,7 @@ type terminalRevalidationStore interface {
 // revalidateTerminal tries acquisition once after an expired terminal topic.
 // Normal source health and canonical reconciliation remain the only authority
 // for completion. Failures retain the ordinary durable parking path.
-func (s *readerSession) revalidateTerminal() (bool, error) {
+func (s *readerSession) revalidateTerminal(firstFinal bool) (bool, error) {
 	reader, canRead := s.activities.Reader.(terminalSummaryReader)
 	store, canStore := s.activities.Sources.(terminalRevalidationStore)
 	if !canRead || !canStore || !s.activities.DestructiveAllowed || s.state.Continuity == math.MaxInt64 || s.state.Ordinal >= math.MaxInt64-2 {
@@ -88,12 +88,12 @@ func (s *readerSession) revalidateTerminal() (bool, error) {
 	// One owner safety tick is thirty seconds. Keep the genuine claim ready
 	// long enough for that independent owner, then revoke it and park if any
 	// health/debt gate is still unresolved. No heartbeat or extra HTTP is sent.
-	return s.waitTerminalCompletion(35 * time.Second)
+	return s.waitTerminalCompletion(35*time.Second, firstFinal)
 }
 
 // waitTerminalCompletion bounds reader-slot occupancy and exits promptly on
 // owner completion, cancellation or storage failure. It never renews a lease.
-func (s *readerSession) waitTerminalCompletion(limit time.Duration) (bool, error) {
+func (s *readerSession) waitTerminalCompletion(limit time.Duration, firstFinal bool) (bool, error) {
 	ctx, cancel := context.WithTimeout(s.ctx, limit)
 	defer cancel()
 	for {
@@ -111,6 +111,11 @@ func (s *readerSession) waitTerminalCompletion(limit time.Duration) (bool, error
 		}
 		if f != nil && f.State == fixture.StateCompleted {
 			return true, nil
+		}
+		if firstFinal && f != nil && f.APIStatus.Terminal() && f.TerminalObservedAt != nil {
+			// Projection is not completion. Release the slot and park through
+			// grace; retirement still requires a fresh trusted observation.
+			return false, nil
 		}
 		timer := time.NewTimer(time.Second)
 		select {

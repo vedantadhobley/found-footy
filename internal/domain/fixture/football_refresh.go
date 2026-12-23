@@ -16,6 +16,14 @@ import (
 // while still reconciling valid incidents from an unresolved source status.
 var ErrFootballStatusUnavailable = errors.New("fixture: native football status unavailable")
 
+// StalledRegulationEnd is a prefilter for archive verification, never proof
+// of full time. Only a stale active 2H clock at the regulation boundary qualifies.
+func (f *Fixture) StalledRegulationEnd(now time.Time) bool {
+	return f.State == StateActive && f.APIStatus.Short == apifootball.StatusSecondHalf &&
+		f.TerminalObservedAt == nil && f.APIElapsed != nil && *f.APIElapsed >= 90 &&
+		f.LastPolledAt != nil && now.Sub(*f.LastPolledAt) >= 6*time.Hour
+}
+
 // RefreshFootballMatch projects an already-owned active fixture after the
 // storage boundary proves source identity/orientation. It never remaps IDs,
 // changes processing state or decides completion. Untrusted observations may

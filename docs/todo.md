@@ -349,18 +349,19 @@ the current branch.
 ### FF-109 — restore broad video discovery after X search suspension
 
 - **December 23 — [X-off transition](./deployment.md#ff-109-stop-new-x-requests-without-starting-firefox)
-  compatible workers deployed at `200cbadc`, selector unset.** From December 19 06:00 UTC to the December 23
+  active on both workers at `200cbadc`.** Verify the next natural discovery
+  uses ESPN without X requests. From December 19 06:00 UTC to the December 23
   09:26 UTC check, all 209 natural operations recorded X source failure and
   zero returned items. Both workers logged HTTP 410. ESPN supplied 86
   candidates and 31 promotions in that interval. Inter–Lazio's three
   operations each recorded 15 ESPN polls with an available, bound final
-  response and no clips. No providers switched. Do not use the old dev
+  response and no clips. Do not use the old dev
   `trigger_discovery` smoke script to check explicit routing: it inserts
   a checklist without enrollment. Use the route tests until it is retired
   or updated; never auto-enroll ambiguous historical rows.
 
 - **December 23 — [session-only maintenance](./decisions/2026-12-23-session-only-maintenance.md)
-  deployed in `200cbadc`, inactive in API mode.** Scheduled verification no longer
+  deployed in `200cbadc`, inactive with X disabled.** Scheduled verification no longer
   tests the search feed. Dev operator capture reached ready on persistent
   storage. This does not prove search access. The live sample remains gated.
 
@@ -377,7 +378,7 @@ the current branch.
   No real session, source enablement or production deployment.
 
 - **December 22 — [route selection](./decisions/2026-12-22-discovery-route.md)
-  worker support deployed December 23, not enabled.** Explicit X-off keeps ESPN and candidate
+  X disabled December 23.** Explicit X-off keeps ESPN and candidate
   recovery. Firefox retains the local FF-091 floor and guarded seen-stop;
   neither API query ranges nor its cadence transfer. [Browser lifecycle](./decisions/2026-12-22-browser-search-ownership.md)
   is operation-scoped in source. [Shared refusal handling and session ownership](./decisions/2026-12-22-browser-account-stop.md)
@@ -555,6 +556,15 @@ the current branch.
 
 ### AUD-PROVIDER-ESPN — migrate the primary football provider
 
+**December 23 — [archive recovery](./decisions/2026-12-23-archive-final-recovery.md)
+implemented and tested locally, not deployed.** A read-only comparison with
+fresh ESPN site/Core responses matched all nine stored incidents across
+Augsburg and Reus, including the own goal and dismissal. The three Reus
+plays retained relative order despite archive positions 2/13/15 vs live
+2/11/13. Disposable PostgreSQL tests covered the grace and retirement gates.
+Next: release API before workers, check the two fixtures after their retry
+gates, and inspect residual holds separately. No historical writes or replays.
+
 **December 21 — [terminal revalidation](./decisions/2026-12-21-espn-terminal-revalidation.md)
 deployed December 23 in `200cbadc`, validating.** Source trust recovered (generation 2), and
 ordinary finals retired both with and without clips. The production snapshot
@@ -565,6 +575,24 @@ assists, clocks, order and score progression. This is not a count of eligible
 fixtures. After the worker release, verify natural expiry
 of retry holds, completion without event/media churn, and the remaining
 disagreements. Nonterminal stalls remain separate.
+
+**December 23, 09:55 UTC — two separate retirement problems.** Three of 82
+finals retired after rollout. No active fixture had pending downstream work.
+The remaining finals had not all retried yet. Do not force completion or
+replay media to repair either case.
+
+- **Augsburg–Paderborn** (`401884696`, FT 3–2): expired Fastcast topic,
+  then a rejected HTTP document. Core labels own goal `56598139` as
+  `scorer` and dismissal `56600536` as `carded`. The live decoder expects
+  `own-goal` and `red-carded`. At the archive join only, verify type,
+  play, team and athlete identity before mapping roles. Athlete `366370`
+  also changed display spelling; strict metadata equality independently
+  blocked retirement before the local change.
+- **Reus–Real Sociedad** (`401938082`, December 16): still 2H 90+5,
+  neither terminal timestamp set. The expired topic returns protocol 404
+  about once a minute. [ESPN's summary](https://site.api.espn.com/apis/site/v2/sports/soccer/esp.copa_del_rey/summary?event=401938082)
+  reports FT 1–2 and the same three goal IDs. The current terminal-only
+  fallback in production cannot establish a first final.
 
 **December 17 — production incident, deployed in `4f0b97ff`.** Source
 `positive_only` since December 16 19:33 UTC; 79 terminal fixtures remained

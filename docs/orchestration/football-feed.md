@@ -62,7 +62,7 @@ timestamps have passed grace use a minimum one-hour durable retry delay.
 The owner drains and exits after persistence; watchdog assurance resumes
 after the hold. This parks acquisition, never completes or edits the fixture.
 
-**December 21, source only:** before parking on a Fastcast RC 404 or catch-up
+**Deployed December 23 in `200cbadc`:** before parking on a Fastcast RC 404 or catch-up
 timeout, the owner may attempt [fresh terminal revalidation](../decisions/2026-12-21-espn-terminal-revalidation.md).
 The reader revokes the failed stream's readiness before the bounded HTTP
 fetch. No transaction stays open during the request. Storage
@@ -73,6 +73,11 @@ write notifies the existing owner and waits up to 35 seconds for normal
 completion. Otherwise the reader yields to the retry gate; provider refusal
 remains sticky and a longer Retry-After wins. This does not start a second
 poller, remove an event, or require a clip.
+
+**Local follow-up:** [missed-whistle recovery](../decisions/2026-12-23-archive-final-recovery.md)
+can also request a summary for a stale second-half boundary after a prior
+protocol failure and a fresh RC 404. First projection releases the reader
+slot and parks through grace. It does not retire the fixture.
 
 `fixture_source_state` now retains:
 

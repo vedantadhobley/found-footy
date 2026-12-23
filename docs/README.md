@@ -51,8 +51,9 @@ decision supersedes an older target design).
   migration-free source and first natural clip. Code defaults remain off.
   The [configurable-cadence plan](./design/proposals/twitter-live-cadence.md)
   records comma-separated elapsed-minute offsets and old-policy recovery;
-  support is deployed and production uses `0,1,2,4,6,9,12,16,20` for new natural
-  API operations; the code default remains empty. The
+  support is deployed. The prior API cadence was `0,1,2,4,6,9,12,16,20`;
+  new X discovery is disabled. See the
+  [ESPN-only acceptance check](./operations.md#first-natural-discovery-with-x-disabled). The
   [discovery route and Firefox ownership plan](./design/proposals/discovery-route-and-browser-ownership.md)
   records local source selection, operation-scoped cleanup, shared refusal
   handling and remaining activation gates.

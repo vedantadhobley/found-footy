@@ -232,8 +232,29 @@ violations. For the same fixture window it groups terminal FF-060 download
 failures by bounded stage/class, retaining `legacy_unclassified` for histories
 that predate the versioned payload. Candidate durability violations exclude an
 event while any discovery checklist still owns it, including an operator
-replay. It performs no Temporal describe calls; use the event workflow ID from
-the report for deeper inspection.
+replay. It performs no Temporal describe calls. Use `event-<event-uuid>`
+to inspect a natural workflow.
+
+### First natural discovery with X disabled
+
+Use the [match-day report](#routine-service-checks) after the next confirmed
+event. Its first table shows natural discovery operations started in the last
+24 hours, independent of fixture retirement. It excludes replays. The event
+pipeline table counts candidates across the event's lifetime, including replays.
+
+1. Find the new UUID. Wait for `x_route=disabled`; a dash can mean legacy or
+   not yet bound. Expect no X request counter. Confirm in Temporal history
+   that no Twitter search, page fetch or Firefox provisioning ran. A missing
+   counter or an idle fleet alone is not proof.
+2. Check that `espn_polls` advances. `last_read`, `bound`, `catalog_clips`
+   and `policy_skipped` describe **only the latest poll**. Check both workers'
+   `event_search_measured` records for this event and `source=espn` for
+   earlier outcomes. An unavailable read consumes a poll. An available,
+   bound read with zero clips is an empty fixture catalog, not an outage.
+3. Check ESPN candidate counts and terminal outcomes. Expect no pending
+   candidates after completion. For a winner, verify `CommitClipPlacement`,
+   successful `PublishEventUpdate` and the targeted REST projection; a share
+   row alone does not prove public visibility or browser receipt.
 
 For an event incident, collect these identifiers before drawing a conclusion:
 

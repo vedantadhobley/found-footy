@@ -158,6 +158,9 @@ ingest) falls back to completion time. Polls, clock ticks, and unknown-player
 placeholders do not advance it; removing an event can move it backward. The
 later active-to-completed transition therefore does not reorder a fixture that
 already rendered as finished during terminal grace.
+For a [missed whistle recovered from archive](./decisions/2026-12-23-archive-final-recovery.md),
+the terminal receipt is not new match activity. Activation and surviving
+events still determine the public timestamp.
 
 `league.priority` is the producer-owned competition order; lower values render
 first. Shared reads use stored canonical competition priority; unregistered

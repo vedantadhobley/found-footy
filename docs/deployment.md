@@ -14,6 +14,13 @@ commit.
 
 ## Compose files
 
+On December 23 at 09:49 UTC both workers reloaded on the same `200cbadc`
+image with only the [two X-off flags](#ff-109-stop-new-x-requests-without-starting-firefox)
+changed. No event discoveries or event browsers were running. Both replicas
+matched the rendered configuration, returned HTTP 200, started all three
+queues and had zero restarts. No other container changed. ESPN media stayed
+enabled. Verify the next natural event before closing the routing check.
+
 On December 23 at 09:43 UTC both workers moved from `69ea627e` to
 `200cbadc3247fb2efe18802b730eab00f3f60f34`. The pre-commit gate, targeted
 race and disposable PostgreSQL tests, worker build and non-root smoke passed.
@@ -22,7 +29,7 @@ Both workers returned HTTP 200 and matching release metrics, started the
 general, ESPN reader and vision queues and had zero restarts. Other production
 containers retained their IDs and start times. No migration or source switch.
 The scoped Compose override retained the prior `942f2a21` fleet image.
-ESPN media remains enabled; TwitterAPI.io is still selected despite HTTP 410.
+That first release retained ESPN media and the failing TwitterAPI.io route.
 Browser images were not deployed or started.
 
 On December 5 both production workers moved from `d35e5bdb` to `28fae773`.
@@ -206,7 +213,7 @@ initial enablement; none grants standing authorization for another action.
 ### FF-109: stop new X requests without starting Firefox
 
 Both workers now understand the [explicit selector](./decisions/2026-12-22-discovery-route.md).
-Step 2 below shipped on December 23; step 3 remains pending. Recheck step 1
+Steps 2 and 3 shipped on December 23; step 4 remains pending. Recheck step 1
 before any transition. Do not simply disable
 the old API flag: legacy workers can reject the remaining live-window
 settings or fall back to browser discovery.
@@ -226,7 +233,8 @@ settings or fall back to browser discovery.
    Keep retained clients and cleanup capability for previously bound work.
    Reload both workers and verify their effective flags. Each production
    change requires its own approval.
-4. Check the next natural operation for a disabled route, advancing
+4. [Check the next natural operation](./operations.md#first-natural-discovery-with-x-disabled)
+   for a disabled route, advancing
    `metadata.sources.espn.polls_completed`, no new X requests and terminal
    candidate outcomes. Look at ESPN poll states, not just `no_candidates`:
    unavailable reads also consume polls. Confirm placement and an event

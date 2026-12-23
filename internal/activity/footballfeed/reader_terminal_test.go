@@ -264,12 +264,63 @@ func TestTerminalRevalidationAdmissionRetainsLiveAndAccessGates(t *testing.T) {
 	}
 }
 
+// TestStalledRegulationReader limits archive traffic to expired topics after
+// a prior protocol failure. First projection parks; it never reports completion.
+func TestStalledRegulationReader(t *testing.T) {
+	for _, scenario := range []string{"expired", "first failure", "fresh", "early", "catchup", "other protocol", "resume projection"} {
+		t.Run(scenario, func(t *testing.T) {
+			a, in, reader, store := terminalReaderFixture()
+			f := a.Fixtures.(*readerFixturesFake).fixture
+			stale, minute := a.Now().Add(-7*time.Hour), 90
+			f.APIStatus.Short, f.TerminalObservedAt = apifootball.StatusSecondHalf, nil
+			f.APIElapsed, f.LastPolledAt = &minute, &stale
+			store.state.TerminalSince, store.state.LastFailure = nil, football.SourceFailureProtocol
+			now := a.Now()
+			switch scenario {
+			case "first failure":
+				store.state.LastFailure = football.SourceFailureNone
+			case "fresh":
+				f.LastPolledAt = &now
+			case "early":
+				minute = 89
+			case "catchup", "other protocol":
+				reader.run = func(_ context.Context, _ espn.ReaderTopic, sink func(espn.ReaderUpdate) error) error {
+					failure := readerUpdate(espn.ReaderUnavailable, espn.DeliveryFailure, 0, nil)
+					failure.Failure = &espn.ReaderError{Reason: espn.FailureProtocol, ProtocolRC: 500}
+					if scenario == "catchup" {
+						failure.Failure = &espn.ReaderError{Reason: espn.FailureCatchUp}
+					}
+					return sink(failure)
+				}
+			case "resume projection":
+				store.state.TerminalSince, store.state.LastFailure = &now, football.SourceFailureNone
+			}
+			store.onPersist = func() {
+				f.APIStatus.Short, f.TerminalObservedAt = apifootball.StatusFullTime, &now
+			}
+			out, err := executeReader(t, a, in, contract.FeedWorkflowID(in.Authority), nil)
+			require.NoError(t, err)
+			if scenario == "expired" || scenario == "resume projection" {
+				require.Equal(t, 1, reader.reads)
+				require.Equal(t, 1, store.rechecks)
+				require.True(t, out.Stop)
+				require.NotNil(t, out.RetryNotBefore)
+				require.Equal(t, time.Hour, store.deliveries[len(store.deliveries)-1].Failure.RetryAfter)
+				require.Equal(t, fixture.StateActive, f.State)
+			} else {
+				require.Zero(t, reader.reads)
+				require.False(t, out.Stop)
+			}
+		})
+	}
+}
+
 // TestTerminalCompletionWaitIsBounded keeps an unresolved owner from retaining
 // a reader slot forever; it does not query ESPN or renew source eligibility.
 func TestTerminalCompletionWaitIsBounded(t *testing.T) {
 	a, in, _, _ := terminalReaderFixture()
 	session := readerSession{activities: a, input: in, ctx: context.Background()}
-	completed, err := session.waitTerminalCompletion(time.Millisecond)
+	completed, err := session.waitTerminalCompletion(time.Millisecond, false)
 	require.NoError(t, err)
 	require.False(t, completed)
 }

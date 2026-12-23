@@ -6,6 +6,30 @@ BEGIN READ ONLY;
 SET LOCAL statement_timeout = '15s';
 \set QUIET 0
 
+-- Keep live operations separate from fixture lifetime totals and operator
+-- replays. Missing or unbound routes are not evidence that X was disabled.
+\echo 'Natural discovery started in the last 24h (latest ESPN poll, not poll history)'
+SELECT
+    d.started_at,
+    e.fixture_id,
+    d.event_id,
+    e.player_name,
+    d.metadata#>>'{twitter_route,mode}' AS x_route,
+    d.metadata#>>'{sources,twitterapi,requests_made}' AS x_api_requests,
+    d.metadata#>>'{sources,espn,polls_completed}' AS espn_polls,
+    d.metadata#>>'{sources,espn,state}' AS last_read,
+    d.metadata#>>'{sources,espn,diagnostics,context_bound}' AS bound,
+    d.metadata#>>'{sources,espn,diagnostics,clips_seen}' AS catalog_clips,
+    d.metadata#>>'{sources,espn,diagnostics,policy_skipped}' AS policy_skipped,
+    d.completed_at,
+    d.outcome_class
+FROM event_downstream_workflows AS d
+JOIN events AS e ON e.id = d.event_id
+WHERE d.workflow_type = 'discovery'
+  AND d.metadata->>'discovery_purpose' = 'natural_live'
+  AND d.started_at >= now() - interval '24 hours'
+ORDER BY d.started_at DESC, d.event_id;
+
 \echo 'Fixtures (recent or within lookahead)'
 SELECT
     f.id,
@@ -46,6 +70,7 @@ SELECT
     coalesce(dw.running, 0) AS workflows_running,
     coalesce(dw.completed, 0) AS workflows_completed,
     coalesce(c.total, 0) AS candidates,
+    coalesce(c.espn, 0) AS espn_candidates,
     coalesce(c.pending, 0) AS pending,
     coalesce(c.promoted, 0) AS promoted,
     coalesce(c.duplicate, 0) AS duplicate,
@@ -65,6 +90,7 @@ LEFT JOIN LATERAL (
 LEFT JOIN LATERAL (
     SELECT
         count(*) AS total,
+        count(*) FILTER (WHERE source_ref->>'source' = 'espn') AS espn,
         count(*) FILTER (WHERE outcome_class = 'pending') AS pending,
         count(*) FILTER (WHERE outcome_class = 'promoted') AS promoted,
         count(*) FILTER (WHERE outcome_class = 'duplicate') AS duplicate,

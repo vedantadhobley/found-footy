@@ -14,6 +14,8 @@ its historical heading anchors valid.
 
 New decisions after the frozen archive:
 
+- [Recover a missed regulation whistle](./2026-12-23-archive-final-recovery.md)
+  — corroborate archive roles and incident order, preserve recency and start real grace.
 - [Separate Firefox session verification from search health](./2026-12-23-session-only-maintenance.md)
   — keep periodic cookie sync without a synthetic search on each run.
 - [Share in-flight public MP4 downloads within an event](./2026-12-23-share-in-flight-public-mp4.md)

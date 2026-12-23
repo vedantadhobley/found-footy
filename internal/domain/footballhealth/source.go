@@ -52,14 +52,28 @@ func (c Coverage) blocksRecovery(at time.Time) bool {
 	if c.TerminalEpisode {
 		return false
 	}
-	if !c.State.ProgressAt.IsZero() && at.Sub(c.State.ProgressAt) >= isolatedStallAge {
-		for _, cause := range c.State.Causes {
-			if (cause.Kind == CauseBoundary || cause.Kind == CauseStalled) && at.Sub(cause.Since) >= isolatedStallAge {
-				return false
-			}
+	return !c.State.longStall(at, CauseBoundary) && !c.State.longStall(at, CauseStalled)
+}
+
+// longStall requires both an old warning and no progress since the cutoff.
+func (s State) longStall(at time.Time, kind CauseKind) bool {
+	if s.ProgressAt.IsZero() || at.Sub(s.ProgressAt) < isolatedStallAge {
+		return false
+	}
+	for _, cause := range s.Causes {
+		if cause.Kind == kind && !cause.Since.IsZero() && at.Sub(cause.Since) >= isolatedStallAge {
+			return true
 		}
 	}
-	return true
+	return false
+}
+
+// StalledRegulationEnd corroborates the canonical clock with durable native
+// evidence. An interior stall or a fresh disconnect cannot establish a final.
+func (s State) StalledRegulationEnd(at time.Time) bool {
+	return !s.Ready && s.ObservedPhase == football.PhasePlaying && s.ObservedPeriod == football.PeriodSecondHalf &&
+		s.Match != nil && s.Match.Phase == football.PhasePlaying && s.Match.Clock.Period == football.PeriodSecondHalf &&
+		boundary(*s.Match) && s.longStall(at, CauseBoundary) && s.longStall(at, CauseUnavailable)
 }
 
 // SourceState is one provider's bounded recommendation, separate from its legacy singleton.

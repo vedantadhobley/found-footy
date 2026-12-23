@@ -86,6 +86,88 @@ func TestTerminalRevalidationKeepsUnavailableFinalClock(t *testing.T) {
 	require.Equal(t, lifecycleInt(60), result.Fixture.APIElapsed)
 }
 
+// TestTerminalRevalidationMissedWhistle uses real source persistence, owner
+// projection and a second archive read. Age alone can never retire the match.
+func TestTerminalRevalidationMissedWhistle(t *testing.T) {
+	ctx, pool, repo, fence, live := nativeHealthSetup(t, providerintegrity.EnforcementEnforce)
+	id := fence.Authority.FixtureID
+	live.Match.Clock.Minute, live.Match.Clock.Extra = lifecycleInt(90), lifecycleInt(5)
+	persistNativeHealthSnapshot(t, ctx, repo, fence, live)
+	_, err := repo.ReconcileSourceFixture(ctx, fence.Authority, lifecycleOptions())
+	require.NoError(t, err)
+	_, err = pool.Exec(ctx, "UPDATE event_downstream_workflows SET completed_at=clock_timestamp(),outcome_class='success'")
+	require.NoError(t, err)
+	claim, err := repo.ClaimSourceSession(ctx, fence.Authority, fence.Generation, uuid.New(), time.Minute)
+	require.NoError(t, err)
+	start := football.SourceDelivery{Ordinal: 1, Continuity: 1, State: football.AcquisitionCatchingUp, ReceivedAt: time.Now().UTC(), Baseline: true}
+	_, err = repo.PersistSourceDelivery(ctx, claim.Fence, start, time.Minute)
+	require.NoError(t, err)
+	final := live
+	final.Match.Phase, final.Match.FinalStage = football.PhaseFinished, football.FinalStageRegulation
+	final.Match.Clock = football.Clock{} // site archive omits the last running clock
+	d := football.SourceDelivery{Ordinal: 2, Continuity: 1, State: football.AcquisitionReady, ReceivedAt: time.Now().UTC(),
+		Baseline: true, DestructiveAllowed: true, Observation: &final}
+	_, err = pool.Exec(ctx, "UPDATE fixtures SET last_polled_at=clock_timestamp()-interval '7 hours' WHERE id=$1", id)
+	require.NoError(t, err)
+	_, err = pool.Exec(ctx, "UPDATE fixture_source_state SET last_failure='protocol' WHERE fixture_id=$1", id)
+	require.NoError(t, err)
+	_, err = repo.PersistTerminalRevalidation(ctx, claim.Fence, d, time.Minute, time.Hour)
+	require.ErrorIs(t, err, football.ErrTerminalRevalidation, "old poll without durable stall evidence")
+	stale := time.Now().UTC().Add(-7 * time.Hour)
+	causes, err := json.Marshal([]footballhealth.Cause{
+		{Kind: footballhealth.CauseBoundary, Since: stale, Baseline: &live.Match},
+		{Kind: footballhealth.CauseUnavailable, Since: stale},
+	})
+	require.NoError(t, err)
+	_, err = pool.Exec(ctx, `UPDATE fixture_source_state SET health_evidence=jsonb_set(
+		jsonb_set(health_evidence,'{state,ProgressAt}',to_jsonb($2::timestamptz)),'{state,Causes}',$3::jsonb)
+		WHERE fixture_id=$1`, id, stale, causes)
+	require.NoError(t, err)
+	final.Match.Score.Home = lifecycleInt(2)
+	_, err = repo.PersistTerminalRevalidation(ctx, claim.Fence, d, time.Minute, time.Hour)
+	require.ErrorIs(t, err, football.ErrTerminalRevalidation, "no retroactive score repair")
+	final.Match.Score.Home = lifecycleInt(1)
+	final.Match.FinalStage = football.FinalStageExtraTime
+	_, err = repo.PersistTerminalRevalidation(ctx, claim.Fence, d, time.Minute, time.Hour)
+	require.ErrorIs(t, err, football.ErrTerminalRevalidation, "cannot skip an unobserved period")
+	final.Match.FinalStage = football.FinalStageRegulation
+	final.Match.ReportedWinner = final.Match.Away.ID
+	_, err = repo.PersistTerminalRevalidation(ctx, claim.Fence, d, time.Minute, time.Hour)
+	require.ErrorIs(t, err, football.ErrTerminalRevalidation, "winner conflicts with result")
+	final.Match.ReportedWinner = final.Match.Home.ID
+	ready, err := repo.PersistTerminalRevalidation(ctx, claim.Fence, d, time.Minute, time.Hour)
+	require.NoError(t, err)
+	require.NotNil(t, ready.TerminalSince)
+	require.WithinDuration(t, time.Now(), *ready.TerminalSince, 10*time.Second)
+	result, err := repo.ReconcileSourceFixture(ctx, fence.Authority, lifecycleOptions())
+	require.NoError(t, err)
+	require.False(t, result.Completed)
+	require.True(t, result.Fixture.APIStatus.Terminal())
+	require.True(t, result.Fixture.TerminalObservedAt.Equal(*ready.TerminalSince))
+	require.Equal(t, result.Fixture.ActivatedAt, result.Fixture.LastActivityAt)
+	require.Empty(t, result.EventsToDiscover)
+	require.Empty(t, result.CleanupEventIDs)
+
+	claim, err = repo.ClaimSourceSession(ctx, fence.Authority, claim.Fence.Generation, uuid.New(), time.Minute)
+	require.NoError(t, err)
+	_, err = repo.PersistSourceDelivery(ctx, claim.Fence, start, time.Minute)
+	require.NoError(t, err)
+	_, err = repo.PersistTerminalRevalidation(ctx, claim.Fence, d, time.Minute, time.Hour)
+	require.ErrorIs(t, err, football.ErrTerminalRevalidation, "grace must not be backdated")
+	_, err = pool.Exec(ctx, "UPDATE fixtures SET terminal_observed_at=$2 WHERE id=$1", id, stale)
+	require.NoError(t, err)
+	_, err = pool.Exec(ctx, "UPDATE fixture_source_state SET terminal_since=$2 WHERE fixture_id=$1", id, stale)
+	require.NoError(t, err)
+	_, err = repo.PersistTerminalRevalidation(ctx, claim.Fence, d, time.Minute, time.Hour)
+	require.NoError(t, err)
+	result, err = repo.ReconcileSourceFixture(ctx, fence.Authority, lifecycleOptions())
+	require.NoError(t, err)
+	require.True(t, result.Completed)
+	require.Equal(t, result.Fixture.ActivatedAt, result.Fixture.LastActivityAt)
+	require.Empty(t, result.EventsToDiscover)
+	require.Empty(t, result.CleanupEventIDs)
+}
+
 // TestTerminalRevalidationRejectsHistoricalChanges leaves all event and health
 // evidence untouched when an archival document cannot corroborate settled facts.
 func TestTerminalRevalidationRejectsHistoricalChanges(t *testing.T) {

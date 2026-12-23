@@ -246,6 +246,10 @@ IDs. Use explicit participant roles, affiliations and score-after values,
 then run the ordinary decoder again. Never infer the scorer from the first
 participant. Unresolved data is not an empty inventory.
 
+The [archive-only role rules](./decisions/2026-12-23-archive-final-recovery.md)
+also accept Core's `scorer` for an own goal on the opposite side and
+`carded` for a same-side dismissal. Live actor decoding is unchanged.
+
 The common numeric decoder accepts only exact nonnegative integer values,
 including decimal/exponent JSON spellings. Fractional/overflow inputs fail;
 quoted numeric strings remain strict integers. Offline retained-shape tests cover

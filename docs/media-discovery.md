@@ -2,8 +2,10 @@
 
 **State:** source references and ESPN discovery shipped at `39e94571`, enabled
 in production with US/desktop context. Natural ESPN processing/publication has
-passed; browser receipt was not inspected. TwitterAPI.io remains selected
-but returned HTTP 410 on December 19. The [Twitter API ledger](./twitter-api.md)
+passed; browser receipt was not inspected. TwitterAPI.io returned HTTP 410 on
+December 19. Both production workers disabled new X discovery on December 23.
+[First natural ESPN-only verification](./operations.md#first-natural-discovery-with-x-disabled)
+is pending. The [Twitter API ledger](./twitter-api.md)
 owns vendor selection, shared pacing and replacement acceptance.
 Both sources use the same candidate pipeline. Browser commands remain for
 retained histories; Reddit has no accepted feed or implemented adapter.

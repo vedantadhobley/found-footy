@@ -569,11 +569,11 @@ func updateActiveFixtureTx(ctx context.Context, tx pgx.Tx, f *fixture.Fixture) e
 		home_team_id=$7,home_team_name=$8,away_team_id=$9,away_team_name=$10,
 		league_id=$11,league_name=$12,league_season=$13,league_country=$14,league_round=$15,
 		home_score=$16,away_score=$17,home_winner=$18,away_winner=$19,
-		terminal_observed_at=$20,last_polled_at=$21,home_penalty=$22,away_penalty=$23
+		terminal_observed_at=$20,last_polled_at=$21,home_penalty=$22,away_penalty=$23,last_activity_at=$24
 		WHERE id=$1 AND state='active'`, f.ID, f.APIStatus.Short, f.APIStatus.Long, f.APIElapsed, f.APIExtra,
 		f.Kickoff, f.Home.ID, f.Home.Name, f.Away.ID, f.Away.Name, f.League.ID, f.League.Name,
 		f.League.Season, f.League.Country, f.League.Round, f.HomeScore, f.AwayScore,
-		f.HomeWinner, f.AwayWinner, f.TerminalObservedAt, f.LastPolledAt, f.HomePenalty, f.AwayPenalty)
+		f.HomeWinner, f.AwayWinner, f.TerminalObservedAt, f.LastPolledAt, f.HomePenalty, f.AwayPenalty, f.LastActivityAt)
 	return err
 }
 

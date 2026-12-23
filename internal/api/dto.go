@@ -257,7 +257,11 @@ func deriveLastActivity(f *fixture.Fixture, events []*event.Event) *time.Time {
 	if f.ActivatedAt != nil {
 		consider(*f.ActivatedAt)
 	}
-	if f.TerminalObservedAt != nil {
+	if f.TerminalObservedAt != nil && f.LastActivityAt != nil {
+		// A historical archive recovery records a real receipt for grace
+		// without turning that repair into new match activity.
+		consider(*f.LastActivityAt)
+	} else if f.TerminalObservedAt != nil {
 		consider(*f.TerminalObservedAt)
 	} else if f.State == fixture.StateCompleted && f.CompletedAt != nil {
 		consider(*f.CompletedAt)

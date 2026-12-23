@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"math"
+	"slices"
 	"time"
 
 	"github.com/google/uuid"
@@ -163,6 +164,14 @@ func (r *FootballSourceRepo) persistSourceDelivery(ctx context.Context, fence fo
 		return out, football.ErrSourceFence
 	}
 	if terminalGrace > 0 {
+		if delivery.Observation == nil {
+			return out, football.ErrTerminalRevalidation
+		}
+		// Keep the receipt hash over the original delivery. The archive guard
+		// may preserve settled display fields in our private copy only.
+		observation := *delivery.Observation
+		observation.Inventory.Incidents = slices.Clone(observation.Inventory.Incidents)
+		delivery.Observation = &observation
 		if err := validateTerminalRevalidationTx(ctx, tx, current, delivery, terminalGrace); err != nil {
 			return out, err
 		}

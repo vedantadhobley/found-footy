@@ -55,6 +55,13 @@ func TestDeriveLastActivity(t *testing.T) {
 	if got := deriveLastActivity(fDone, []*event.Event{known(tGoal)}); got == nil || !got.Equal(tDone) {
 		t.Errorf("graceful completion: got %v, want %v", got, tDone)
 	}
+	fDone.LastActivityAt = &t0
+	if got := deriveLastActivity(fDone, []*event.Event{known(tGoal)}); got == nil || !got.Equal(tGoal) {
+		t.Errorf("archive recovery: got %v, want surviving goal %v", got, tGoal)
+	}
+	if got := deriveLastActivity(fDone, nil); got == nil || !got.Equal(t0) {
+		t.Errorf("archive recovery without goals: got %v, want activation %v", got, t0)
+	}
 	// Fresh historical and pre-migration completed rows have no observation.
 	fLegacy := &fixture.Fixture{State: fixture.StateCompleted, ActivatedAt: &t0, CompletedAt: &tDone}
 	if got := deriveLastActivity(fLegacy, nil); got == nil || !got.Equal(tDone) {

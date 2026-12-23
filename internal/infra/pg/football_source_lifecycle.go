@@ -45,6 +45,14 @@ func projectNativeFixtureTx(ctx context.Context, tx pgx.Tx, current *fixture.Fix
 		// Retirement uses the raw source episode below. Recency records only
 		// the accepted first final-whistle observation, never later retirement.
 		next.TerminalObservedAt = normalizedTimeCopy(state.TerminalSince)
+		if state.WireMID == 0 {
+			// Only terminal HTTP can deliver a ready document without a MID.
+			// A historical repair is not new match activity. Keep activation
+			// as the lifecycle floor; surviving events still count normally.
+			next.LastActivityAt = normalizedTimeCopy(current.ActivatedAt)
+		}
+	} else if !next.APIStatus.Terminal() {
+		next.LastActivityAt = nil
 	}
 	if err := updateActiveFixtureTx(ctx, tx, next); err != nil {
 		return nil, false, false, err

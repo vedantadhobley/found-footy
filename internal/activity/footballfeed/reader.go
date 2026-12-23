@@ -225,21 +225,31 @@ func (s *readerSession) persist(update espn.ReaderUpdate) error {
 			fallback = 5 * time.Second
 		}
 		delay := max(update.Failure.RetryAfter, fallback)
-		// A retired topic is not proof of completion. Once both the accepted
-		// final and the current source episode have aged through grace, release
-		// the owner until the durable retry gate admits the watchdog again.
+		// A retired topic is not proof of completion. A stale 2H fixture
+		// requires an actual RC 404 after an earlier protocol failure, or
+		// an accepted terminal episode awaiting its first projection.
 		grace := s.activities.TerminalGracePeriod
-		if (reason == football.SourceFailureProtocol || reason == football.SourceFailureCatchUp) &&
-			grace > 0 && s.state.TerminalSince != nil && !s.now().Before(s.state.TerminalSince.Add(grace)) {
+		now := s.now()
+		expiredTopic := reason == football.SourceFailureProtocol && update.Failure.ProtocolRC == 404
+		agedFinal := (reason == football.SourceFailureProtocol || reason == football.SourceFailureCatchUp) &&
+			s.state.TerminalSince != nil && !now.Before(s.state.TerminalSince.Add(grace))
+		checkStall := expiredTopic && s.activities.DestructiveAllowed &&
+			(s.state.LastFailure == football.SourceFailureProtocol || s.state.TerminalSince != nil)
+		if grace > 0 && (agedFinal || checkStall) {
 			f, err := s.activities.Fixtures.Get(dbCtx, s.input.Authority.FixtureID)
-			if err == nil && f != nil && f.State == fixture.StateActive && f.APIStatus.Terminal() &&
-				f.TerminalObservedAt != nil && !s.now().Before(f.TerminalObservedAt.Add(grace)) {
+			active := err == nil && f != nil && f.State == fixture.StateActive
+			firstFinal := active && checkStall && f.StalledRegulationEnd(now)
+			if firstFinal || (active && agedFinal && f.APIStatus.Terminal() &&
+				f.TerminalObservedAt != nil && !now.Before(f.TerminalObservedAt.Add(grace))) {
 				delay = max(delay, time.Hour)
 				park = true
 				var completed bool
 				var revalidateErr error
-				if (reason == football.SourceFailureProtocol && update.Failure.ProtocolRC == 404) || reason == football.SourceFailureCatchUp {
-					completed, revalidateErr = s.revalidateTerminal()
+				if expiredTopic || reason == football.SourceFailureCatchUp {
+					completed, revalidateErr = s.revalidateTerminal(firstFinal)
+					if firstFinal && s.state.TerminalSince != nil {
+						delay = max(delay, s.state.TerminalSince.Add(grace).Sub(s.now()))
+					}
 				}
 				var sourceFailure *espn.ReaderError
 				if errors.As(revalidateErr, &sourceFailure) {

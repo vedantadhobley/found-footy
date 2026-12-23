@@ -4,6 +4,7 @@ package pg
 import (
 	"context"
 	"reflect"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -30,7 +31,7 @@ func validateTerminalRevalidationTx(ctx context.Context, tx pgx.Tx, state footba
 	if state.State != football.AcquisitionCatchingUp || state.Observation != nil || state.WireMID != 0 ||
 		delivery.State != football.AcquisitionReady || delivery.Observation == nil || !delivery.DestructiveAllowed ||
 		delivery.WireMID != 0 || delivery.CheckpointMID != 0 || delivery.WireReceivedAt != nil ||
-		delivery.Observation.Inventory.State != football.InventoryComplete || state.TerminalSince == nil {
+		delivery.Observation.Inventory.State != football.InventoryComplete {
 		return football.ErrTerminalRevalidation
 	}
 	var now time.Time
@@ -41,14 +42,38 @@ func validateTerminalRevalidationTx(ctx context.Context, tx pgx.Tx, state footba
 	if err != nil {
 		return err
 	}
-	if f.State != fixture.StateActive || !f.APIStatus.Terminal() || f.TerminalObservedAt == nil ||
-		now.Before(f.TerminalObservedAt.Add(grace)) || now.Before(state.TerminalSince.Add(grace)) ||
-		!nativeMatchTerminal(delivery.Observation.Match.Phase) {
+	m := delivery.Observation.Match
+	if f.State != fixture.StateActive || !nativeMatchTerminal(m.Phase) {
+		return football.ErrTerminalRevalidation
+	}
+	firstFinal := f.StalledRegulationEnd(now)
+	if firstFinal {
+		if m.Phase != football.PhaseFinished || m.FinalStage != football.FinalStageRegulation ||
+			m.Shootout.Home != nil || m.Shootout.Away != nil || f.HomePenalty != nil || f.AwayPenalty != nil ||
+			(m.ReportedWinner == m.Home.ID && (f.HomeWinner == nil || !*f.HomeWinner)) ||
+			(m.ReportedWinner == m.Away.ID && (f.AwayWinner == nil || !*f.AwayWinner)) {
+			return football.ErrTerminalRevalidation
+		}
+		health, err := loadNativeHealthTx(ctx, tx, f.ID)
+		if err != nil {
+			return err
+		}
+		// If the owner crashed after accepting the document but before
+		// projection, a fresh identical final can resume that same episode.
+		if state.TerminalSince == nil {
+			if state.LastFailure != football.SourceFailureProtocol || !health.State.StalledRegulationEnd(now) {
+				return football.ErrTerminalRevalidation
+			}
+		} else if health.State.Match == nil || health.State.Match.Phase != football.PhaseFinished ||
+			health.State.Match.FinalStage != football.FinalStageRegulation {
+			return football.ErrTerminalRevalidation
+		}
+	} else if !f.APIStatus.Terminal() || f.TerminalObservedAt == nil || state.TerminalSince == nil ||
+		now.Before(f.TerminalObservedAt.Add(grace)) || now.Before(state.TerminalSince.Add(grace)) {
 		return football.ErrTerminalRevalidation
 	}
 	// Prove reviewed orientation, then compare the pure projection without
 	// applying it. A newer score, clock or final stage is a repair, not refresh.
-	m := delivery.Observation.Match
 	if m.Phase == football.PhaseFinished && (m.Score.Home == nil || m.Score.Away == nil ||
 		(m.FinalStage == football.FinalStagePenalties && (m.Shootout.Home == nil || m.Shootout.Away == nil))) {
 		// A projection preserves missing values; revalidation must actually
@@ -70,7 +95,7 @@ func validateTerminalRevalidationTx(ctx context.Context, tx pgx.Tx, state footba
 		}
 	}
 	projected, err := fixture.RefreshFootballMatch(f, m, now, true)
-	if err != nil || projected.APIStatus != f.APIStatus || !projected.Kickoff.Equal(f.Kickoff) ||
+	if err != nil || (!firstFinal && projected.APIStatus != f.APIStatus) || !projected.Kickoff.Equal(f.Kickoff) ||
 		!reflect.DeepEqual(projected.APIElapsed, f.APIElapsed) || !reflect.DeepEqual(projected.APIExtra, f.APIExtra) ||
 		!reflect.DeepEqual(projected.HomeScore, f.HomeScore) || !reflect.DeepEqual(projected.AwayScore, f.AwayScore) ||
 		!reflect.DeepEqual(projected.HomePenalty, f.HomePenalty) || !reflect.DeepEqual(projected.AwayPenalty, f.AwayPenalty) ||
@@ -81,11 +106,7 @@ func validateTerminalRevalidationTx(ctx context.Context, tx pgx.Tx, state footba
 	if err != nil {
 		return err
 	}
-	observed := make(map[football.PlayID]football.Incident, len(delivery.Observation.Inventory.Incidents))
-	settled := make(map[football.PlayID]bool, len(occurrences))
-	for _, incident := range delivery.Observation.Inventory.Incidents {
-		observed[incident.Ref.PlayID] = incident
-	}
+	settled := make(map[football.PlayID]football.Incident, len(occurrences))
 	for _, occurrence := range occurrences {
 		current, err := lockedNativeGeneration(ctx, tx, occurrence)
 		if err != nil {
@@ -94,22 +115,13 @@ func validateTerminalRevalidationTx(ctx context.Context, tx pgx.Tx, state footba
 		if current == nil || current.Removed {
 			continue
 		}
-		incident, present := observed[occurrence.Ref.PlayID]
-		if !present || occurrence.AcceptedIncident == nil {
+		if occurrence.AcceptedIncident == nil {
 			return football.ErrTerminalRevalidation
 		}
-		change, err := football.CompareIncident(*occurrence.AcceptedIncident, incident)
-		if err != nil || change.LifecycleChanged || change.SemanticChanged || change.MetadataChanged {
-			return football.ErrTerminalRevalidation
-		}
-		settled[occurrence.Ref.PlayID] = true
+		settled[occurrence.Ref.PlayID] = *occurrence.AcceptedIncident
 	}
-	for _, incident := range delivery.Observation.Inventory.Incidents {
-		if !nativeUntrackedMeaning(incident) && !settled[incident.Ref.PlayID] {
-			// Even an unnamed placeholder is new archival information. This
-			// lane corroborates existing history; it never creates generations.
-			return football.ErrTerminalRevalidation
-		}
+	if !corroborateTerminalIncidents(delivery.Observation.Inventory.Incidents, settled) {
+		return football.ErrTerminalRevalidation
 	}
 	debt, err := nativeFixtureCompletionDebt(ctx, tx, delivery.Observation.Inventory, occurrences)
 	if err != nil {
@@ -125,4 +137,57 @@ func validateTerminalRevalidationTx(ctx context.Context, tx pgx.Tx, state footba
 		return football.ErrTerminalRevalidation
 	}
 	return nil
+}
+
+// corroborateTerminalIncidents preserves accepted spellings and offsets before
+// reconciliation. Extra untracked archive rows may shift absolute offsets but
+// may not reorder tracked plays. Both inventories must prove the same order.
+func corroborateTerminalIncidents(archive []football.Incident, settled map[football.PlayID]football.Incident) bool {
+	var positions [][2]int
+	tracked := len(settled)
+	shifted := false
+	for idx, observed := range archive {
+		before, ok := settled[observed.Ref.PlayID]
+		if !ok {
+			if !nativeUntrackedMeaning(observed) {
+				return false
+			}
+			continue
+		}
+		if before.SourceOrder != nil && observed.SourceOrder != nil {
+			positions = append(positions, [2]int{*observed.SourceOrder, *before.SourceOrder})
+			shifted = shifted || *observed.SourceOrder != *before.SourceOrder
+			observed.SourceOrder = before.SourceOrder
+		}
+		observed.Actor = terminalActor(before.Actor, observed.Actor)
+		observed.Assist = terminalActor(before.Assist, observed.Assist)
+		change, err := football.CompareIncident(before, observed)
+		if err != nil || change.LifecycleChanged || change.SemanticChanged || change.MetadataChanged {
+			return false
+		}
+		archive[idx] = observed
+		delete(settled, observed.Ref.PlayID)
+	}
+	if shifted {
+		if len(positions) != tracked {
+			return false
+		}
+		slices.SortFunc(positions, func(a, b [2]int) int { return a[0] - b[0] })
+		for i := 1; i < len(positions); i++ {
+			if positions[i][0] == positions[i-1][0] || positions[i][1] <= positions[i-1][1] {
+				return false
+			}
+		}
+	}
+	return len(settled) == 0
+}
+
+// terminalActor accepts a spelling difference only for the same identified
+// player and affiliation. Missing names, IDs or a team change are not aliases.
+func terminalActor(before, observed *football.Actor) *football.Actor {
+	if before.Searchable() && observed.Searchable() && before.ID != "" &&
+		before.ID == observed.ID && before.TeamID != "" && before.TeamID == observed.TeamID {
+		return before
+	}
+	return observed
 }

@@ -160,11 +160,8 @@ type Fixture struct {
 	// successful non-terminal poll clears it. Completion uses this timestamp to
 	// enforce the terminal observation grace period.
 	TerminalObservedAt *time.Time
-	// LastActivityAt — DEPRECATED/unused. The frontend recency key is now DERIVED
-	// at read time (internal/api deriveLastActivity: max of activation, terminal
-	// observation, latest known-scorer event first_seen, with a legacy completion
-	// fallback); nothing writes this field anymore. The
-	// column is retained-unused — drop at the next schema flatten. decisions.md 2026-08-14.
+	// LastActivityAt optionally preserves the last lifecycle activity before
+	// an archive-only final. Event recency remains derived from surviving rows.
 	LastActivityAt *time.Time
 	LastPolledAt   *time.Time
 

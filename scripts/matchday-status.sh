@@ -6,8 +6,9 @@ usage() {
   cat <<'EOF'
 Usage: scripts/matchday-status.sh [dev|prod] [lookahead-hours]
 
-Shows Compose service state, scoped Firefox fleet state, upcoming/recent
-fixtures, event/downstream/candidate progress, bounded download-failure
+Shows Compose service state, scoped Firefox fleet state, recent natural
+discovery routes and ESPN progress, upcoming/recent fixtures,
+event/downstream/candidate progress, bounded download-failure
 classes, and candidate durability violations. The database transaction is
 READ ONLY.
 EOF

@@ -40,7 +40,7 @@ checks establishes how often a real post exposes a usable MP4 or whether the
 anonymous worker can download it. Keep the account session out of downloads.
 
 The [explicit source selector](./decisions/2026-12-22-discovery-route.md)
-is deployed but unset on both workers. `disabled` prevents new X acquisition, warm-up and
+is set to `disabled` on both workers. This prevents new X acquisition, warm-up and
 maintenance without disabling cleanup or ESPN. `firefox` requires the fleet
 and preserves the broad video query, local first-seen cutoff and conditional
 seen-stop. No paid API ranges, cursor or scheduled offsets enter the browser.

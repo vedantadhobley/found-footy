@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/vedantadhobley/found-footy/internal/domain/football"
 	"github.com/vedantadhobley/found-footy/internal/observability/logging"
 	"github.com/vedantadhobley/found-footy/internal/observability/metrics"
 )
@@ -79,6 +80,68 @@ func TestTerminalRoleJoin(t *testing.T) {
 	if i.Actor == nil || i.Actor.ID != "44" || i.Actor.TeamID != "10" || i.Assist == nil || i.Assist.ID != "33" ||
 		i.ScoreAfter.Home == nil || *i.ScoreAfter.Home != 1 || i.ScoreAfter.Away == nil || *i.ScoreAfter.Away != 0 {
 		t.Fatalf("incorrect joined facts: %+v", i)
+	}
+}
+
+// TestTerminalCoreRoleAliases mirrors Augsburg–Paderborn's own goal and
+// second yellow. Core's labels alone are insufficient in a live document.
+func TestTerminalCoreRoleAliases(t *testing.T) {
+	for _, tc := range []struct {
+		name, playType, slug, role, team string
+		wantOK                           bool
+	}{
+		{"own-goal", "97", "own-goal", "scorer", "20", true},
+		{"own-goal-credited-side", "97", "own-goal", "scorer", "10", false},
+		{"own-goal-unrelated-side", "97", "own-goal", "scorer", "30", false},
+		{"own-goal-wrong-role", "97", "own-goal", "carded", "20", false},
+		{"second-yellow", "93", "red-card", "carded", "10", true},
+		{"dismissal-other-side", "93", "red-card", "carded", "20", false},
+		{"dismissal-wrong-role", "93", "red-card", "scorer", "10", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			doc, play := terminalSiteFixture()
+			play["type"] = map[string]any{"id": tc.playType, "slug": tc.slug}
+			play["scoringPlay"] = tc.playType == "97"
+			if tc.playType == "93" {
+				play["text"] = "Second yellow card to Player (Home)."
+			}
+			participant := map[string]any{"athlete": map[string]any{"id": "44", "displayName": "Player"}}
+			play["participants"] = []any{participant}
+			detail := `{"$ref":"http://` + terminalTestPlay + `","id":"71","type":{"id":"` + tc.playType + `"},
+				"valid":true,"period":{"number":1},"clock":{"displayValue":"39'"},
+				"team":{"$ref":"` + terminalTestSeason + `/teams/10"},"homeScore":1,"awayScore":0,
+				"participants":[{"type":"` + tc.role + `","athlete":{"$ref":"` + terminalTestSeason + `/athletes/44"},
+				"team":{"$ref":"` + terminalTestSeason + `/teams/` + tc.team + `"}}]}`
+			result, err := readTerminalFixture(t, doc, detail, http.StatusOK)
+			if !tc.wantOK {
+				var failure *ReaderError
+				if !errors.As(err, &failure) || failure.Reason != FailureDocument {
+					t.Fatalf("accepted conflicting actor: %v", err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			i := nativeOnlyIncident(t, result)
+			if i.TeamID != "10" || i.Actor == nil || i.Actor.ID != "44" || string(i.Actor.TeamID) != tc.team {
+				t.Fatalf("wrong credited team or actor: %+v", i)
+			}
+			if tc.playType == "97" && i.GoalType != football.GoalOwn ||
+				tc.playType == "93" && i.DismissalType != football.DismissalSecondYellow {
+				t.Fatalf("lost incident subtype: %+v", i)
+			}
+			athlete := participant["athlete"].(map[string]any)
+			athlete["team"] = map[string]any{"id": "30"}
+			if _, err := readTerminalFixture(t, doc, detail, http.StatusOK); err == nil {
+				t.Fatal("Core affiliation overrode a conflicting site affiliation")
+			}
+			athlete["team"] = map[string]any{"id": tc.team}
+			participant["type"] = tc.role
+			if !nativeHasIssue(nativeDecode(t, doc), ReasonActor, "71") {
+				t.Fatal("Core-only role leaked into native decoding")
+			}
+		})
 	}
 }
 
