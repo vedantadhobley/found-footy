@@ -610,6 +610,11 @@ the current branch.
 
 ### AUD-PROVIDER-ESPN — migrate the primary football provider
 
+**December 24 — [twelve final fixtures still active](./design/audits/espn-terminal-holds-2026-12-24.md).**
+Augsburg and Reus retired naturally. Review two confirmed score corrections
+separately from archive-only goal subtype changes and unsupported play types.
+Distinguish explicit deletions from missing records; do not force retirement.
+
 **December 23 — [archive recovery](./decisions/2026-12-23-archive-final-recovery.md)
 deployed in `7b3c8af5`, validating.** A read-only comparison with
 fresh ESPN site/Core responses matched all nine stored incidents across
@@ -619,9 +624,7 @@ plays retained relative order despite archive positions 2/13/15 vs live
 After the [API-first rollout](./deployment.md#compose-files), Reus advanced
 to FT 1–2 on its first natural retry at 10:14 UTC. The three event IDs,
 three workflows, seven shares and December 16 public activity time were
-unchanged. No active nonterminal fixtures remained. Check Augsburg after
-10:49 UTC and Reus after its new grace period at 11:14 UTC for retirement;
-inspect remaining holds separately. No manual edits or replays.
+unchanged. No active nonterminal fixtures remained. No manual edits or replays.
 
 **December 21 — [terminal revalidation](./decisions/2026-12-21-espn-terminal-revalidation.md)
 deployed December 23 in `200cbadc`, validating.** Source trust recovered (generation 2), and
