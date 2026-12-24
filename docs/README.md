@@ -46,17 +46,17 @@ decision supersedes an older target design).
   independent event verdicts. Natural cache-hit acceptance is pending. The focused
   [API-native Twitter collection plan](./design/proposals/twitter-live-windows.md)
   specifies frozen windows, overlap, unfinished work and cost/recall acceptance;
-  its November 26 implementation is deployed for new natural events; the
+  its November 26 implementation applies to API-mode operations; the
   [worker rollout](./operations/twitter-live-rollout-2026-11-26.md) records the
   migration-free source and first natural clip. Code defaults remain off.
   The [configurable-cadence plan](./design/proposals/twitter-live-cadence.md)
   records comma-separated elapsed-minute offsets and old-policy recovery;
   support is deployed. The prior API cadence was `0,1,2,4,6,9,12,16,20`;
-  new X discovery is disabled. See the
-  [ESPN-only acceptance check](./operations.md#first-natural-discovery-with-x-disabled). The
+  production now selects Firefox alongside ESPN. See the
+  [natural discovery acceptance check](./operations.md#first-natural-firefox-discovery). The
   [discovery route and Firefox ownership plan](./design/proposals/discovery-route-and-browser-ownership.md)
-  records local source selection, operation-scoped cleanup, shared refusal
-  handling and remaining activation gates.
+  records source selection, operation-scoped cleanup, shared refusal
+  handling and acceptance gates.
 - **Retired Python source and docs — Git history.** The old `archive/` tree
   is preserved at revision `bfcbc42`; use the retrieval guide above. The frozen
   behavioral specification remains under `docs/design/`. Neither is a supported

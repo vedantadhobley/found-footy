@@ -18,11 +18,11 @@ A standalone HTTP service wrapping a **Playwright-Go + Firefox** browser. It
 does **search only** — given a query, it navigates X's live-search results,
 scrolls, and returns the video-bearing tweets within an age window. It never
 downloads video bytes; the worker uses the off-browser cookieless syndication
-path. In the local FF-109 implementation, headless event browsers are session readers.
+path. In FF-109, headless event browsers are session readers.
 The opt-in VNC image runs raw Firefox ESR and a separate cookie-capture service;
 it contains no Playwright or search endpoint.
 
-This is a retained browser path, not the selected production source.
+Production selects Firefox for new X discovery alongside ESPN.
 Manual search success does not prove automated search or media delivery.
 In source, the browser can retain [explicit public MP4s](./decisions/2026-12-19-browser-public-renditions.md)
 on a single root video. Guarded searches can also [match the rendered post
@@ -55,7 +55,7 @@ before navigation. The page route aborts GETs to `https://video.twimg.com`
 with MP4, M4S, TS, WebM, M4A or AAC path suffixes. It leaves playlists,
 images, session verification and the separate worker transfer alone.
 Setup failure returns a navigation error. The [dev control](./testing.md#ff-109-playback-suppression-acceptance)
-passed at the original 2 GiB cap. Not deployed.
+passed at the original 2 GiB cap. Natural production acceptance is pending.
 
 December 21, source review only. Manual noVNC login showed fresh posts.
 The disposable login image did not decode a synthetic H.264 MP4. The separate
@@ -66,8 +66,7 @@ checks establishes how often a real post exposes a usable MP4 or whether the
 anonymous worker can download it. Keep the account session out of downloads.
 
 The [explicit source selector](./decisions/2026-12-22-discovery-route.md)
-is set to `disabled` on both workers. This prevents new X acquisition, warm-up and
-maintenance without disabling cleanup or ESPN. `firefox` requires the fleet
+is set to `firefox` on both production workers. This requires the fleet
 and preserves the broad video query, local first-seen cutoff and conditional
 seen-stop. No paid API ranges, cursor or scheduled offsets enter the browser.
 
@@ -77,17 +76,17 @@ validation; disabling both routes new work to the legacy browser, not ESPN
 alone. It also changes maintenance behavior. Do not use this as an off switch.
 Existing histories retain their recorded route.
 
-The deployed browser path has separate per-event budgets for usable and
-unavailable searches (15 each by default), not an account-wide halt.
-The local [account stop](./decisions/2026-12-22-browser-account-stop.md)
+The browser path has separate per-event budgets for usable and
+unavailable searches (15 each by default). Independently, the deployed
+[account stop](./decisions/2026-12-22-browser-account-stop.md)
 checks a credential-free shared permit at admission and pagination. Startup
 does not request verification. A login redirect or search timeline 401,
 403 or 429 removes permission across browsers sharing the volume. A
 [successful timeline response with zero remaining](./decisions/2026-12-23-respect-search-and-media-limits.md)
 also stops the account. It keeps its HTTP status and any candidates already
 extracted. An in-flight success cannot restore the allowance. Neither
-a timeout nor a 5xx alone revokes it. No automatic reset. Access remains
-off pending rollout and authorization. [X's automation rules](https://help.x.com/en/rules-and-policies/x-automation)
+a timeout nor a 5xx alone revokes it. No automatic reset.
+[X's automation rules](https://help.x.com/en/rules-and-policies/x-automation)
 prohibit scripting its website. Keep automated access off absent authorization.
 Track the remaining isolation and stop controls in
 [FF-109](./todo.md#ff-109--restore-broad-video-discovery-after-x-search-suspension).
@@ -107,8 +106,8 @@ Track the remaining isolation and stop controls in
   `found-footy-dev-twitter-session` or `found-footy-prod-twitter-session`
   at `/config`, with an independent raw login profile per project. Neither
   browser service loads the application environment file. The
-  [production change](./decisions/2026-12-24-production-browser-storage.md)
-  is not deployed; the stopped legacy container retains its original mounts.
+  [production rollout](./deployment.md#browser-account-stop) and separate
+  login used matching images. Static verification passed without a search.
 
 **FF-090 (deployed 2026-09-09 as `a7c9f53`):** Fleet release requests anonymous
 volume removal for containers created from older images. This does not remove
@@ -124,7 +123,7 @@ surfaces joined failures for bounded Temporal retry. Completed discovery no long
 retains a failed-release browser just because the fixture is active. See the
 [ownership decision](./decisions/2026-09-09-firefox-cleanup-follows-discovery-ownership.md).
 
-The local [FF-109 ownership change](./decisions/2026-12-22-browser-search-ownership.md)
+The [FF-109 ownership change](./decisions/2026-12-22-browser-search-ownership.md)
 scopes explicit Firefox instances to the event and discovery workflow.
 The feed can warm a natural search, but the producer verifies or acquires
 the instance itself. Dispatch and removal check the operation, network,
@@ -184,7 +183,7 @@ Registered in `service.go RegisterHandlers`:
 | `/authenticate` | GET | Read-only auth status plus the raw-Firefox VNC URL and environment-explicit Compose command. Does **not** force re-auth. |
 | `/auth/verify` | POST | Force a live session check, bypassing the 60-second warm path, and require the verified cookie snapshot to persist. Used by maintenance and eventual operator recovery. |
 
-In local FF-109, `/status` reports `account_stopped` separately from the last
+In FF-109, `/status` reports `account_stopped` separately from the last
 browser state, plus `session_read_only`. An account stop returns HTTP 423
 on search, authentication status and forced verification. Interrupted
 scans can retain partial candidates with `evidence.account_stopped=true`
@@ -319,8 +318,8 @@ capture uses the same lock and takes precedence. A stale refresh fails
 instead of rolling back the login. Search still verifies inline.
 
 **November 21 ownership fix:** raw login and headless search share numeric
-UID/GID `1001`. The corrected production login terminal is deployed; the
-headless build assertion awaits its next image release. The previous raw-login
+UID/GID `1001`. The December 24 headless release enforces this at build
+time. The previous raw-login
 UID `1000` could not read a private
 snapshot written by Playwright. Existing UID-1000 raw profiles need a separately
 approved migration or replacement; no mounted data is changed automatically.
@@ -418,7 +417,7 @@ SearchTimeline request failures/4xx/5xx return `upstream_error`. Locator contrac
 closed pages, and browser loss remain activity errors; EventWorkflow maps an
 exhausted activity call to an unavailable probe.
 
-The [local Firefox release](./decisions/2026-12-23-respect-search-and-media-limits.md)
+The [Firefox release](./decisions/2026-12-23-respect-search-and-media-limits.md)
 leaves the browser's automation identity intact. Each viewport gets a
 fixed, cancellable 500 ms render wait. This delay is not quota admission.
 
@@ -444,7 +443,7 @@ semantic state.
 
 ## Known gaps
 
-- **Local correction, not deployed:** Reviewed HTTPS search routes now include
+- **Deployed, pending natural acceptance:** Reviewed HTTPS search routes now include
   `SearchTimeline`, `SearchByRawQuery` and legacy adaptive search. Unrelated
   URLs containing those strings do not affect quota/failure accounting.
   Classified search results emit deduplicated `twitter.search_unavailable`
@@ -455,13 +454,11 @@ semantic state.
 - **November 21 search outage:** Auth verification and a positive allowance
   did not imply usable search. Current account frontend GET searches returned
   empty HTTP 404s across Firefox and a Chromium control; a POST control returned
-  a GraphQL error despite HTTP 200. Maintenance detects failure, but discovery
-  has no shared outage gate and exhausts each event independently. The passive
-  deployed matcher also does not recognise `SearchByRawQuery`; the local
-  correction above has not rolled out. See
+  a GraphQL error despite HTTP 200. The matcher at the time missed
+  `SearchByRawQuery`. The account stop does not cover every kind of outage. See
   [the incident and research record](./todo.md#aud-twitter-search-outage--unusable-search-exhausts-every-event-independently)
   for tested exclusions, acceptance criteria and separate replay scope. No
-  protocol workaround or shared-admission enforcement is deployed.
+  protocol workaround is deployed.
 - **FF-059 rollout proof.** Raw Firefox and cookie capture are implemented, but
   the deliberately logged-out dev login → capture → static verify → fresh
   headless reload exercise remains the acceptance gate. See

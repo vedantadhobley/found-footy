@@ -10,9 +10,9 @@ The deployed, default-off [FF-114 exact-media observation slice](./vision-observ
 adds domain request/result/binding contracts, one PostgreSQL generation table,
 durable candidate receipts and versioned observe/read activities on the existing
 worker queues. It shares generic inference only, never event verdicts or public
-selection. Production migration and compatible API/worker release are complete
-at `d35e5bdb`; separately approved worker-only activation enables reuse for new
-operations under the fixed-12B/manual-epoch policy. Code defaults remain off;
+selection. The compatible API/worker release at `d35e5bdb` preceded activation
+under the original fixed-12B policy. The [Qwen contract](./decisions/2026-12-09-qwen-production-ocr.md)
+now governs model identity. Code defaults remain off;
 natural cache-hit acceptance is pending.
 
 The deployed [media discovery](./media-discovery.md) adds stable candidate
@@ -21,14 +21,14 @@ discovery/video packages. ESPN media is enabled in production; the code default
 remains off. No new service, workflow type or public endpoint is introduced.
 
 FF-109's [explicit discovery route](./decisions/2026-12-22-discovery-route.md)
-adds a per-operation checklist pin in source, not yet deployed. Worker
+pins the route on the deployed per-operation checklist. Worker
 configuration chooses a default; PostgreSQL binds the selection and the live
 policy atomically. EventWorkflow restores them before dispatch. No other
 producer needs to implement the API paging protocol.
 
-The [X search](./twitter-api.md) pins one API vendor per natural live
-operation. Production still selects the discontinued TwitterAPI.io service;
-SocialData support is not deployed. `internal/infra/twitterapi` maps each
+Production selects [Firefox](./twitter-service.md) for new X searches.
+Neither paid API is selected. The retained [API path](./twitter-api.md) pins
+one vendor per natural live operation. `internal/infra/twitterapi` maps each
 vendor's explicit Latest response to the same page. Postgres shares per-account admission/
 cooldowns and keeps page receipts, pinned budgets and owner/revision CAS in
 downstream JSON metadata.
@@ -40,8 +40,8 @@ adds pure v2 range/state transitions, three page activities and a versioned
 EventWorkflow producer. It reuses that same PostgreSQL lane and account gate;
 natural/operator purpose and enabled/disabled policy are pinned in checklist
 metadata. No search schema migration or new runtime service is added. Existing
-candidate processing and old source protocols stay intact. It is deployed as
-`18ff63a3` for new natural events; code defaults remain off. See the
+candidate processing and old source protocols stay intact. It shipped as
+`18ff63a3` for natural API events; code defaults remain off. See the
 [migration-free worker rollout](./operations/twitter-live-rollout-2026-11-26.md).
 
 The deployed source-pinned operator replay selects one exact prepared operation
@@ -53,7 +53,8 @@ checks no longer confuse mutable search counters with immutable operation
 identity. See the [decision](./decisions/2026-11-23-replays-pin-search-source.md).
 
 The November 24 [worker release](./operations/fixture-freshness-rollout-2026-11-24.md)
-used `eaa142bd` with API `942f2a21`; both now run `d35e5bdb` as recorded above.
+used `eaa142bd` with API `942f2a21`. See the [deployment ledger](./deployment.md#compose-files)
+for later releases.
 ESPN owns football acquisition and the
 three native schedules are enabled; legacy source schedules remain paused. The
 [source-cutover ledger](./operations/football-source-cutover.md) records the

@@ -14,6 +14,26 @@ commit.
 
 ## Compose files
 
+On December 24 at 21:32 UTC both production workers reloaded on
+`f03cd5c1` with only `TWITTER_DISCOVERY_SOURCE` changed to `firefox`.
+ESPN media stayed enabled and `TWITTERAPI_IO_ENABLED=false`. No event
+workflow or browser was active. The unfinished August 15 smoke checklist
+belongs to a completed fixture, not a running discovery. Both workers
+matched Compose, returned HTTP 200 and started all three queues with zero
+restarts. No other running container changed. The static browser was
+healthy and the shared stop clear. No search was triggered. Check the
+[first natural Firefox operation](./operations.md#first-natural-firefox-discovery).
+
+On December 24 at 21:03 UTC both workers, API and static Twitter moved to
+`f03cd5c1b5538fd6022d5f460ae2d5db921005ad` from the staged images built at
+20:52:30 UTC. The short gate, worker permission and disposable storage
+checks passed. No open workflows or event browsers at recreation. All four
+processes matched the release with zero restarts. The API and workers
+returned HTTP 200; both workers started all three queues and selected the
+matching fleet image. ESPN media stayed enabled; X discovery stayed disabled.
+No migration, login, verification or search ran. VNC and dependencies
+retained their container IDs. See [browser readiness](#browser-account-stop).
+
 On December 23 at 10:13 UTC the API moved from `d35e5bdb` to
 `7b3c8af5e666b4af5b6dca7b83472436b7479e10` before both workers moved from
 `200cbadc` to the same release. This order lets the API honor historical
@@ -223,7 +243,8 @@ initial enablement; none grants standing authorization for another action.
 ### FF-109: stop new X requests without starting Firefox
 
 Both workers now understand the [explicit selector](./decisions/2026-12-22-discovery-route.md).
-Steps 2 and 3 shipped on December 23; step 4 remains pending. Recheck step 1
+Steps 2 and 3 shipped on December 23. Firefox activation superseded the
+disabled window on December 24 without a natural acceptance sample. Recheck step 1
 before any transition. Do not simply disable
 the old API flag: legacy workers can reject the remaining live-window
 settings or fall back to browser discovery.
@@ -389,7 +410,7 @@ Reject `latest` or an untagged command. Use `docker-compose.prod.yml` with
 
 ### Browser account stop
 
-**Dev tested; not enabled on production workers.** The [shared stop](./decisions/2026-12-22-browser-account-stop.md)
+**Deployed; Firefox selected for new production events.** The [shared stop](./decisions/2026-12-22-browser-account-stop.md)
 uses external volume `found-footy-twitter-account-guard` at `/account` on
 the same Docker daemon. Both Compose files require the volume to exist. An empty
 volume denies all headless access. The binary checks `/account/browser.permit`
@@ -397,10 +418,20 @@ and cannot grant permission. Raw login does not mount it. The external volume
 and initial permit were provisioned for the [December 23 dev test](./testing.md#ff-109-dev-search-acceptance).
 Verify current state before use; a previous test never authorizes another run.
 
-**December 24: production Compose updated, not deployed.** The stopped
-legacy static container lacks the shared mount and explicit writer role.
-Do not restart it. Stage matching images with X disabled under separate
-approval. Do not enable browsers with mixed versions. Verify all
+**December 24: static Firefox authenticated; search untested.** The new
+production session directory was empty and owned by `1001:1001`. Static
+`/status` reported `starting`, writer access and no account stop. Its
+`/health` returned 503: readiness requires a verified session, not just a
+running process. At 21:06 UTC the matching VNC image replaced the stopped
+legacy container with a fresh operator profile. After Firefox closed,
+capture reported ready and published a private snapshot. At 21:18 UTC
+one approved static verification returned HTTP 200. Reload and backup
+succeeded, health returned 200 and the account stop was clear. The login
+container was then stopped and removed. Both named volumes persisted,
+static health remained 200 and the other containers retained their IDs.
+Both workers still had X disabled. This did not test search or media transfer.
+
+Do not enable browsers with mixed versions. Verify all
 headless images, workers and capture writers together. Verify the static
 browser is the only headless writer (`TWITTER_SESSION_READ_ONLY=false`),
 event sessions mount `/config:ro`, and dev and prod do not share sessions.

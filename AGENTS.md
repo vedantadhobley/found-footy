@@ -22,10 +22,10 @@ Real-time football event video discovery and curation. ESPN membership/schedule
 HTTP discovery tracks configured clubs and national teams; per-fixture Fastcast
 readers deliver live football data. Qualified incidents confirm over a full
 continuous minute before starting event discovery. ESPN native-bound clips and
-TwitterAPI.io Latest search pages feed the same candidate pipeline. The retained
-browser path remains for historical workflow compatibility; it is not the enabled
-production search source.
-Downloads candidate clips, AI-validates the broadcast clock against the reported
+operation-owned Firefox searches feed the same candidate pipeline. Verify the
+effective production selector and any existing operation's pinned route against
+the [deployment ledger](./docs/deployment.md#compose-files).
+The pipeline downloads clips, validates the broadcast clock against the reported
 match minute (`qwen4-35b-a3b` through Control on `joi`),
 perceptually deduplicates against the existing S3 corpus, and surfaces
 the surviving clips through the `vedanta-systems` portal via SSE.

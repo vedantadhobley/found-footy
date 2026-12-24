@@ -3,7 +3,7 @@
 ## Vendor selection
 
 The [route selector](./decisions/2026-12-22-discovery-route.md) shipped in
-`200cbadc`. Both workers now use `TWITTER_DISCOVERY_SOURCE=disabled` and
+`200cbadc`. Both workers now use `TWITTER_DISCOVERY_SOURCE=firefox` and
 `TWITTERAPI_IO_ENABLED=false`. ESPN remains enabled.
 `TWITTER_DISCOVERY_SOURCE=api` selects API acquisition, not
 a vendor. A supplied legacy enable flag must agree. With the selector unset,

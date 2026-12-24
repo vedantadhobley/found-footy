@@ -626,7 +626,7 @@ first terminalizes pending candidates, then closes the checklist as
 `event_removed`; asynchronous Temporal cancellation is resource cleanup, not
 the database correctness boundary.
 
-**Operation-owned Firefox (FF-109, local only).** The
+**Operation-owned Firefox (FF-109, enabled December 24).** The
 [browser ownership decision](../decisions/2026-12-22-browser-search-ownership.md)
 applies to explicit Firefox histories with `ff-109-browser-ownership-v1`.
 After recovery the producer acquires its event/workflow target only if

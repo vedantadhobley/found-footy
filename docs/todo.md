@@ -348,11 +348,12 @@ the current branch.
 
 ### FF-109 — restore broad video discovery after X search suspension
 
-- **December 24 — [production browser storage](./decisions/2026-12-24-production-browser-storage.md)
-  prepared, not deployed.** Compose now isolates the production session
-  and raw login profile and mounts the shared account stop on static Twitter.
-  Next: review and stage matching images with X disabled. Fresh production
-  login and source activation remain separate approvals.
+- **December 24 — [Firefox enabled on both workers](./deployment.md#compose-files).**
+  Both workers, API and both browser images match. Fresh login, capture,
+  static verification and backup passed. The login terminal was removed
+  without deleting either volume. ESPN stays on and paid search stays off.
+  [Natural search and delivery](./operations.md#first-natural-firefox-discovery)
+  remain unproven.
 
 - **December 24 — [repeated browser checks](./testing.md#ff-109-repeated-browser-checks)
   passed in dev.** Fifteen offline scans released each search page. Three

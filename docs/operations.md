@@ -16,22 +16,29 @@ clear semantic health, bypass Retry-After or transfer a fixture; production
 apply requires its own explicit approval. Its constraint/index migration was
 applied in the [November 19 schema operation](./operations/espn-schema-migration-2026-11-19.md).
 
-API and workers now run `d35e5bdb` after the
+Production workers select Firefox alongside ESPN. See the
+[December 24 release](./deployment.md#compose-files) and the
+[live acceptance check](#first-natural-firefox-discovery). The worker
+selector comes from the shared local environment file; check it before
+starting a dev worker, which would inherit the same mode. Session volumes
+are separate, but the account stop is shared.
+
+API and workers ran `d35e5bdb` after the
 [November 29 compatible OCR release](./vision-observations.md#november-29-compatible-apiworker-deployment).
-The separately approved worker-only activation enables exact-media reuse for
-new operations under the fixed-12B/manual-epoch policy; natural cache-hit
-acceptance remains pending. The earlier
+The worker-only activation enabled exact-media reuse under the original
+fixed-12B policy. See the [Qwen contract](./decisions/2026-12-09-qwen-production-ocr.md)
+for the subsequent model change. The earlier
 [November 29 cadence release](./operations/twitter-cadence-support-rollout-2026-11-29.md)
 used workers `e2ff7779` with API `942f2a21`. Its separately approved CSV activation
-uses `0,1,2,4,6,9,12,16,20` for new natural operations; running events keep their
+used `0,1,2,4,6,9,12,16,20` for new natural API operations; running events keep their
 pinned policy. The
 [November 26 release](./operations/twitter-live-rollout-2026-11-26.md)
 enabled incremental Twitter collection
 for new natural events; running v1/operator operations retain their pinned policy.
 It needs no migration and leaves OCR/Control unchanged. The earlier
 [November 24 worker release](./operations/fixture-freshness-rollout-2026-11-24.md)
-was `eaa142bd`. TwitterAPI.io remains enabled
-with 100 ms credential-shared admission; ESPN clips remain enabled in US/desktop
+was `eaa142bd`. At that time TwitterAPI.io was enabled
+with 100 ms credential-shared admission; ESPN clips were enabled in US/desktop
 context. The FF-113 metadata blank-fill at `86d77fab` and its
 [fixture-freshness follow-up](./decisions/2026-11-24-native-fixture-freshness-follows-published-inventory.md)
 are included in the worker release; historical repair is separate.
@@ -104,8 +111,8 @@ records the original failure and rollout.
 
 Dev and production intentionally use the same account, with independent
 sessions. Compose declares [separate session volumes and raw profiles](./decisions/2026-12-24-production-browser-storage.md).
-The stopped production browser still has its legacy mounts. Recreate it
-only as part of an approved rollout; restarting does not replace its mounts.
+The [production login and static browsers](./deployment.md#browser-account-stop)
+share the production session volume, not the Firefox profile.
 Do not copy credentials between environments.
 
 ## Local inference after a host restart
@@ -234,6 +241,19 @@ that predate the versioned payload. Candidate durability violations exclude an
 event while any discovery checklist still owns it, including an operator
 replay. It performs no Temporal describe calls. Use `event-<event-uuid>`
 to inspect a natural workflow.
+
+### First natural Firefox discovery
+
+1. In the [match-day report](#routine-service-checks), confirm the new
+   operation binds `x_route=firefox` with no paid API requests. Check that
+   ESPN polls also advance. Session verification alone proves neither.
+2. Check the event browser's release tag, ownership, read-only session
+   and shared account stop. Verify a usable search in Temporal history;
+   distinguish empty results from a refusal or unavailable feed. Respect
+   any account stop. Check memory, retries and release after the final scan.
+3. Trace any candidates through download and validation to a terminal
+   outcome. For published clips, confirm placement, event update and REST.
+   Verify browser cleanup independently of candidate completion.
 
 ### First natural discovery with X disabled
 
@@ -435,7 +455,7 @@ request approval for those removals only.
 ## Twitter authentication and cookie re-auth
 
 This procedure serves browser-mode discovery and retained browser dependencies,
-not the enabled TwitterAPI.io search credential. API discovery does not prove
+not an API vendor credential. API discovery does not prove
 the retained browser session is healthy and browser re-auth does not repair an
 API-provider failure.
 
