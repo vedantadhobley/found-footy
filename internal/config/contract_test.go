@@ -76,9 +76,9 @@ func TestComposeRoutesOnlyOwnedApplicationEnvironment(t *testing.T) {
 				t.Errorf("%s is missing application service %s", name, serviceName)
 				continue
 			}
-			if name == "docker-compose.dev.yml" && (binary == BinaryTwitter || binary == BinaryTwitterAuth) {
+			if binary == BinaryTwitter || binary == BinaryTwitterAuth {
 				if service.EnvFile != nil {
-					t.Errorf("dev browser %s must not inherit application secrets", serviceName)
+					t.Errorf("%s browser %s must not inherit application secrets", name, serviceName)
 				}
 			} else if !containsDotenv(service.EnvFile) {
 				t.Errorf("%s service %s does not load .env", name, serviceName)
@@ -109,12 +109,12 @@ func TestComposePreservesEnvironmentAndCookieOwnership(t *testing.T) {
 	prod := parseComposeContract(t, filepath.Join(root, "docker-compose.prod.yml"))
 
 	requireEnvironmentValue(t, dev, "worker", "FIREFOXFLEET_NETWORK", "found-footy-dev")
-	requireEnvironmentValue(t, dev, "worker", "FIREFOXFLEET_COOKIE_VOLUME", "found-footy-dev-twitter-session")
-	requireEnvironmentValue(t, dev, "twitter", "TWITTER_SESSION_READ_ONLY", "false")
-	requireEnvironmentValue(t, dev, "worker", "TWITTER_SERVICE_URL", "http://twitter:8888")
 	requireEnvironmentValue(t, prod, "worker", "FIREFOXFLEET_NETWORK", "found-footy-prod")
 	requireEnvironmentValue(t, prod, "worker", "EVENT_ENV", "prod")
 	for _, compose := range []composeContract{dev, prod} {
+		requireEnvironmentValue(t, compose, "worker", "FIREFOXFLEET_COOKIE_VOLUME", compose.Name+"-twitter-session")
+		requireEnvironmentValue(t, compose, "worker", "TWITTER_SERVICE_URL", "http://twitter:8888")
+		requireEnvironmentValue(t, compose, "twitter", "TWITTER_SESSION_READ_ONLY", "false")
 		if _, ok := compose.Services["api"].Environment["EVENT_ENV"]; ok {
 			t.Errorf("%s routes worker-only EVENT_ENV to api", compose.Name)
 		}

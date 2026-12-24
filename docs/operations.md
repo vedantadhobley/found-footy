@@ -103,10 +103,10 @@ change the explicit approval boundary for any production mutation. The
 records the original failure and rollout.
 
 Dev and production intentionally use the same account, with independent
-sessions. Production retains its legacy cookie directory. Dev now has a
-[separate session volume and raw profile](./decisions/2026-12-19-isolate-dev-browser-sessions.md).
-Do not restart an old dev browser to switch sessions: it retains its original
-mounts and profile. Do not copy credentials between environments.
+sessions. Compose declares [separate session volumes and raw profiles](./decisions/2026-12-24-production-browser-storage.md).
+The stopped production browser still has its legacy mounts. Recreate it
+only as part of an approved rollout; restarting does not replace its mounts.
+Do not copy credentials between environments.
 
 ## Local inference after a host restart
 
@@ -458,8 +458,7 @@ browser-mode execution when diagnosing browser auth or DOM trouble. The
 credentials after full expiry.
 
 The opt-in VNC container runs raw Firefox ESR with no Playwright or WebDriver.
-After the operator closes Firefox, its capture service reads the profile's
-native cookie file through SQLite, requires a
+Its capture service reads the profile's native cookie file through SQLite, requires a
 non-expired `auth_token`, and atomically writes the browser-neutral backup. Its
 read-only `/status` must reach `state=ready`; merely seeing a logged-in page is
 not proof. A `degraded` search state means verification was inconclusive, not
@@ -476,15 +475,18 @@ Neither proves a new account login or permission to search.
 
 Production recovery remains several separately authorized mutations:
 
-1. Read the static service status, any relevant browser-mode maintenance
-   execution, and the existing cookie fingerprint. Confirm `unauthenticated`,
-   not merely `degraded`; an API-mode skip says nothing about browser auth.
-2. Request approval to start `found-footy-prod-twitter-vnc`, then run the exact
-   Compose command returned by `/authenticate`.
+1. Verify the [production rollout prerequisites](./deployment.md#browser-account-stop).
+   For first use, confirm fresh production storage. For reauthentication,
+   check static status, browser-mode maintenance and the existing fingerprint.
+   Confirm `unauthenticated`, not merely `degraded`; a skip proves nothing.
+2. Request approval to start `found-footy-prod-twitter-vnc` with the reviewed
+   release tag and local image. Check any command from `/authenticate` against
+   that release. Never use a legacy command or `latest`.
 3. Log in through `http://found-footy-prod-twitter-vnc.luv`, then close Firefox
    normally to release its cookie-database lock. The capture service and noVNC
    remain running.
-4. Read the auth container's internal `:8888/status` from an authorized
+4. Production capture runs alongside Firefox, so readiness can predate login.
+   Read the auth container's internal `:8888/status` from an authorized
    diagnostic path. Require `state=ready`, a post-login `last_capture`, a future
    `auth_expires_at`, and a non-empty fingerprint. Never print cookie values.
 5. Request separate approval to POST the production static service's

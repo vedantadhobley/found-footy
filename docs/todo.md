@@ -348,6 +348,53 @@ the current branch.
 
 ### FF-109 — restore broad video discovery after X search suspension
 
+- **December 24 — [production browser storage](./decisions/2026-12-24-production-browser-storage.md)
+  prepared, not deployed.** Compose now isolates the production session
+  and raw login profile and mounts the shared account stop on static Twitter.
+  Next: review and stage matching images with X disabled. Fresh production
+  login and source activation remain separate approvals.
+
+- **December 24 — [repeated browser checks](./testing.md#ff-109-repeated-browser-checks)
+  passed in dev.** Fifteen offline scans released each search page. Three
+  live scans in one browser peaked at 1,137 MiB with no duplicate candidates
+  or OOM. Review the [rollout gates](./design/proposals/discovery-route-and-browser-ownership.md#acceptance-and-rollout)
+  before activation. Check full-duration memory, player retry volume and
+  new candidate coverage on a natural goal; the live control had no new
+  posts on the second and third scans.
+
+- **December 23 Eastern — [integrated dev control passed](./testing.md#ff-109-playback-suppression-acceptance),
+  not deployed.** After the [browser OOM](./testing.md#ff-109-integrated-dev-acceptance)
+  and [offline memory profile](./testing.md#ff-109-offline-browser-memory-profile),
+  search-only playback suppression kept the control at 1,095 MiB peak
+  under the unchanged 2 GiB limit. Both eligible public files passed the
+  cookieless worker probe.
+
+- **December 23 — [root attachment integration](./decisions/2026-12-23-firefox-root-attachments.md)
+  implemented and [tested offline](./testing.md#ff-109-integrated-attachment-regressions);
+  not deployed.** The worker contract stays unchanged. The live experiments
+  used disposable builds; FF-089 coverage remains open.
+
+- **December 23 — [broadcast transfer control](./testing.md#ff-109-broadcast-transfer-control):**
+  14 matched references, 13 prefilter rejections, one transfer and one
+  hard-filter pass. Dev experiment only. Keep the downloader
+  cookieless and verify coverage separately on live-event candidates.
+
+- **December 23 — [isolated worker handoff](./testing.md#ff-109-cookieless-worker-handoff):**
+  both fresh references reached the worker but failed the aspect prefilter.
+
+- **December 23 — [disposable Firefox check](./testing.md#ff-109-firefox-attachment-check):**
+  five of ten video candidates had eligible public MP4 shapes in the
+  corresponding search results, none in the player elements.
+  Require exact root identity and reject ambiguous or conflicting ownership.
+  Keep passive search accounting body-free. No production switch.
+
+- **December 23 — [two dev searches](./testing.md#ff-109-dev-search-acceptance)
+  passed; media acceptance blocked (FF-089).** Neither scan yielded direct
+  files. The diagnostic scan found 11 browser-local handles, seven on
+  unambiguous root players. Validate a supported source of downloadable
+  renditions before rollout. Do not relax attachment identity checks or
+  supply browser credentials to the downloader.
+
 - **December 23 — [quota safeguards](./decisions/2026-12-23-respect-search-and-media-limits.md)
   tested offline, not deployed.** An explicit zero on a successful timeline
   response stops peers. FF-089 joined transfers share the final CDN 429
@@ -369,7 +416,7 @@ the current branch.
 - **December 23 — [session-only maintenance](./decisions/2026-12-23-session-only-maintenance.md)
   deployed in `200cbadc`, inactive with X disabled.** Scheduled verification no longer
   tests the search feed. Dev operator capture reached ready on persistent
-  storage. This does not prove search access. The live sample remains gated.
+  storage. Session readiness alone does not prove search access.
 
 - **December 22 — [fleet capacity](./decisions/2026-12-22-firefox-capacity.md)
   deployed on workers only; no browser rollout.** Shared admission and memory checks now
@@ -1621,6 +1668,13 @@ video pipeline. No fixture state or reader was manually changed.
 ### FF-089 — video-CDN denials still exhaust download retries
 
 - **Status:** `confirmed`
+- **December 23 — [broadcast transfer control](./testing.md#ff-109-broadcast-transfer-control):**
+  one fresh public MP4 downloaded and passed the hard filter. No separate
+  metadata lookup ran. Neither metadata nor CDN denials are resolved generally.
+- **December 23 — [dev acceptance](./testing.md#ff-109-dev-search-acceptance):**
+  the first sampled lookup failed at metadata (403), not at the media CDN.
+  All 11 follow-up sources were browser-local handles; no worker download
+  test ran in the follow-up. Do not infer an MP4 from a blob or poster.
 - **December 19 paired check:** All three promoted controls (fixtures
   `1650318`, `1650319`, `1650323`) failed cookieless tweet resolution with
   HTTP 403. All three retained public MP4s matched the original raw MD5
@@ -1633,7 +1687,7 @@ video pipeline. No fixture state or reader was manually changed.
   resolve a 403. Measure joins net of independent fallback after rollout.
 - **Browser direct evidence (source only):** The [public rendition change](./decisions/2026-12-19-browser-public-renditions.md)
   passed the offline Firefox DOM cases, PostgreSQL round trip and workflow
-  retry/recovery tests. No live browser trial or rollout. Measure eligible
+  retry/recovery tests. No production rollout. Measure eligible
   files and actual downloads separately before enabling. Use 50–100
   authorized video candidates, unique by event and tweet ID, including
   partial results. Report direct versus metadata-only candidates, distinct

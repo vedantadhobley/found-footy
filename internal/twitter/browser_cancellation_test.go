@@ -82,6 +82,23 @@ func TestNavigateCanceledBeforePageCreation(t *testing.T) {
 	require.Zero(t, bctx.created)
 }
 
+// TestNavigateSetupFailure cannot fall back to a page with unbounded preloads.
+func TestNavigateSetupFailure(t *testing.T) {
+	page := newCancellationPage()
+	browser := &Browser{ctx: &cancellationContext{page: page}}
+	setupErr := errors.New("synthetic setup failure")
+	bound, err := browser.Navigate(t.Context(), "https://fixture.invalid/search", time.Second,
+		func(playwright.Page) error { page.observed = true; return setupErr })
+	require.ErrorIs(t, err, setupErr)
+	require.Nil(t, bound)
+	require.EqualValues(t, 1, page.closeCalls.Load())
+	select {
+	case <-page.gotoEntered:
+		t.Fatal("navigation after setup failure")
+	default:
+	}
+}
+
 // TestNavigateCancellationClosesOnlyItsPage interrupts an in-flight Goto rather than Firefox.
 func TestNavigateCancellationClosesOnlyItsPage(t *testing.T) {
 	page := newCancellationPage()
@@ -92,7 +109,7 @@ func TestNavigateCancellationClosesOnlyItsPage(t *testing.T) {
 	done := make(chan error, 1)
 	go func() {
 		result, err := browser.Navigate(ctx, "https://fixture.invalid/search", time.Minute,
-			func(playwright.Page) { page.observed = true })
+			func(playwright.Page) error { page.observed = true; return nil })
 		if result != nil {
 			done <- errors.New("canceled navigation returned a live page")
 			return
@@ -121,7 +138,7 @@ func TestNavigateCancellationStillOwnsExtraction(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	bound, err := browser.Navigate(ctx, "https://fixture.invalid/search", time.Second,
-		func(playwright.Page) { page.observed = true })
+		func(playwright.Page) error { page.observed = true; return nil })
 	require.NoError(t, err)
 	done := make(chan error, 1)
 	go func() { _, err := bound.Evaluate("synthetic extraction"); done <- err }()

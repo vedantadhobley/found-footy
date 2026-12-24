@@ -23,7 +23,7 @@ type windowHTTPBrowser struct {
 }
 
 // Navigate returns an isolated synthetic page instead of contacting X.
-func (b *windowHTTPBrowser) Navigate(_ context.Context, url string, _ time.Duration, _ func(playwright.Page)) (playwright.Page, error) {
+func (b *windowHTTPBrowser) Navigate(_ context.Context, url string, _ time.Duration, _ func(playwright.Page) error) (playwright.Page, error) {
 	b.url = url
 	return b.page, nil
 }

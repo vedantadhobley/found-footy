@@ -122,12 +122,47 @@ func quotaInteger(raw string) *int64 {
 	return &value
 }
 
+// mediaObservation retains no URLs or post identifiers. Only allowlisted
+// values can become keys in the browser diagnostic.
+type mediaObservation struct {
+	source, attachment string
+}
+
+// mediaObservation records why a permalink survived without changing the
+// decision made by the rendition validator.
+func (t extractedTweet) mediaObservation(direct bool) mediaObservation {
+	m := mediaObservation{source: "unknown", attachment: "unknown"}
+	switch t.AttachmentKind {
+	case "root", "no_video", "multiple", "context", "time", "wrapper", "foreign_status":
+		m.attachment = t.AttachmentKind
+	}
+	switch t.SourceKind {
+	case "missing", "ambiguous", "multiple", "object", "blob", "mismatch", "playlist", "cdn", "other":
+		m.source = t.SourceKind
+	}
+	if direct {
+		m.source = "direct"
+	} else if t.VideoSrc != "" && m.source != "playlist" {
+		m.source = "url_rejected"
+	}
+	return m
+}
+
 // emitTimelineAccounting keeps diagnostics when the caller disconnects. The browser summary
 // is authoritative for this snapshot; client/history copies share ScanID and must not be added again.
-func (s *Service) emitTimelineAccounting(c *timelineAccountingCollector) {
+func (s *Service) emitTimelineAccounting(c *searchEvidenceCollector, stats searchStats) {
 	if s.auditEmit != nil {
+		sources, attachments := make(map[string]int), make(map[string]int)
+		for _, m := range stats.media {
+			sources[m.source]++
+			attachments[m.attachment]++
+		}
 		s.auditEmit(string(vocabulary.ActionTwitterTimelineMeasured), map[string]any{
-			"module": vocabulary.ModuleInfraTwitter, "timeline": c.snapshot(),
+			"module": vocabulary.ModuleInfraTwitter, "timeline": c.accounting.snapshot(),
+			"media_sources": sources, "media_attachments": attachments,
+			"attachment_mp4s":  stats.attachmentMP4s,
+			"playback_blocked": c.playbackBlocked.Load(),
+			"playback_errors":  c.playbackErrors.Load(),
 		})
 	}
 }

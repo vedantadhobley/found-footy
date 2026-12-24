@@ -58,7 +58,7 @@ func (f *fakeBrowser) GetCookies() ([]Cookie, error) {
 // Navigate is unused by auth tests. Synthetic handler tests override it with
 // a Page stub; real navigation remains a separately approved browser smoke.
 func (f *fakeBrowser) Navigate(
-	_ context.Context, _ string, _ time.Duration, _ func(playwright.Page),
+	_ context.Context, _ string, _ time.Duration, _ func(playwright.Page) error,
 ) (playwright.Page, error) {
 	return nil, nil
 }

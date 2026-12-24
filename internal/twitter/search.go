@@ -28,7 +28,8 @@
 //  6. Scroll loop with four stop conditions (age / max_scrolls /
 //     feed_exhausted / consecutive_already_seen). DOM extraction via a single JS
 //     evaluate per scroll for IPC efficiency.
-//  7. BackupCookies on success — persists Twitter's rotated csrf
+//  7. Match already rendered root players to completed timeline attachments.
+//     BackupCookies on success — persists Twitter's rotated csrf
 //     tokens to the shared file. Fingerprint dedupe skips no-op writes.
 //  8. Return SearchResponse with a bounded result state, secret-free evidence,
 //     videos, and feed/extraction diagnostics.
@@ -143,6 +144,7 @@ func (s *Service) handleSearch(w http.ResponseWriter, r *http.Request) {
 	evidenceCollector := &searchEvidenceCollector{accounting: newTimelineAccounting()}
 	if s.accountPermit != "" {
 		evidenceCollector.stopped, evidenceCollector.stop = s.accountStopped, s.stopAccount
+		evidenceCollector.attachments = &timelineAttachments{}
 	}
 	var page playwright.Page
 	defer func() {
@@ -152,12 +154,13 @@ func (s *Service) handleSearch(w http.ResponseWriter, r *http.Request) {
 	}()
 	// LIFO snapshots before cleanup, without waiting for unfinished requests.
 	// Separate defers preserve page cleanup even if a diagnostic sink panics.
-	defer s.emitTimelineAccounting(evidenceCollector.accounting)
+	var stats searchStats
+	defer func() { s.emitTimelineAccounting(evidenceCollector, stats) }()
 	if s.accountStopped() {
 		writeAccountStop(w)
 		return
 	}
-	page, err := s.browser.Navigate(r.Context(), searchURL, s.pageLoadTimeout, evidenceCollector.observe)
+	page, err := s.browser.Navigate(r.Context(), searchURL, s.pageLoadTimeout, evidenceCollector.prepareSearch)
 	if err != nil {
 		s.SetState(StateDegraded, "search navigation failed")
 		evidence := evidenceCollector.networkSnapshot()
@@ -253,6 +256,9 @@ func (s *Service) handleSearch(w http.ResponseWriter, r *http.Request) {
 	// dedupe means no-op writes when nothing rotated.
 	_ = s.BackupCookies(r.Context())
 
+	// Read only completed responses, outside the driver callbacks. Recheck
+	// scan health after this local work before changing any candidate.
+	matches := evidenceCollector.matchAttachments(r.Context(), videos, stats.media)
 	evidence := evidenceCollector.snapshot(page)
 	resultState := twittercontract.ResultRendered
 	status := "success"
@@ -263,6 +269,8 @@ func (s *Service) handleSearch(w http.ResponseWriter, r *http.Request) {
 		status = "unavailable"
 		stopReason = stopUpstreamError
 		s.SetState(StateDegraded, "search scan interrupted by upstream failure")
+	} else if r.Context().Err() == nil {
+		stats.attachmentMP4s = matches.apply(videos)
 	}
 	s.RecordSearchObservation(resultState, evidence.TimelineStatus)
 

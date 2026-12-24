@@ -162,7 +162,7 @@ func (b *Browser) Navigate(
 	ctx context.Context,
 	url string,
 	timeout time.Duration,
-	beforeNavigation func(playwright.Page),
+	beforeNavigation func(playwright.Page) error,
 ) (playwright.Page, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, fmt.Errorf("twitter.Browser.Navigate: %w", err)
@@ -177,7 +177,10 @@ func (b *Browser) Navigate(
 		return nil, fmt.Errorf("twitter.Browser.Navigate: %w", err)
 	}
 	if beforeNavigation != nil {
-		beforeNavigation(page)
+		if err := beforeNavigation(page); err != nil {
+			_ = page.Close()
+			return nil, fmt.Errorf("twitter.Browser.Navigate: page setup: %w", err)
+		}
 	}
 	_, err = page.Goto(url, playwright.PageGotoOptions{
 		Timeout:   playwright.Float(float64(timeout / time.Millisecond)),

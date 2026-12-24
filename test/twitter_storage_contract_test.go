@@ -205,36 +205,35 @@ func TestTwitterComposeStorageOwnership(t *testing.T) {
 			if err := yaml.Unmarshal([]byte(readToolingFile(t, repositoryRoot(t), name)), &compose); err != nil {
 				t.Fatal(err)
 			}
-			session, profile := "~/.config/found-footy:/config", "twitter-vnc-profile:/data"
+			project := "found-footy-prod"
 			if name == "docker-compose.dev.yml" {
-				session, profile = "twitter-session:/config", "twitter-login-profile:/data"
-				if compose.Volumes["twitter-session"].Name != "found-footy-dev-twitter-session" ||
-					compose.Volumes["twitter-login-profile"].Name != "" {
-					t.Fatal("dev must use its own session and project-local raw profile")
+				project = "found-footy-dev"
+			}
+			session := compose.Volumes["twitter-session"]
+			profile, declared := compose.Volumes["twitter-login-profile"]
+			if session.Name != project+"-twitter-session" || session.External ||
+				!declared || profile.Name != "" || profile.External {
+				t.Fatal("require an environment-specific session and project-local raw profile")
+			}
+			guard := compose.Volumes["twitter-account-guard"]
+			if guard.Name != config.TwitterAccountGuardVolume || !guard.External {
+				t.Fatal("account stop must use the shared external volume")
+			}
+			for service, extra := range map[string]string{
+				"twitter":     "twitter-account-guard:/account",
+				"twitter-vnc": "twitter-login-profile:/data",
+			} {
+				mounts := compose.Services[service].Volumes
+				want := map[string]bool{"twitter-session:/config": true, extra: true}
+				if len(mounts) != len(want) {
+					t.Fatalf("%s storage = %v, want %v", service, mounts, want)
 				}
-			}
-			search := compose.Services["twitter"].Volumes
-			if name == "docker-compose.dev.yml" {
-				guard := compose.Volumes["twitter-account-guard"]
-				if guard.Name != config.TwitterAccountGuardVolume || !guard.External ||
-					len(search) != 2 || search[1] != "twitter-account-guard:/account" {
-					t.Fatal("dev static browser must mount the external account stop separately")
+				for _, mount := range mounts {
+					if !want[mount] {
+						t.Fatalf("unexpected %s storage: %s", service, mount)
+					}
+					delete(want, mount)
 				}
-				search = search[:1]
-			}
-			if len(search) != 1 || search[0] != session {
-				t.Fatalf("headless storage = %v, want only %s", search, session)
-			}
-			login := compose.Services["twitter-vnc"].Volumes
-			want := map[string]bool{profile: true, session: true}
-			if len(login) != len(want) {
-				t.Fatalf("login storage = %v, want explicit profile and cookie mounts", login)
-			}
-			for _, mount := range login {
-				if !want[mount] {
-					t.Fatalf("unexpected login storage: %s", mount)
-				}
-				delete(want, mount)
 			}
 		})
 	}

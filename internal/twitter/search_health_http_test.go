@@ -23,7 +23,7 @@ type healthHTTPBrowser struct {
 }
 
 // Navigate returns only the synthetic feed used by handler availability tests.
-func (b *healthHTTPBrowser) Navigate(context.Context, string, time.Duration, func(playwright.Page)) (playwright.Page, error) {
+func (b *healthHTTPBrowser) Navigate(context.Context, string, time.Duration, func(playwright.Page) error) (playwright.Page, error) {
 	return b.page, nil
 }
 

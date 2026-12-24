@@ -5,6 +5,7 @@ import (
 	"net/url"
 	"strings"
 	"sync"
+	"sync/atomic"
 
 	"github.com/mxschmitt/playwright-go"
 
@@ -18,13 +19,18 @@ const (
 )
 
 // searchEvidenceCollector observes login redirects and X search timeline
-// requests. It retains status and rate headers, never bodies or auth headers.
+// requests. Evidence retains status and rate headers, never bodies or auth
+// headers. Optional attachment processing is private to this page.
 type searchEvidenceCollector struct {
-	mu         sync.Mutex
-	evidence   twittercontract.SearchEvidence
-	accounting *timelineAccountingCollector
-	stopped    func() bool
-	stop       func(string)
+	mu          sync.Mutex
+	evidence    twittercontract.SearchEvidence
+	accounting  *timelineAccountingCollector
+	attachments *timelineAttachments
+	stopped     func() bool
+	stop        func(string)
+
+	playbackBlocked atomic.Uint64
+	playbackErrors  atomic.Uint64
 }
 
 func (c *searchEvidenceCollector) observe(page playwright.Page) {
@@ -61,6 +67,9 @@ func (c *searchEvidenceCollector) observe(page playwright.Page) {
 		}
 		c.mu.Lock()
 		defer c.mu.Unlock()
+		if c.attachments != nil {
+			c.attachments.observe(response, headers)
+		}
 		c.evidence.TimelineSeen = true
 		// Keep the first failure. Otherwise retain exhaustion over a stale
 		// success arriving out of order; never synthesize a 429.
@@ -77,8 +86,16 @@ func (c *searchEvidenceCollector) observe(page playwright.Page) {
 		c.evidence.RateLimitReset = boundedEvidence(headers["x-rate-limit-reset"], maxEvidenceFailureLength)
 	})
 	page.OnRequestFinished(func(request playwright.Request) {
-		if isSearchTimelineURL(request.URL()) && c.accounting != nil {
+		if !isSearchTimelineURL(request.URL()) {
+			return
+		}
+		if c.accounting != nil {
 			c.accounting.end(request, false)
+		}
+		if c.attachments != nil {
+			c.mu.Lock()
+			c.attachments.finish(request)
+			c.mu.Unlock()
 		}
 	})
 	page.OnRequestFailed(func(request playwright.Request) {

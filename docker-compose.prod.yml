@@ -5,11 +5,9 @@
 # The release command stamps and verifies one immutable source identity across
 # worker, API, static Twitter, optional VNC, and future fleet instances.
 #
-# Runs the real Go binaries (worker/api built from ./Dockerfile). The
-# #160 per-event Firefox fleet is on (FIREFOXFLEET_ENABLED=true in .env):
-# the worker provisions one twitter instance per goal via the Docker API,
-# so it mounts docker.sock and the static `twitter` service below is just
-# the fleet's image-builder + nominal fallback (single instance).
+# Fleet capability does not select a source. In Firefox mode the worker
+# provisions a browser per discovery operation. The static service owns
+# headless session maintenance; event browsers only read the snapshot.
 #
 # Opt-in service, excluded from a plain `up`:
 #   twitter-vnc — profiles: [vnc]; cookie re-auth via noVNC
@@ -30,7 +28,14 @@ volumes:
   temporal-postgres-data:
   garage-data:
   garage-meta:
-  twitter-vnc-profile:   # dedicated to the twitter-vnc container (per T/b.4)
+  # Start empty. Never import the retired host snapshot or VNC profile.
+  twitter-login-profile:
+  twitter-session:
+    name: &twitter-session found-footy-prod-twitter-session
+  # Only the credential-free account stop is shared with dev.
+  twitter-account-guard:
+    external: true
+    name: found-footy-twitter-account-guard
   # NOTE: headless twitter's Firefox profile lives in the container's
   # writable layer, NOT a shared volume — matches Python-shape ephemeral
   # profiles. Firefox refuses to run two processes against the same
@@ -176,6 +181,8 @@ services:
       IMAGE_TAG: ${IMAGE_TAG:-latest}
       FIREFOXFLEET_IMAGE: found-footy-prod-twitter:${IMAGE_TAG:-latest} # exact release image the fleet spawns
       FIREFOXFLEET_NETWORK: found-footy-prod              # prod network the fleet attaches to (code default is dev's)
+      FIREFOXFLEET_COOKIE_VOLUME: *twitter-session
+      TWITTER_SERVICE_URL: http://twitter:8888
       # Explicitly override .env's single-worker defaults. Two replicas × 16
       # processes × one thread = luv's 32-thread stack budget (FF-021).
       FFMPEG_MAX_CONCURRENT: "16"
@@ -228,7 +235,7 @@ services:
   # Static headless twitter — SINGLE instance (matches dev). In the #160
   # per-event fleet model this is the image the fleet spawns from + the
   # nominal fallback; per-event instances carry the real search load.
-  # Cookies shared with twitter-vnc via the twitter-cookies bind mount.
+  # Only this headless service may publish refreshed session snapshots.
   twitter:
     build:
       context: .
@@ -239,15 +246,15 @@ services:
     image: found-footy-prod-twitter:${IMAGE_TAG:-latest}
     container_name: found-footy-prod-twitter
     mem_limit: 8g  # host-budget ceiling; Firefox is memory-heavy
-    env_file: .env
     environment:
       IMAGE_TAG: ${IMAGE_TAG:-latest}
+      TWITTER_HEADLESS: "true"
+      TWITTER_SESSION_READ_ONLY: "false"
       # /authenticate response points operators at the VNC container.
       # These get baked into the reauth message so operators see the
       # exact command + URL to click.
       TWITTER_VNC_URL: http://found-footy-prod-twitter-vnc.luv
-      TWITTER_VNC_START_CMD: "docker compose -f docker-compose.prod.yml --profile vnc up -d twitter-vnc"
-      # Not the VNC container — leave headless-mode default (true) alone.
+      TWITTER_VNC_START_CMD: "IMAGE_TAG=${IMAGE_TAG:-latest} docker compose -f docker-compose.prod.yml --profile vnc up -d --no-deps --no-build --pull never twitter-vnc"
     # Playwright headless in Docker: Firefox sandbox needs relaxed
     # seccomp for its clone3()/unshare() user-namespace calls, plus
     # more /dev/shm than Docker's 64MB default for the renderer's
@@ -259,22 +266,22 @@ services:
       # NOTE (decisions.md 2026-07-23): headless Firefox profile lives
       # in the container's writable layer, NOT a shared volume — no
       # cross-replica SQLite locking.
-      - ~/.config/found-footy:/config  # mount the DIR, not the file — atomic cookie rename() EBUSYs on a single-file mountpoint
+      - twitter-session:/config
+      - twitter-account-guard:/account
     networks:
       - found-footy-prod
     restart: unless-stopped
 
   # Cookie re-auth container — opt-in via the `vnc` profile:
-  #   docker compose -f docker-compose.prod.yml --profile vnc up -d twitter-vnc
+  #   Use the approved release's tagged command from /authenticate.
   # Runs raw distribution Firefox with no Playwright or WebDriver. A focused
   # capture service reads Firefox's cookies.sqlite after Firefox closes,
   # requires a non-expired auth_token, and atomically publishes the shared JSON
   # snapshot. Operator opens noVNC at found-footy-prod-twitter-vnc.luv, logs in,
   # and closes Firefox; the headless fleet reloads the resulting file by mtime.
   #
-  # Shares the same cookie file with headless; separate profile
-  # volume (twitter-vnc-profile) so the visible-display Firefox's
-  # profile state doesn't collide with headless SQLite writes.
+  # A separate project-scoped profile preserves operator login state.
+  # The capture service publishes snapshots, never account permission.
   twitter-vnc:
     build:
       context: .
@@ -286,15 +293,14 @@ services:
     container_name: found-footy-prod-twitter-vnc
     mem_limit: 8g  # host-budget ceiling (see twitter note); same Firefox shape + VNC stack
     profiles: [vnc]
-    env_file: .env
     environment:
       IMAGE_TAG: ${IMAGE_TAG:-latest}
     security_opt:
       - seccomp:unconfined
     shm_size: 1gb
     volumes:
-      - twitter-vnc-profile:/data
-      - ~/.config/found-footy:/config  # mount the DIR, not the file — atomic cookie rename() EBUSYs on a single-file mountpoint
+      - twitter-login-profile:/data
+      - twitter-session:/config
     networks:
       - found-footy-prod
       - proxy                        # Caddy fronts noVNC:6080

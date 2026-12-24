@@ -25,11 +25,37 @@ it contains no Playwright or search endpoint.
 This is a retained browser path, not the selected production source.
 Manual search success does not prove automated search or media delivery.
 In source, the browser can retain [explicit public MP4s](./decisions/2026-12-19-browser-public-renditions.md)
-on a single root video. It does not fetch the video. The worker's separate
+on a single root video. Guarded searches can also [match the rendered post
+to a public file in the same search response](./decisions/2026-12-23-firefox-root-attachments.md).
+This adds local driver reads, not new upstream queries. The worker's separate
 metadata lookup still applies to other results and can return
 `metadata_forbidden` even when a tweet is visible. Live coverage is unknown.
 
 ## Browser readiness review
+
+Neither [initial December 23 dev scan](./testing.md#ff-109-dev-search-acceptance)
+returned an approved direct file. The first sampled anonymous metadata
+lookup failed before media transfer. The second scan's [browser audit](./observability.md)
+showed only browser-local handles, including on unambiguous root videos.
+The counters do not alter search responses, fallback or download rules.
+
+A [separate disposable Firefox check](./testing.md#ff-109-firefox-attachment-check)
+found five eligible MP4 URL shapes in post attachments already delivered
+with the search, despite ten browser-local players. The local implementation
+keeps DOM membership authoritative. No response parsing was added to passive timeline
+accounting. A [fresh worker handoff](./testing.md#ff-109-cookieless-worker-handoff)
+reached the aspect filter, but neither portrait candidate qualified for
+transfer. A subsequent [broadcast transfer control](./testing.md#ff-109-broadcast-transfer-control)
+confirmed one cookieless 1080p transfer and worker hard-filter pass. This
+does not establish live-event coverage or change the production selector.
+
+After the [dev OOM](./testing.md#ff-109-integrated-dev-acceptance),
+guarded search now [declines player downloads](./decisions/2026-12-23-firefox-search-playback.md)
+before navigation. The page route aborts GETs to `https://video.twimg.com`
+with MP4, M4S, TS, WebM, M4A or AAC path suffixes. It leaves playlists,
+images, session verification and the separate worker transfer alone.
+Setup failure returns a navigation error. The [dev control](./testing.md#ff-109-playback-suppression-acceptance)
+passed at the original 2 GiB cap. Not deployed.
 
 December 21, source review only. Manual noVNC login showed fresh posts.
 The disposable login image did not decode a synthetic H.264 MP4. The separate
@@ -77,18 +103,18 @@ Track the remaining isolation and stop controls in
   Firefox ESR + Xvfb/noVNC and `cmd/twitter-auth`. Firefox owns the persistent
   environment-specific profile; the Go companion reads `cookies.sqlite` and
   publishes a browser-neutral snapshot. It never searches X.
-- The intended account is shared, not the browser sessions. Each environment
-  shares a directory at `/config` internally. Dev mounts
-  `found-footy-dev-twitter-session` and uses a fresh raw login profile.
-  Production retains the legacy host bind. Dev browser services no longer
-  load the application environment file. See the
-  [isolation decision](./decisions/2026-12-19-isolate-dev-browser-sessions.md).
+- The intended account is shared, not the browser sessions. Compose mounts
+  `found-footy-dev-twitter-session` or `found-footy-prod-twitter-session`
+  at `/config`, with an independent raw login profile per project. Neither
+  browser service loads the application environment file. The
+  [production change](./decisions/2026-12-24-production-browser-storage.md)
+  is not deployed; the stopped legacy container retains its original mounts.
 
 **FF-090 (deployed 2026-09-09 as `a7c9f53`):** Fleet release requests anonymous
 volume removal for containers created from older images. This does not remove
-cookie bind mounts or named VNC profiles. The deployed headless image declares
-no volumes, and static Twitter has only the `/config` bind. The next natural
-event browser still needs lifecycle verification. Previously detached volumes
+cookie bind mounts or named VNC profiles. At that release the headless image
+declared no volumes, and static Twitter had only the `/config` bind. Verify
+mounts again on the next natural event browser. Previously detached volumes
 require separate, ownership-verified cleanup. See the
 [storage decision](./decisions/2026-09-09-search-profiles-follow-container-removal.md).
 
@@ -173,7 +199,9 @@ age_minutes}`. The three feed counters distinguish no rendered feed from a
 rendered feed with no hydrated video evidence. The original `tweet_url`
 is the identity. The `video_page_url` holds the canonical tweet page or
 an allowlisted direct MP4. A later viewport in the same scan may supply a
-missing rendition and its duration without yielding a duplicate. The Go client
+missing rendition and its duration without yielding a duplicate. At scan
+completion, matching root attachments can only fill unresolved eligible
+players. An interrupted scan keeps the original rendered prefix. The Go client
 (`internal/infra/twitter/client.go`) exposes `Search` and the static-service
 `Verify` operation.
 

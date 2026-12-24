@@ -35,10 +35,8 @@ var (
 // surface.
 var idleCPUFirefoxPrefs = map[string]any{
 	// ── Idle-CPU savings ────────────────────────────────────
-	// Video autoplay — 5 = "blocked by default". Combined with the
-	// filter:videos search results (which contain video elements),
-	// this stops thousands of tweet videos from autoplaying in the
-	// background feed and burning CPU on hidden pages.
+	// Blocking autoplay does not prevent paused players from preloading
+	// frames. Guarded searches also decline CDN playback files per page.
 	"media.autoplay.default": 5,
 	// GIF animation — completely disabled. Static frame only. Tweet
 	// feeds have many GIFs; each one is a background CPU drain.
@@ -101,7 +99,7 @@ var idleCPUFirefoxPrefs = map[string]any{
 	// pages: it gains little from a large cache, so capping costs ~nothing.
 	"browser.cache.memory.capacity":       51200,  // network memory cache: 50 MB (KB)
 	"image.mem.surface_cache.max_size_kb": 102400, // decoded-image cache: 100 MB
-	"media.cache_size":                    32768,  // media cache: 32 MB (autoplay is blocked, so tiny)
+	"media.cache_size":                    32768,  // media cache: 32 MB, not a decoder memory limit
 	// bfcache keeps whole rendered pages in memory for back/forward. We
 	// open→scrape→close each search page and never navigate back, so this
 	// is pure retained-page bloat. Disable it.

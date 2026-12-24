@@ -17,6 +17,8 @@ type extractedTweet struct {
 	IsPromoted      bool    `json:"is_promoted"`
 	HasVideo        bool    `json:"has_video"`
 	VideoSrc        string  `json:"video_src"` // untrusted; never persist directly
+	SourceKind      string  `json:"source_kind"`
+	AttachmentKind  string  `json:"attachment_kind"`
 	DurationSeconds float64 `json:"duration_seconds"`
 	AgeMinutes      float64 `json:"-"` // computed in Go, not JSON
 }

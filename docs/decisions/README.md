@@ -14,6 +14,12 @@ its historical heading anchors valid.
 
 New decisions after the frozen archive:
 
+- [Isolate production browser storage](./2026-12-24-production-browser-storage.md)
+  — keep the account stop shared without sharing login profiles or credentials.
+- [Decline playback bytes on guarded search pages](./2026-12-23-firefox-search-playback.md)
+  — avoid paused-player memory pressure while preserving the independent worker download.
+- [Match rendered Firefox posts to public attachments](./2026-12-23-firefox-root-attachments.md)
+  — enrich existing root players from completed search responses without another request.
 - [Respect search and media limits](./2026-12-23-respect-search-and-media-limits.md)
   — stop on explicit search exhaustion and avoid multiplying a shared CDN retry budget.
 - [Recover a missed regulation whistle](./2026-12-23-archive-final-recovery.md)

@@ -25,9 +25,11 @@ type interruptedBrowser struct {
 }
 
 // Navigate installs the real listeners before a successful synthetic first page.
-func (b *interruptedBrowser) Navigate(_ context.Context, url string, _ time.Duration, observe func(playwright.Page)) (playwright.Page, error) {
+func (b *interruptedBrowser) Navigate(_ context.Context, url string, _ time.Duration, observe func(playwright.Page) error) (playwright.Page, error) {
 	b.url = url
-	observe(b.page)
+	if err := observe(b.page); err != nil {
+		return nil, err
+	}
 	b.page.respond(http.StatusOK)
 	return b.page, nil
 }
@@ -44,7 +46,11 @@ type interruptedPage struct {
 	scrollError      bool
 	closed           bool
 	bodyText         string
+	routeErr         error
 }
+
+// Route models page setup without issuing media requests.
+func (p *interruptedPage) Route(any, func(playwright.Route), ...int) error { return p.routeErr }
 
 // Close records per-search cleanup, never shared browser cleanup.
 func (p *interruptedPage) Close(...playwright.PageCloseOptions) error { p.closed = true; return nil }

@@ -184,7 +184,7 @@ func TestProductionComposePropagatesReleaseIdentity(t *testing.T) {
 	}
 
 	twitter := compose.Services["twitter"]
-	const wantReauthCommand = "docker compose -f docker-compose.prod.yml --profile vnc up -d twitter-vnc"
+	const wantReauthCommand = "IMAGE_TAG=" + imageTag + " docker compose -f docker-compose.prod.yml --profile vnc up -d --no-deps --no-build --pull never twitter-vnc"
 	if got := twitter.Environment["TWITTER_VNC_START_CMD"]; got != wantReauthCommand {
 		t.Errorf("twitter TWITTER_VNC_START_CMD = %q, want %q", got, wantReauthCommand)
 	}

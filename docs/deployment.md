@@ -332,8 +332,8 @@ not trigger the restart policy. Compose-managed headless Twitter retains
 
 FF-090 makes the headless profile writable-layer data: restart keeps it;
 removing/recreating the container clears it. The headless image must declare
-no implicit volumes. Cookie-directory binds and the VNC named profile remain
-persistent. Before rollout, run
+no implicit volumes. Named session and operator profile volumes persist
+across container removal. Before rollout, run
 `bash scripts/smoke_twitter_storage.sh <built-headless-image>` against the
 candidate image. It uses isolated synthetic sentinels, not real authentication.
 The metadata guard treats omitted/null/empty image-volume maps as zero; declared
@@ -381,56 +381,64 @@ only after the browser closes. Check [session evidence](./operations.md#twitter-
 before removing the terminal with `make twitter-vnc-down`. A new container
 requires a new tunnel.
 
-The production `/authenticate` response advertises the explicit repository
-command `docker compose -f docker-compose.prod.yml --profile vnc up -d
-twitter-vnc`. A bare `docker compose` command is invalid here because the
-repository deliberately has no default Compose file (FF-018).
+The production static service advertises a tagged login command through
+`/authenticate`. Before an approved login, verify that `IMAGE_TAG` is the
+reviewed full release SHA and the corresponding login image exists locally.
+Reject `latest` or an untagged command. Use `docker-compose.prod.yml` with
+`--profile vnc up -d --no-deps --no-build --pull never twitter-vnc` (FF-018).
 
 ### Browser account stop
 
-**Local FF-109 code only.** The [shared stop](./decisions/2026-12-22-browser-account-stop.md)
+**Dev tested; not enabled on production workers.** The [shared stop](./decisions/2026-12-22-browser-account-stop.md)
 uses external volume `found-footy-twitter-account-guard` at `/account` on
-the same Docker daemon. Dev Compose requires the volume to exist. An empty
+the same Docker daemon. Both Compose files require the volume to exist. An empty
 volume denies all headless access. The binary checks `/account/browser.permit`
-and cannot grant permission. Raw login does not mount it. No volume or permit
-has been provisioned by this change.
+and cannot grant permission. Raw login does not mount it. The external volume
+and initial permit were provisioned for the [December 23 dev test](./testing.md#ff-109-dev-search-acceptance).
+Verify current state before use; a previous test never authorizes another run.
 
-Do not enable browsers with mixed versions. The production static service
-still lacks the mount and explicit writer configuration; those require a
-separately approved Compose change. Before any authorized rollout verify all
+**December 24: production Compose updated, not deployed.** The stopped
+legacy static container lacks the shared mount and explicit writer role.
+Do not restart it. Stage matching images with X disabled under separate
+approval. Do not enable browsers with mixed versions. Verify all
 headless images, workers and capture writers together. Verify the static
 browser is the only headless writer (`TWITTER_SESSION_READ_ONLY=false`),
 event sessions mount `/config:ro`, and dev and prod do not share sessions.
 Old writable event browsers must drain; they cannot be reused. A missing
 permit or HTTP 423 is a stop, not a reason to replace the account or browser.
 
-**Cookie storage.** Dev uses the named volume `found-footy-dev-twitter-session`
-at `/config` and a fresh project-local `twitter-login-profile` for raw Firefox.
-The worker receives the volume name through `FIREFOXFLEET_COOKIE_VOLUME` from
-the same Compose declaration. Do not put it in a shared environment file.
-Use newly created dev containers, not restarted legacy containers. Dev volume
-deletion can destroy this login. See the [isolation decision](./decisions/2026-12-19-isolate-dev-browser-sessions.md).
+**FF-109 preflight, December 23 Eastern.** After the [dev browser OOM](./testing.md#ff-109-integrated-dev-acceptance),
+the [guarded dev control](./testing.md#ff-109-playback-suppression-acceptance)
+passed at the fleet's 2 GiB event limit. This is not a production release. Neither
+worker overrides the 2 GiB or 16-instance defaults. The static service's
+8 GiB cap does not apply to per-event browsers.
+Both workers ran `7b3c8af5` with ESPN enabled, X disabled
+and fleet image `942f2a21`; static Twitter was stopped at `39e94571`.
+Do not start that old service or reuse a retired session. Before source
+enablement, verify isolated production login storage and an approved
+session, review the guard/writer Compose changes separately, and stage
+matching worker, fleet and static browser images with X still disabled.
+Check the effective fleet tag on both replicas, not only the Compose default.
+Check `/status` for account stop and writer/reader roles, not only build
+identity. Recheck running discoveries and browser ownership immediately
+before each transition. Activation is a separate approval.
 
-Production retains its host file at `FIREFOXFLEET_COOKIE_HOST_PATH`
-(default `~/.config/found-footy/twitter_cookies.json`), bind-mounted into `twitter`,
-`twitter-vnc`, and the per-event fleet containers. Three requirements — get any
-wrong and cookie write-back or VNC capture fails to persist. Search-service
-failures surface in `/status`; the raw capture service reports `degraded`:
+**Cookie storage.** Compose declares `found-footy-dev-twitter-session` and
+`found-footy-prod-twitter-session` separately. Each worker receives its own
+volume name through `FIREFOXFLEET_COOKIE_VOLUME` from the same declaration.
+Only raw login mounts the project-local `twitter-login-profile` at `/data`.
+Neither browser service loads the application environment file.
 
-1. **Mount the parent DIR, not the file:** `~/.config/found-footy:/config`. `rename(2)`
-   onto a single-file bind mountpoint returns EBUSY, and the backup writes atomically
-   (temp + rename).
-2. **The directory must permit the cookie writer to create and replace files.**
-   Inspect numeric ownership and access on the actual bind mount; a writable
-   directory alone does not make its existing private snapshots readable.
-3. **Both browser images must use the same numeric credential owner.** The
-   November 21 local fix pins UID/GID `1001` in raw login and checks Playwright's
-   identity at build time. Snapshots stay `0600`; do not widen their permissions.
-   The corrected production login terminal is deployed; the headless build
-   assertion awaits its next image release. Existing UID-1000 raw profiles need
-   separately approved migration or replacement before reuse; neither a build
-   nor startup migrates mounted data. See the
-   [credential-owner decision](./decisions/2026-11-21-twitter-cookie-writers-share-numeric-owner.md).
+Mount the whole session directory at `/config` for atomic replacement, not
+a single file. Both writers need directory write access and the same
+[numeric owner](./decisions/2026-11-21-twitter-cookie-writers-share-numeric-owner.md)
+(`1001:1001`). Keep snapshots private (`0600`). Check capture and static
+`/status` separately; a mounted volume does not prove a usable login.
+
+For the [first production rollout](./decisions/2026-12-24-production-browser-storage.md),
+verify fresh storage before login. Do not copy the dev session or reuse
+`~/.config/found-footy` or `found-footy-prod_twitter-vnc-profile`. Changing
+Compose neither migrates nor deletes them. A fresh login requires approval.
 
 Cross-project external networks that must exist before either stack
 comes up (created once at workspace bootstrap):

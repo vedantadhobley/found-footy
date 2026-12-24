@@ -13,8 +13,10 @@ import (
 )
 
 type searchStats struct {
-	tweetsParsed int
-	videoTweets  int
+	tweetsParsed   int
+	videoTweets    int
+	media          []mediaObservation // indexed by returned video, not viewport
+	attachmentMP4s int
 }
 
 // scrollAndExtract preserves the rendered prefix but stops paginating after an observed failure.
@@ -58,7 +60,11 @@ func (s *Service) scrollAndExtract(
 			}
 			if _, dup := processed[tid]; dup {
 				if idx, ok := waiting[tid]; ok && !t.IsPromoted && videos[idx].TweetURL == t.TweetURL {
-					if _, _, _, valid := discovery.TwitterRendition(t.TweetURL, t.VideoSrc); valid {
+					_, _, _, valid := discovery.TwitterRendition(t.TweetURL, t.VideoSrc)
+					if t.HasVideo || valid {
+						stats.media[idx] = t.mediaObservation(valid)
+					}
+					if valid {
 						videos[idx].VideoPageURL = t.VideoSrc
 						videos[idx].DurationSeconds = t.DurationSeconds
 						delete(waiting, tid)
@@ -105,7 +111,9 @@ func (s *Service) scrollAndExtract(
 			consecutiveSeen = 0 // any surviving tweet resets
 
 			videoPage := discovery.BrowserVideoPage(t.TweetURL, t.VideoSrc)
-			if videoPage != t.VideoSrc || t.VideoSrc == "" {
+			direct := videoPage == t.VideoSrc && t.VideoSrc != ""
+			stats.media = append(stats.media, t.mediaObservation(direct))
+			if !direct {
 				waiting[tid] = len(videos)
 			}
 			videos = append(videos, VideoRef{
@@ -185,23 +193,41 @@ func waitForScroll(ctx context.Context, delay time.Duration) error {
 const extractTweetsJS = `() => {
 	// Trust only one explicit root attachment. Never infer a file from a
 	// poster, a nested post, an opaque player handle or another request.
+	function attachment(article, status, time, video) {
+		if (article.parentElement?.closest("article") ||
+			article.querySelector("article, [data-testid='quoteTweet'], [data-testid='card.wrapper'], [data-testid='socialContext']")) return "context";
+		if (article.querySelectorAll("time[datetime]").length !== 1 ||
+			time?.closest("a")?.href !== status.href) return "time";
+		if (video.closest("[role='link']") || video.closest("a:not([href*='/status/'])")) return "wrapper";
+		for (const link of article.querySelectorAll("a[href*='/status/']")) {
+			if (link.href !== status.href && !link.href.startsWith(status.href + "/")) return "foreign_status";
+		}
+		return "root";
+	}
+	// Source visibility and ownership are independent. Report only categories
+	// for ambiguous players, never their URLs.
 	function rootSource(article, status, time) {
 		const videos = article.querySelectorAll("video");
-		if (videos.length !== 1 || article.parentElement?.closest("article") ||
-			article.querySelector("article, [data-testid='quoteTweet'], [data-testid='card.wrapper'], [data-testid='socialContext']") ||
-			article.querySelectorAll("time[datetime]").length !== 1 ||
-			time?.closest("a")?.href !== status.href) return "";
+		if (videos.length === 0) return {attachment_kind:"no_video", source_kind:"missing"};
+		if (videos.length > 1) return {attachment_kind:"multiple", source_kind:"ambiguous"};
 		const video = videos[0];
-		if (video.closest("[role='link']") || video.closest("a:not([href*='/status/'])")) return "";
-		for (const link of article.querySelectorAll("a[href*='/status/']")) {
-			if (link.href !== status.href && !link.href.startsWith(status.href + "/")) return "";
-		}
+		const owner = attachment(article, status, time, video);
 		const children = video.querySelectorAll("source[src]");
 		const src = video.getAttribute("src");
-		if ((src && children.length) || children.length > 1) return "";
+		if ((src && children.length) || children.length > 1) return {attachment_kind:owner, source_kind:"multiple"};
 		const raw = src || children[0]?.getAttribute("src") || "";
-		if (video.currentSrc && video.currentSrc !== raw) return "";
-		return raw.length <= 256 && raw.startsWith("https://video.twimg.com/") ? raw : "";
+		const current = video.currentSrc;
+		const visible = raw || current;
+		const cdn = raw.length <= 256 && raw.startsWith("https://video.twimg.com/");
+		const mismatch = current && current !== raw;
+		let kind = "other";
+		if (!visible) kind = video.srcObject ? "object" : "missing";
+		else if (visible.startsWith("blob:")) kind = "blob";
+		else if (mismatch) kind = "mismatch";
+		else if (/\.(m3u8|mpd)([?#]|$)/i.test(visible)) kind = "playlist";
+		else if (cdn) kind = "cdn";
+		return {attachment_kind:owner, source_kind:kind,
+			video_src:owner === "root" && cdn && !mismatch ? raw : ""};
 	}
 	const out = [];
 	const nodes = document.querySelectorAll("article[data-testid='tweet']");
@@ -262,7 +288,7 @@ const extractTweetsJS = `() => {
 			datetime: datetime,
 			is_promoted: isPromoted,
 			has_video: hasVideo,
-			video_src: hasVideo ? rootSource(n, statusLink, timeEl) : "",
+			...(hasVideo ? rootSource(n, statusLink, timeEl) : {}),
 			duration_seconds: durationSeconds,
 		});
 	}

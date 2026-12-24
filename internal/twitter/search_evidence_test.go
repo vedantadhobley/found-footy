@@ -153,8 +153,10 @@ type rawQueryInterruptedBrowser struct {
 }
 
 // Navigate starts a successful new-operation scan without authenticating or contacting X.
-func (b *rawQueryInterruptedBrowser) Navigate(_ context.Context, _ string, _ time.Duration, observe func(playwright.Page)) (playwright.Page, error) {
-	observe(b.page)
+func (b *rawQueryInterruptedBrowser) Navigate(_ context.Context, _ string, _ time.Duration, observe func(playwright.Page) error) (playwright.Page, error) {
+	if err := observe(b.page); err != nil {
+		return nil, err
+	}
 	b.page.respondRawQuery(http.StatusOK)
 	return b.page, nil
 }

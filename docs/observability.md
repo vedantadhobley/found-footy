@@ -186,6 +186,23 @@ browser and returned snapshots may differ in observation time; join by
 Prometheus counter claims these observations are proven upstream quota debits.
 See the [accounting decision](./decisions/2026-10-16-twitter-admission-starts-with-passive-accounting.md).
 
+The local browser audit also emits `media_sources` and `media_attachments`.
+Each histogram counts the extracted candidates once, not viewport sightings.
+Use the last eligible player observation for the same permalink until the
+first approved direct file. `blob` is a browser-local handle; `cdn` is an
+unverified CDN hint withheld by attachment checks; `url_rejected` failed
+rendition validation; `direct` is an approved URL, not a download. A
+`root` attachment alone says nothing about the source. The two histograms
+are independent, never additive. Unknown page values collapse to `unknown`.
+No post IDs, URLs or per-post records enter these diagnostic fields.
+`attachment_mp4s` counts candidates upgraded from the completed search
+response after the DOM measurements. It is a subset of the client's final
+`direct_mp4s`, not an additional candidate or a confirmed download.
+`playback_blocked` and `playback_errors` count acknowledged local aborts
+and failed abort calls on the guarded search page at summary time. They
+count requests, not distinct files, saved bytes, provider denials or quota
+debits. They are not added to timeline counts or the worker response.
+
 The [X search adapters](./twitter-api.md) retain the metric families
 `found_footy_twitterapi_calls_total{provider,outcome}` and
 `found_footy_twitterapi_call_duration_seconds{provider}`. The provider label

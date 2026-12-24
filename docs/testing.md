@@ -501,6 +501,257 @@ profile, recreation clears it, and cookie binds plus named login storage
 survive. The isolated, capped test containers have no network or real browser;
 this is storage validation, not an authenticated search smoke test.
 
+### FF-109 dev search acceptance
+
+December 23, 2026, local image `bf517c41`. Storage smoke and isolated
+static and event startup checks passed. With no permit, both roles refused
+verification and search (423). Only the static role could write the session.
+
+One authorized, read-only dev Latest scan for Mbappé / Real Madrid used
+the ordinary video filter and a one-hour local floor, not a live event.
+It took 7.37 seconds, reached the ten-scroll cap, parsed 13 posts and
+returned nine distinct video IDs, eight with durations. One observed
+timeline response returned 200 with 49 of 50 remaining. This is not proof
+of coverage to the floor or capacity under concurrent load.
+
+All nine candidates retained only a permalink. The standard anonymous
+`TestLive_ResolveDownload` on one 15.5-second candidate returned metadata
+403. No media bytes, OCR, placement or replay. The scan cannot distinguish
+missing direct sources from attachments rejected by the parser. The other
+eight were not tested. The disposable browser was removed; production
+remained ESPN-only.
+
+December 23 follow-up, local diagnostic build `ff089-diag-ac60f33b5e99`.
+All 15 isolated Firefox DOM cases passed, including ambiguous attachments,
+browser-local players and denied URL shapes. Separate tests cover late
+hydration, repeated observations and untrusted audit keys.
+
+One additional read-only dev scan with the same query and relative floor
+finished in 7.93 seconds at ten scrolls. One observed timeline response
+returned 200 with 49 of 50 remaining. Of 15 parsed posts, 11 distinct
+video posts had durations. **All 11 exposed blob handles and none exposed
+a direct MP4.** Seven passed root attachment checks, three referenced
+another status and one failed the time-link check. Relaxing ownership checks
+would not yield a file in this sample. No retry, separate metadata or file
+probe, OCR or production change. This does not explain the first scan's
+individual posts or establish a general metadata failure rate.
+
+### FF-109 Firefox attachment check
+
+December 23, 23:20 UTC. A disposable dev build inspected the post metadata
+Firefox already received during one ordinary search. It did not replay any
+request or modify the production browser, accounting contract or downloader.
+Synthetic controls rejected mismatched IDs, nested media and signed URLs.
+The saved session was read-only. Only aggregate counts were retained.
+
+One successful timeline response (49 of 50 remaining), ten scrolls, 7.80 s:
+
+- 14 parsed posts, ten video candidates, all with browser-local handles.
+- Seven unambiguous root players matched seven top-level timeline entries by
+  post ID. Three other players failed the existing attachment checks.
+- Two of the seven failed media type or ownership checks. The other five
+  had one video, a duration and an MP4 accepted by the existing URL validator.
+  None of the five highest-bitrate approved variants indicated width ≥1280.
+  No aspect, short-edge, frame-rate or content acceptance is implied.
+- Ordinary playback had playlist and fragment traffic. No observed playback
+  request matched the approved direct-file pattern. Do not pair files by
+  playback request order.
+
+This is feasibility evidence, not a shipped extractor. No independent
+metadata request, worker download, OCR, or placement ran in this check.
+Keep production off until
+the separate [media acceptance criteria](./todo.md#ff-089--video-cdn-denials-still-exhaust-download-retries)
+are met.
+
+### FF-109 cookieless worker handoff
+
+December 23, separate disposable dev run. The prior attachment check had
+retained no URLs, so this used one fresh search with the same terms and
+one-hour floor. Only exact root matches with one video, no conflicting
+owner or duplicate entry, and a validated MP4 were eligible. A private
+pipe carried post ID, public rendition and duration to a separate worker
+test container with no browser session. It revalidated each reference
+and ran the normal duration and aspect prefilter before any transfer.
+The isolated worker's synthetic 1280×720, 30 fps, six-second control
+passed the real metadata probe and hard filter.
+
+The search took 7.70 seconds, stopped at ten scrolls and used one observed
+timeline response (200, 49 of 50 remaining). Of 13 posts, nine were video
+candidates. Four lacked a video element, two referenced other statuses
+and three had root players. Two of the three had eligible MP4 URL shapes.
+Both were portrait (720×1280 and 576×1024). The worker rejected both
+before transfer. **Zero CDN requests, not two CDN failures.** No retries,
+OCR, uploads or production changes.
+
+### FF-109 broadcast transfer control
+
+December 23, separate dev run with the same disposable build and unchanged
+worker filters. One Latest video search targeted goal and highlight terms
+from league and broadcaster accounts, with a seven-day local floor. It
+stopped at ten scrolls in 8.19 seconds. One observed timeline response
+returned 200 with 48 of 50 remaining. This was a transfer control, not a
+measurement of live-event search coverage.
+
+- Of 15 video posts, one had multiple players. The other 14 had browser-local
+  handles and matched one root attachment each with an approved MP4 URL.
+- The worker rejected nine for aspect ratio and four for duration before
+  transfer. Only one qualified under the three-file cap.
+- The cookieless worker downloaded 20,381,277 bytes. The probe measured
+  1920×1080, 41.750 seconds, 30.018 fps and 3,905,394 bit/s. The hard
+  filter passed. The URL dimensions matched, and the declared duration
+  differed by one millisecond.
+
+No separate tweet lookup, retry, browser credentials in the worker,
+OCR, upload or production change. The test containers and temporary media
+were removed. One successful download does not establish reliability,
+visual quality, event relevance or production readiness.
+
+### FF-109 integrated attachment regressions
+
+The [guarded search implementation](./decisions/2026-12-23-firefox-root-attachments.md)
+was tested offline, separately from the disposable live experiments above.
+The handler tests exercise exact root matching, competing bitrates, missing
+duration, duplicate IDs across pages, quoted and foreign media, signed files,
+main-frame scope, unsupported bodies, cancellation, late denials and shared
+quota exhaustion. They verify that response-only posts never become candidates
+and that discarded payload values do not enter audit or HTTP results.
+
+In the network-isolated Firefox test image, set
+`FF089_DISPOSABLE_BROWSER=1` and run `TestFirefoxPublicRenditionDOM`
+without `-short`, a real profile or session. The completed timeline subtest
+fulfills a synthetic request locally and checks the real driver's finished
+response and body handling. Other network requests are aborted. No live
+provider, production workflow or media transfer is part of these regressions.
+
+### FF-109 integrated dev acceptance
+
+December 23 Eastern (December 24 UTC). The first integrated dev run used
+the regular search binary built from local source (`ff109-dev-e41096d52e5f`,
+a source digest, not a release commit). One broadcast control search was
+dispatched. The local HTTP harness reported `TypeError` without a stage,
+status or timeline summary. The cookieless worker exited with no payload
+and made no transfer. This is **inconclusive**, not zero returned clips, an
+established X refusal, or an observed CDN failure. The guard file was not
+truncated. The disposable containers retained no diagnostic logs.
+
+A network-disabled fixture then exercised the full browser HTTP path with
+synthetic session state, 15 rendered players and one locally fulfilled
+timeline response. All 15 became distinct direct files. This does not
+supersede the failed live check.
+
+**Stage-instrumented retry, December 24 at 01:32:59 UTC.** One authorized
+repeat on the same source digest and query. Docker emitted `oom` for the
+2 GiB search container. The service exited with code 1; the local HTTP
+client saw `UND_ERR_SOCKET` during dispatch, before receiving response
+headers. The worker exited 8 without a payload. No file transfer, OCR,
+placement or automatic retry. The shared guard remained untruncated.
+
+**Kernel follow-up.** At 01:32:59 UTC the kernel killed Firefox and a
+web-content process. The cgroup charged about 1,570 MiB anonymous and
+444 MiB shared memory. Firefox and the largest content process alone
+held 657 and 518 MiB anonymous RSS; the Go service held 23 MiB. The
+decoder process also mapped substantial shared memory. Do not sum shared
+mappings across processes. A separate 2 GiB OOM at 01:15:39 UTC also
+killed Firefox alongside the same service process names, consistent with
+the first failure but not tied to its discarded container by ID.
+
+### FF-109 offline browser memory profile
+
+December 23 Eastern. Fresh network-disabled containers, 2 GiB memory,
+1 GiB shared-memory mount, four CPUs, no swap or session. A disposable
+Go test overlay used the event browser preferences, Playwright Firefox
+1532, real listeners, DOM extraction and optional attachment join. Only
+the fixture's loopback timeline was added to the URL recognizer. Eight
+1 MiB JSON pages (padded to stress the full scan budget) supplied 15
+distinct root posts. The local server offered seven fragments per player
+of a synthetic seven-second 1080p30 VP8 clip, about 50 MiB total. No
+playback clock advanced. One run per cell; peaks are cgroup memory.peak,
+not steady-state estimates or a replay of the live page.
+
+| Workload | No attachment join | With join |
+|---|---:|---:|
+| No video requests | 496 MiB | 548 MiB |
+| Fetch and discard 105 fragments | 690 MiB | 687 MiB |
+| Attach blobs to 15 paused players | 1,449 MiB | 1,447 MiB |
+
+In the blob run with the join, peak sampled anonymous proportional memory
+was 35 MiB Go (including the fixture server), 127 MiB driver and 632 MiB
+Firefox tree. Shared memory peaked at 644 MiB versus 1 MiB for fetch-only.
+The 1,439 MiB pre-join peak already included player load. Closing the page
+reduced current usage to 552 MiB after 600 ms. No offline OOM occurred.
+
+Firefox preload preference changes did not help. Setting HTML preload to
+none reduced blob peak to 787 MiB but still loaded all 15 MediaSource
+players (1,403 MiB). With identical Playwright routing and the join enabled,
+continuing the 105 local MediaSource fragment requests peaked at 1,444 MiB;
+declining them transferred zero video bytes and peaked at 553 MiB. Both
+matched all 15 files. The fixture deliberately retained the player elements
+after a failed fetch. This does **not** establish real-page membership,
+retry behavior, or that video data alone caused the live OOM.
+
+### FF-109 playback suppression acceptance
+
+December 23 Eastern, local source label `ff109-dev-21273c962396`, not a
+release. Tests cover exact host and path scope, setup errors before
+navigation and a real offline Firefox page declining synthetic MP4 and
+M4S fetches while still matching a completed timeline attachment. The
+browser, command and admission probe packages passed short race tests.
+
+One live dev broadcast control used a seven-day local floor, 2 GiB memory,
+1 GiB shared-memory mount, read-only dev session and the shared account
+guard. One HTTP 200 timeline, 49 remaining, ten scrolls in 7.97 s. Firefox
+rendered 14 posts; all ten candidates had root blob handles and got ten
+distinct direct files. The page declined 88 playback requests with zero
+abort errors. Peak container usage was 1,095 MiB, no OOM. No account stop.
+
+The isolated cookieless worker rejected five files for aspect and three
+for duration before transfer. Both remaining files downloaded (61,886,116
+bytes combined) and passed the metadata probe and hard filters. No search
+retry, transfer retry, OCR, storage, publication or production change.
+These are not the same posts as earlier runs. Counts do not establish
+per-file player retries, recall on live goals or safety across long sessions.
+
+### FF-109 repeated browser checks
+
+December 24, same local source label as the [playback control](#ff-109-playback-suppression-acceptance).
+The unit under test is one persistent Firefox context, not one container
+per search. Each request must close its own page. The 2 GiB container limit
+includes the driver and test harness, not just the browser process.
+
+**Offline:** a disposable Go test overlay used the guarded HTTP handler,
+synthetic session, real Playwright Firefox and locally fulfilled responses
+with external networking disabled. All 15 scans closed back to the original
+page count. Each scan matched 15 root files, declined 105 synthetic fragments
+without errors and observed one timeline. The fixture deliberately repeated
+the full workload without exclusions, using ten scrolls with a shortened
+15 ms render delay and no minute waits. Usage at 300 ms after page closure
+ranged from 534 to 690 MiB. Peak was 756 MiB; usage settled to 645 MiB
+after the final three-second wait, versus 467 MiB before the first scan.
+This is a lifecycle stress check, not a live 15-minute event.
+
+**Live dev:** three searches in one read-only event browser, using the
+broadcast query, one fixed seven-day floor and accumulated post exclusions.
+Waited at least 60 seconds after each response before starting the next
+scan. Only aggregate results retained. Each scan rendered 13 video posts,
+used one HTTP 200 timeline request and hit the ten-scroll cap. None reached
+the floor, so the three-known-post shortcut remained disabled. The later
+scans still suppressed all known posts. They did not retry attachment
+matching on an already returned permalink.
+
+| Scan | New candidates | Attachment MP4s | Playback blocks | Sampled peak MiB | MiB 4 s after response |
+|---|---:|---:|---:|---:|---:|
+| 1 | 13 | 12 | 83 | 1,002 | 541 |
+| 2 | 0 | 0 | 93 | 1,133 | 603 |
+| 3 | 0 | 0 | 94 | 1,041 | 588 |
+
+The 100 ms sampler can miss brief peaks. The kernel recorded 1,137 MiB
+peak across the run, zero OOM events and zero kills. Usage was 592 MiB
+14 seconds after the final response. No abort errors, stop, retry,
+worker download, OCR or production change. The timeline allowance moved
+from 49 remaining to 47. Playback counts are not unique file counts.
+This short control does not prove memory stability for 15 live searches,
+concurrent events, new-post recall, or real-goal attachment coverage.
+
 ### FF-109 offline runtime check
 
 December 22, local working tree only. The stock offline Docker build stopped

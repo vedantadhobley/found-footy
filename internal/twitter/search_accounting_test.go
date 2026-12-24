@@ -228,8 +228,10 @@ type accountingNavigationBrowser struct {
 }
 
 // Navigate installs listeners before simulating dispatch, transport failure and failed page load.
-func (b *accountingNavigationBrowser) Navigate(_ context.Context, _ string, _ time.Duration, observe func(playwright.Page)) (playwright.Page, error) {
-	observe(&b.page)
+func (b *accountingNavigationBrowser) Navigate(_ context.Context, _ string, _ time.Duration, observe func(playwright.Page) error) (playwright.Page, error) {
+	if err := observe(&b.page); err != nil {
+		return nil, err
+	}
 	request := &accountingRequest{url: accountingTimelineURL}
 	b.page.request(request)
 	b.page.failed(request)

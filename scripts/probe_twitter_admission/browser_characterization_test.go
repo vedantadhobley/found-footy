@@ -36,8 +36,10 @@ func (*partialBrowser) ReplaceCookies([]twitter.Cookie) error { return nil }
 func (*partialBrowser) GetCookies() ([]twitter.Cookie, error) { return nil, nil }
 
 // Navigate installs the real response observer before simulating the initial timeline.
-func (b *partialBrowser) Navigate(_ context.Context, _ string, _ time.Duration, observe func(playwright.Page)) (playwright.Page, error) {
-	observe(b.page)
+func (b *partialBrowser) Navigate(_ context.Context, _ string, _ time.Duration, observe func(playwright.Page) error) (playwright.Page, error) {
+	if err := observe(b.page); err != nil {
+		return nil, err
+	}
 	request := &partialRequest{}
 	b.page.request(request)
 	b.page.response(&partialResponse{status: http.StatusOK, request: request})
