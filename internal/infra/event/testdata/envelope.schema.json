@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.vedanta.systems/nats/envelope.schema.json",
+  "title": "NATS message envelope",
+  "description": "Standard wrapper for every workspace NATS message. Generic across projects: routing and domain data live in `payload`, validated by the per-subject schema.",
+  "type": "object",
+  "required": ["id", "ts", "source", "version", "subject", "payload"],
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Unique message id, for dedup / idempotency."
+    },
+    "ts": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the producer emitted this message (RFC 3339, UTC)."
+    },
+    "source": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Producer identity. Application producers include environment; environment-less infrastructure may include its node, e.g. 'btop-luv'.",
+      "examples": ["found-footy-prod", "btop-luv"]
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Contract version for this subject's payload. Bump on a breaking payload change."
+    },
+    "subject": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The full NATS subject this was published on, e.g. 'found-footy.prod.fixture.status' or 'btop.luv.frame'."
+    },
+    "payload": {
+      "type": "object",
+      "description": "Subject-specific body. Shape is defined by the per-subject schema."
+    }
+  }
+}

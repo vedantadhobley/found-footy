@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.vedanta.systems/nats/found-footy.event.update.schema.json",
+  "title": "found-footy.event.update",
+  "description": "One event's authoritative public projection changed. Emitted per-event by the asynchronous downstream workflow after video/ranking mutations or durable workflow completion. Thin dirty signal: the consumer fetches the event by event_id.",
+  "allOf": [
+    { "$ref": "https://schemas.vedanta.systems/nats/envelope.schema.json" }
+  ],
+  "properties": {
+    "subject": { "pattern": "^found-footy\\.[a-z]+\\.event\\.update$" },
+    "payload": {
+      "type": "object",
+      "required": ["event_id", "fixture_id"],
+      "additionalProperties": false,
+      "properties": {
+        "event_id": {
+          "type": "string",
+          "format": "uuid",
+          "description": "The event whose public projection changed."
+        },
+        "fixture_id": {
+          "type": "integer",
+          "description": "Parent fixture id used to route or recover the event projection."
+        }
+      }
+    }
+  }
+}

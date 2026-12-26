@@ -1,9 +1,12 @@
-# event package test goldens
+# Event contract fixtures
 
-Golden NATS envelopes copied **verbatim** from the `nats` repo's
-`schemas/examples/` — the committed contract source. `publisher_test.go`
-round-trips the Go producer structs against these to prove they serialize
-to exactly the shapes the schemas define.
+This directory pins the Found Footy v1 schemas and golden envelopes.
+The [publisher tests](../publisher_test.go) round-trip the envelopes and
+typed payloads. No other checkout, registry or broker is required.
 
-Keep in sync: if a subject's schema/example changes in `nats/`, re-copy
-the example here and re-run `make test`.
+Verify the snapshot here with `sha256sum -c SHA256SUMS`. When updating,
+replace the JSON files and manifest together from the reviewed
+`found-footy` export. Review the changes and run the event tests before
+committing. Edit the shared contract at its source. The optional
+[workspace messaging map](../../../../../../vedanta-dhobley/docs/topology.md#messaging--events)
+identifies that owner.

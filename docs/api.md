@@ -7,12 +7,11 @@ owns browser transport and reconnect behavior.
 
 Implementation authority is
 [`internal/api`](../internal/api/) for HTTP and DTOs, and
-[`internal/infra/event`](../internal/infra/event/) for NATS. The workspace
-schemas in the separate NATS workspace own shared envelope and payload
-validation. That checkout is not bundled with this public repository; the
-local path is `~/workspace/nats/schemas/`. Cross-project ownership is recorded
-in the workspace-only
-[dhobley messaging topology](../../../vedanta-dhobley/docs/topology.md#messaging--events).
+[`internal/infra/event`](../internal/infra/event/) for NATS. The
+[pinned schemas and fixtures](../internal/infra/event/testdata/README.md)
+supply the shared envelope and payload contracts for local tests.
+The optional [workspace messaging map](../../../vedanta-dhobley/docs/topology.md#messaging--events)
+identifies the authoring source.
 
 ## HTTP surface
 

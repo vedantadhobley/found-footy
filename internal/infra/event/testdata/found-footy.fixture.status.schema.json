@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.vedanta.systems/nats/found-footy.fixture.status.schema.json",
+  "title": "found-footy.fixture.status",
+  "description": "Batch of complete inline fixture status/time projections. Fires for clock movement or provider-status changes that remain within one presentation state. Consumers replace the projection in place without fetching or reordering. Disjoint from fixture.update per monitor cycle.",
+  "allOf": [
+    { "$ref": "https://schemas.vedanta.systems/nats/envelope.schema.json" }
+  ],
+  "properties": {
+    "subject": { "pattern": "^found-footy\\.[a-z]+\\.fixture\\.status$" },
+    "payload": {
+      "type": "object",
+      "required": ["fixtures"],
+      "additionalProperties": false,
+      "properties": {
+        "fixtures": {
+          "type": "array",
+          "minItems": 1,
+          "description": "One entry per fixture whose complete status/time presentation projection changed in place.",
+          "items": {
+            "type": "object",
+            "required": ["fixture_id", "presentation_state", "clock", "status", "display"],
+            "additionalProperties": false,
+            "properties": {
+              "fixture_id": {
+                "type": "integer",
+                "description": "API-Football fixture id."
+              },
+              "presentation_state": {
+                "enum": ["playing", "finished", "upcoming", "deferred"],
+                "description": "Backend-owned frontend grouping."
+              },
+              "clock": {
+                "type": "object",
+                "required": ["minute", "extra"],
+                "additionalProperties": false,
+                "properties": {
+                  "minute": {
+                    "type": ["integer", "null"],
+                    "minimum": 0,
+                    "description": "Provider-reported match minute, or null when absent."
+                  },
+                  "extra": {
+                    "type": ["integer", "null"],
+                    "minimum": 0,
+                    "description": "Provider-reported stoppage time, or null when absent."
+                  }
+                }
+              },
+              "status": {
+                "type": "object",
+                "required": ["short", "long"],
+                "additionalProperties": false,
+                "properties": {
+                  "short": {
+                    "type": "string",
+                    "description": "Provider status code for direct display only."
+                  },
+                  "long": {
+                    "type": "string",
+                    "description": "Provider status description for accessible or expanded text."
+                  }
+                }
+              },
+              "display": {
+                "enum": ["clock", "status"],
+                "description": "Selects clock formatting or direct status.short rendering."
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
