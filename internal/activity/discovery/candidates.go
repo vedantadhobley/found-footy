@@ -223,7 +223,7 @@ func (a *Activities) LoadEventRecoveryState(
 	rows, err := a.Pool.Query(callCtx, `
 		SELECT fixture_id, search_attempt, query,
 		       tweet_url, tweet_text, video_page_url, duration_seconds,
-		       username, age_minutes_at_discovery, outcome_class, source_ref,
+		       username, age_minutes_at_discovery, outcome_class, source_ref, browser_media,
 		       CASE WHEN outcome_class='pending' THEN COALESCE(outcome_detail->>'browser_wait','') ELSE '' END,
 		       `+observationColumns+`
 		FROM event_search_candidates
@@ -238,7 +238,7 @@ func (a *Activities) LoadEventRecoveryState(
 		var candidate RecoveryCandidate
 		var age *float64
 		var outcome CandidateOutcome
-		var referenceJSON []byte
+		var referenceJSON, mediaJSON []byte
 		var observationID *uuid.UUID
 		var processingJSON []byte
 		candidate.Evidence.EventID = in.EventID
@@ -254,6 +254,7 @@ func (a *Activities) LoadEventRecoveryState(
 			&age,
 			&outcome,
 			&referenceJSON,
+			&mediaJSON,
 			&candidate.BrowserWorkflowID,
 			&observationID,
 			&processingJSON,
@@ -272,6 +273,16 @@ func (a *Activities) LoadEventRecoveryState(
 				return out, fmt.Errorf("discovery.LoadEventRecoveryState: source reference event=%s: %w", in.EventID, err)
 			}
 			candidate.Evidence.Reference = &reference
+		}
+		if mediaJSON != nil {
+			var media discoverycontract.BrowserMedia
+			if err := json.Unmarshal(mediaJSON, &media); err != nil {
+				return out, fmt.Errorf("discovery.LoadEventRecoveryState: decode browser media: %w", err)
+			}
+			candidate.Evidence.BrowserMedia = &media
+			if err := candidate.Evidence.ValidateBrowserMedia(); err != nil {
+				return out, fmt.Errorf("discovery.LoadEventRecoveryState: browser media: %w", err)
+			}
 		}
 		candidate.TweetURL = candidate.Evidence.TweetURL
 		candidate.Pending = outcome == "pending"

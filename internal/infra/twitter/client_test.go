@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/vedantadhobley/found-footy/internal/config"
+	"github.com/vedantadhobley/found-footy/internal/contract/discovery"
 	twittercontract "github.com/vedantadhobley/found-footy/internal/contract/twittersearch"
 	"github.com/vedantadhobley/found-footy/internal/infra/twitter"
 	"github.com/vedantadhobley/found-footy/internal/observability/logging"
@@ -160,6 +161,59 @@ func TestSearch_HappyPath(t *testing.T) {
 	}
 	if !log.HasAction(vocabulary.ModuleInfraTwitter, vocabulary.ActionTwitterSearch) {
 		t.Errorf("expected ActionTwitterSearch; got %+v", log.Snapshot())
+	}
+}
+
+// TestSearch_AttributionBoundary keeps unusable evidence out of Temporal
+// while tolerating older browsers that omit per-result attribution.
+func TestSearch_AttributionBoundary(t *testing.T) {
+	shared := &discovery.BrowserMedia{MediaID: "1790000000000000014", SourceStatusID: "1790000000000000013", Decision: "shared"}
+	for _, tc := range []struct {
+		name   string
+		optIn  bool
+		media  *discovery.BrowserMedia
+		reject bool
+	}{
+		{"shared", true, shared, false},
+		{"legacy response", true, nil, false},
+		{"unexpected", false, shared, true},
+		{"unproven", true, &discovery.BrowserMedia{Decision: "shared"}, true},
+		{"unknown", true, &discovery.BrowserMedia{Decision: "private-payload"}, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			srv := mockTwitter(t, twitter.SearchResponse{
+				ResultState: twittercontract.ResultRendered,
+				Count:       1,
+				Videos: []twitter.VideoRef{{
+					TweetURL:     "https://x.com/example/status/1790000000000000001",
+					VideoPageURL: "https://video.twimg.com/amplify_video/123/vid/avc1/1280x720/clip.mp4",
+					Media:        tc.media,
+				}},
+				Media: &twittercontract.MediaDiagnostics{Outcomes: map[string]int{"shared": 1, "private-payload": 1}},
+			})
+			defer srv.Close()
+			ins, _ := newFixture()
+			client, err := twitter.NewClient(config.TwitterConfig{BaseURL: srv.URL, SearchTimeout: 5 * time.Second}, ins)
+			if err != nil {
+				t.Fatal(err)
+			}
+			result, err := client.Search(t.Context(), "", twitter.SearchRequest{Query: "fixture", AllowSharedMedia: tc.optIn})
+			if tc.reject {
+				if err == nil || result != nil || strings.Contains(err.Error(), "private-payload") {
+					t.Fatal("invalid media attribution must fail without returning private values")
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(result.Media.Outcomes) != 1 || result.Media.Outcomes["shared"] != 1 {
+				t.Fatal("wrong attribution diagnostics")
+			}
+			if (result.Videos[0].Media != nil) != (tc.media != nil) {
+				t.Fatal("unexpected change in media evidence")
+			}
+		})
 	}
 }
 

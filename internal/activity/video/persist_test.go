@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/stretchr/testify/require"
 
 	discoverycontract "github.com/vedantadhobley/found-footy/internal/contract/discovery"
 	dvideo "github.com/vedantadhobley/found-footy/internal/domain/video"
@@ -406,6 +407,122 @@ func TestCommitClipPlacement_ReusesEventMediaWithoutCopyingAnotherAsset(t *testi
 	other.ReuseObservedAssetID, other.MediaFingerprint = assetID, fingerprint
 	if _, err := a.CommitClipPlacement(context.Background(), other); err == nil {
 		t.Fatal("cross-event media reuse must fail")
+	}
+}
+
+// reusedPlacement supplies independent posts and attribution for one retained file.
+func reusedPlacement(t *testing.T, assets *fakeAssetStore) CommitClipPlacementInput {
+	t.Helper()
+	src := stdPlacementInput(uuid.New())
+	id := uuid.NewSHA1(uuid.NameSpaceOID, []byte(src.EventID.String()+":"+src.MD5))
+	raw, err := hex.DecodeString(src.MD5)
+	require.NoError(t, err)
+	assets.byID[id] = &dvideo.Asset{
+		ID: id, EventID: src.EventID, FixtureID: src.FixtureID, MD5: raw,
+		S3Bucket: "found-footy", S3Key: "assets/1583467/" + src.EventID.String() + "/" + id.String() + ".mp4",
+		MediaFingerprint: "media-v1:" + strings.Repeat("a", 64),
+	}
+	in := CommitClipPlacementInput{
+		EventID: src.EventID, FixtureID: src.FixtureID, CaptureVariant: true,
+		ReusedRendition: true, WinnerAssetID: id, MD5: src.MD5,
+	}
+	for i := range 2 {
+		e := src.Candidates[0].Evidence
+		e.TweetURL = fmt.Sprintf("https://x.com/user/status/123456789012345678%d", i)
+		e.VideoPageURL = "https://video.twimg.com/amplify_video/123/vid/avc1/1280x720/test.mp4"
+		e.BrowserMedia = &discoverycontract.BrowserMedia{
+			MediaID: "1234567890123456789", Decision: "shared",
+			SourceStatusID: fmt.Sprintf("223456789012345678%d", i),
+		}
+		in.Candidates = append(in.Candidates, PlacementCandidateInput{
+			Evidence: e, Outcome: discoverycontract.OutcomeDuplicate, RawMD5: in.MD5,
+		})
+	}
+	return in
+}
+
+// TestCommitClipPlacement_ReusedRendition proves neither retries nor removal
+// touch the original transfer, including when tags changed the raw MD5.
+func TestCommitClipPlacement_ReusedRendition(t *testing.T) {
+	for _, encoded := range []bool{false, true} {
+		t.Run(fmt.Sprintf("encoded=%t", encoded), func(t *testing.T) {
+			a, s3, assets, _ := newPersist()
+			store := &fakePlacementStore{assets: assets}
+			a.Placements = store
+			in := reusedPlacement(t, assets)
+			if encoded {
+				in.ReuseObservedAssetID = in.WinnerAssetID
+				in.MediaFingerprint = assets.byID[in.WinnerAssetID].MediaFingerprint
+				in.MD5 = strings.Repeat("b", 32)
+				for i := range in.Candidates {
+					in.Candidates[i].RawMD5 = in.MD5
+				}
+			}
+			for i := range 2 {
+				out, err := a.CommitClipPlacement(t.Context(), in)
+				require.NoError(t, err)
+				require.True(t, out.Announce)
+				require.Equal(t, in.WinnerAssetID, out.WinnerAssetID)
+				got := store.inputs[i]
+				require.Nil(t, got.Winner)
+				require.Nil(t, got.Variant)
+				require.Equal(t, in.WinnerAssetID, got.ObservedAssetID)
+				require.Len(t, got.Candidates, 2)
+				for j, c := range got.Candidates {
+					require.Equal(t, in.Candidates[j].Evidence, c.Evidence)
+					require.Equal(t, in.MD5, c.RawMD5)
+				}
+			}
+			store.eventRemoved = true
+			out, err := a.CommitClipPlacement(t.Context(), in)
+			require.NoError(t, err)
+			require.Equal(t, CommitClipPlacementOutput{EventRemoved: true}, out)
+			require.Empty(t, s3.copies)
+			require.Empty(t, s3.deletes)
+		})
+	}
+}
+
+// TestCommitClipPlacement_InvalidReuse rejects missing proof before any write.
+func TestCommitClipPlacement_InvalidReuse(t *testing.T) {
+	for name, mutate := range map[string]func(*CommitClipPlacementInput){
+		"missing flag":     func(in *CommitClipPlacementInput) { in.ReusedRendition = false },
+		"staged":           func(in *CommitClipPlacementInput) { in.StagingKey = "staging/other" },
+		"no attribution":   func(in *CommitClipPlacementInput) { in.CaptureVariant = false },
+		"new winner":       func(in *CommitClipPlacementInput) { in.NewWinner = true },
+		"no winner":        func(in *CommitClipPlacementInput) { in.WinnerAssetID = uuid.Nil },
+		"supersession":     func(in *CommitClipPlacementInput) { in.LoserAssetIDs = []uuid.UUID{uuid.New()} },
+		"hashes":           func(in *CommitClipPlacementInput) { in.FrameHashes = []uint64{1} },
+		"verdict":          func(in *CommitClipPlacementInput) { in.Verified = true },
+		"wrong fixture":    func(in *CommitClipPlacementInput) { in.Candidates[1].Evidence.FixtureID++ },
+		"promoted":         func(in *CommitClipPlacementInput) { in.Candidates[1].Outcome = discoverycontract.OutcomePromoted },
+		"wrong raw MD5":    func(in *CommitClipPlacementInput) { in.Candidates[1].RawMD5 = strings.Repeat("c", 32) },
+		"no evidence":      func(in *CommitClipPlacementInput) { in.Candidates[0].Evidence.BrowserMedia = nil },
+		"missing media ID": func(in *CommitClipPlacementInput) { in.Candidates[0].Evidence.BrowserMedia.MediaID = "" },
+		"different media": func(in *CommitClipPlacementInput) {
+			in.Candidates[1].Evidence.BrowserMedia.MediaID = "3234567890123456789"
+		},
+		"different file": func(in *CommitClipPlacementInput) { in.Candidates[1].Evidence.VideoPageURL += "?tag=1" },
+		"different hint": func(in *CommitClipPlacementInput) { in.Candidates[1].Evidence.DurationSeconds++ },
+		"missing asset": func(in *CommitClipPlacementInput) {
+			in.MD5 = strings.Repeat("b", 32)
+			for i := range in.Candidates {
+				in.Candidates[i].RawMD5 = in.MD5
+			}
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			a, s3, assets, _ := newPersist()
+			store := &fakePlacementStore{assets: assets}
+			a.Placements = store
+			in := reusedPlacement(t, assets)
+			mutate(&in)
+			_, err := a.CommitClipPlacement(t.Context(), in)
+			require.Error(t, err)
+			require.Empty(t, store.inputs)
+			require.Empty(t, s3.copies)
+			require.Empty(t, s3.deletes)
+		})
 	}
 }
 

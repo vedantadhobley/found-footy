@@ -62,6 +62,9 @@ func (p *pipeline) spawnCandidate(gctx workflow.Context, evidence discoverycontr
 // startDownload shares only identical public file requests. The duration hint
 // participates in prefiltering; different hints must get independent verdicts.
 func (p *pipeline) startDownload(evidence discoverycontract.CandidateEvidence, share bool) {
+	if share && p.browserFiles != nil && p.queueBrowserReuse(evidence) {
+		return
+	}
 	in := videoactivity.DownloadAndStageInput{
 		EventID: p.in.EventID, FixtureID: p.in.FixtureID, TweetURL: evidence.TweetURL,
 		Reference: evidence.Reference, ComputeMediaFingerprint: p.mediaIdentity,
@@ -159,7 +162,13 @@ func (p *pipeline) onDownloadDone(tweetURL string, key *videoactivity.TwitterRen
 		if out.Outcome == videoactivity.OutcomeRejected {
 			p.logCandidatePhase(tweetURL, "download", "rejected", p.timings[tweetURL].observedAt,
 				"reason", out.RejectReason)
-			p.rejectExactCluster(clip{tweetURL: tweetURL, exactFollowers: followers}, out.RejectReason, nil)
+			rejected := clip{tweetURL: tweetURL, exactFollowers: followers}
+			// Only a complete, probed transfer can prove a reusable hard-filter
+			// rejection. Do not remember access failures or a corrupt transfer.
+			if out.MD5 != "" && out.RejectReason != "corrupt" {
+				rejected.md5 = out.MD5
+			}
+			p.rejectExactCluster(rejected, out.RejectReason, nil)
 			return
 		}
 		if out.Outcome != videoactivity.OutcomePassed || out.MD5 == "" || out.StagingKey == "" {
@@ -180,6 +189,11 @@ func (p *pipeline) onDownloadDone(tweetURL string, key *videoactivity.TwitterRen
 		c.popularity += len(followers)
 		for _, url := range c.candidateURLs() {
 			if ownership, exists := p.candidates[url]; exists {
+				if p.browserFiles != nil {
+					if key, ok := ownership.evidence.BrowserFileKey(); ok {
+						p.browserFiles[key] = &browserFile{md5: c.md5, fingerprint: c.mediaFingerprint}
+					}
+				}
 				ownership.rawMD5 = c.md5
 				p.candidates[url] = ownership
 			}

@@ -771,6 +771,23 @@ tests cover owner isolation, idempotent upgrades, closure and removal.
 Use the [natural discovery checks](./operations.md#first-natural-firefox-discovery)
 after rollout before claiming a change in clip yield.
 
+### FF-109 attributed media
+
+December 26, 2026, on `17eab5e0` before [shared attribution](./decisions/2026-12-26-firefox-shared-media.md).
+Newcastle–Manchester City (Haaland, Murphy, Doku): 45 rendered scans,
+657 sightings including 340 rechecks, no later resolutions. Of 317
+event/post pairs, 45 had a matched file and 272 ended `no_public_mp4`.
+Five promotions. The 406 `foreign_owner` observations include repeats.
+They cannot establish a count of distinct files or recoverable clips.
+
+[Synthetic browser tests](../internal/twitter/search_shared_media_test.go)
+cover numeric precision, inconsistent IDs, interrupted pages, nested media
+and legacy requests. [Temporal scenarios](../internal/workflow/event_browser_reuse_test.go)
+cover late arrivals during hash, vision and after placement, changed file
+keys, failures, rechecks and old histories. [Database tests](../internal/infra/pg/browser_media_test.go)
+exercise migration, bounded fields, immutable attribution and recovery.
+Validate yield separately on [natural events](./operations.md#first-natural-firefox-discovery).
+
 ### FF-109 offline runtime check
 
 December 22, local working tree only. The stock offline Docker build stopped

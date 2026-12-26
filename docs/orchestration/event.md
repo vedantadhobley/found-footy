@@ -157,7 +157,16 @@ group through hashing and placement. After a download or hash activity
 error, joined tweets get independent attempts, except when the shared
 transfer exhausts its [CDN rate-limit budget](../decisions/2026-12-23-respect-search-and-media-limits.md).
 Then each waiting tweet gets its own failed outcome with the same bounded
-detail. A later sighting after download completion starts a fresh transfer.
+detail. A later sighting normally starts a fresh transfer.
+
+For [attributed Firefox media](../decisions/2026-12-26-firefox-shared-media.md),
+new histories retain the measured identity for the same media ID, URL and
+duration in this execution. Queue later posts on the selector, not the search
+producer. Join a hash or vision claim, reuse its content rejection, or commit
+new votes against the current exact owner without staging or copying media.
+The placement activity verifies the retained asset and permits only duplicate
+outcomes for this path. With no live owner or content verdict, retry normal
+intake. Rechecks may add but cannot replace known source or media IDs.
 
 **Search availability contract (FF-061).** The browser result is one of
 `rendered`, `explicit_empty`, `login`, `upstream_error`, or

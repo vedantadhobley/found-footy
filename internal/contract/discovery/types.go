@@ -83,4 +83,6 @@ type CandidateEvidence struct {
 	// BrowserWorkflowID fences StoreCandidate's deferred insert or resolution.
 	// It is never a download or placement input.
 	BrowserWorkflowID string `json:"browser_workflow_id,omitempty"`
+	// BrowserMedia records attribution without changing the source resolver.
+	BrowserMedia *BrowserMedia `json:"browser_media,omitempty"`
 }

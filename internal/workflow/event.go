@@ -532,6 +532,10 @@ func EventWorkflow(ctx workflow.Context, in EventWorkflowInput) (EventWorkflowOu
 		workflow.GetVersion(ctx, browserResolutionChangeID, workflow.DefaultVersion, 1) != workflow.DefaultVersion
 	if deferBrowserFiles && !browserEnded {
 		unresolved = make(map[string]discoverycontract.CandidateEvidence)
+		if searchWindow != nil && p.downloads != nil && p.variantEvidence &&
+			workflow.GetVersion(ctx, browserMediaChangeID, workflow.DefaultVersion, 1) != workflow.DefaultVersion {
+			p.browserFiles = make(map[discoverycontract.BrowserFileKey]*browserFile)
+		}
 	}
 	for _, candidate := range recoveryOut.Candidates {
 		tweetURL := candidate.TweetURL

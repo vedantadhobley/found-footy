@@ -295,6 +295,7 @@ type SearchTweetsInput struct {
 	// the event ID when the fleet is enabled.
 	InstanceAddr       string
 	RequireEventTarget bool   `json:"require_event_target,omitempty"`
+	AllowSharedMedia   bool   `json:"allow_shared_media,omitempty"`
 	WorkflowID         string `json:"workflow_id,omitempty"`
 	ContainerID        string `json:"container_id,omitempty"`
 }
@@ -340,6 +341,7 @@ func (a *Activities) SearchTweets(ctx context.Context, in SearchTweetsInput) (Se
 		maxAge = fallbackMaxAgeMinutes
 	}
 	req := twitter.SearchRequest{
+		AllowSharedMedia:   in.AllowSharedMedia,
 		RequireEventTarget: in.RequireEventTarget,
 		Query:              in.Query,
 		ExcludeURLs:        in.ExcludeURLs,
@@ -351,6 +353,9 @@ func (a *Activities) SearchTweets(ctx context.Context, in SearchTweetsInput) (Se
 		return SearchTweetsOutput{}, fmt.Errorf("discovery.SearchTweets: %w", err)
 	}
 	var target string
+	if in.AllowSharedMedia && (in.WorkflowID == "" || in.Window == nil) {
+		return SearchTweetsOutput{}, fmt.Errorf("discovery.SearchTweets: shared media requires a window and owned browser")
+	}
 	if in.RequireEventTarget && in.InstanceAddr == "" {
 		return SearchTweetsOutput{}, fmt.Errorf("discovery.SearchTweets: missing dedicated event target")
 	}

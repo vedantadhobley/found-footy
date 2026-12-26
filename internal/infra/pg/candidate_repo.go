@@ -103,16 +103,23 @@ func observeBrowserCandidate(ctx context.Context, tx pgx.Tx, e discoverycontract
 	if _, _, _, ok := discoverycontract.TwitterRendition(e.TweetURL, e.VideoPageURL); !ok {
 		return false, ErrTwitterRouteConflict
 	}
+	media, err := browserMediaJSON(e)
+	if err != nil {
+		return false, err
+	}
 	// Keep a receipt until terminal placement so a lost response can repeat
-	// only this owner's exact URL and duration. Do not rewrite first-seen facts.
+	// only this owner's exact resolution. An unknown ID may become known,
+	// but attribution already observed on the permalink cannot change or vanish.
 	tag, err := tx.Exec(ctx, `UPDATE event_search_candidates
-		SET video_page_url=$4, duration_seconds=$5,
+		SET video_page_url=$4, duration_seconds=$5, browser_media=$8::jsonb,
 		    outcome_detail=jsonb_build_object('browser_upgraded',$6::text)
 		WHERE event_id=$1 AND fixture_id=$2 AND tweet_url=$3 AND source_ref IS NULL
 		  AND outcome_class='pending' AND vision_processing IS NULL AND vision_observation_id IS NULL
-		  AND ((outcome_detail->>'browser_wait'=$6 AND video_page_url=$7)
-		    OR (outcome_detail->>'browser_upgraded'=$6 AND video_page_url=$4 AND duration_seconds=$5))`,
-		e.EventID, e.FixtureID, e.TweetURL, e.VideoPageURL, e.DurationSeconds, owner.WorkflowID, page)
+		  AND ((outcome_detail->>'browser_wait'=$6 AND video_page_url=$7
+		        AND (browser_media IS NULL OR $8::jsonb @> (browser_media - 'decision' - 'variants')))
+		    OR (outcome_detail->>'browser_upgraded'=$6 AND video_page_url=$4 AND duration_seconds=$5
+		        AND browser_media IS NOT DISTINCT FROM $8::jsonb))`,
+		e.EventID, e.FixtureID, e.TweetURL, e.VideoPageURL, e.DurationSeconds, owner.WorkflowID, page, media)
 	if err != nil {
 		return false, err
 	}
@@ -120,6 +127,17 @@ func observeBrowserCandidate(ctx context.Context, tx pgx.Tx, e discoverycontract
 		return false, ErrTwitterRouteConflict
 	}
 	return false, nil
+}
+
+// browserMediaJSON keeps legacy candidates SQL NULL and never persists the raw provider response.
+func browserMediaJSON(e discoverycontract.CandidateEvidence) ([]byte, error) {
+	if e.BrowserMedia == nil {
+		return nil, nil
+	}
+	if err := e.ValidateBrowserMedia(); err != nil {
+		return nil, fmt.Errorf("candidate browser media: %w", err)
+	}
+	return json.Marshal(e.BrowserMedia)
 }
 
 // Complete atomically creates missing observation evidence or updates the
@@ -281,6 +299,10 @@ func insertCandidateRow(
 	evidence discoverycontract.CandidateEvidence,
 	waitOwner string,
 ) (bool, error) {
+	media, err := browserMediaJSON(evidence)
+	if err != nil {
+		return false, err
+	}
 	var referenceJSON []byte
 	if evidence.Reference != nil {
 		if err := evidence.Reference.Validate(evidence.TweetURL); err != nil {
@@ -306,7 +328,6 @@ func insertCandidateRow(
 				return false, fmt.Errorf("candidate ESPN reference does not match immutable event occurrence")
 			}
 		}
-		var err error
 		referenceJSON, err = json.Marshal(evidence.Reference)
 		if err != nil {
 			return false, fmt.Errorf("encode candidate source reference: %w", err)
@@ -320,13 +341,13 @@ func insertCandidateRow(
 		INSERT INTO event_search_candidates (
 			event_id, fixture_id, search_attempt, query,
 			tweet_url, tweet_text, video_page_url, duration_seconds,
-			username, age_minutes_at_discovery, source_ref, outcome_detail
+			username, age_minutes_at_discovery, source_ref, outcome_detail, browser_media
 		) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,
-		    CASE WHEN $12::text<>'' THEN jsonb_build_object('browser_wait',$12::text) END)
+		    CASE WHEN $12::text<>'' THEN jsonb_build_object('browser_wait',$12::text) END,$13::jsonb)
 		ON CONFLICT (event_id, tweet_url) DO NOTHING
 	`, evidence.EventID, evidence.FixtureID, evidence.SearchAttempt, evidence.Query,
 		evidence.TweetURL, evidence.TweetText, evidence.VideoPageURL,
-		evidence.DurationSeconds, evidence.Username, age, referenceJSON, waitOwner)
+		evidence.DurationSeconds, evidence.Username, age, referenceJSON, waitOwner, media)
 	if err != nil {
 		return false, fmt.Errorf("insert candidate %s: %w", evidence.TweetURL, err)
 	}

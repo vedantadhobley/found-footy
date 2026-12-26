@@ -109,6 +109,10 @@ func (s *Service) handleSearch(w http.ResponseWriter, r *http.Request) {
 		writeSearchError(w, http.StatusBadRequest, errClassBadRequest, err.Error())
 		return
 	}
+	if req.AllowSharedMedia && (s.accountPermit == "" || req.Window == nil) {
+		writeSearchError(w, http.StatusBadRequest, errClassBadRequest, "shared media requires a guarded fixed-window search")
+		return
+	}
 
 	maxAgeMinutes := req.MaxAgeMinutes
 	if maxAgeMinutes <= 0 {
@@ -150,7 +154,7 @@ func (s *Service) handleSearch(w http.ResponseWriter, r *http.Request) {
 	evidenceCollector := &searchEvidenceCollector{accounting: newTimelineAccounting()}
 	if s.accountPermit != "" {
 		evidenceCollector.stopped, evidenceCollector.stop = s.accountStopped, s.stopAccount
-		evidenceCollector.attachments = &timelineAttachments{}
+		evidenceCollector.attachments = &timelineAttachments{allowShared: req.AllowSharedMedia}
 	}
 	var page playwright.Page
 	defer func() {
@@ -280,7 +284,7 @@ func (s *Service) handleSearch(w http.ResponseWriter, r *http.Request) {
 	if usable {
 		stats.attachmentMP4s = matches.apply(videos)
 	}
-	videos = stats.finalizeMedia(videos, usable)
+	videos = stats.finalizeMedia(videos, usable, req.AllowSharedMedia && evidenceCollector.attachments != nil)
 	s.RecordSearchObservation(resultState, evidence.TimelineStatus)
 
 	writeSearchOK(w, SearchResponse{

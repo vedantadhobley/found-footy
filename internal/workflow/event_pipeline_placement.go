@@ -146,6 +146,7 @@ func (p *pipeline) commitClipPlacement(
 			LoserAssetIDs: loserIDs, Candidates: candidates,
 			StagingKey: c.stagingKey, MD5: c.md5, MediaFingerprint: c.mediaFingerprint,
 			ReuseObservedAssetID: c.reuseObservedAssetID,
+			ReusedRendition:      c.reusedRendition,
 			HashVersion:          c.hashVersion, FrameHashes: c.frameHashes,
 			Width: c.width, Height: c.height, DurationMS: c.durationMS,
 			FileSizeBytes: c.fileSizeBytes, Bitrate: c.bitrate,

@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/mxschmitt/playwright-go"
 
+	"github.com/vedantadhobley/found-footy/internal/contract/discovery"
 	twittercontract "github.com/vedantadhobley/found-footy/internal/contract/twittersearch"
 	"github.com/vedantadhobley/found-footy/internal/observability/vocabulary"
 )
@@ -166,14 +167,19 @@ func (t extractedTweet) mediaObservation(direct bool) mediaObservation {
 
 // finalizeMedia emits every new sighting, but only successful file upgrades
 // for already-owned permalinks. Keep diagnostics even for ignored repeats.
-func (stats *searchStats) finalizeMedia(videos []VideoRef, usable bool) []VideoRef {
+func (stats *searchStats) finalizeMedia(videos []VideoRef, usable, reportMedia bool) []VideoRef {
 	d := &twittercontract.MediaDiagnostics{Outcomes: make(map[string]int)}
 	stats.diagnostics = d
 	out := videos[:0]
 	for i, m := range stats.media {
+		if reportMedia && !discovery.ValidBrowserPermalink(videos[i].TweetURL) {
+			// One malformed rendered link must not invalidate the entire scan.
+			d.Outcomes[attachmentInvalidPermalink]++
+			continue
+		}
 		reason := m.outcome
 		switch {
-		case reason == attachmentMatched && !usable:
+		case (reason == attachmentMatched || reason == attachmentShared) && !usable:
 			reason = attachmentInterrupted
 		case reason != "":
 		case m.source == "direct":
@@ -191,12 +197,19 @@ func (stats *searchStats) finalizeMedia(videos []VideoRef, usable bool) []VideoR
 		}
 		if m.recheck {
 			d.Rechecked++
-			if !usable || (reason != attachmentMatched && reason != "direct") {
+			if !usable || (reason != attachmentMatched && reason != attachmentShared && reason != "direct") {
 				continue
 			}
 			d.Resolved++
 		}
-		out = append(out, videos[i])
+		v := videos[i]
+		if reportMedia {
+			if v.Media == nil || !usable {
+				v.Media = &discovery.BrowserMedia{}
+			}
+			v.Media.Decision = reason
+		}
+		out = append(out, v)
 	}
 	return out
 }

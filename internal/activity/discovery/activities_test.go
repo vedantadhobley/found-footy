@@ -40,6 +40,14 @@ func TestSearchTweetsRequiresExactOwnedTarget(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "http://owned:8888", client.target)
 	require.True(t, client.request.RequireEventTarget)
+	require.False(t, client.request.AllowSharedMedia)
+	in.AllowSharedMedia = true
+	_, err = a.SearchTweets(t.Context(), in)
+	require.Error(t, err)
+	in.Window = &twittercontract.SearchWindow{EarliestTweetAt: time.Unix(1, 0)}
+	_, err = a.SearchTweets(t.Context(), in)
+	require.NoError(t, err)
+	require.True(t, client.request.AllowSharedMedia)
 	for _, id := range []string{"", "replacement"} {
 		*client = capturedWindowClient{}
 		in.ContainerID = id

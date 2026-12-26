@@ -35,8 +35,9 @@ const (
 // timelineAttachments lives only until the search page closes. The evidence
 // collector's mutex guards the handles, never the driver call to read them.
 type timelineAttachments struct {
-	pages    []attachmentPage
-	overflow bool
+	pages       []attachmentPage
+	overflow    bool
+	allowShared bool
 }
 
 type attachmentPage struct {
@@ -102,6 +103,7 @@ type attachmentMatch struct {
 	outcome  string
 	url      string
 	duration float64
+	media    *discovery.BrowserMedia
 }
 
 // matchAttachments does not nominate posts. Filters, prior sightings, the time
@@ -121,7 +123,11 @@ func (c *searchEvidenceCollector) matchAttachments(ctx context.Context, videos [
 			media[i].outcome = attachmentInvalidPermalink
 			continue
 		}
-		matches[id] = &attachmentMatch{index: i, outcome: attachmentNoEntry}
+		match := &attachmentMatch{index: i, outcome: attachmentNoEntry}
+		if c.attachments.allowShared {
+			match.media = &discovery.BrowserMedia{}
+		}
+		matches[id] = match
 	}
 	if len(matches) == 0 {
 		return nil
@@ -183,12 +189,13 @@ func (c *searchEvidenceCollector) readAttachments(ctx context.Context, matches a
 	return ""
 }
 
-// apply changes only the pre-existing media fields after final scan classification.
+// apply transfers trusted attribution only after the entire scan is usable.
 func (matches attachmentMatches) apply(videos []VideoRef) int {
 	n := 0
 	for _, match := range matches {
+		v := &videos[match.index]
+		v.Media = match.media
 		if match.url != "" {
-			v := &videos[match.index]
 			v.VideoPageURL, v.DurationSeconds = match.url, match.duration
 			n++
 		}

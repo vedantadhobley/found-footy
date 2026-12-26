@@ -82,6 +82,7 @@ type CommitClipPlacementInput struct {
 	Candidates     []PlacementCandidateInput
 
 	StagingKey           string
+	ReusedRendition      bool `json:"ReusedRendition,omitempty"`
 	MD5                  string
 	MediaFingerprint     string    `json:"MediaFingerprint,omitempty"`
 	ReuseObservedAssetID uuid.UUID `json:"ReuseObservedAssetID,omitempty"`
@@ -96,6 +97,33 @@ type CommitClipPlacementInput struct {
 	ExtractedMinute      *int
 	Validation           *dvision.Evidence        `json:"Validation,omitempty"`
 	Selection            *PlacementSelectionInput `json:"Selection,omitempty"`
+}
+
+// validateReusedRendition limits stage-free placement to new votes for one
+// already accepted file. Posts can credit different sources for the same video.
+func validateReusedRendition(in CommitClipPlacementInput) error {
+	if in.StagingKey != "" || !in.CaptureVariant || in.NewWinner || in.WinnerAssetID == uuid.Nil ||
+		len(in.LoserAssetIDs) != 0 || len(in.FrameHashes) != 0 || in.Validation != nil ||
+		in.Verified || in.ExtractedMinute != nil {
+		return errors.New("rendition reuse requires an existing winner and no new media or verdict")
+	}
+	if raw, err := hex.DecodeString(in.MD5); err != nil || len(raw) != 16 {
+		return errors.New("invalid reused rendition MD5")
+	}
+	var first discoverycontract.BrowserFileKey
+	for i, candidate := range in.Candidates {
+		e := candidate.Evidence
+		if candidate.Outcome != discoverycontract.OutcomeDuplicate || candidate.RawMD5 != in.MD5 ||
+			e.EventID != in.EventID || e.FixtureID != in.FixtureID {
+			return errors.New("invalid reused rendition candidate")
+		}
+		key, ok := e.BrowserFileKey()
+		if !ok || (i > 0 && key != first) {
+			return errors.New("reused rendition requires one approved file, duration and media ID")
+		}
+		first = key
+	}
+	return nil
 }
 
 // CommitClipPlacementOutput identifies either the canonical public winner or a
@@ -113,7 +141,8 @@ type CommitClipPlacementOutput struct {
 }
 
 // CommitClipPlacement copies a new accepted variant when needed, commits the
-// complete candidate/lineage mutation atomically, and then removes staging.
+// complete candidate/lineage mutation atomically, and then removes staging
+// only when this placement owns a transfer.
 // Superseded bytes remain until ordinary fixture-window retention so their
 // quality evidence can be reviewed. New workflow histories use this instead
 // of the independent promote/bump/supersede/outcome calls.
@@ -122,8 +151,13 @@ func (a *PersistActivities) CommitClipPlacement(ctx context.Context, in CommitCl
 	if a.Placements == nil {
 		return out, fmt.Errorf("video.CommitClipPlacement: placement store is required")
 	}
-	if in.EventID == uuid.Nil || in.FixtureID <= 0 || in.StagingKey == "" || len(in.Candidates) == 0 {
+	if in.EventID == uuid.Nil || in.FixtureID <= 0 || len(in.Candidates) == 0 || (!in.ReusedRendition && in.StagingKey == "") {
 		return out, fmt.Errorf("video.CommitClipPlacement: incomplete placement input")
+	}
+	if in.ReusedRendition {
+		if err := validateReusedRendition(in); err != nil {
+			return out, fmt.Errorf("video.CommitClipPlacement: %w", err)
+		}
 	}
 	if in.Validation != nil {
 		if !in.CaptureVariant {
@@ -169,7 +203,8 @@ func (a *PersistActivities) CommitClipPlacement(ctx context.Context, in CommitCl
 		if err != nil {
 			return out, fmt.Errorf("video.CommitClipPlacement: read reused media asset: %w", err)
 		}
-		if observed.EventID != in.EventID || observed.FixtureID != in.FixtureID ||
+		if observed == nil || observed.ID != in.ReuseObservedAssetID ||
+			observed.EventID != in.EventID || observed.FixtureID != in.FixtureID ||
 			observed.MediaFingerprint != in.MediaFingerprint {
 			return out, fmt.Errorf("video.CommitClipPlacement: reused media asset differs from event or fingerprint")
 		}
@@ -242,16 +277,20 @@ func (a *PersistActivities) CommitClipPlacement(ctx context.Context, in CommitCl
 				cleanupErrs = append(cleanupErrs, fmt.Errorf("delete removed destination: %w", err))
 			}
 		}
-		if err := a.S3.Delete(ctx, in.StagingKey); err != nil {
-			cleanupErrs = append(cleanupErrs, fmt.Errorf("delete removed staging: %w", err))
+		if in.StagingKey != "" {
+			if err := a.S3.Delete(ctx, in.StagingKey); err != nil {
+				cleanupErrs = append(cleanupErrs, fmt.Errorf("delete removed staging: %w", err))
+			}
 		}
 		if err := errors.Join(cleanupErrs...); err != nil {
 			return out, fmt.Errorf("video.CommitClipPlacement: event removed cleanup: %w", err)
 		}
 		return CommitClipPlacementOutput{EventRemoved: true}, nil
 	}
-	if err := a.S3.Delete(ctx, in.StagingKey); err != nil {
-		return out, fmt.Errorf("video.CommitClipPlacement: delete staging: %w", err)
+	if in.StagingKey != "" {
+		if err := a.S3.Delete(ctx, in.StagingKey); err != nil {
+			return out, fmt.Errorf("video.CommitClipPlacement: delete staging: %w", err)
+		}
 	}
 	out = CommitClipPlacementOutput{
 		WinnerAssetID:        result.WinnerAssetID,

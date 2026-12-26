@@ -243,14 +243,21 @@ func (c *Client) Search(ctx context.Context, addr string, req SearchRequest) (*S
 		c.ins.calls.WithLabelValues("search", "failure").Inc()
 		return nil, fmt.Errorf("twitter.Search: browser did not apply the requested search window")
 	}
-	c.ins.calls.WithLabelValues("search", resultMetricOutcome(out.ResultState, "success")).Inc()
 	// Count accepted, not merely advertised, files. Do not log locators.
 	direct := 0
 	for _, v := range out.Videos {
+		if v.Media != nil {
+			candidate := discovery.CandidateEvidence{TweetURL: v.TweetURL, VideoPageURL: v.VideoPageURL, DurationSeconds: v.DurationSeconds, BrowserMedia: v.Media}
+			if !req.AllowSharedMedia || candidate.ValidateBrowserMedia() != nil {
+				c.ins.calls.WithLabelValues("search", "failure").Inc()
+				return nil, errors.New("twitter.Search: invalid or unsolicited media attribution")
+			}
+		}
 		if _, _, _, ok := discovery.TwitterRendition(v.TweetURL, v.VideoPageURL); ok {
 			direct++
 		}
 	}
+	c.ins.calls.WithLabelValues("search", resultMetricOutcome(out.ResultState, "success")).Inc()
 	fields := []logging.Field{
 		logging.String("query", req.Query),
 		logging.String("result_state", string(out.ResultState)),
@@ -268,15 +275,7 @@ func (c *Client) Search(ctx context.Context, addr string, req SearchRequest) (*S
 		// Browser containers are ephemeral. Keep aggregate reasons on the
 		// worker, never arbitrary keys from a remote response.
 		for k := range out.Media.Outcomes {
-			switch k {
-			case "direct", "placeholder", "ambiguous_root", "unsupported_source",
-				"interrupted", "page_limit", "no_completed_page", "invalid_length",
-				"oversize", "read_error", "invalid_permalink", "no_entry",
-				"decode_error", "response_errors", "missing_instructions",
-				"duplicate", "promoted", "post_mismatch", "unsupported_post",
-				"quote", "repost", "no_media", "multiple_media", "not_video",
-				"foreign_owner", "invalid_duration", "no_mp4", "unsupported_url", "matched":
-			default:
+			if !discovery.ValidBrowserDecision(k) {
 				delete(out.Media.Outcomes, k)
 			}
 		}

@@ -14,6 +14,13 @@ commit.
 
 ## Compose files
 
+**Pending, not deployed:** [attributed Firefox media](./decisions/2026-12-26-firefox-shared-media.md)
+requires migration `20261226_01_browser_media.sql` before new workers read
+or insert candidates. It adds nullable JSONB and a shape check; no backfill.
+Use the normal migration gate and a drained discovery/fleet window for the
+matched worker and browser release. Verify [natural discovery](./operations.md#first-natural-firefox-discovery)
+before inferring any improvement in delivery.
+
 On December 26 at 19:07 UTC the guarded production rollout moved both
 workers, API and static Firefox to `17eab5e000afcbfc05de50fd6f8769dbc087fe22`
 for [deferred Firefox files](./decisions/2026-12-26-firefox-deferred-media.md).

@@ -80,6 +80,19 @@ func (p *pipeline) promote(c clip, vout visionactivity.ValidateClipOutput) (uuid
 // deterministic content verdict. Identical bytes cannot produce a different
 // validation result, but none is a duplicate unless an asset actually wins.
 func (p *pipeline) rejectExactCluster(c clip, reason string, detail json.RawMessage) {
+	if p.browserFiles != nil && c.md5 != "" {
+		for _, url := range c.candidateURLs() {
+			key, ok := p.candidates[url].evidence.BrowserFileKey()
+			if ok {
+				file := p.browserFiles[key]
+				if file == nil {
+					file = &browserFile{md5: c.md5}
+					p.browserFiles[key] = file
+				}
+				file.rejection, file.detail = reason, detail
+			}
+		}
+	}
 	p.rejectedClips += 1 + len(c.exactFollowers)
 	p.recordOutcome(c.tweetURL, discoveryactivity.OutcomeRejected, reason, detail)
 	for _, tweetURL := range c.exactFollowers {

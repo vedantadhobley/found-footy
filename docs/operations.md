@@ -258,6 +258,12 @@ to inspect a natural workflow.
    compare worker `media.rechecked` and `media.resolved` with direct files,
    `no_public_mp4` outcomes and promotions. Verify no owner-scoped
    `browser_wait` remains after browser end. A repeat is not another post.
+5. After the [attribution release](./decisions/2026-12-26-firefox-shared-media.md),
+   compare distinct event/post pairs, known media IDs, and full file keys
+   (media ID, selected URL, duration) for `matched` and `shared`. Track
+   unknown IDs separately. Check `download/joined` versus `download/reused`,
+   fallback attempts, promotions, and terminal outcomes per post. An
+   extraction match is not evidence that the clip passed validation.
 
 ### First natural discovery with X disabled
 

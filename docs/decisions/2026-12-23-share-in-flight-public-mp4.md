@@ -2,6 +2,9 @@
 
 **Scope:** FF-089, new EventWorkflow histories only. No route change.
 
+[Attributed Firefox files](./2026-12-26-firefox-shared-media.md) extend
+sharing beyond transfer completion when a media ID also agrees.
+
 The December 18–19 recovery had 76 confirmed transfers for 44 distinct
 event, public URL and duration combinations. All 32 repeats came from one
 event. Fourteen repeats shared a search attempt; 18 spanned attempts.

@@ -348,6 +348,9 @@ the current branch.
 
 ### FF-109 — restore broad video discovery after X search suspension
 
+- **December 26 — [attributed media](./testing.md#ff-109-attributed-media), local only.**
+  Verify file yield and repeated transfers after the FF-089 release. No
+  changes to search cadence, account limits or the paid route.
 - **December 26 — [natural discovery confirmed](./testing.md#ff-109-natural-firefox-baseline).**
   Five of ten goals surfaced clips. Search worked; the metadata path did
   not. Follow FF-089 for file resolution and post-release validation.
@@ -1682,6 +1685,12 @@ video pipeline. No fixture state or reader was manually changed.
 ### FF-089 — video-CDN denials still exhaust download retries
 
 - **Status:** `confirmed`
+- **December 26 — [attributed Firefox files](./decisions/2026-12-26-firefox-shared-media.md), not deployed.**
+  A valid source post and media ID can qualify a shared root attachment.
+  Reuse the same file across scans within one event execution. Apply the
+  [migration and matched release](./deployment.md#compose-files) before
+  checking distinct media, download reuse, unresolved posts and promotions.
+  This does not resolve CDN access denials.
 - **December 26 — [deferred Firefox files](./decisions/2026-12-26-firefox-deferred-media.md)
   [deployed as 17eab5e0](./deployment.md#compose-files).** All 568 anonymous metadata attempts in
   the [ten-goal sample](./testing.md#ff-109-natural-firefox-baseline) failed

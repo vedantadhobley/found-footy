@@ -2,6 +2,8 @@
 
 The [December 26 decision](./2026-12-26-firefox-deferred-media.md) supersedes
 the first-scan-only restriction and permalink fallback for new owned searches.
+The [attribution decision](./2026-12-26-firefox-shared-media.md) narrows
+the owner equality rule for explicitly credited root videos.
 
 **December 23, 2026 · local source only · FF-109 / FF-089.** The
 [broadcast control](../testing.md#ff-109-broadcast-transfer-control) proved

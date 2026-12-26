@@ -41,6 +41,7 @@ type clip struct {
 	md5                  string
 	mediaFingerprint     string    // exact encoded media; event scope is supplied by this workflow
 	reuseObservedAssetID uuid.UUID // retained representative for a metadata-only follower
+	reusedRendition      bool      // duplicate-only placement has no staging object
 	hashVersion          dvideo.FrameHashVersion
 	frameHashes          []uint64
 	stagingKey           string
@@ -112,7 +113,8 @@ type pipeline struct {
 	persistCtx  workflow.Context
 
 	// state — mutated only in callbacks / spawnCandidate (single-threaded)
-	downloads     map[videoactivity.TwitterRendition][]string // in-flight only; followers in discovery order
+	downloads     map[videoactivity.TwitterRendition][]string       // in-flight only; followers in discovery order
+	browserFiles  map[discoverycontract.BrowserFileKey]*browserFile // run-local, never a cross-event verdict
 	assets        []clip
 	exactRoots    map[string]uuid.UUID
 	mediaObserved map[string]uuid.UUID // fingerprint -> retained representative, including retired variants

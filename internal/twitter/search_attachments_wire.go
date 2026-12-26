@@ -27,6 +27,10 @@ const (
 	attachmentNoMP4               = "no_mp4"
 	attachmentUnsupportedURL      = "unsupported_url"
 	attachmentMatched             = "matched"
+	attachmentShared              = "shared"
+	attachmentInvalidIdentity     = "invalid_attribution"
+	attachmentIdentityConflict    = "conflicting_attribution"
+	attachmentMissingMediaID      = "missing_media_id"
 )
 
 // Keep the wire path explicit. A recursive media search would attribute
@@ -73,9 +77,11 @@ type attachmentPost struct {
 }
 
 type attachmentMedia struct {
-	Type        string      `json:"type"`
-	Owner       string      `json:"source_status_id_str"`
-	OwnerNumber json.Number `json:"source_status_id"`
+	Type        string          `json:"type"`
+	ID          json.RawMessage `json:"id_str"`
+	IDNumber    json.RawMessage `json:"id"`
+	Owner       json.RawMessage `json:"source_status_id_str"`
+	OwnerNumber json.RawMessage `json:"source_status_id"`
 	Video       struct {
 		DurationMS int64 `json:"duration_millis"`
 		Variants   []struct {
@@ -109,6 +115,7 @@ func (matches attachmentMatches) readPage(body []byte, videos []VideoRef) string
 			}
 			if match.seen {
 				match.url = ""
+				match.media = nil
 				match.outcome = attachmentDuplicate
 				continue
 			}
@@ -118,7 +125,7 @@ func (matches attachmentMatches) readPage(body []byte, videos []VideoRef) string
 				match.outcome = attachmentPromoted
 				continue
 			}
-			match.url, match.duration, match.outcome = item.Results.Result.rendition(id, videos[match.index].TweetURL)
+			match.url, match.duration, match.outcome = item.Results.Result.rendition(id, videos[match.index].TweetURL, match.media)
 		}
 	}
 	return ""
@@ -126,7 +133,7 @@ func (matches attachmentMatches) readPage(body []byte, videos []VideoRef) string
 
 // rendition binds the duration to the same video as the highest-bitrate
 // allowed file. Never infer dimensions, identity or a URL from a player.
-func (p *attachmentPost) rendition(id, permalink string) (string, float64, string) {
+func (p *attachmentPost) rendition(id, permalink string, evidence *discovery.BrowserMedia) (string, float64, string) {
 	media := p.Legacy.Entities.Media
 	switch {
 	case p.Kind != "" && p.Kind != "Tweet":
@@ -143,28 +150,96 @@ func (p *attachmentPost) rendition(id, permalink string) (string, float64, strin
 		return "", 0, attachmentMultipleMedia
 	}
 	m := media[0]
-	switch {
-	case m.Type != "video":
+	if m.Type != "video" {
 		return "", 0, attachmentNotVideo
-	case (m.Owner != "" && m.Owner != id) || (m.OwnerNumber != "" && m.OwnerNumber.String() != id):
-		return "", 0, attachmentForeignOwner
-	case m.Video.DurationMS < 0:
+	}
+	if reason := m.attribute(id, evidence); reason != "" {
+		return "", 0, reason
+	}
+	if m.Video.DurationMS < 0 {
 		return "", 0, attachmentInvalidDuration
 	}
 	var best string
 	var bitrate int64
 	miss := attachmentNoMP4
 	for _, v := range m.Video.Variants {
-		if v.Type != "video/mp4" || v.Bitrate < 0 || (best != "" && v.Bitrate <= bitrate) {
+		if v.Type != "video/mp4" || v.Bitrate < 0 {
 			continue
 		}
 		miss = attachmentUnsupportedURL
-		if key, _, _, ok := discovery.TwitterRendition(permalink, v.URL); ok && key == id {
+		key, w, h, ok := discovery.TwitterRendition(permalink, v.URL)
+		if !ok || key != id {
+			continue
+		}
+		wins := best == "" || v.Bitrate > bitrate
+		if evidence != nil {
+			hint := discovery.BrowserVariant{Width: w, Height: h, Bitrate: v.Bitrate}
+			if len(evidence.Variants) < discovery.MaxBrowserVariants {
+				evidence.Variants = append(evidence.Variants, hint)
+			} else if wins {
+				// The evidence cap must not clip a better rendition later in the list.
+				evidence.Variants[discovery.MaxBrowserVariants-1] = hint
+			}
+		}
+		if wins {
 			best, bitrate = v.URL, v.Bitrate
 		}
 	}
 	if best == "" {
 		return "", 0, miss
 	}
-	return best, float64(m.Video.DurationMS) / 1000, attachmentMatched
+	reason := attachmentMatched
+	if evidence != nil && evidence.SourceStatusID != "" && evidence.SourceStatusID != id {
+		reason = attachmentShared
+	}
+	return best, float64(m.Video.DurationMS) / 1000, reason
+}
+
+// attribute permits an attributed root video only when both provider IDs
+// are explicit and unambiguous. Neither URL nor player position establishes one.
+func (m *attachmentMedia) attribute(post string, evidence *discovery.BrowserMedia) string {
+	if evidence == nil {
+		// Legacy workflows have no attribution contract. Keep their owner check.
+		var owner string
+		var number json.Number
+		if (len(m.Owner) > 0 && json.Unmarshal(m.Owner, &owner) != nil) ||
+			(len(m.OwnerNumber) > 0 && json.Unmarshal(m.OwnerNumber, &number) != nil) ||
+			(owner != "" && owner != post) || (number != "" && number.String() != post) {
+			return attachmentForeignOwner
+		}
+		return ""
+	}
+	source, failure := attachmentIdentity(m.Owner, m.OwnerNumber)
+	if failure != "" {
+		return failure
+	}
+	id, failure := attachmentIdentity(m.ID, m.IDNumber)
+	if failure != "" {
+		return failure
+	}
+	evidence.MediaID, evidence.SourceStatusID = id, source
+	if source != "" && source != post && id == "" {
+		return attachmentMissingMediaID
+	}
+	return ""
+}
+
+// attachmentIdentity compares decimal tokens exactly, never via float64.
+// Missing fields are optional; explicit null, fractions and exponents aren't IDs.
+func attachmentIdentity(text, numeric json.RawMessage) (string, string) {
+	var id string
+	if len(text) > 0 && (json.Unmarshal(text, &id) != nil || !discovery.ValidBrowserID(id)) {
+		return "", attachmentInvalidIdentity
+	}
+	if len(numeric) == 0 {
+		return id, ""
+	}
+	var number json.Number
+	if json.Unmarshal(numeric, &number) != nil || !discovery.ValidBrowserID(number.String()) {
+		return "", attachmentInvalidIdentity
+	}
+	if id != "" && id != number.String() {
+		return "", attachmentIdentityConflict
+	}
+	return number.String(), ""
 }

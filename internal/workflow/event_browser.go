@@ -19,6 +19,17 @@ import (
 const browserOwnershipChangeID = "ff-109-browser-ownership-v1"
 const browserResolutionChangeID = "ff-089-browser-public-files-v1"
 
+const browserMediaChangeID = "ff-089-attributed-browser-media-v1"
+
+// sameBrowserAttribution forbids a recheck from erasing or changing known IDs.
+func sameBrowserAttribution(first, next *discoverycontract.BrowserMedia) bool {
+	if first == nil {
+		return true
+	}
+	return next != nil && (first.MediaID == "" || first.MediaID == next.MediaID) &&
+		(first.SourceStatusID == "" || first.SourceStatusID == next.SourceStatusID)
+}
+
 // browserScan carries recorded compatibility choices and the per-event exclusion set.
 type browserScan struct {
 	query, address                                  string
@@ -199,6 +210,13 @@ func (p *pipeline) scanBrowser(gctx workflow.Context, cfgOut discoveryactivity.G
 			if _, dup := scan.seen[v.TweetURL]; dup {
 				first, waiting := scan.unresolved[v.TweetURL]
 				if _, _, _, ok := discoverycontract.TwitterRendition(v.TweetURL, v.VideoPageURL); waiting && ok {
+					if p.browserFiles != nil {
+						if !sameBrowserAttribution(first.BrowserMedia, v.Media) {
+							log.Warn("browser recheck lacks consistent media attribution")
+							continue
+						}
+						first.BrowserMedia = v.Media
+					}
 					// Never replace the first observation's identity, text or time.
 					first.VideoPageURL, first.DurationSeconds = v.VideoPageURL, v.DurationSeconds
 					first.BrowserWorkflowID = workflowID
@@ -215,6 +233,9 @@ func (p *pipeline) scanBrowser(gctx workflow.Context, cfgOut discoveryactivity.G
 				Query: scan.query, TweetURL: v.TweetURL, TweetText: v.TweetText,
 				VideoPageURL: v.VideoPageURL, DurationSeconds: v.DurationSeconds,
 				Username: v.Username, AgeMinutesAtDiscovery: v.AgeMinutes,
+			}
+			if p.browserFiles != nil {
+				evidence.BrowserMedia = v.Media
 			}
 			if p.durableCandidates {
 				if scan.unresolved != nil && browserPermalink(evidence) {
@@ -317,6 +338,7 @@ func (p *pipeline) scanBrowser(gctx workflow.Context, cfgOut discoveryactivity.G
 			RecheckURLs:        browserRechecks(excludeURLs, scan.unresolved),
 			InstanceAddr:       scan.address,
 			RequireEventTarget: scan.dedicated,
+			AllowSharedMedia:   p.browserFiles != nil,
 		}
 		if scan.owned {
 			searchInput.WorkflowID, searchInput.ContainerID = workflowID, containerID

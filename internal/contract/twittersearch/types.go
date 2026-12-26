@@ -2,6 +2,8 @@
 // service, its HTTP client, and discovery activities.
 package twittersearch
 
+import "github.com/vedantadhobley/found-footy/internal/contract/discovery"
+
 // ResultState classifies whether a browser search produced a usable
 // observation, independently of the candidates it extracted before a failure.
 // Keep this set bounded: values are also Prometheus labels.
@@ -59,12 +61,13 @@ func RefusesAccount(status int) bool {
 
 // VideoRef is one tweet carrying a video that passed browser extraction.
 type VideoRef struct {
-	TweetURL        string  `json:"tweet_url"`
-	TweetText       string  `json:"tweet_text"`
-	VideoPageURL    string  `json:"video_page_url"`
-	DurationSeconds float64 `json:"duration_seconds"`
-	Username        string  `json:"username,omitempty"`
-	AgeMinutes      float64 `json:"age_minutes,omitempty"`
+	TweetURL        string                  `json:"tweet_url"`
+	TweetText       string                  `json:"tweet_text"`
+	VideoPageURL    string                  `json:"video_page_url"`
+	DurationSeconds float64                 `json:"duration_seconds"`
+	Username        string                  `json:"username,omitempty"`
+	AgeMinutes      float64                 `json:"age_minutes,omitempty"`
+	Media           *discovery.BrowserMedia `json:"media,omitempty"`
 }
 
 // SearchRequest is the JSON body of POST /search.
@@ -74,9 +77,10 @@ type SearchRequest struct {
 	Query              string   `json:"query"`
 	ExcludeURLs        []string `json:"exclude_urls,omitempty"`
 	// RecheckURLs are already excluded, but an exact repeat can supply a file.
-	RecheckURLs   []string      `json:"recheck_urls,omitempty"`
-	MaxAgeMinutes int           `json:"max_age_minutes,omitempty"`
-	Window        *SearchWindow `json:"window,omitempty"`
+	RecheckURLs      []string      `json:"recheck_urls,omitempty"`
+	AllowSharedMedia bool          `json:"allow_shared_media,omitempty"`
+	MaxAgeMinutes    int           `json:"max_age_minutes,omitempty"`
+	Window           *SearchWindow `json:"window,omitempty"`
 }
 
 // SearchResponse is returned for every browser page result, including an

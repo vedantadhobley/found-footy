@@ -174,6 +174,11 @@ tweet joined an in-flight direct transfer, not that it downloaded bytes.
 For completed runs, exclude joins that later emit their own download
 result (independent fallback). The remainder measures avoided activity
 calls, not bytes or CDN requests: an activity may prefilter or retry.
+For [attributed files](./decisions/2026-12-26-firefox-shared-media.md),
+`download/reused` identifies a new post matched **after** transfer to a
+known file, not another transfer or an accepted verdict. An exhausted hash
+can still cause an independent attempt. Count unique posts separately from
+distinct known media IDs; NULL is unknown, not a common ID.
 
 FF-038's passive-accounting slice (deployed as `62af131`) adds a bounded `timeline` object to
 the existing HTTP-client and workflow search measurements. The browser emits
@@ -202,7 +207,11 @@ The browser and worker also log the same `media` summary. Its `outcomes`
 histogram counts each inspected result once per scan, including unresolved
 repeats omitted from the response. It separates placeholders and ambiguous
 players from missing entries, page errors, ownership exclusions, unsupported
-files, direct sources and attachment matches. `preserved_roots` counts results
+files, direct sources and attachment matches. With attribution enabled,
+`shared` distinguishes credited root files from ordinary `matched` files.
+`invalid_attribution`, `conflicting_attribution` and `missing_media_id`
+separate identity failures from the older `foreign_owner` exclusion.
+`preserved_roots` counts results
 whose proven player survived a placeholder. `rechecked` counts previously
 pending posts encountered; `resolved` is the subset returned with a file.
 Neither measures download success. Do not add the browser and worker copies.

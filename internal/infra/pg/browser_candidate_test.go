@@ -126,6 +126,7 @@ func TestBrowserSightingVAR(t *testing.T) {
 	ctx, pool, events, owner := setupPendingBrowser(t)
 	store := pg.NewCandidateRepo(pool)
 	wait := browserSighting(owner, "1790000000000000001")
+	wait.BrowserMedia = &discovery.BrowserMedia{Decision: "placeholder"}
 	_, err := store.Observe(ctx, wait)
 	require.NoError(t, err)
 	for _, vote := range []string{"c4", "c5", "c6"} {
@@ -137,8 +138,9 @@ func TestBrowserSightingVAR(t *testing.T) {
 	_, err = store.Observe(ctx, wait)
 	require.Error(t, err)
 	require.Error(t, pool.EndBrowserSearch(ctx, owner, 0, 0))
-	var reason string
-	require.NoError(t, pool.QueryRow(ctx, `SELECT reject_reason FROM event_search_candidates
-		WHERE event_id=$1 AND tweet_url=$2 AND outcome_class='rejected'`, owner.EventID, wait.TweetURL).Scan(&reason))
+	var reason, decision string
+	require.NoError(t, pool.QueryRow(ctx, `SELECT reject_reason,browser_media->>'decision' FROM event_search_candidates
+		WHERE event_id=$1 AND tweet_url=$2 AND outcome_class='rejected'`, owner.EventID, wait.TweetURL).Scan(&reason, &decision))
 	require.Equal(t, discovery.RejectReasonEventRemoved, reason)
+	require.Equal(t, "placeholder", decision)
 }

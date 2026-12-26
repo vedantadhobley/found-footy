@@ -179,7 +179,7 @@ Registered in `service.go RegisterHandlers`:
 |---|---|---|
 | `/health` | GET | Browser/auth readiness: 200 only in `healthy` with admission open; otherwise 503. |
 | `/status` | GET | State, reason, busy flag, fingerprint and load time, nested cookie backup/reload attempt-success-error evidence, startup time, and build identity. Read-only; the release command verifies `build`. |
-| `/search` | POST | `SearchRequest{query, exclude_urls, recheck_urls?, window?}` or legacy `max_age_minutes` → `SearchResponse` (below); absolute and relative bounds are mutually exclusive. |
+| `/search` | POST | `SearchRequest{query, exclude_urls, recheck_urls?, window?, allow_shared_media?}` or legacy `max_age_minutes` → `SearchResponse` (below); absolute and relative bounds are mutually exclusive. |
 | `/authenticate` | GET | Read-only auth status plus the raw-Firefox VNC URL and environment-explicit Compose command. Does **not** force re-auth. |
 | `/auth/verify` | POST | Force a live session check, bypassing the 60-second warm path, and require the verified cookie snapshot to persist. Used by maintenance and eventual operator recovery. |
 
@@ -194,7 +194,7 @@ HTTP status, a usable empty result or a request for an automatic re-login.
 videos:[VideoRef], count, query, stop_reason, scrolls, initial_articles,
 tweets_parsed, video_tweets, elapsed, window?, media?}`, where
 `VideoRef = {tweet_url, tweet_text, video_page_url, duration_seconds, username,
-age_minutes}`. The three feed counters distinguish no rendered feed from a
+age_minutes, media?}`. The three feed counters distinguish no rendered feed from a
 rendered feed with no hydrated video evidence. The original `tweet_url`
 is the identity. The `video_page_url` holds the canonical tweet page or
 an allowlisted direct MP4. A later viewport in the same scan may supply a
@@ -207,6 +207,15 @@ Only a usable scan can return a resolved repeat. An interrupted scan keeps
 the original rendered prefix of new posts. The Go client
 (`internal/infra/twitter/client.go`) exposes `Search` and the static-service
 `Verify` operation.
+
+Owned, guarded fixed-window searches can opt into [attributed video](./decisions/2026-12-26-firefox-shared-media.md)
+with `allow_shared_media`. Each returned post can carry `media.decision`,
+`media.source_status_id`, `media.media_id` and up to 16 numeric
+`media.variants` (width, height, bitrate). IDs are decimal strings. A
+`shared` result is a single root video crediting another post, not a
+nested video. Missing or conflicting proof leaves it unresolved. An
+older browser can omit the entire object. The top-level `media` summary
+still counts inspections, including repeats; the per-post object is not a log.
 
 The wire types live once in `internal/contract/twittersearch`; the browser
 service and HTTP client use aliases instead of maintaining JSON-compatible

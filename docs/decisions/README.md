@@ -14,6 +14,8 @@ its historical heading anchors valid.
 
 New decisions after the frozen archive:
 
+- [Attribute Firefox video shares and reuse the same file within an event](./2026-12-26-firefox-shared-media.md)
+  — distinguish post support from original media without storing raw search responses.
 - [Separate seeing a Firefox post from resolving its video](./2026-12-26-firefox-deferred-media.md)
   — allow later public files without another search or metadata request.
 - [Recognize withdrawals before discovery](./2026-12-26-pending-goal-withdrawals.md)
