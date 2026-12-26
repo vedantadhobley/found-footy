@@ -58,3 +58,42 @@ intact. Cover non-incident markers and 140 separately, then recheck all
 retirement gates. Do not relax live matching, infer cancellations from
 absence, force completion or remove media. Review confirmed corrections
 separately, starting with the two wrong scores.
+
+## Two score corrections, December 26
+
+Fresh ESPN finals and their surviving scoring play IDs agree: Rennes 2–1,
+Brentford 1–4. Core explicitly identifies VAR reversals for Mayenda and
+Wissa. Neither event triggered discovery. Both lack downstream work,
+candidates, assets and shares. Both fixtures retain a score regression
+baseline. At the time, the [stable play query](../../../internal/infra/pg/football_source_health.go)
+only included events that triggered discovery, so the [health reducer](../../../internal/domain/footballhealth/incidents.go)
+could not attribute these drops to those unconfirmed plays.
+
+The [bounded transaction](../../../scripts/repair_espn_scores_20261226/repair.sql)
+committed in production on December 26 at 08:25 UTC. It checked the exact
+authority, reader, event generation, old result and surviving goals. It
+soft-removed both events as VAR, corrected the scores, recorded reviewed
+cancellation evidence and appended two removal receipts. It preserved the original
+health baselines and leaves readiness, trust and retirement to the owner.
+No assist edits, search, deployment, direct publication or media changes.
+Brentford's added assist can still prevent archive acceptance.
+
+On a disposable current-schema copy, a stale second fixture rolled back
+both changes and retry after success preserved the same digest. Offline
+replay of both archived observations through footballhealth.Observe
+returned trusted with the correction proof, positive-only without it.
+This tests health, not the full reader or eventual retirement.
+
+Independent read-back found one removal receipt and matching correction
+proof per play. REST returned both corrected scores, with surviving goal
+progressions ending at those results. Direct event requests retained both
+UUIDs with phase `removed`. Asset, share and downstream workflow counts
+were unchanged. Both fixtures remained active internally pending normal
+revalidation. The one-time approval is consumed.
+
+On December 26, Rennes retired naturally at 09:03 UTC. Brentford's 08:35 UTC
+retry still reported a protocol mismatch. ESPN play 56574979 credits an
+assist to player 106139 on Barnes's 34th-minute goal; the saved event has
+no assist. This is separate from the repaired score. The archived data
+does not establish whether the original live deliveries included an
+[explicit withdrawal before discovery](../../decisions/2026-12-26-pending-goal-withdrawals.md).

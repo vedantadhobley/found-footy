@@ -95,33 +95,40 @@ func loadNativeHealthTx(ctx context.Context, tx pgx.Tx, id int64) (nativeHealthE
 	return envelope, nil
 }
 
-// stableNativeHealthPlays uses immutable source occurrences, never a legacy
-// natural key, player ID or a fabricated event-minute/vote value.
-func stableNativeHealthPlays(ctx context.Context, tx pgx.Tx, state football.SourceState) ([]footballhealth.Play, error) {
-	rows, err := tx.Query(ctx, `SELECT o.play_id,o.accepted_incident FROM source_occurrences o
+// loadNativeHealthPlays separates stable-play coverage from pending goals that
+// ESPN can explicitly withdraw. Both use the current generation's accepted facts.
+func loadNativeHealthPlays(ctx context.Context, tx pgx.Tx, state football.SourceState, in *footballhealth.Input) error {
+	rows, err := tx.Query(ctx, `SELECT o.play_id,o.accepted_incident,e.downstream_triggered FROM source_occurrences o
 		JOIN events e ON e.id=o.current_event_id WHERE o.fixture_id=$1 AND o.source=$2 AND o.external_match_id=$3
-		AND e.downstream_triggered AND NOT e.removed ORDER BY o.play_id`, state.Fence.Authority.FixtureID, state.Fence.Authority.Match.Source, state.Fence.Authority.Match.ID)
+		AND (e.downstream_triggered OR e.event_type='goal') AND NOT e.removed ORDER BY o.play_id`, state.Fence.Authority.FixtureID, state.Fence.Authority.Match.Source, state.Fence.Authority.Match.ID)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	defer rows.Close()
-	var plays []footballhealth.Play
 	for rows.Next() {
-		if len(plays) >= maximumNativeOccurrences {
-			return nil, football.ErrSourceConflict
+		if len(in.Stable)+len(in.PendingGoals) >= maximumNativeOccurrences {
+			return football.ErrSourceConflict
 		}
 		var id football.PlayID
 		var raw []byte
-		if err := rows.Scan(&id, &raw); err != nil {
-			return nil, err
+		var triggered bool
+		if err := rows.Scan(&id, &raw, &triggered); err != nil {
+			return err
 		}
 		incident, err := decodeAcceptedIncident(raw)
 		if err != nil || incident == nil || incident.Ref.PlayID != id || incident.Ref.Match != state.Fence.Authority.Match {
-			return nil, football.ErrInvalidObservation
+			return football.ErrInvalidObservation
 		}
-		plays = append(plays, footballhealth.Play{ID: id, TeamID: incident.TeamID, Kind: incident.Kind, Clock: incident.Clock})
+		play := footballhealth.Play{ID: id, TeamID: incident.TeamID, Kind: incident.Kind, Clock: incident.Clock}
+		if triggered {
+			in.Stable = append(in.Stable, play)
+		} else if incident.Kind == football.KindGoal && incident.Scope == football.ScopeMatch && incident.State == football.IncidentConfirmed {
+			in.PendingGoals = append(in.PendingGoals, play)
+		} else {
+			return football.ErrInvalidObservation
+		}
 	}
-	return plays, rows.Err()
+	return rows.Err()
 }
 
 // foldNativeHealthTx observes before incident evidence, preserving ordered
@@ -149,14 +156,14 @@ func (r *FootballSourceRepo) foldNativeHealthTx(ctx context.Context, tx pgx.Tx, 
 	if ready && ordered && delivery.Observation != nil {
 		documentAt = at
 	}
-	plays, err := stableNativeHealthPlays(ctx, tx, current)
-	if err != nil {
-		return nil, err
-	}
 	next := previous.State
 	if current.Fence.Generation > 0 {
-		next, err = footballhealth.Observe(previous.State, footballhealth.Input{At: at, Ready: ready, AssessmentOnly: !ordered,
-			Generation: current.Fence.Generation, Continuity: delivery.Continuity, Observation: snapshot, Stable: plays})
+		input := footballhealth.Input{At: at, Ready: ready, AssessmentOnly: !ordered,
+			Generation: current.Fence.Generation, Continuity: delivery.Continuity, Observation: snapshot}
+		if err := loadNativeHealthPlays(ctx, tx, current, &input); err != nil {
+			return nil, err
+		}
+		next, err = footballhealth.Observe(previous.State, input)
 		if err != nil {
 			return nil, err
 		}

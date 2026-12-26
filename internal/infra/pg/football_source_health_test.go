@@ -21,6 +21,12 @@ import (
 // canonical confirmation remains the existing source reconciliation operation.
 func nativeHealthSetup(t *testing.T, mode providerintegrity.EnforcementMode) (context.Context, *pg.Pool, *pg.FootballSourceRepo, football.SourceFence, football.Observation) {
 	t.Helper()
+	return nativeHealthWithGoal(t, mode, time.Nanosecond)
+}
+
+// nativeHealthWithGoal uses the real discovery latch both before and after confirmation.
+func nativeHealthWithGoal(t *testing.T, mode providerintegrity.EnforcementMode, window time.Duration) (context.Context, *pg.Pool, *pg.FootballSourceRepo, football.SourceFence, football.Observation) {
+	t.Helper()
 	ctx, pool, _, fence, _ := nativeEventSetup(t)
 	require.NoError(t, pg.NewFootballIdentityRepo(pool).BindCompetition(ctx, football.SourceESPN, "league", 39))
 	repo, err := pg.NewFootballSourceRepoWithHealth(pool, mode)
@@ -34,13 +40,59 @@ func nativeHealthSetup(t *testing.T, mode providerintegrity.EnforcementMode) (co
 	delivery.DestructiveAllowed = true
 	_, err = repo.PersistSourceDelivery(ctx, fence, delivery, time.Minute)
 	require.NoError(t, err)
-	result, err := repo.ReconcileSourceFixture(ctx, fence.Authority, pg.NativeReconcileOptions{LifecycleEnabled: true, DestructiveAllowed: true, ConfirmationWindow: time.Nanosecond})
+	result, err := repo.ReconcileSourceFixture(ctx, fence.Authority, pg.NativeReconcileOptions{LifecycleEnabled: true, DestructiveAllowed: true, ConfirmationWindow: window})
 	require.NoError(t, err)
 	require.Len(t, result.Events, 1)
-	require.True(t, result.Events[0].DownstreamTriggered)
+	require.Equal(t, window == time.Nanosecond, result.Events[0].DownstreamTriggered)
 	require.NotNil(t, result.Health)
 	require.Equal(t, providerintegrity.PolicyTrusted, result.Health.AppliedPolicy)
 	return ctx, pool, repo, fence, observation
+}
+
+// TestNativeHealthVARBeforeDiscovery reproduces a score rollback while a goal
+// is still inside its first minute. Only the same play's withdrawal explains it.
+func TestNativeHealthVARBeforeDiscovery(t *testing.T) {
+	ctx, pool, repo, fence, snapshot := nativeHealthWithGoal(t, providerintegrity.EnforcementEnforce, time.Minute)
+	options := pg.NativeReconcileOptions{LifecycleEnabled: true, DestructiveAllowed: true}
+	goal := snapshot.Inventory.Incidents[0]
+	zero := 0
+	snapshot.Match.Score.Home = &zero
+	snapshot.Inventory.Incidents = []football.Incident{}
+	persistNativeHealthSnapshot(t, ctx, repo, fence, snapshot)
+	held, err := repo.ReconcileSourceFixture(ctx, fence.Authority, options)
+	require.NoError(t, err)
+	require.Equal(t, providerintegrity.PolicyPositiveOnly, held.Health.AppliedPolicy)
+	require.Equal(t, 1, *held.Fixture.HomeScore)
+
+	snapshot.Inventory.State = football.InventoryPartial
+	snapshot.Inventory.Incidents = []football.Incident{{Ref: goal.Ref, State: football.IncidentWithdrawn}}
+	persistNativeHealthSnapshot(t, ctx, repo, fence, snapshot)
+	pending, err := repo.ReconcileSourceFixture(ctx, fence.Authority, options)
+	require.NoError(t, err)
+	require.Equal(t, providerintegrity.PolicyTrusted, pending.Health.AppliedPolicy)
+	require.Zero(t, *pending.Fixture.HomeScore)
+	require.Len(t, pending.Events, 1)
+	require.Empty(t, pending.EventsToDiscover)
+	require.Empty(t, pending.EventsToWarm)
+	occurrence, evidence := nativeEpisode(t, ctx, repo, fence)
+	require.Equal(t, football.EvidenceWithdrawn, evidence.State)
+	require.NotNil(t, evidence.Since)
+	require.NotNil(t, pending.NextDeadline)
+	require.Equal(t, evidence.Since.Add(time.Minute), *pending.NextDeadline)
+
+	// Shorten only the disposable test's removal window to cross its deadline.
+	options.RemovalWindow = time.Nanosecond
+	removed, err := repo.ReconcileSourceFixture(ctx, fence.Authority, options)
+	require.NoError(t, err)
+	require.Empty(t, removed.Events)
+	require.Equal(t, []uuid.UUID{*occurrence.CurrentEventID}, removed.CleanupEventIDs)
+	var launches, receipts int
+	require.NoError(t, pool.QueryRow(ctx, `SELECT
+		(SELECT count(*) FROM event_downstream_workflows WHERE event_id=$1),
+		(SELECT count(*) FROM event_log WHERE event_id=$1 AND event_type='event.removed')`,
+		*occurrence.CurrentEventID).Scan(&launches, &receipts))
+	require.Zero(t, launches)
+	require.Equal(t, 1, receipts)
 }
 
 // persistNativeHealthSnapshot advances only a real disposable source receipt.

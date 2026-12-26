@@ -2,6 +2,7 @@
 package footballhealth
 
 import (
+	"slices"
 	"time"
 
 	"github.com/vedantadhobley/found-footy/internal/domain/football"
@@ -11,7 +12,7 @@ import (
 // Observe consumes one database-ordered delivery. Ordinary packets never count
 // as recovery votes, and unavailable time never earns continuity credit.
 func Observe(previous State, in Input) (State, error) {
-	if in.At.IsZero() || in.Generation < 1 || in.Continuity < 0 || len(in.Stable) > MaxPlays {
+	if in.At.IsZero() || in.Generation < 1 || in.Continuity < 0 || len(in.Stable)+len(in.PendingGoals) > MaxPlays {
 		return State{}, ErrInvalid
 	}
 	if previous.Validate() != nil {
@@ -37,7 +38,16 @@ func Observe(previous State, in Input) (State, error) {
 	if (in.Ready && match == nil) || (match != nil && match.Ref.Source != football.SourceESPN) {
 		return State{}, ErrInvalid
 	}
-	if !validPlays(in.Stable, match) {
+	plays := in.Stable
+	if len(in.PendingGoals) > 0 {
+		for _, p := range in.PendingGoals {
+			if p.Kind != football.KindGoal {
+				return State{}, ErrInvalid
+			}
+		}
+		plays = slices.Concat(in.Stable, in.PendingGoals)
+	}
+	if !validPlays(plays, match) {
 		return State{}, ErrInvalid
 	}
 	if previous.Match != nil && match != nil && (previous.Match.Ref != match.Ref || previous.Match.Home.ID != match.Home.ID || previous.Match.Away.ID != match.Away.ID || previous.Match.Competition.ID != match.Competition.ID) {
@@ -72,7 +82,7 @@ func Observe(previous State, in Input) (State, error) {
 		next.ProgressAt = in.At.UTC()
 	}
 	if in.Observation != nil {
-		next.observeCorrections(in.Stable, *in.Observation, in.At)
+		next.observeCorrections(in.Stable, in.PendingGoals, *in.Observation, in.At)
 	}
 	kept := make([]Cause, 0, len(next.Causes))
 	for _, cause := range next.Causes {

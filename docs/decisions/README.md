@@ -14,6 +14,8 @@ its historical heading anchors valid.
 
 New decisions after the frozen archive:
 
+- [Recognize withdrawals before discovery](./2026-12-26-pending-goal-withdrawals.md)
+  — separate an explicit pending-goal reversal from missing stable plays.
 - [Isolate production browser storage](./2026-12-24-production-browser-storage.md)
   — keep the account stop shared without sharing login profiles or credentials.
 - [Decline playback bytes on guarded search pages](./2026-12-23-firefox-search-playback.md)

@@ -9,11 +9,14 @@ import (
 
 // observeCorrections keeps explicit negative evidence until canonical retirement.
 // One recent, score-coherent goal omission retains the established VAR allowance.
-func (s *State) observeCorrections(stable []Play, observation football.Observation, at time.Time) {
+func (s *State) observeCorrections(stable, pendingGoals []Play, observation football.Observation, at time.Time) {
 	byID := incidentIndex(observation)
-	accepted := make(map[football.PlayID]Play, len(stable))
+	accepted := make(map[football.PlayID]bool, len(stable)+len(pendingGoals))
 	for _, p := range stable {
-		accepted[p.ID] = p
+		accepted[p.ID] = true
+	}
+	for _, p := range pendingGoals {
+		accepted[p.ID] = true
 	}
 	kept := make([]Correction, 0, len(s.Corrections))
 	for _, correction := range s.Corrections {
@@ -21,13 +24,19 @@ func (s *State) observeCorrections(stable []Play, observation football.Observati
 		if present && i.State == football.IncidentConfirmed && i.Trackable() {
 			continue
 		}
-		_, stillStable := accepted[correction.Play.ID]
-		if !stillStable && !s.causeNeeds(correction.Play.ID) {
+		if !accepted[correction.Play.ID] && !s.causeNeeds(correction.Play.ID) {
 			continue
 		}
 		kept = append(kept, correction)
 	}
 	s.Corrections = kept
+	// ESPN can withdraw a goal before discovery starts. The tombstone
+	// may lack a team, so use the accepted play, never a guessed scorer.
+	for _, p := range pendingGoals {
+		if i, ok := byID[p.ID]; ok && i.State == football.IncidentWithdrawn && (i.TeamID == "" || i.TeamID == p.TeamID) {
+			s.correct(p, at)
+		}
+	}
 	for _, p := range stable {
 		i, present := byID[p.ID]
 		if present && (i.State == football.IncidentWithdrawn || knownUntracked(i)) {

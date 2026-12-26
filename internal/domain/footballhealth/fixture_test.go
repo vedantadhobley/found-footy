@@ -124,6 +124,73 @@ func TestWithdrawalAndScoreCanArriveIndependently(t *testing.T) {
 	require.Equal(t, 0, *s.Match.Score.Home)
 }
 
+// TestPendingGoalWithdrawalPrecedesScore keeps a sparse away-side tombstone
+// usable after it disappears, but not after a positive return.
+func TestPendingGoalWithdrawalPrecedesScore(t *testing.T) {
+	at := time.Date(2026, 12, 19, 14, 17, 0, 0, time.UTC)
+	o := healthObservation(6, 0)
+	o.Match.Score.Away = integer(1)
+	o.Inventory.Incidents[0].TeamID = "away"
+	goal := o.Inventory.Incidents[0]
+	s := observeTest(t, State{}, at, o, nil)
+	in := Input{At: at.Add(time.Second), Generation: 1, Continuity: 1, Ready: true, Observation: &o,
+		PendingGoals: []Play{{ID: goal.Ref.PlayID, TeamID: goal.TeamID, Kind: goal.Kind, Clock: goal.Clock}}}
+	o.Inventory.Incidents = []football.Incident{{Ref: goal.Ref, State: football.IncidentWithdrawn}}
+	withdrawn, err := Observe(s, in)
+	require.NoError(t, err)
+	require.Len(t, withdrawn.Corrections, 1)
+	require.False(t, withdrawn.Corrections[0].Applied)
+
+	in.At = at.Add(2 * time.Second)
+	o.Inventory.Incidents = []football.Incident{goal}
+	returned, err := Observe(withdrawn, in)
+	require.NoError(t, err)
+	require.Empty(t, returned.Corrections)
+
+	in.At = at.Add(3 * time.Second)
+	o.Inventory.Incidents = []football.Incident{}
+	o.Match.Score.Away = integer(0)
+	next, err := Observe(withdrawn, in)
+	require.NoError(t, err)
+	require.Equal(t, providerintegrity.PolicyTrusted, next.Policy())
+	require.Len(t, next.Corrections, 1)
+	require.True(t, next.Corrections[0].Applied)
+	held, err := Observe(returned, in)
+	require.NoError(t, err)
+	require.True(t, hasCause(held, CauseScore))
+	require.False(t, hasCause(held, CauseMissing))
+}
+
+// TestPendingGoalsRequireExplicitProof keeps early detections out of the
+// stable omission allowance, even with a recent goal and coherent totals.
+func TestPendingGoalsRequireExplicitProof(t *testing.T) {
+	at := time.Date(2026, 12, 10, 19, 29, 0, 0, time.UTC)
+	o := healthObservation(6, 1)
+	s := observeTest(t, State{}, at, o, nil)
+	ref := o.Inventory.Incidents[0].Ref
+	other := ref
+	other.PlayID = "unrelated"
+	o.Match.Score.Home = integer(0)
+	in := Input{At: at.Add(time.Second), Generation: 1, Continuity: 1, Ready: true, Observation: &o, PendingGoals: stableGoal()}
+	for name, incidents := range map[string][]football.Incident{
+		"omission":   {},
+		"other play": {{Ref: other, State: football.IncidentWithdrawn}},
+		"other side": {{Ref: ref, State: football.IncidentWithdrawn, TeamID: "away"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			o.Inventory.Incidents = incidents
+			next, err := Observe(s, in)
+			require.NoError(t, err)
+			require.Empty(t, next.Corrections)
+			require.True(t, hasCause(next, CauseScore))
+			require.False(t, hasCause(next, CauseMissing))
+		})
+	}
+	in.Stable = stableGoal()
+	_, err := Observe(s, in)
+	require.ErrorIs(t, err, ErrInvalid, "a play cannot belong to both sets")
+}
+
 // TestScoreRecoveryRequiresOnlyPreviouslyKnownSides does not turn an absent
 // opposing scoreboard value into a permanent restoration requirement.
 func TestScoreRecoveryRequiresOnlyPreviouslyKnownSides(t *testing.T) {

@@ -20,7 +20,7 @@ const (
 // ErrInvalid rejects unsupported persisted versions, malformed facts and backwards evidence.
 var ErrInvalid = errors.New("football health: invalid evidence")
 
-// Play is an accepted stable source occurrence, never a generated natural key.
+// Play identifies a canonical source occurrence without relying on player attribution.
 type Play struct {
 	ID     football.PlayID
 	TeamID football.TeamID
@@ -37,6 +37,9 @@ type Input struct {
 	Continuity  int64
 	Observation *football.Observation
 	Stable      []Play
+	// PendingGoals can explain an explicit withdrawal but their absence
+	// is neither a stable-play loss nor evidence of cancellation.
+	PendingGoals []Play
 	// AssessmentOnly permits elapsed-time checks but cannot turn a retained
 	// snapshot into another upstream recovery probe.
 	AssessmentOnly bool

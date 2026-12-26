@@ -70,6 +70,11 @@ survives an omitted marker until canonical retirement; positive return ends it.
 Ordinary-goal proof cannot explain shootout rollback. Partial inventory cannot
 prove omission, but may contain a valid explicit withdrawal.
 
+[Pending-goal withdrawal evidence](./decisions/2026-12-26-pending-goal-withdrawals.md)
+also covers a goal accepted before discovery when ESPN explicitly withdraws
+that same play without contradicting its team. A missing pending goal alone
+is neither a cancellation nor a lost stable play.
+
 ## Recovery requires source evidence
 
 Fixture clock recovery needs two real advances or a supported forward phase

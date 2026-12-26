@@ -380,6 +380,9 @@ quiet reads, in-flight state reversal, uncertain-send recovery and terminal drai
 These are local runtime/component tests, not live provider acceptance.
 
 Native-health tests use pure source-ID observations and disposable PostgreSQL.
+Pending-goal regressions cover a withdrawal before a score change, revocation
+on return, conflicting teams, absent or unrelated plays, and removal before
+discovery without starting a search.
 They cover preserved causal baselines, partial inventories versus explicit
 withdrawals, independent correction/score arrival, gaps/claims, fresh whole-peer
 recovery rounds, policy-only generation changes, DB watchdog assessments that
