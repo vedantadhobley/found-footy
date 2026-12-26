@@ -17,8 +17,8 @@ or error taxonomy updates this doc in the same commit.
 A standalone HTTP service wrapping a **Playwright-Go + Firefox** browser. It
 does **search only** — given a query, it navigates X's live-search results,
 scrolls, and returns the video-bearing tweets within an age window. It never
-downloads video bytes; the worker uses the off-browser cookieless syndication
-path. In FF-109, headless event browsers are session readers.
+downloads video bytes; the worker handles cookieless transfers.
+In FF-109, headless event browsers are session readers.
 The opt-in VNC image runs raw Firefox ESR and a separate cookie-capture service;
 it contains no Playwright or search endpoint.
 
@@ -27,9 +27,9 @@ Manual search success does not prove automated search or media delivery.
 In source, the browser can retain [explicit public MP4s](./decisions/2026-12-19-browser-public-renditions.md)
 on a single root video. Guarded searches can also [match the rendered post
 to a public file in the same search response](./decisions/2026-12-23-firefox-root-attachments.md).
-This adds local driver reads, not new upstream queries. The worker's separate
-metadata lookup still applies to other results and can return
-`metadata_forbidden` even when a tweet is visible. Live coverage is unknown.
+This adds local driver reads, not new upstream queries. New owned workflows
+[defer unresolved posts](./decisions/2026-12-26-firefox-deferred-media.md)
+instead of attempting the separate anonymous metadata lookup.
 
 ## Browser readiness review
 
@@ -179,7 +179,7 @@ Registered in `service.go RegisterHandlers`:
 |---|---|---|
 | `/health` | GET | Browser/auth readiness: 200 only in `healthy` with admission open; otherwise 503. |
 | `/status` | GET | State, reason, busy flag, fingerprint and load time, nested cookie backup/reload attempt-success-error evidence, startup time, and build identity. Read-only; the release command verifies `build`. |
-| `/search` | POST | `SearchRequest{query, exclude_urls, window?}` or legacy `max_age_minutes` → `SearchResponse` (below); absolute and relative bounds are mutually exclusive. |
+| `/search` | POST | `SearchRequest{query, exclude_urls, recheck_urls?, window?}` or legacy `max_age_minutes` → `SearchResponse` (below); absolute and relative bounds are mutually exclusive. |
 | `/authenticate` | GET | Read-only auth status plus the raw-Firefox VNC URL and environment-explicit Compose command. Does **not** force re-auth. |
 | `/auth/verify` | POST | Force a live session check, bypassing the 60-second warm path, and require the verified cookie snapshot to persist. Used by maintenance and eventual operator recovery. |
 
@@ -192,7 +192,7 @@ HTTP status, a usable empty result or a request for an automatic re-login.
 
 **`SearchResponse`:** `{status, result_state, evidence,
 videos:[VideoRef], count, query, stop_reason, scrolls, initial_articles,
-tweets_parsed, video_tweets, elapsed, window?}`, where
+tweets_parsed, video_tweets, elapsed, window?, media?}`, where
 `VideoRef = {tweet_url, tweet_text, video_page_url, duration_seconds, username,
 age_minutes}`. The three feed counters distinguish no rendered feed from a
 rendered feed with no hydrated video evidence. The original `tweet_url`
@@ -200,7 +200,11 @@ is the identity. The `video_page_url` holds the canonical tweet page or
 an allowlisted direct MP4. A later viewport in the same scan may supply a
 missing rendition and its duration without yielding a duplicate. At scan
 completion, matching root attachments can only fill unresolved eligible
-players. An interrupted scan keeps the original rendered prefix. The Go client
+players. A later empty player placeholder does not invalidate a proven root.
+Guarded fixed-window scans may inspect excluded posts listed by exact URL in
+`recheck_urls`. They still count toward the seen stop, including the last post.
+Only a usable scan can return a resolved repeat. An interrupted scan keeps
+the original rendered prefix of new posts. The Go client
 (`internal/infra/twitter/client.go`) exposes `Search` and the static-service
 `Verify` operation.
 

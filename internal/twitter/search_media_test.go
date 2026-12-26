@@ -2,6 +2,10 @@
 package twitter
 
 import (
+	"bytes"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"testing"
 	"time"
@@ -11,6 +15,77 @@ import (
 
 	twittercontract "github.com/vedantadhobley/found-footy/internal/contract/twittersearch"
 )
+
+// TestRootBeforePlaceholder keeps real player evidence while failing closed
+// if the same article later exposes a different ownership context.
+func TestRootBeforePlaceholder(t *testing.T) {
+	for _, tc := range []struct {
+		kind    string
+		matched int
+	}{
+		{"no_video", 1}, {"multiple", 0}, {"context", 0}, {"time", 0}, {"foreign_status", 0},
+	} {
+		t.Run(tc.kind, func(t *testing.T) {
+			b := newAttachmentBrowser(newAttachmentResponse())
+			rows := b.page.Batches[0].Tweets
+			rows[1].AttachmentKind, rows[1].SourceKind = tc.kind, "missing"
+			b.page.Batches = []windowBatch{{Tweets: rows[:1]}, {Tweets: rows[1:]}, {}}
+			out, n := b.search(t)
+			require.Equal(t, tc.matched, n)
+			require.Equal(t, tc.matched, out.Media.PreservedRoots)
+			require.Equal(t, tc.matched, out.Media.Outcomes["matched"])
+		})
+	}
+}
+
+// TestRecheckAtSeenStop allows a file from the third known post, never a
+// second permalink, a fourth post, or a change to the stop decision.
+func TestRecheckAtSeenStop(t *testing.T) {
+	for _, tc := range []struct {
+		name, recheck string
+		unfinished    bool
+		want          int
+	}{
+		{"resolved", mediaTweet, false, 1}, {"still absent", mediaTweet, true, 0},
+		{"different spelling", mediaPage, false, 0}, {"terminal", "", false, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := newAttachmentResponse()
+			b := newAttachmentBrowser(r)
+			b.unfinished = tc.unfinished
+			row := b.page.Batches[0].Tweets[0]
+			first, second, later := row, row, row
+			first.TweetURL = mediaTweet + "2"
+			second.TweetURL = mediaTweet + "3"
+			later.TweetURL = mediaTweet + "4"
+			b.page.Batches[0].Tweets = []extractedTweet{first, second, row, later}
+			s := guardedService(t, syntheticPermit(t), b, true)
+			s.consecutiveSeenStop = 3
+			raw, err := json.Marshal(SearchRequest{Query: "fixture", Window: &twittercontract.SearchWindow{EarliestTweetAt: time.Unix(1, 0), AllowSeenStop: true},
+				ExcludeURLs: []string{first.TweetURL, second.TweetURL, row.TweetURL}, RecheckURLs: []string{tc.recheck}})
+			require.NoError(t, err)
+			mux := http.NewServeMux()
+			s.RegisterHandlers(mux)
+			w := httptest.NewRecorder()
+			mux.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/search", bytes.NewReader(raw)))
+			require.Equal(t, http.StatusOK, w.Code)
+			var result SearchResponse
+			require.NoError(t, json.Unmarshal(w.Body.Bytes(), &result))
+			require.Equal(t, stopConsecutiveSeen, result.StopReason)
+			require.Equal(t, 3, result.TweetsParsed)
+			require.Len(t, result.Videos, tc.want)
+			require.Equal(t, tc.want, result.Media.Resolved)
+			if tc.recheck == mediaTweet {
+				require.Equal(t, 1, result.Media.Rechecked)
+			} else {
+				require.Zero(t, result.Media.Rechecked)
+			}
+			if tc.want == 1 {
+				require.Equal(t, mediaMP4, result.Videos[0].VideoPageURL)
+			}
+		})
+	}
+}
 
 const (
 	mediaTweet = "https://x.com/example/status/1790000000000000001"
@@ -51,7 +126,7 @@ func TestBrowserRenditionHydration(t *testing.T) {
 				page.Batches = append(page.Batches, windowBatch{Tweets: []extractedTweet{row}})
 			}
 			s := Service{maxScrolls: len(page.Batches), consecutiveSeenStop: 3}
-			got, _, _, stats, err := s.scrollAndExtract(t.Context(), page, nil, 3, nil, nil)
+			got, _, _, stats, err := s.scrollAndExtract(t.Context(), page, nil, nil, 3, nil, nil)
 			require.NoError(t, err)
 			require.Len(t, got, 1)
 			require.Equal(t, mediaTweet, got[0].TweetURL)
@@ -111,7 +186,7 @@ func TestFirefoxPublicRenditionDOM(t *testing.T) {
 			require.NoError(t, page.SetContent(html))
 			s := Service{maxScrolls: 1, consecutiveSeenStop: 3}
 			window := &twittercontract.SearchWindow{EarliestTweetAt: windowAnchor()}
-			got, _, _, stats, err := s.scrollAndExtract(t.Context(), page, nil, 0, window, nil)
+			got, _, _, stats, err := s.scrollAndExtract(t.Context(), page, nil, nil, 0, window, nil)
 			require.NoError(t, err)
 			require.Len(t, got, 1)
 			require.Equal(t, tc.want, got[0].VideoPageURL)

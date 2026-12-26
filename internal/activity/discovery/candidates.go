@@ -21,17 +21,14 @@ import (
 // historical payload shape while keeping one canonical evidence contract.
 type StoreCandidateInput = discoverycontract.CandidateEvidence
 
-// StoreCandidateOutput reports whether the row was inserted or
-// deduplicated. Inserted=false on ON CONFLICT hit — expected during
-// retry of the SAME attempt after a partial-success crash, but on
-// happy path each candidate hits Inserted=true.
+// StoreCandidateOutput counts first observations only. A successful browser
+// upgrade and an idempotent retry both return Inserted=false.
 type StoreCandidateOutput struct {
 	Inserted bool
 }
 
-// StoreCandidate inserts one candidate into event_search_candidates. The
-// repository serializes this observation with event removal so a late
-// activity commits directly as rejected/event_removed instead of pending.
+// StoreCandidate records a sighting or its owner-scoped file upgrade. The
+// repository serializes both with event removal.
 func (a *Activities) StoreCandidate(ctx context.Context, in StoreCandidateInput) (StoreCandidateOutput, error) {
 	callCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
@@ -49,6 +46,8 @@ func (a *Activities) StoreCandidate(ctx context.Context, in StoreCandidateInput)
 type RecoveryCandidate struct {
 	Evidence discoverycontract.CandidateEvidence
 	State    ddiscovery.CandidateState
+	// Only a pending permalink can await another sighting by this operation.
+	BrowserWorkflowID string `json:"browser_workflow_id,omitempty"`
 	// Only marked histories read and restore the exact shared generation.
 	ObservationBinding *dvision.ObservationBinding `json:"ObservationBinding,omitempty"`
 
@@ -224,7 +223,9 @@ func (a *Activities) LoadEventRecoveryState(
 	rows, err := a.Pool.Query(callCtx, `
 		SELECT fixture_id, search_attempt, query,
 		       tweet_url, tweet_text, video_page_url, duration_seconds,
-		       username, age_minutes_at_discovery, outcome_class, source_ref, `+observationColumns+`
+		       username, age_minutes_at_discovery, outcome_class, source_ref,
+		       CASE WHEN outcome_class='pending' THEN COALESCE(outcome_detail->>'browser_wait','') ELSE '' END,
+		       `+observationColumns+`
 		FROM event_search_candidates
 		WHERE event_id = $1
 		ORDER BY discovered_at, tweet_url
@@ -253,6 +254,7 @@ func (a *Activities) LoadEventRecoveryState(
 			&age,
 			&outcome,
 			&referenceJSON,
+			&candidate.BrowserWorkflowID,
 			&observationID,
 			&processingJSON,
 		); err != nil {
@@ -320,7 +322,8 @@ type EndBrowserSearchInput struct {
 	Unavailable int
 }
 
-// EndBrowserSearch ends browser demand, not discovery or candidate ownership.
+// EndBrowserSearch closes waiting permalinks and ends browser demand, not
+// discovery or downloads already in progress.
 func (a *Activities) EndBrowserSearch(ctx context.Context, in EndBrowserSearchInput) error {
 	return a.Pool.EndBrowserSearch(ctx, in.Owner, in.Attempts, in.Unavailable)
 }

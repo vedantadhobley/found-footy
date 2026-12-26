@@ -165,6 +165,15 @@ func (p *Pool) EndBrowserSearch(ctx context.Context, owner discovery.BrowserOwne
 		return fmt.Errorf("begin browser search end: %w", err)
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
+	// VAR, candidate writes and browser close all serialize on the event
+	// before acquiring either the checklist or individual candidate rows.
+	removed, err := lockCandidateEvent(ctx, tx, owner.EventID, 0)
+	if err != nil {
+		return err
+	}
+	if removed {
+		return ErrTwitterRouteConflict
+	}
 	state, err := loadBrowserSearch(ctx, tx, owner, true)
 	if err != nil {
 		return err
@@ -178,7 +187,20 @@ func (p *Pool) EndBrowserSearch(ctx context.Context, owner discovery.BrowserOwne
 		return ErrTwitterRouteConflict
 	}
 	if !state.ended {
-		_, err := tx.Exec(ctx, `UPDATE event_downstream_workflows
+		// Only unfulfilled sightings for this operation close here. Upgraded
+		// files, legacy downloads, ESPN and vision may still be in flight.
+		_, err := tx.Exec(ctx, `UPDATE event_search_candidates
+			SET outcome_class='rejected', reject_reason='no_public_mp4', outcome_at=now(),
+			    outcome_detail=NULL
+			WHERE event_id=$1 AND outcome_class='pending' AND source_ref IS NULL
+			  AND vision_processing IS NULL AND vision_observation_id IS NULL
+			  AND outcome_detail->>'browser_wait'=$2
+			  AND video_page_url ~ '^https://x[.]com/i/status/[1-9][0-9]{17,21}$'`,
+			owner.EventID, owner.WorkflowID)
+		if err != nil {
+			return fmt.Errorf("close unresolved browser observations: %w", err)
+		}
+		_, err = tx.Exec(ctx, `UPDATE event_downstream_workflows
 			SET metadata=jsonb_set(metadata,'{browser_search_ended}','true'::jsonb)
 			WHERE event_id=$1 AND workflow_type='discovery' AND workflow_id=$2`, owner.EventID, owner.WorkflowID)
 		if err != nil {

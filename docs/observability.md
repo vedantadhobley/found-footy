@@ -198,6 +198,14 @@ No post IDs, URLs or per-post records enter these diagnostic fields.
 `attachment_mp4s` counts candidates upgraded from the completed search
 response after the DOM measurements. It is a subset of the client's final
 `direct_mp4s`, not an additional candidate or a confirmed download.
+The browser and worker also log the same `media` summary. Its `outcomes`
+histogram counts each inspected result once per scan, including unresolved
+repeats omitted from the response. It separates placeholders and ambiguous
+players from missing entries, page errors, ownership exclusions, unsupported
+files, direct sources and attachment matches. `preserved_roots` counts results
+whose proven player survived a placeholder. `rechecked` counts previously
+pending posts encountered; `resolved` is the subset returned with a file.
+Neither measures download success. Do not add the browser and worker copies.
 `playback_blocked` and `playback_errors` count acknowledged local aborts
 and failed abort calls on the guarded search page at summary time. They
 count requests, not distinct files, saved bytes, provider denials or quota

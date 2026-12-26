@@ -29,7 +29,7 @@ func TwitterRendition(tweet, media string) (id string, width, height int, ok boo
 }
 
 // BrowserVideoPage never forwards a browser-local or signed player URL.
-// Unsupported players retain the historical tweet-page metadata path.
+// Unsupported players retain only a tweet permalink, not a download URL.
 func BrowserVideoPage(tweet, media string) string {
 	if _, _, _, ok := TwitterRendition(tweet, media); ok {
 		return media

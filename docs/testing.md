@@ -755,6 +755,22 @@ from 49 remaining to 47. Playback counts are not unique file counts.
 This short control does not prove memory stability for 15 live searches,
 concurrent events, new-post recall, or real-goal attachment coverage.
 
+### FF-109 natural Firefox baseline
+
+December 26, 2026, before [deferred media](./decisions/2026-12-26-firefox-deferred-media.md).
+Ten goals, 150 rendered searches and 627 event/post pairs (595 distinct
+posts). All 568 permalink-only lookups failed at metadata with HTTP 403.
+Of 59 direct files, 47 failed technical checks, two failed content checks,
+five were duplicates and five were promoted across five goals. This does
+not establish how many other posts had usable files.
+
+Offline coverage: player unmount versus contradictory evidence, bounded
+attachment failures, rechecks at the seen stop, interrupted scans, duplicate
+results, failed writes, Temporal recovery and legacy behavior. PostgreSQL
+tests cover owner isolation, idempotent upgrades, closure and removal.
+Use the [natural discovery checks](./operations.md#first-natural-firefox-discovery)
+after rollout before claiming a change in clip yield.
+
 ### FF-109 offline runtime check
 
 December 22, local working tree only. The stock offline Docker build stopped

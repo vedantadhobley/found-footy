@@ -20,6 +20,18 @@ const (
 	maxAttachmentScanBytes = 8 << 20
 )
 
+// Diagnostics are candidate counts, never provider values or driver errors.
+const (
+	attachmentInterrupted      = "interrupted"
+	attachmentPageLimit        = "page_limit"
+	attachmentNoCompletedPage  = "no_completed_page"
+	attachmentInvalidLength    = "invalid_length"
+	attachmentOversize         = "oversize"
+	attachmentReadError        = "read_error"
+	attachmentInvalidPermalink = "invalid_permalink"
+	attachmentNoEntry          = "no_entry"
+)
+
 // timelineAttachments lives only until the search page closes. The evidence
 // collector's mutex guards the handles, never the driver call to read them.
 type timelineAttachments struct {
@@ -62,11 +74,11 @@ func (a *timelineAttachments) finish(req playwright.Request) {
 }
 
 // completedPages never waits for a pending response or tries to refetch one.
-func (c *searchEvidenceCollector) completedPages() []playwright.Response {
+func (c *searchEvidenceCollector) completedPages() ([]playwright.Response, string) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.attachments.overflow {
-		return nil
+		return nil, attachmentPageLimit
 	}
 	var pages []playwright.Response
 	for _, p := range c.attachments.pages {
@@ -74,7 +86,10 @@ func (c *searchEvidenceCollector) completedPages() []playwright.Response {
 			pages = append(pages, p.response)
 		}
 	}
-	return pages
+	if len(pages) == 0 {
+		return nil, attachmentNoCompletedPage
+	}
+	return pages, ""
 }
 
 // attachmentMatches is keyed by already-admitted DOM post, not by CDN asset
@@ -84,6 +99,7 @@ type attachmentMatches map[string]*attachmentMatch
 type attachmentMatch struct {
 	index    int
 	seen     bool
+	outcome  string
 	url      string
 	duration float64
 }
@@ -91,43 +107,80 @@ type attachmentMatch struct {
 // matchAttachments does not nominate posts. Filters, prior sightings, the time
 // floor and direct DOM evidence all take precedence over this optional join.
 func (c *searchEvidenceCollector) matchAttachments(ctx context.Context, videos []VideoRef, media []mediaObservation) attachmentMatches {
-	if c.attachments == nil || len(videos) != len(media) || ctx.Err() != nil || c.upstreamFailed() {
+	if c.attachments == nil || len(videos) != len(media) {
 		return nil
 	}
 	matches := make(attachmentMatches)
 	for i, v := range videos {
 		m := media[i]
-		if m.attachment != "root" || (m.source != "blob" && m.source != "object" && m.source != "missing") {
+		if !m.eligibleRoot() {
 			continue
 		}
 		id := discovery.TwitterTweetID(v.TweetURL)
-		if id != "" && v.VideoPageURL == discovery.TwitterTweetURL(id) {
-			matches[id] = &attachmentMatch{index: i}
+		if id == "" || v.VideoPageURL != discovery.TwitterTweetURL(id) {
+			media[i].outcome = attachmentInvalidPermalink
+			continue
 		}
+		matches[id] = &attachmentMatch{index: i, outcome: attachmentNoEntry}
 	}
 	if len(matches) == 0 {
 		return nil
 	}
-	remaining := maxAttachmentScanBytes
-	for _, response := range c.completedPages() {
-		if ctx.Err() != nil || c.upstreamFailed() {
-			return nil
+	// A bad page invalidates the whole join, including earlier matches.
+	failure := c.readAttachments(ctx, matches, videos)
+	for _, match := range matches {
+		if failure != "" {
+			media[match.index].outcome = failure
+		} else {
+			media[match.index].outcome = match.outcome
 		}
+	}
+	if failure != "" {
+		return nil
+	}
+	return matches
+}
+
+// readAttachments returns a bounded reason if the scan cannot safely use its pages.
+func (c *searchEvidenceCollector) readAttachments(ctx context.Context, matches attachmentMatches, videos []VideoRef) string {
+	if ctx.Err() != nil || c.upstreamFailed() {
+		return attachmentInterrupted
+	}
+	pages, failure := c.completedPages()
+	if failure != "" {
+		return failure
+	}
+	remaining := maxAttachmentScanBytes
+	for _, response := range pages {
+		if ctx.Err() != nil || c.upstreamFailed() {
+			return attachmentInterrupted
+		}
+		limit := min(remaining, maxAttachmentPageBytes)
 		if length := response.Headers()["content-length"]; length != "" {
 			n, err := strconv.ParseUint(length, 10, 64)
-			if err != nil || n > uint64(min(remaining, maxAttachmentPageBytes)) {
-				return nil
+			if err != nil {
+				return attachmentInvalidLength
+			}
+			if n > uint64(limit) {
+				return attachmentOversize
 			}
 		}
 		body, err := response.Body()
-		valid := err == nil && len(body) <= min(remaining, maxAttachmentPageBytes) && matches.readPage(body, videos)
+		switch {
+		case err != nil:
+			failure = attachmentReadError
+		case len(body) > limit:
+			failure = attachmentOversize
+		default:
+			failure = matches.readPage(body, videos)
+		}
 		remaining -= len(body)
 		clear(body)
-		if !valid {
-			return nil
+		if failure != "" {
+			return failure
 		}
 	}
-	return matches
+	return ""
 }
 
 // apply changes only the pre-existing media fields after final scan classification.

@@ -284,6 +284,7 @@ type SearchTweetsInput struct {
 	// attempts. Empty on the first attempt. The Go Twitter service uses it for
 	// per-tweet skip and the consecutive-seen early stop.
 	ExcludeURLs []string
+	RecheckURLs []string `json:"recheck_urls,omitempty"`
 	// MaxAgeMinutes is the legacy moving age bound. Default 3 if zero and
 	// Window is absent; fixed-window callers must leave this field zero.
 	MaxAgeMinutes int
@@ -342,6 +343,7 @@ func (a *Activities) SearchTweets(ctx context.Context, in SearchTweetsInput) (Se
 		RequireEventTarget: in.RequireEventTarget,
 		Query:              in.Query,
 		ExcludeURLs:        in.ExcludeURLs,
+		RecheckURLs:        in.RecheckURLs,
 		MaxAgeMinutes:      maxAge,
 		Window:             in.Window,
 	}

@@ -348,12 +348,15 @@ the current branch.
 
 ### FF-109 — restore broad video discovery after X search suspension
 
+- **December 26 — [natural discovery confirmed](./testing.md#ff-109-natural-firefox-baseline).**
+  Five of ten goals surfaced clips. Search worked; the metadata path did
+  not. Follow FF-089 for file resolution and post-release validation.
 - **December 24 — [Firefox enabled on both workers](./deployment.md#compose-files).**
   Both workers, API and both browser images match. Fresh login, capture,
   static verification and backup passed. The login terminal was removed
   without deleting either volume. ESPN stays on and paid search stays off.
   [Natural search and delivery](./operations.md#first-natural-firefox-discovery)
-  remain unproven.
+  were unproven at activation.
 
 - **December 24 — [repeated browser checks](./testing.md#ff-109-repeated-browser-checks)
   passed in dev.** Fifteen offline scans released each search page. Three
@@ -1679,6 +1682,11 @@ video pipeline. No fixture state or reader was manually changed.
 ### FF-089 — video-CDN denials still exhaust download retries
 
 - **Status:** `confirmed`
+- **December 26 — [deferred Firefox files](./decisions/2026-12-26-firefox-deferred-media.md)
+  tested locally, not deployed.** All 568 anonymous metadata attempts in
+  the [ten-goal sample](./testing.md#ff-109-natural-firefox-baseline) failed
+  before CDN transfer. Validate later resolutions, unresolved closures and
+  actual promotions on new events. CDN denials remain separate.
 - **December 23 — [broadcast transfer control](./testing.md#ff-109-broadcast-transfer-control):**
   one fresh public MP4 downloaded and passed the hard filter. No separate
   metadata lookup ran. Neither metadata nor CDN denials are resolved generally.

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"time"
 
 	"github.com/google/uuid"
@@ -24,8 +25,8 @@ type CandidateRepo struct {
 // NewCandidateRepo constructs a candidate store over one Postgres pool.
 func NewCandidateRepo(pool *Pool) *CandidateRepo { return &CandidateRepo{pool: pool} }
 
-// Observe inserts immutable candidate evidence. A post-removal observation is
-// retained but commits directly as rejected/event_removed, never pending.
+// Observe records first sightings. Only the owning browser may enrich a waiting
+// permalink with a public file. Ordinary late sightings close as event_removed.
 func (r *CandidateRepo) Observe(
 	ctx context.Context,
 	evidence discoverycontract.CandidateEvidence,
@@ -40,7 +41,12 @@ func (r *CandidateRepo) Observe(
 	if err != nil {
 		return false, fmt.Errorf("pg.CandidateRepo.Observe: %w", err)
 	}
-	inserted, err := insertCandidateObservation(ctx, tx, evidence)
+	var inserted bool
+	if evidence.BrowserWorkflowID != "" {
+		inserted, err = observeBrowserCandidate(ctx, tx, evidence)
+	} else {
+		inserted, err = insertCandidateObservation(ctx, tx, evidence)
+	}
 	if err != nil {
 		return false, fmt.Errorf("pg.CandidateRepo.Observe: %w", err)
 	}
@@ -55,6 +61,65 @@ func (r *CandidateRepo) Observe(
 		return false, fmt.Errorf("pg.CandidateRepo.Observe: commit: %w", err)
 	}
 	return inserted, nil
+}
+
+// observeBrowserCandidate runs under the event lock. The checklist lock fences
+// both the first sighting and its one allowed enrichment against search end.
+func observeBrowserCandidate(ctx context.Context, tx pgx.Tx, e discoverycontract.CandidateEvidence) (bool, error) {
+	owner := discoverycontract.BrowserOwner{EventID: e.EventID, WorkflowID: e.BrowserWorkflowID}
+	page := discoverycontract.TwitterTweetURL(discoverycontract.TwitterTweetID(e.TweetURL))
+	if e.FixtureID <= 0 || e.Reference != nil || page == "" ||
+		e.DurationSeconds < 0 || math.IsNaN(e.DurationSeconds) || math.IsInf(e.DurationSeconds, 0) {
+		return false, ErrTwitterRouteConflict
+	}
+	state, err := loadBrowserSearch(ctx, tx, owner, true)
+	if err != nil {
+		return false, err
+	}
+	if state.ended {
+		return false, ErrTwitterRouteConflict
+	}
+	if e.VideoPageURL == page {
+		inserted, err := insertCandidateRow(ctx, tx, e, owner.WorkflowID)
+		if err != nil || inserted {
+			return inserted, err
+		}
+		// Retrying the original observation must never downgrade a later file.
+		var owned bool
+		err = tx.QueryRow(ctx, `SELECT EXISTS (
+			SELECT 1 FROM event_search_candidates
+			WHERE event_id=$1 AND fixture_id=$2 AND tweet_url=$3 AND source_ref IS NULL
+			  AND outcome_class='pending' AND (outcome_detail->>'browser_wait'=$4
+			      OR outcome_detail->>'browser_upgraded'=$4))`,
+			e.EventID, e.FixtureID, e.TweetURL, owner.WorkflowID).Scan(&owned)
+		if err != nil {
+			return false, err
+		}
+		if !owned {
+			return false, ErrTwitterRouteConflict
+		}
+		return false, nil
+	}
+	if _, _, _, ok := discoverycontract.TwitterRendition(e.TweetURL, e.VideoPageURL); !ok {
+		return false, ErrTwitterRouteConflict
+	}
+	// Keep a receipt until terminal placement so a lost response can repeat
+	// only this owner's exact URL and duration. Do not rewrite first-seen facts.
+	tag, err := tx.Exec(ctx, `UPDATE event_search_candidates
+		SET video_page_url=$4, duration_seconds=$5,
+		    outcome_detail=jsonb_build_object('browser_upgraded',$6::text)
+		WHERE event_id=$1 AND fixture_id=$2 AND tweet_url=$3 AND source_ref IS NULL
+		  AND outcome_class='pending' AND vision_processing IS NULL AND vision_observation_id IS NULL
+		  AND ((outcome_detail->>'browser_wait'=$6 AND video_page_url=$7)
+		    OR (outcome_detail->>'browser_upgraded'=$6 AND video_page_url=$4 AND duration_seconds=$5))`,
+		e.EventID, e.FixtureID, e.TweetURL, e.VideoPageURL, e.DurationSeconds, owner.WorkflowID, page)
+	if err != nil {
+		return false, err
+	}
+	if tag.RowsAffected() != 1 {
+		return false, ErrTwitterRouteConflict
+	}
+	return false, nil
 }
 
 // Complete atomically creates missing observation evidence or updates the
@@ -203,6 +268,19 @@ func insertCandidateObservation(
 	tx pgx.Tx,
 	evidence discoverycontract.CandidateEvidence,
 ) (bool, error) {
+	if evidence.BrowserWorkflowID != "" {
+		return false, ErrTwitterRouteConflict
+	}
+	return insertCandidateRow(ctx, tx, evidence, "")
+}
+
+// insertCandidateRow reserves the wait marker for a previously fenced observation.
+func insertCandidateRow(
+	ctx context.Context,
+	tx pgx.Tx,
+	evidence discoverycontract.CandidateEvidence,
+	waitOwner string,
+) (bool, error) {
 	var referenceJSON []byte
 	if evidence.Reference != nil {
 		if err := evidence.Reference.Validate(evidence.TweetURL); err != nil {
@@ -242,12 +320,13 @@ func insertCandidateObservation(
 		INSERT INTO event_search_candidates (
 			event_id, fixture_id, search_attempt, query,
 			tweet_url, tweet_text, video_page_url, duration_seconds,
-			username, age_minutes_at_discovery, source_ref
-		) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+			username, age_minutes_at_discovery, source_ref, outcome_detail
+		) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,
+		    CASE WHEN $12::text<>'' THEN jsonb_build_object('browser_wait',$12::text) END)
 		ON CONFLICT (event_id, tweet_url) DO NOTHING
 	`, evidence.EventID, evidence.FixtureID, evidence.SearchAttempt, evidence.Query,
 		evidence.TweetURL, evidence.TweetText, evidence.VideoPageURL,
-		evidence.DurationSeconds, evidence.Username, age, referenceJSON)
+		evidence.DurationSeconds, evidence.Username, age, referenceJSON, waitOwner)
 	if err != nil {
 		return false, fmt.Errorf("insert candidate %s: %w", evidence.TweetURL, err)
 	}

@@ -14,6 +14,8 @@ its historical heading anchors valid.
 
 New decisions after the frozen archive:
 
+- [Separate seeing a Firefox post from resolving its video](./2026-12-26-firefox-deferred-media.md)
+  — allow later public files without another search or metadata request.
 - [Recognize withdrawals before discovery](./2026-12-26-pending-goal-withdrawals.md)
   — separate an explicit pending-goal reversal from missing stable plays.
 - [Isolate production browser storage](./2026-12-24-production-browser-storage.md)

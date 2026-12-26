@@ -98,6 +98,7 @@ func TestSearch_HappyPath(t *testing.T) {
 		InitialArticles: 4,
 		TweetsParsed:    7,
 		VideoTweets:     5,
+		Media:           &twittercontract.MediaDiagnostics{Outcomes: map[string]int{"matched": 1, "private-url": 1}},
 		Videos: []twitter.VideoRef{
 			{TweetURL: "https://x.com/a/status/1790000000000000001", VideoPageURL: "https://video.twimg.com/amplify_video/123/vid/avc1/1280x720/clip.mp4", DurationSeconds: 15.5},
 			{TweetURL: "https://x.com/b/status/1790000000000000002", VideoPageURL: "https://x.com/i/status/1790000000000000002", DurationSeconds: 22.0},
@@ -132,8 +133,13 @@ func TestSearch_HappyPath(t *testing.T) {
 	}
 	foundAccounting := false
 	foundDirect := false
+	foundMedia := false
 	for _, entry := range log.Snapshot() {
 		for _, field := range entry.Fields {
+			if field.Key == "media" {
+				m, ok := field.Value.(*twittercontract.MediaDiagnostics)
+				foundMedia = ok && len(m.Outcomes) == 1 && m.Outcomes["matched"] == 1
+			}
 			if field.Key == "direct_mp4s" && field.Value == 1 {
 				foundDirect = true
 			}
@@ -145,6 +151,9 @@ func TestSearch_HappyPath(t *testing.T) {
 	}
 	if !foundDirect {
 		t.Fatal("missing validated direct-file count")
+	}
+	if !foundMedia {
+		t.Fatal("missing or unfiltered attachment diagnostics")
 	}
 	if !foundAccounting {
 		t.Fatal("timeline accounting missing from the existing search log")

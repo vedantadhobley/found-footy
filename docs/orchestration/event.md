@@ -94,7 +94,7 @@ Runs a **producer + consumer concurrently** (`workflow.Go` + a
 consumer returns when search is done AND nothing is in flight (no idle
 timeout):
 
-**Retained browser producer** (historical discovery search loop).
+**Firefox producer.**
 `GetDiscoveryConfig` →
 `FetchTeamAliases` (canonical name only; resolved aliases are disconnected) →
 `querybuilder.Build(player, canonical, nil)` → N usable observations × M
@@ -102,9 +102,19 @@ spacing (`config.DiscoveryConfig`, default 15 × 60s) of
 `SearchTweets` with per-event `exclude_urls` accumulating across attempts
 (with early stopping gated by scan evidence for new FF-091 histories). Each new
 candidate becomes workflow-owned as `CandidateEvidence`. The producer submits
-all new candidates to `DownloadAndStage` before awaiting their concurrent
-`StoreCandidate` observation inserts, so Postgres does not gate clip launch.
-The activity returns the raw-file MD5, staging key, and media metadata. New
+new direct files to `DownloadAndStage` before awaiting their concurrent
+`StoreCandidate` observation inserts.
+
+With [deferred browser media](../decisions/2026-12-26-firefox-deferred-media.md),
+a permalink without a file is seen but not runnable. Recovery restores
+`browser_wait` rows in the recovery query's stable order. A later scheduled
+scan can return an approved direct file for that exact permalink. Persist
+the upgrade before launch, keeping the original search attempt, text and
+identity. No second candidate or extra search is created. When the browser
+already ended, recovery still counts closed sightings as candidates, not
+an empty search.
+
+`DownloadAndStage` returns the raw-file MD5, staging key, and media metadata. New
 versioned media-identity histories also request an encoded-media fingerprint of
 encoded audio/video packets, playback timing, and stream configuration.
 Descriptive MP4 tags and audio/video packet interleaving do not affect it;
@@ -126,7 +136,7 @@ histories use the fixed search-window contract below.
 
 `DownloadAndStage` uses the [approved public MP4](../decisions/2026-12-19-twitter-native-renditions.md)
 from API search evidence or a [validated browser result](../decisions/2026-12-19-browser-public-renditions.md)
-when present. Otherwise it resolves the tweet
+when present. Legacy inputs without a file can still resolve the tweet
 inside the same retryable activity. A 403 from the metadata endpoint is terminal
 `metadata_forbidden` (historically `geo_restricted`). A complete, bounded plain-text `Geo Forbidden` CDN response
 is terminal `cdn_geo_restricted`: the existing rejected-outcome path persists
@@ -208,7 +218,8 @@ SearchTweets passes the typed absolute window through the shared HTTP contract,
 without adding a relative limit. Usable browser responses and unavailable
 responses carrying partial candidates must echo the applied window; an old
 browser cannot silently substitute its rolling limit. Exclusions
-still skip owned URLs, but the three-known-video shortcut starts disabled.
+still skip owned URLs except for file upgrades requested in `recheck_urls`.
+Those posts still count as known. The three-known-video shortcut starts disabled.
 Reaching the time boundary enables it; a permitted seen-stop preserves it.
 Capped, empty, unavailable, or unrecognized results disable it. Progress stores
 next-probe eligibility monotonically beside the existing counters and rejects
@@ -637,7 +648,9 @@ or 429, or a shared stop (including successful search exhaustion) ends
 that operation's search, not the independent ESPN producer.
 
 `EndBrowserSearch` checks the last persisted scan counters and records
-`browser_search_ended` in the pending checklist metadata. Release follows
+`browser_search_ended` in the pending checklist metadata. That transaction
+also closes just this owner's unresolved sightings as rejected with
+`no_public_mp4`. Upgraded files continue through normal processing. Release follows
 that write without waiting for downloads, vision or uploads. Recovery can
 still drain those candidates without acquiring Firefox again. Cancellation
 requests bounded cleanup; the reaper retries cleanup when demand ends.

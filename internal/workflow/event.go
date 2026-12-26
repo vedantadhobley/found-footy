@@ -523,10 +523,16 @@ func EventWorkflow(ctx workflow.Context, in EventWorkflowInput) (EventWorkflowOu
 	log.Info("query built", "query", query, "length", len(query))
 
 	// Exclusions are now durable across failed executions, not only replay of
-	// one execution. Pending candidates are the crash window between Store and
-	// terminal outcome; re-drive them once. Terminal candidates only exclude.
+	// one execution. Re-drive runnable files once; pending browser permalinks
+	// await another sighting. Terminal candidates only exclude.
 	excludeURLs := make([]string, 0, len(recoveryOut.Candidates)+64)
 	seenTweetIDs := make(map[string]struct{}, len(recoveryOut.Candidates)+64)
+	var unresolved map[string]discoverycontract.CandidateEvidence
+	deferBrowserFiles := ownedBrowser && durableCandidates && !recoveryOut.SuppressDiscovery &&
+		workflow.GetVersion(ctx, browserResolutionChangeID, workflow.DefaultVersion, 1) != workflow.DefaultVersion
+	if deferBrowserFiles && !browserEnded {
+		unresolved = make(map[string]discoverycontract.CandidateEvidence)
+	}
 	for _, candidate := range recoveryOut.Candidates {
 		tweetURL := candidate.TweetURL
 		if durableCandidates {
@@ -538,6 +544,14 @@ func EventWorkflow(ctx workflow.Context, in EventWorkflowInput) (EventWorkflowOu
 		seenTweetIDs[tweetURL] = struct{}{}
 		excludeURLs = append(excludeURLs, tweetURL)
 		if durableCandidates {
+			if candidate.BrowserWorkflowID != "" {
+				if unresolved == nil || candidate.BrowserWorkflowID != workflowID || candidate.ObservationBinding != nil ||
+					candidate.State != ddiscovery.CandidateObserved || !browserPermalink(candidate.Evidence) {
+					return out, fmt.Errorf("invalid deferred browser candidate on recovery")
+				}
+				unresolved[tweetURL] = candidate.Evidence
+				continue
+			}
 			switch candidate.State {
 			case ddiscovery.CandidateObserved, ddiscovery.CandidateInFlight:
 				if p.observationPolicy != nil && candidate.ObservationBinding != nil {
@@ -616,7 +630,7 @@ func EventWorkflow(ctx workflow.Context, in EventWorkflowInput) (EventWorkflowOu
 		}
 
 		producerErr = p.discoverBrowser(gctx, cfgOut, recoveryOut, browserScan{
-			query: query, window: searchWindow, exclude: excludeURLs, seen: seenTweetIDs,
+			query: query, window: searchWindow, exclude: excludeURLs, seen: seenTweetIDs, unresolved: unresolved,
 			address: instanceAddr, dedicated: explicitRoute, owned: ownedBrowser,
 			restartRetries: restartSpanningSearchRetries, availability: availabilityAwareSearch,
 			partial: preservePartialCandidates, recovery: recoveryEnabled,
@@ -649,7 +663,7 @@ func EventWorkflow(ctx workflow.Context, in EventWorkflowInput) (EventWorkflowOu
 	switch {
 	case out.AssetsKept > 0:
 		out.OutcomeClass = "assets_surfaced"
-	case p.spawned > 0:
+	case p.spawned > 0 || (deferBrowserFiles && out.CandidatesFound > 0):
 		out.OutcomeClass = "candidates_no_assets"
 	case out.SearchOutageExhausted:
 		out.OutcomeClass = "twitter_unavailable"

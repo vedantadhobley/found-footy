@@ -720,7 +720,9 @@ Adapter-specific notes:
   and queued versus admitted-call gauges without changing the request contract.
 - **syndication**: metadata resolution and CDN byte download use separate 403
   classes. Search-supplied [public MP4s](./decisions/2026-12-19-twitter-native-renditions.md)
-  skip metadata. Metadata 403 is terminal `ErrMetadataForbidden`; an explicit, bounded
+  skip metadata. [New Firefox workflows](./decisions/2026-12-26-firefox-deferred-media.md)
+  keep permalink-only sightings out of this adapter. Metadata 403 is terminal
+  `ErrMetadataForbidden`; an explicit, bounded
   plain-text `Geo Forbidden` CDN response is terminal `ErrCDNGeoRestricted`
   and becomes candidate reason `cdn_geo_restricted` (FF-089). Denial inspection
   caps the body at 256 bytes plus one overflow byte and the read at two seconds;

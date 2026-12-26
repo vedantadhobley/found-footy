@@ -174,7 +174,7 @@ func TestBrowserEndsBeforeOtherProducersAndCandidates(t *testing.T) {
 		return req.WorkflowID == testBrowserWorkflow && req.ContainerID == "physical-id" &&
 			req.RequireEventTarget && req.Query == "(salah OR Liverpool) filter:videos" && req.Window != nil
 	})).Return(discoveryactivity.SearchTweetsOutput{ResultState: twittercontract.ResultRendered,
-		Videos: []twittercontract.VideoRef{{TweetURL: discoverycontract.TwitterTweetURL("1111111111111111111")}},
+		Videos: []twittercontract.VideoRef{{TweetURL: discoverycontract.TwitterTweetURL("1111111111111111111"), VideoPageURL: waitingFile}},
 	}, nil).Once()
 	env.OnActivity("StoreCandidate", mock.Anything, mock.Anything).Return(discoveryactivity.StoreCandidateOutput{Inserted: true}, nil).Once()
 	env.OnActivity("DownloadAndStage", mock.Anything, mock.Anything).After(time.Minute).

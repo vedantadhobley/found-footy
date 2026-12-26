@@ -254,6 +254,10 @@ to inspect a natural workflow.
 3. Trace any candidates through download and validation to a terminal
    outcome. For published clips, confirm placement, event update and REST.
    Verify browser cleanup independently of candidate completion.
+4. For [deferred files](./decisions/2026-12-26-firefox-deferred-media.md),
+   compare worker `media.rechecked` and `media.resolved` with direct files,
+   `no_public_mp4` outcomes and promotions. Verify no owner-scoped
+   `browser_wait` remains after browser end. A repeat is not another post.
 
 ### First natural discovery with X disabled
 

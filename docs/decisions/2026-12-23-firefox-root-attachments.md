@@ -1,5 +1,8 @@
 # Match rendered Firefox posts to their own public video attachments
 
+The [December 26 decision](./2026-12-26-firefox-deferred-media.md) supersedes
+the first-scan-only restriction and permalink fallback for new owned searches.
+
 **December 23, 2026 · local source only · FF-109 / FF-089.** The
 [broadcast control](../testing.md#ff-109-broadcast-transfer-control) proved
 one cookieless transfer. The rendered player used a browser-local handle;

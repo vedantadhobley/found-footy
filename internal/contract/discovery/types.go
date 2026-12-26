@@ -63,9 +63,8 @@ type EventWorkflowInput struct {
 	ReplaySearchSource ReplaySearchSource `json:"replay_search_source,omitempty"`
 }
 
-// CandidateEvidence is the immutable search evidence required to process,
-// explain, and recover one candidate. EventWorkflow passes the same value to
-// observation and terminal persistence.
+// CandidateEvidence preserves the first observation. An owned browser may
+// resolve its pending permalink once, pairing the file with its own duration.
 type CandidateEvidence struct {
 	EventID               uuid.UUID
 	FixtureID             int64
@@ -81,4 +80,7 @@ type CandidateEvidence struct {
 	// payloads. TweetURL remains the stable public URL in the compatibility
 	// wire/storage shape; it is never an ESPN download locator.
 	Reference *CandidateReference `json:"Reference,omitempty"`
+	// BrowserWorkflowID fences StoreCandidate's deferred insert or resolution.
+	// It is never a download or placement input.
+	BrowserWorkflowID string `json:"browser_workflow_id,omitempty"`
 }

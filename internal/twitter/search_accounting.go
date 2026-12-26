@@ -125,7 +125,23 @@ func quotaInteger(raw string) *int64 {
 // mediaObservation retains no URLs or post identifiers. Only allowlisted
 // values can become keys in the browser diagnostic.
 type mediaObservation struct {
-	source, attachment string
+	source, attachment, outcome string
+	preservedRoot, recheck      bool
+}
+
+// eligibleRoot excludes untrusted direct sources and ambiguous players.
+func (m mediaObservation) eligibleRoot() bool {
+	return m.attachment == "root" && (m.source == "blob" || m.source == "object" || m.source == "missing")
+}
+
+// observe keeps a proven root through player unmount, not contradictory evidence.
+func (m *mediaObservation) observe(next mediaObservation) {
+	if m.eligibleRoot() && next.attachment == "no_video" && next.source == "missing" {
+		m.preservedRoot = true
+		return
+	}
+	next.recheck, next.preservedRoot = m.recheck, m.preservedRoot
+	*m = next
 }
 
 // mediaObservation records why a permalink survived without changing the
@@ -148,6 +164,43 @@ func (t extractedTweet) mediaObservation(direct bool) mediaObservation {
 	return m
 }
 
+// finalizeMedia emits every new sighting, but only successful file upgrades
+// for already-owned permalinks. Keep diagnostics even for ignored repeats.
+func (stats *searchStats) finalizeMedia(videos []VideoRef, usable bool) []VideoRef {
+	d := &twittercontract.MediaDiagnostics{Outcomes: make(map[string]int)}
+	stats.diagnostics = d
+	out := videos[:0]
+	for i, m := range stats.media {
+		reason := m.outcome
+		switch {
+		case reason == attachmentMatched && !usable:
+			reason = attachmentInterrupted
+		case reason != "":
+		case m.source == "direct":
+			reason = "direct"
+		case m.attachment == "no_video":
+			reason = "placeholder"
+		case m.attachment != "root":
+			reason = "ambiguous_root"
+		default:
+			reason = "unsupported_source"
+		}
+		d.Outcomes[reason]++
+		if m.preservedRoot {
+			d.PreservedRoots++
+		}
+		if m.recheck {
+			d.Rechecked++
+			if !usable || (reason != attachmentMatched && reason != "direct") {
+				continue
+			}
+			d.Resolved++
+		}
+		out = append(out, videos[i])
+	}
+	return out
+}
+
 // emitTimelineAccounting keeps diagnostics when the caller disconnects. The browser summary
 // is authoritative for this snapshot; client/history copies share ScanID and must not be added again.
 func (s *Service) emitTimelineAccounting(c *searchEvidenceCollector, stats searchStats) {
@@ -160,6 +213,7 @@ func (s *Service) emitTimelineAccounting(c *searchEvidenceCollector, stats searc
 		s.auditEmit(string(vocabulary.ActionTwitterTimelineMeasured), map[string]any{
 			"module": vocabulary.ModuleInfraTwitter, "timeline": c.accounting.snapshot(),
 			"media_sources": sources, "media_attachments": attachments,
+			"media":            stats.diagnostics,
 			"attachment_mp4s":  stats.attachmentMP4s,
 			"playback_blocked": c.playbackBlocked.Load(),
 			"playback_errors":  c.playbackErrors.Load(),

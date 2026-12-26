@@ -116,6 +116,12 @@ func (s *Service) handleSearch(w http.ResponseWriter, r *http.Request) {
 	}
 
 	excludeIDs := normalizeExcludeIDs(req.ExcludeURLs)
+	recheck := make(map[string]struct{}, len(req.RecheckURLs))
+	if s.accountPermit != "" && req.Window != nil {
+		for _, u := range req.RecheckURLs {
+			recheck[u] = struct{}{}
+		}
+	}
 	s.authMu.Lock()
 	defer s.authMu.Unlock()
 	if s.accountStopped() {
@@ -244,7 +250,7 @@ func (s *Service) handleSearch(w http.ResponseWriter, r *http.Request) {
 	})
 
 	videos, stopReason, scrolls, stats, extractErr := s.scrollAndExtract(
-		r.Context(), page, excludeIDs, maxAgeMinutes, req.Window, evidenceCollector.upstreamFailed,
+		r.Context(), page, excludeIDs, recheck, maxAgeMinutes, req.Window, evidenceCollector.upstreamFailed,
 	)
 	if extractErr != nil && !evidenceCollector.upstreamFailed() {
 		writeSearchClassifiedError(w, http.StatusInternalServerError, errClassInternal,
@@ -269,9 +275,12 @@ func (s *Service) handleSearch(w http.ResponseWriter, r *http.Request) {
 		status = "unavailable"
 		stopReason = stopUpstreamError
 		s.SetState(StateDegraded, "search scan interrupted by upstream failure")
-	} else if r.Context().Err() == nil {
+	}
+	usable := resultState.Usable() && r.Context().Err() == nil
+	if usable {
 		stats.attachmentMP4s = matches.apply(videos)
 	}
+	videos = stats.finalizeMedia(videos, usable)
 	s.RecordSearchObservation(resultState, evidence.TimelineStatus)
 
 	writeSearchOK(w, SearchResponse{
@@ -287,6 +296,7 @@ func (s *Service) handleSearch(w http.ResponseWriter, r *http.Request) {
 		InitialArticles: initialArticles,
 		TweetsParsed:    stats.tweetsParsed,
 		VideoTweets:     stats.videoTweets,
+		Media:           stats.diagnostics,
 		Elapsed:         time.Since(start).String(),
 	})
 }

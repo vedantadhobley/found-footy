@@ -17,6 +17,7 @@ import (
 )
 
 const browserOwnershipChangeID = "ff-109-browser-ownership-v1"
+const browserResolutionChangeID = "ff-089-browser-public-files-v1"
 
 // browserScan carries recorded compatibility choices and the per-event exclusion set.
 type browserScan struct {
@@ -24,8 +25,31 @@ type browserScan struct {
 	window                                          *twittercontract.SearchWindow
 	exclude                                         []string
 	seen                                            map[string]struct{}
+	unresolved                                      map[string]discoverycontract.CandidateEvidence
 	dedicated, owned                                bool
 	restartRetries, availability, partial, recovery bool
+}
+
+// browserPermalink identifies a strictly tweet-only result, never another
+// provider's native reference or a direct file.
+func browserPermalink(e discoverycontract.CandidateEvidence) bool {
+	id := discoverycontract.TwitterTweetID(e.TweetURL)
+	return id != "" && e.Reference == nil && e.VideoPageURL == discoverycontract.TwitterTweetURL(id)
+}
+
+// browserRechecks preserves the deterministic exclusion order across replay.
+// A repeat remains a seen post for scrolling and is never another candidate.
+func browserRechecks(excluded []string, pending map[string]discoverycontract.CandidateEvidence) []string {
+	if len(pending) == 0 {
+		return nil
+	}
+	urls := make([]string, 0, len(pending))
+	for _, u := range excluded {
+		if _, ok := pending[u]; ok {
+			urls = append(urls, u)
+		}
+	}
+	return urls
 }
 
 // browserRefusal distinguishes explicit upstream restrictions from navigation failures.
@@ -166,7 +190,21 @@ func (p *pipeline) scanBrowser(gctx workflow.Context, cfgOut discoveryactivity.G
 			if v.TweetURL == "" {
 				continue
 			}
+			if scan.unresolved != nil {
+				v.VideoPageURL = discoverycontract.BrowserVideoPage(v.TweetURL, v.VideoPageURL)
+				if v.VideoPageURL == "" {
+					continue
+				}
+			}
 			if _, dup := scan.seen[v.TweetURL]; dup {
+				first, waiting := scan.unresolved[v.TweetURL]
+				if _, _, _, ok := discoverycontract.TwitterRendition(v.TweetURL, v.VideoPageURL); waiting && ok {
+					// Never replace the first observation's identity, text or time.
+					first.VideoPageURL, first.DurationSeconds = v.VideoPageURL, v.DurationSeconds
+					first.BrowserWorkflowID = workflowID
+					observed = append(observed, first)
+					delete(scan.unresolved, v.TweetURL)
+				}
 				continue
 			}
 			scan.seen[v.TweetURL] = struct{}{}
@@ -179,6 +217,9 @@ func (p *pipeline) scanBrowser(gctx workflow.Context, cfgOut discoveryactivity.G
 				Username: v.Username, AgeMinutesAtDiscovery: v.AgeMinutes,
 			}
 			if p.durableCandidates {
+				if scan.unresolved != nil && browserPermalink(evidence) {
+					evidence.BrowserWorkflowID = workflowID
+				}
 				observed = append(observed, evidence)
 				out.CandidatesFound++
 				continue
@@ -199,10 +240,26 @@ func (p *pipeline) scanBrowser(gctx workflow.Context, cfgOut discoveryactivity.G
 		}
 
 		if p.durableCandidates && len(observed) > 0 {
-			// Start every clip before awaiting observation persistence. The
-			// consumer's terminal UPSERT carries the complete evidence too.
+			// First-sighting files launch immediately. A later file must
+			// replace its pending permalink durably before download.
 			for _, evidence := range observed {
-				p.spawnCandidate(gctx, evidence, false)
+				if evidence.BrowserWorkflowID == "" {
+					p.spawnCandidate(gctx, evidence, false)
+					continue
+				}
+				waiting := browserPermalink(evidence)
+				_, seenInRun := p.timings[evidence.TweetURL]
+				// Start file latency on resolution, not minutes earlier when
+				// the post had no file. Preserve the original attempt number.
+				p.timings[evidence.TweetURL] = candidateTiming{
+					observedAt: workflow.Now(gctx), searchAttempt: evidence.SearchAttempt,
+					recovered: !waiting && !seenInRun,
+				}
+				if waiting {
+					// Only a subsequent scan can upgrade a first sighting.
+					// Never race two writes for this key in one activity batch.
+					scan.unresolved[evidence.TweetURL] = evidence
+				}
 			}
 			storeFutures := make([]workflow.Future, 0, len(observed))
 			storeStartedAt := make([]time.Time, 0, len(observed))
@@ -226,6 +283,10 @@ func (p *pipeline) scanBrowser(gctx workflow.Context, cfgOut discoveryactivity.G
 				} else {
 					p.logCandidatePhase(observed[i].TweetURL, "observation_persist", "passed", storeStartedAt[i],
 						"inserted", storeOut.Inserted)
+					if e := observed[i]; e.BrowserWorkflowID != "" && !browserPermalink(e) {
+						e.BrowserWorkflowID = ""
+						p.spawnCandidate(gctx, e, false)
+					}
 				}
 			}
 			// A replacement run must repeat the uncheckpointed search while
@@ -253,6 +314,7 @@ func (p *pipeline) scanBrowser(gctx workflow.Context, cfgOut discoveryactivity.G
 		searchInput := discoveryactivity.SearchTweetsInput{
 			EventID: in.EventID, FixtureID: in.FixtureID, Query: scan.query,
 			ExcludeURLs: excludeURLs, MaxAgeMinutes: cfgOut.MaxAgeMinutes,
+			RecheckURLs:        browserRechecks(excludeURLs, scan.unresolved),
 			InstanceAddr:       scan.address,
 			RequireEventTarget: scan.dedicated,
 		}

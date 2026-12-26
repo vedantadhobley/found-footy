@@ -17,6 +17,7 @@ type searchStats struct {
 	videoTweets    int
 	media          []mediaObservation // indexed by returned video, not viewport
 	attachmentMP4s int
+	diagnostics    *twittercontract.MediaDiagnostics
 }
 
 // scrollAndExtract preserves the rendered prefix but stops paginating after an observed failure.
@@ -24,6 +25,7 @@ func (s *Service) scrollAndExtract(
 	ctx context.Context,
 	page playwright.Page,
 	excludeIDs map[string]struct{},
+	recheckURLs map[string]struct{},
 	maxAgeMinutes int,
 	window *twittercontract.SearchWindow,
 	upstreamFailed func() bool,
@@ -62,7 +64,7 @@ func (s *Service) scrollAndExtract(
 				if idx, ok := waiting[tid]; ok && !t.IsPromoted && videos[idx].TweetURL == t.TweetURL {
 					_, _, _, valid := discovery.TwitterRendition(t.TweetURL, t.VideoSrc)
 					if t.HasVideo || valid {
-						stats.media[idx] = t.mediaObservation(valid)
+						stats.media[idx].observe(t.mediaObservation(valid))
 					}
 					if valid {
 						videos[idx].VideoPageURL = t.VideoSrc
@@ -101,18 +103,26 @@ func (s *Service) scrollAndExtract(
 
 			// Three known video IDs save work only when prior scan evidence
 			// permits it. Legacy relative-window callers retain their old rule.
-			if _, excluded := excludeIDs[tid]; excluded {
+			_, excluded := excludeIDs[tid]
+			stopSeen := false
+			if excluded {
 				consecutiveSeen++
-				if consecutiveSeen >= s.consecutiveSeenStop && (window == nil || window.AllowSeenStop) {
-					return videos, stopConsecutiveSeen, scrollCount, stats, nil
+				stopSeen = consecutiveSeen >= s.consecutiveSeenStop && (window == nil || window.AllowSeenStop)
+				if _, recheck := recheckURLs[t.TweetURL]; !recheck {
+					if stopSeen {
+						return videos, stopConsecutiveSeen, scrollCount, stats, nil
+					}
+					continue
 				}
-				continue
+			} else {
+				consecutiveSeen = 0
 			}
-			consecutiveSeen = 0 // any surviving tweet resets
 
 			videoPage := discovery.BrowserVideoPage(t.TweetURL, t.VideoSrc)
 			direct := videoPage == t.VideoSrc && t.VideoSrc != ""
-			stats.media = append(stats.media, t.mediaObservation(direct))
+			media := t.mediaObservation(direct)
+			media.recheck = excluded
+			stats.media = append(stats.media, media)
 			if !direct {
 				waiting[tid] = len(videos)
 			}
@@ -124,6 +134,9 @@ func (s *Service) scrollAndExtract(
 				Username:        extractUsernameFromURL(t.TweetURL),
 				AgeMinutes:      t.AgeMinutes,
 			})
+			if stopSeen {
+				return videos, stopConsecutiveSeen, scrollCount, stats, nil
+			}
 		}
 
 		if upstreamFailed != nil && upstreamFailed() {

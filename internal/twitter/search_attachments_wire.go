@@ -8,6 +8,27 @@ import (
 	"github.com/vedantadhobley/found-footy/internal/contract/discovery"
 )
 
+// Keep wire failures separate from a well-formed page with no matching post.
+const (
+	attachmentDecodeError         = "decode_error"
+	attachmentResponseErrors      = "response_errors"
+	attachmentMissingInstructions = "missing_instructions"
+	attachmentDuplicate           = "duplicate"
+	attachmentPromoted            = "promoted"
+	attachmentPostMismatch        = "post_mismatch"
+	attachmentUnsupportedPost     = "unsupported_post"
+	attachmentQuote               = "quote"
+	attachmentRepost              = "repost"
+	attachmentNoMedia             = "no_media"
+	attachmentMultipleMedia       = "multiple_media"
+	attachmentNotVideo            = "not_video"
+	attachmentForeignOwner        = "foreign_owner"
+	attachmentInvalidDuration     = "invalid_duration"
+	attachmentNoMP4               = "no_mp4"
+	attachmentUnsupportedURL      = "unsupported_url"
+	attachmentMatched             = "matched"
+)
+
 // Keep the wire path explicit. A recursive media search would attribute
 // quoted, promoted or unrelated media to the surrounding result.
 type attachmentEnvelope struct {
@@ -67,12 +88,18 @@ type attachmentMedia struct {
 
 // readPage treats shape drift as missing optional evidence, not an empty
 // search. Never log decoder errors, which can contain raw page values.
-func (matches attachmentMatches) readPage(body []byte, videos []VideoRef) bool {
+func (matches attachmentMatches) readPage(body []byte, videos []VideoRef) string {
 	var page attachmentEnvelope
-	if json.Unmarshal(body, &page) != nil || len(page.Errors) != 0 {
-		return false
+	if json.Unmarshal(body, &page) != nil {
+		return attachmentDecodeError
+	}
+	if len(page.Errors) != 0 {
+		return attachmentResponseErrors
 	}
 	instructions := page.Data.Search.Timeline.Page.Instructions
+	if instructions == nil {
+		return attachmentMissingInstructions
+	}
 	for _, instruction := range instructions {
 		for _, entry := range instruction.Entries {
 			id, root := strings.CutPrefix(entry.ID, "tweet-")
@@ -82,41 +109,62 @@ func (matches attachmentMatches) readPage(body []byte, videos []VideoRef) bool {
 			}
 			if match.seen {
 				match.url = ""
+				match.outcome = attachmentDuplicate
 				continue
 			}
 			match.seen = true
 			item := entry.Content.Item
-			if len(item.Promoted) == 0 {
-				match.url, match.duration = item.Results.Result.rendition(id, videos[match.index].TweetURL)
+			if len(item.Promoted) != 0 {
+				match.outcome = attachmentPromoted
+				continue
 			}
+			match.url, match.duration, match.outcome = item.Results.Result.rendition(id, videos[match.index].TweetURL)
 		}
 	}
-	return instructions != nil
+	return ""
 }
 
 // rendition binds the duration to the same video as the highest-bitrate
 // allowed file. Never infer dimensions, identity or a URL from a player.
-func (p *attachmentPost) rendition(id, permalink string) (string, float64) {
+func (p *attachmentPost) rendition(id, permalink string) (string, float64, string) {
 	media := p.Legacy.Entities.Media
-	if p.ID != id || (p.Legacy.ID != "" && p.Legacy.ID != id) ||
-		(p.Kind != "" && p.Kind != "Tweet") || p.Legacy.IsQuote ||
-		len(p.Quote) != 0 || len(p.Legacy.Retweet) != 0 || len(media) != 1 {
-		return "", 0
+	switch {
+	case p.Kind != "" && p.Kind != "Tweet":
+		return "", 0, attachmentUnsupportedPost
+	case p.ID != id || (p.Legacy.ID != "" && p.Legacy.ID != id):
+		return "", 0, attachmentPostMismatch
+	case p.Legacy.IsQuote || len(p.Quote) != 0:
+		return "", 0, attachmentQuote
+	case len(p.Legacy.Retweet) != 0:
+		return "", 0, attachmentRepost
+	case len(media) == 0:
+		return "", 0, attachmentNoMedia
+	case len(media) != 1:
+		return "", 0, attachmentMultipleMedia
 	}
 	m := media[0]
-	if m.Type != "video" || (m.Owner != "" && m.Owner != id) ||
-		(m.OwnerNumber != "" && m.OwnerNumber.String() != id) || m.Video.DurationMS < 0 {
-		return "", 0
+	switch {
+	case m.Type != "video":
+		return "", 0, attachmentNotVideo
+	case (m.Owner != "" && m.Owner != id) || (m.OwnerNumber != "" && m.OwnerNumber.String() != id):
+		return "", 0, attachmentForeignOwner
+	case m.Video.DurationMS < 0:
+		return "", 0, attachmentInvalidDuration
 	}
 	var best string
 	var bitrate int64
+	miss := attachmentNoMP4
 	for _, v := range m.Video.Variants {
 		if v.Type != "video/mp4" || v.Bitrate < 0 || (best != "" && v.Bitrate <= bitrate) {
 			continue
 		}
+		miss = attachmentUnsupportedURL
 		if key, _, _, ok := discovery.TwitterRendition(permalink, v.URL); ok && key == id {
 			best, bitrate = v.URL, v.Bitrate
 		}
 	}
-	return best, float64(m.Video.DurationMS) / 1000
+	if best == "" {
+		return "", 0, miss
+	}
+	return best, float64(m.Video.DurationMS) / 1000, attachmentMatched
 }

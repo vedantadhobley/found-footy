@@ -264,6 +264,24 @@ func (c *Client) Search(ctx context.Context, addr string, req SearchRequest) (*S
 		logging.Int64("elapsed_ms", elapsed.Milliseconds()),
 	}
 	fields = append(fields, logSearchEvidence(out.Evidence)...)
+	if out.Media != nil {
+		// Browser containers are ephemeral. Keep aggregate reasons on the
+		// worker, never arbitrary keys from a remote response.
+		for k := range out.Media.Outcomes {
+			switch k {
+			case "direct", "placeholder", "ambiguous_root", "unsupported_source",
+				"interrupted", "page_limit", "no_completed_page", "invalid_length",
+				"oversize", "read_error", "invalid_permalink", "no_entry",
+				"decode_error", "response_errors", "missing_instructions",
+				"duplicate", "promoted", "post_mismatch", "unsupported_post",
+				"quote", "repost", "no_media", "multiple_media", "not_video",
+				"foreign_owner", "invalid_duration", "no_mp4", "unsupported_url", "matched":
+			default:
+				delete(out.Media.Outcomes, k)
+			}
+		}
+		fields = append(fields, logging.Field{Key: "media", Value: out.Media})
+	}
 	level := logging.LevelInfo
 	action := vocabulary.ActionTwitterSearch
 	message := "twitter search completed"

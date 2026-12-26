@@ -70,30 +70,42 @@ type VideoRef struct {
 // SearchRequest is the JSON body of POST /search.
 type SearchRequest struct {
 	// RequireEventTarget is a local transport constraint, not part of the browser wire protocol.
-	RequireEventTarget bool          `json:"-"`
-	Query              string        `json:"query"`
-	ExcludeURLs        []string      `json:"exclude_urls,omitempty"`
-	MaxAgeMinutes      int           `json:"max_age_minutes,omitempty"`
-	Window             *SearchWindow `json:"window,omitempty"`
+	RequireEventTarget bool     `json:"-"`
+	Query              string   `json:"query"`
+	ExcludeURLs        []string `json:"exclude_urls,omitempty"`
+	// RecheckURLs are already excluded, but an exact repeat can supply a file.
+	RecheckURLs   []string      `json:"recheck_urls,omitempty"`
+	MaxAgeMinutes int           `json:"max_age_minutes,omitempty"`
+	Window        *SearchWindow `json:"window,omitempty"`
 }
 
 // SearchResponse is returned for every browser page result, including an
 // unavailable page. Videos may contain partial candidates even when ResultState
 // is unavailable. HTTP/transport failures still use SearchErrorBody.
 type SearchResponse struct {
-	Status          string         `json:"status"`
-	ResultState     ResultState    `json:"result_state,omitempty"`
-	Evidence        SearchEvidence `json:"evidence"`
-	Videos          []VideoRef     `json:"videos"`
-	Count           int            `json:"count"`
-	Query           string         `json:"query,omitempty"`
-	StopReason      string         `json:"stop_reason,omitempty"`
-	Scrolls         int            `json:"scrolls,omitempty"`
-	InitialArticles int            `json:"initial_articles,omitempty"`
-	TweetsParsed    int            `json:"tweets_parsed,omitempty"`
-	VideoTweets     int            `json:"video_tweets,omitempty"`
-	Elapsed         string         `json:"elapsed,omitempty"`
-	Window          *SearchWindow  `json:"window,omitempty"`
+	Status          string            `json:"status"`
+	ResultState     ResultState       `json:"result_state,omitempty"`
+	Evidence        SearchEvidence    `json:"evidence"`
+	Videos          []VideoRef        `json:"videos"`
+	Count           int               `json:"count"`
+	Query           string            `json:"query,omitempty"`
+	StopReason      string            `json:"stop_reason,omitempty"`
+	Scrolls         int               `json:"scrolls,omitempty"`
+	InitialArticles int               `json:"initial_articles,omitempty"`
+	TweetsParsed    int               `json:"tweets_parsed,omitempty"`
+	VideoTweets     int               `json:"video_tweets,omitempty"`
+	Elapsed         string            `json:"elapsed,omitempty"`
+	Media           *MediaDiagnostics `json:"media,omitempty"`
+	Window          *SearchWindow     `json:"window,omitempty"`
+}
+
+// MediaDiagnostics survives event-browser cleanup via the worker's search log.
+// Rechecks count sightings, not new candidates or additional requests.
+type MediaDiagnostics struct {
+	Outcomes       map[string]int `json:"outcomes"`
+	PreservedRoots int            `json:"preserved_roots"`
+	Rechecked      int            `json:"rechecked"`
+	Resolved       int            `json:"resolved"`
 }
 
 // SearchErrorBody is the structured non-2xx response. ResultState is present
