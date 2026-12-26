@@ -14,6 +14,20 @@ commit.
 
 ## Compose files
 
+On December 26 at 19:07 UTC the guarded production rollout moved both
+workers, API and static Firefox to `17eab5e000afcbfc05de50fd6f8769dbc087fe22`
+for [deferred Firefox files](./decisions/2026-12-26-firefox-deferred-media.md).
+The Egan discovery finished on the previous build before rollout. All four
+processes matched Compose and the release identity with zero restarts.
+Workers and API returned 200; the live match feed advanced. Both workers
+select the matching Firefox fleet image, ESPN media on and paid search off.
+Worker permission smoke passed before recreation; isolated Firefox storage
+smoke passed afterward. The static browser retained the expected mounts and
+private snapshot, with the account stop clear. Its initial health was 503
+(`starting`): startup does not contact X. No forced verification, replay,
+migration or schedule change ran. Check [natural discovery](./operations.md#first-natural-firefox-discovery)
+for actual file recovery.
+
 On December 26 at 09:20 UTC only the two production workers moved to
 `d463077005f9c91fae0d1bca96dd048f673c776f` for
 [pending-goal withdrawals](./decisions/2026-12-26-pending-goal-withdrawals.md).

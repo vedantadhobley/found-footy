@@ -1683,7 +1683,7 @@ video pipeline. No fixture state or reader was manually changed.
 
 - **Status:** `confirmed`
 - **December 26 — [deferred Firefox files](./decisions/2026-12-26-firefox-deferred-media.md)
-  tested locally, not deployed.** All 568 anonymous metadata attempts in
+  [deployed as 17eab5e0](./deployment.md#compose-files).** All 568 anonymous metadata attempts in
   the [ten-goal sample](./testing.md#ff-109-natural-firefox-baseline) failed
   before CDN transfer. Validate later resolutions, unresolved closures and
   actual promotions on new events. CDN denials remain separate.
