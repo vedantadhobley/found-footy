@@ -614,8 +614,8 @@ the current branch.
 Applied in production; scores and event projections verified. Rennes retired
 naturally. Resolve Brentford's separate archive assist discrepancy. The
 [pending-goal withdrawal fix](./decisions/2026-12-26-pending-goal-withdrawals.md)
-passed local tests; deployment and live verification remain open. Omission
-alone still cannot explain a pending-goal rollback.
+shipped on both workers in `d4630770`. Verify a natural explicit withdrawal
+before discovery. Omission alone still cannot explain a pending-goal rollback.
 
 **December 24 — [twelve final fixtures still active](./design/audits/espn-terminal-holds-2026-12-24.md).**
 Augsburg and Reus retired naturally. Review two confirmed score corrections

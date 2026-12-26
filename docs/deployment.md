@@ -14,6 +14,16 @@ commit.
 
 ## Compose files
 
+On December 26 at 09:20 UTC only the two production workers moved to
+`d463077005f9c91fae0d1bca96dd048f673c776f` for
+[pending-goal withdrawals](./decisions/2026-12-26-pending-goal-withdrawals.md).
+No event/video workflow or event browser was running at recreation. The
+permission smoke passed. Both workers reported the expected build, healthy
+responses and zero restarts. Only the worker image tag changed in their
+environment. Firefox remained selected with fleet image `f03cd5c1`; ESPN
+media stayed enabled. Other containers kept their IDs. No migration, replay
+or further data repair ran. Natural withdrawal and search checks remain open.
+
 On December 24 at 21:32 UTC both production workers reloaded on
 `f03cd5c1` with only `TWITTER_DISCOVERY_SOURCE` changed to `firefox`.
 ESPN media stayed enabled and `TWITTERAPI_IO_ENABLED=false`. No event
