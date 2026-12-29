@@ -12,11 +12,13 @@ unimplemented acquisition, support and visibility work.
 
 `VISION_REUSE_ENABLED=false` preserves ordinary `ValidateClip` processing.
 Production now sets it to `true` with
-`VISION_REUSE_MODEL_REVISION=qwen4-35b-a3b-independent-clock-v1`: an explicit local cache
-epoch, not Control's public API schema version or proof of the served runtime.
+`VISION_REUSE_MODEL_REVISION=qwen4-35b-a3b-q4-k-m-v1`. The epoch
+identifies a particular inference configuration. The model ID alone
+cannot distinguish quantizations.
 The user selected the [fixed-12B policy](./decisions/2026-11-29-ocr-reuse-assumes-fixed-12b.md)
 on November 29. The [Qwen OCR cutover](./decisions/2026-12-09-qwen-production-ocr.md)
-replaced the model, prompt and epoch on December 9. Automatic Control revision
+replaced the model, prompt and epoch on December 9. The Q4_K_M switch
+advanced the epoch again on December 29. Automatic Control revision
 tracking remains deferred; previously recorded observations keep their provenance.
 
 The [Control-owner handoff](./design/audits/control-ocr-observation-revision-handoff-2026-11-25.md)
