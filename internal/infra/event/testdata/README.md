@@ -1,9 +1,7 @@
-# event package test goldens
+# Live feed contracts
 
-Golden NATS envelopes copied **verbatim** from the `nats` repo's
-`schemas/examples/` — the committed contract source. `publisher_test.go`
-round-trips the Go producer structs against these to prove they serialize
-to exactly the shapes the schemas define.
-
-Keep in sync: if a subject's schema/example changes in `nats/`, re-copy
-the example here and re-run `make test`.
+This directory pins the reviewed Found Footy export from Control.
+Check the exported manifest against its independently supplied digest.
+Run `sha256sum --check --strict SHA256SUMS` here after copying the files.
+The Go publisher tests compare subjects and version 1 payloads against
+the examples. See the [live feed contract](../../../../docs/api.md#nats-live-feed).

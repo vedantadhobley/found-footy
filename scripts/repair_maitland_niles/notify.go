@@ -49,7 +49,7 @@ func run() error {
 		fmt.Println("NATS_CONNECTION_CHECK_PASS; nothing published")
 		return nil
 	}
-	const subject = "found-footy.prod.event.update"
+	subject := event.TopicEventUpdate.Wire()
 	sub, err := conn.SubscribeSync(subject)
 	if err != nil {
 		return err

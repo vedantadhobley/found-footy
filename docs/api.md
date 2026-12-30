@@ -300,17 +300,20 @@ public, max-age=240`; a lifetime too short to provide the margin sends
 
 The read API binary does not connect to NATS. Workers publish these live-feed
 hints through `internal/activity/livefeed`; the `vedanta-systems` BFF subscribes
-to the environment-scoped subjects and converts them to browser SSE. REST
+to the same broker and converts these messages to browser SSE. REST
 remains the recovery and snapshot authority if NATS is unavailable.
 
-`EVENT_ENV` supplies the environment token. A consumer must subscribe to one
-environment, such as `found-footy.prod.>`, rather than mixing dev and prod.
+Each deployment uses an independent broker. Subscribe to the three
+[local subjects](./decisions/2026-12-30-local-nats-subjects.md) below.
+`EVENT_ENV` selects the envelope source, `found-footy-dev` or
+`found-footy-prod`. Reject an unexpected source, a subject that differs from
+the NATS route, or an unsupported version.
 
 | Wire subject | Payload | Consumer action |
 |---|---|---|
-| `found-footy.<env>.fixture.status` | `{"fixtures":[{"fixture_id":1530158,"presentation_state":"playing","clock":{"minute":62,"extra":null},"status":{"short":"2H","long":"Second Half"},"display":"clock"}]}` | Replace the fixture's complete status/time presentation projection in place. Do not fetch. |
-| `found-footy.<env>.fixture.update` | `{"fixture_ids":[1530158,1530163]}` | Fetch `/api/v1/fixtures?ids=1530158,1530163`; replace by fixture ID and re-bucket by `presentation_state`. |
-| `found-footy.<env>.event.update` | `{"event_id":"<uuid>","fixture_id":1530158}` | Fetch `/api/v1/events?ids=<uuid>` and upsert it inside its fixture. Emitted after an accepted placement changes video membership/ranking and after durable discovery completion changes `phase`. If the fixture is absent, recover it through `/api/v1/fixtures?ids=1530158`. |
+| `found-footy.fixture.status` | `{"fixtures":[{"fixture_id":1530158,"presentation_state":"playing","clock":{"minute":62,"extra":null},"status":{"short":"2H","long":"Second Half"},"display":"clock"}]}` | Replace the fixture's complete status/time presentation projection in place. Do not fetch. |
+| `found-footy.fixture.update` | `{"fixture_ids":[1530158,1530163]}` | Fetch `/api/v1/fixtures?ids=1530158,1530163`; replace by fixture ID and re-bucket by `presentation_state`. |
+| `found-footy.event.update` | `{"event_id":"<uuid>","fixture_id":1530158}` | Fetch `/api/v1/events?ids=<uuid>` and upsert it inside its fixture. Emitted after an accepted placement changes video membership/ranking and after durable discovery completion changes `phase`. If the fixture is absent, recover it through `/api/v1/fixtures?ids=1530158`. |
 
 Every payload is wrapped in the version-1 workspace envelope:
 
@@ -320,7 +323,7 @@ Every payload is wrapped in the version-1 workspace envelope:
   "ts": "<RFC3339 UTC>",
   "source": "found-footy-prod",
   "version": 1,
-  "subject": "found-footy.prod.fixture.update",
+  "subject": "found-footy.fixture.update",
   "payload": { "fixture_ids": [1530158] }
 }
 ```

@@ -14,6 +14,8 @@ its historical heading anchors valid.
 
 New decisions after the frozen archive:
 
+- [Use the same NATS subjects on independent brokers](./2026-12-30-local-nats-subjects.md)
+  — keep the deployment in the source stamp and route by project, domain and action.
 - [Separate seeing a Firefox post from resolving its video](./2026-12-26-firefox-deferred-media.md)
   — allow later public files without another search or metadata request.
 - [Recognize withdrawals before discovery](./2026-12-26-pending-goal-withdrawals.md)

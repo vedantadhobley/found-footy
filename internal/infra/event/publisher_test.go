@@ -105,7 +105,7 @@ func TestPayloadStructsRoundTripGoldens(t *testing.T) {
 // envelope: a parseable uuid id, an RFC3339 ts, the configured source,
 // version 1, the right subject, and the payload nested under "payload".
 func TestEncodeEnvelope(t *testing.T) {
-	b, err := encodeEnvelope("found-footy-prod", TopicEventUpdate.Wire("prod"),
+	b, err := encodeEnvelope("found-footy-prod", TopicEventUpdate.Wire(),
 		EventUpdatePayload{EventID: uuid.New(), FixtureID: 1530158})
 	if err != nil {
 		t.Fatalf("encodeEnvelope: %v", err)
@@ -124,46 +124,50 @@ func TestEncodeEnvelope(t *testing.T) {
 	if m["version"] != float64(1) {
 		t.Errorf("version = %v, want 1", m["version"])
 	}
-	if m["subject"] != "found-footy.prod.event.update" {
-		t.Errorf("subject = %v, want found-footy.prod.event.update", m["subject"])
+	if m["subject"] != "found-footy.event.update" {
+		t.Errorf("subject = %v, want found-footy.event.update", m["subject"])
 	}
 	if _, ok := m["payload"].(map[string]any); !ok {
 		t.Errorf("payload not an object: %v", m["payload"])
 	}
 }
 
-// TestTopicWireAndValid — Wire renders found-footy.<env>.<topic>, and Valid
-// gates the 3 registered topics against a typo (the guard publish relies on).
+// TestTopicWireAndValid pins every route against the reviewed contract examples.
 func TestTopicWireAndValid(t *testing.T) {
-	if got := TopicFixtureUpdate.Wire("prod"); got != "found-footy.prod.fixture.update" {
-		t.Errorf("Wire(prod) = %q, want found-footy.prod.fixture.update", got)
+	for _, topic := range []Topic{TopicFixtureStatus, TopicFixtureUpdate, TopicEventUpdate} {
+		if !topic.Valid() {
+			t.Errorf("registered topic %q rejected", topic)
+		}
+		golden := asMap(t, readGolden(t, topic.Wire()+".json"))
+		if golden["subject"] != topic.Wire() || golden["source"] != "found-footy-prod" {
+			t.Errorf("contract disagrees with %q or its production source", topic.Wire())
+		}
 	}
-	if got := TopicEventUpdate.Wire("dev"); got != "found-footy.dev.event.update" {
-		t.Errorf("Wire(dev) = %q, want found-footy.dev.event.update", got)
-	}
-	if !TopicFixtureStatus.Valid() || !TopicFixtureUpdate.Valid() || !TopicEventUpdate.Valid() {
-		t.Error("registered topics must be Valid")
-	}
-	if Topic("bogus").Valid() {
-		t.Error("unregistered topic must be invalid")
+	for _, topic := range []Topic{"bogus", "dev.event.update", "prod.fixture.update"} {
+		if topic.Valid() {
+			t.Errorf("unregistered topic %q accepted", topic)
+		}
 	}
 }
 
-// TestNewPublisherValidates requires a connection + a non-empty env, and
-// derives the source stamp (found-footy-<env>) from that env.
+// TestNewPublisherValidates checks source provenance independently of routing.
 func TestNewPublisherValidates(t *testing.T) {
 	if _, err := NewPublisher(nil, "dev"); err == nil {
 		t.Error("want error on nil conn")
 	}
-	if _, err := NewPublisher(&nats.Conn{}, ""); err == nil {
-		t.Error("want error on empty env")
+	for _, env := range []string{"", "staging", "prod.fixture", "DEV"} {
+		if _, err := NewPublisher(&nats.Conn{}, env); err == nil {
+			t.Errorf("accepted unsupported EVENT_ENV %q", env)
+		}
 	}
-	p, err := NewPublisher(&nats.Conn{}, "prod")
-	if err != nil {
-		t.Fatalf("NewPublisher(prod): %v", err)
-	}
-	if p.source != "found-footy-prod" {
-		t.Errorf("derived source = %q, want found-footy-prod", p.source)
+	for _, env := range []string{"dev", "prod"} {
+		p, err := NewPublisher(&nats.Conn{}, env)
+		if err != nil {
+			t.Fatalf("NewPublisher(%s): %v", env, err)
+		}
+		if p.source != "found-footy-"+env {
+			t.Errorf("unexpected source %q for %q", p.source, env)
+		}
 	}
 }
 

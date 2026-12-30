@@ -21,7 +21,6 @@ import (
 
 const maxRecordedSearchAttempt = 20
 
-var eventEnvironmentPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,31}$`)
 var visionModelRevisionPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$`)
 
 // ValidateFor checks only the sections consumed by binary. It returns every
@@ -362,8 +361,7 @@ func validateVision(v *validator, cfg VisionConfig) {
 }
 
 func validateEvent(v *validator, cfg EventConfig) {
-	v.check(eventEnvironmentPattern.MatchString(cfg.Environment),
-		"EVENT_ENV must be a lowercase environment token")
+	v.check(ValidEventEnvironment(cfg.Environment), "EVENT_ENV must be dev or prod")
 }
 
 func validateAPI(v *validator, cfg APIConfig) {
