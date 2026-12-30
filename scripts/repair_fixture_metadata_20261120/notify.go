@@ -82,7 +82,7 @@ func run() error {
 		fmt.Printf("NATS_CONNECTION_CHECK_PASS operation=%s fixtures=%d manifest_sha256=%s; nothing published\n", operation, len(manifest.FixtureIDs), digest)
 		return nil
 	}
-	subject := event.TopicFixtureUpdate.Wire("prod")
+	subject := event.TopicFixtureUpdate.Wire()
 	sub, err := conn.SubscribeSync(subject)
 	if err != nil {
 		return err

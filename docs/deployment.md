@@ -160,7 +160,7 @@ Twitter, database, Garage, or Temporal container.
 
 Compose remains the deployment owner: both stacks inject the repository's
 gitignored `.env` and set environment-specific overrides such as the fleet
-network and event subject token. Application code does not infer dev or prod.
+network and event source identity. Application code does not infer dev or prod.
 At startup, `config.LoadFor` selects the sections owned by the worker, API, or
 Twitter binary, parses only those variables, and validates semantic and
 cross-field invariants before opening listeners, external connections, or a
@@ -595,10 +595,11 @@ apply migrations.
 
 ### NATS
 
-Currently runs no-auth (workspace NATS's `nats.conf` has the accounts
-block commented out). No creds needed for dev. When workspace accounts
-land via `nsc`, restore the creds mount + populate `NATS_CREDS_FILE`
-in `.env`.
+Production workers use a dedicated publisher credential mounted read-only
+and selected by `NATS_CREDS_FILE`. The portal uses a separate subscriber.
+Use a development broker for local work. Set `EVENT_ENV` to `prod` for
+production and `dev` for development. See the [subject contract](./api.md#nats-live-feed)
+before updating the broker, worker and portal together.
 
 ### Garage (S3-compatible blob storage)
 

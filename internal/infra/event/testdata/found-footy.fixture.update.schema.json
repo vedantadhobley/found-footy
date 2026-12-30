@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.vedanta.systems/nats/found-footy.fixture.update.schema.json",
+  "title": "found-footy.fixture.update",
+  "description": "Batch of fixture ids that changed structurally this cycle: a presentation-state boundary, score/event/result/metadata change, or completion. Thin dirty-signal — the consumer bulk-refetches the full fixture DTOs (GET /fixtures?ids=). Disjoint from fixture.status: the fresh status/time projection arrives inside the full fetch, so a structural fixture is excluded from status that cycle.",
+  "allOf": [
+    { "$ref": "https://schemas.vedanta.systems/nats/envelope.schema.json" }
+  ],
+  "properties": {
+    "source": { "enum": ["found-footy-dev", "found-footy-prod"] },
+    "subject": { "const": "found-footy.fixture.update" },
+    "payload": {
+      "type": "object",
+      "required": ["fixture_ids"],
+      "additionalProperties": false,
+      "properties": {
+        "fixture_ids": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "description": "Fixture ids to bulk-refetch in full (API-Football ids).",
+          "items": { "type": "integer" }
+        }
+      }
+    }
+  }
+}

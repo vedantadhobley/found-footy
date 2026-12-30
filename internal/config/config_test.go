@@ -102,6 +102,7 @@ func TestLoadForWorkerRejectsSemanticErrors(t *testing.T) {
 		{name: "ffmpeg has no slots", values: map[string]string{"FFMPEG_MAX_CONCURRENT": "0"}, want: "FFMPEG_MAX_CONCURRENT"},
 		{name: "search outlives activity", values: map[string]string{"TWITTER_SEARCH_TIMEOUT": "121s"}, want: "TWITTER_SEARCH_TIMEOUT must be <= DISCOVERY_QUERY_TIMEOUT"},
 		{name: "empty public history", values: map[string]string{"PUBLIC_HISTORY_COMPLETED_FIXTURE_DATES": "0"}, want: "PUBLIC_HISTORY_COMPLETED_FIXTURE_DATES must be > 0"},
+		{name: "unknown event source", values: map[string]string{"EVENT_ENV": "staging"}, want: "EVENT_ENV"},
 		{name: "invalid event token", values: map[string]string{"EVENT_ENV": "Prod!"}, want: "EVENT_ENV"},
 	}
 

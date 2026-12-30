@@ -12,30 +12,25 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/vedantadhobley/found-footy/internal/config"
 	"github.com/vedantadhobley/found-footy/internal/infra/nats"
 )
 
-// NatsPublisher wraps a nats.Conn + the deployment environment, from which both
-// the wire subject (found-footy.<env>.<topic>) and the envelope source stamp
-// (found-footy-<env>) derive. Concurrent-safe: nats.Conn is safe for concurrent
-// use and env/source are immutable after construction.
+// NatsPublisher shares an immutable source identity across concurrent publishes.
 type NatsPublisher struct {
 	conn   *nats.Conn
-	source string // envelope stamp: found-footy-<env>
-	env    string // wire subject token: found-footy.<env>.<topic>
+	source string
 }
 
-// NewPublisher constructs a NatsPublisher. conn is the live bus connection; env
-// is the deployment environment ("dev" / "prod", from EventConfig.Environment)
-// — it drives both the subject token and the source stamp.
+// NewPublisher stamps the deployment identity even when two brokers use identical subjects.
 func NewPublisher(conn *nats.Conn, env string) (*NatsPublisher, error) {
 	if conn == nil {
 		return nil, fmt.Errorf("event.NewPublisher: nats.Conn is required")
 	}
-	if env == "" {
-		return nil, fmt.Errorf("event.NewPublisher: env is required (EVENT_ENV)")
+	if !config.ValidEventEnvironment(env) {
+		return nil, fmt.Errorf("event.NewPublisher: EVENT_ENV must be dev or prod")
 	}
-	return &NatsPublisher{conn: conn, source: projectPrefix + "-" + env, env: env}, nil
+	return &NatsPublisher{conn: conn, source: projectPrefix + "-" + env}, nil
 }
 
 // PublishFixtureStatus emits TopicFixtureStatus for fixtures whose
@@ -72,7 +67,7 @@ func (p *NatsPublisher) publish(topic Topic, payload any) error {
 	if !topic.Valid() {
 		return fmt.Errorf("event: unknown topic %q", topic)
 	}
-	wire := topic.Wire(p.env)
+	wire := topic.Wire()
 	b, err := encodeEnvelope(p.source, wire, payload)
 	if err != nil {
 		return err
